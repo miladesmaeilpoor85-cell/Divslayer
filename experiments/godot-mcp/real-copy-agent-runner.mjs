@@ -95,6 +95,28 @@ async function playerCall(name, args = {}) {
   return unwrap(await playerClient.callTool({ name, arguments: args }), name);
 }
 
+async function readHarnessPlayerState(client) {
+  const digest = unwrap(await client.callTool({
+    name: "godot_runtime_state",
+    arguments: {
+      action: "digest",
+      select: "group",
+      group: "mcp_watch",
+      name: "PlayerAgentHealthMonitor",
+      include: ["state"],
+    },
+  }), "Godot runtime-state player health check");
+  const monitor = (digest?.entities ?? []).find((entity) =>
+    typeof entity?.path === "string" &&
+    entity.path.endsWith("/PlayerAgentHealthMonitor") &&
+    entity?.state && typeof entity.state === "object"
+  );
+  if (!monitor) {
+    throw new Error("CI health monitor was not returned by godot_runtime_state: " + JSON.stringify(digest));
+  }
+  return monitor.state;
+}
+
 async function press(keys, durationMs = 100) {
   const result = await playerClient.callTool({
     name: "player_key_step",
@@ -148,6 +170,20 @@ try {
   });
   gameStarted = true;
   await delay(stage === "boss" ? 3500 : 2300);
+  const expectedMap = stage === "boss" ? (targetMap || "dungeon") : (stage === "region" ? targetMap : stage);
+  const initialPlayerState = await readHarnessPlayerState(harnessClient);
+  const initialHealthOkay =
+    initialPlayerState?.ready === true &&
+    initialPlayerState?.class === heroClass &&
+    initialPlayerState?.map === expectedMap &&
+    initialPlayerState?.dead === false &&
+    Number.isFinite(initialPlayerState?.hp) &&
+    Number.isFinite(initialPlayerState?.max_hp) &&
+    initialPlayerState.max_hp > 0 &&
+    initialPlayerState.hp >= initialPlayerState.max_hp * 0.95;
+  report.player_state_at_agent_start = initialPlayerState;
+  note("player_starts_alive_with_expected_class_map_and_near_full_health",
+    initialHealthOkay, initialPlayerState);
   await harnessClient.close();
   harnessClient = null;
   await delay(800);
@@ -264,6 +300,32 @@ try {
     try {
       harnessClient = await createClient();
       await waitForAddon(harnessClient);
+      try {
+        const finalPlayerState = await readHarnessPlayerState(harnessClient);
+        const survived =
+          finalPlayerState?.ready === true &&
+          finalPlayerState?.class === heroClass &&
+          finalPlayerState?.dead === false &&
+          Number.isFinite(finalPlayerState?.hp) &&
+          finalPlayerState.hp > 0;
+        report.player_state_at_agent_end = finalPlayerState;
+        report.checks.push({
+          name: "player_survives_the_scripted_gameplay_session",
+          passed: survived,
+          details: finalPlayerState,
+        });
+        if (!survived) {
+          const message = "Player-agent session ended with a dead, missing, or invalid player state: " + JSON.stringify(finalPlayerState);
+          report.errors.push(message);
+          console.error(message);
+          process.exitCode = 1;
+        }
+      } catch (error) {
+        const message = "Could not verify player health/death after the session: " + String(error);
+        report.errors.push(message);
+        console.error(message);
+        process.exitCode = 1;
+      }
       await harnessClient.callTool({
         name: "godot_editor_edit",
         arguments: { action: "stop" },
