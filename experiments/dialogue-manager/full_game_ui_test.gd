@@ -17,19 +17,16 @@ func frames(count: int) -> void:
 
 
 func tap_at(position: Vector2) -> void:
-	var down := InputEventScreenTouch.new()
-	down.index = 0
-	down.position = position
-	down.pressed = true
-	get_viewport().push_input(down, true)
-	await frames(1)
-
-	var up := InputEventScreenTouch.new()
-	up.index = 0
-	up.position = position
-	up.pressed = false
-	get_viewport().push_input(up, true)
-	await frames(2)
+	# Godot Control buttons receive the mouse event produced by the engine's touch-to-mouse emulation.
+	# Send the same down/up pair used by the existing game UI regression tests.
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = position
+		event.global_position = position
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+		await frames(2)
 
 
 func tap_control(control: Control) -> void:
