@@ -1,21 +1,21 @@
 # External Android QA — Divslayer 0.43.0-qa
 # آزمون بیرونی اندروید — دیوکش 0.43.0-qa
 
-**Baseline date / تاریخ مبنا:** 21 November 2026  
-**Source commit / commit سورس:** `6fdc3c5176fbf87b07d59e1910fcdce26ebf4df2`  
+**Baseline date / تاریخ مبنا:** 27 November 2026  
+**Source commit / commit سورس:** `2ed61c97dc83b91ff5ebb6ae4d96541d33af1864`  
 **Current main HEAD / آخرین main:** [live commit history / تاریخچهٔ زندهٔ main](https://github.com/miladesmaeilpoor85-cell/Divslayer/commits/main/)  
-**Status / وضعیت:** verified emulator QA artifact from the earlier `6fdc3c...` baseline; it is not an Android verification of the current `main` HEAD; see the live commit history above. Physical-device tester results still required. This is not a production release.
+**Status / وضعیت:** latest installable QA artifact found is from game-code commit `2ed61c...`; current `main` is newer only by documentation commits and has a fresh Godot CI pass, but was not re-exported as an Android APK. Emulator startup is verified; physical-device tester results and title-menu/gameplay checks are still required. This is not a production release.
 
 ## Download / دریافت
 
-- Android QA workflow: [run 44906428530](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/44906428530)
-- Installable artifact: [Divslayer-Android-QA-APK — 14707913866](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/44906428530/artifacts/14707913866)
+- Android QA workflow: [run 46054264277](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277)
+- Installable artifact: [Divslayer-Android-QA-APK — 15225259008](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277/artifacts/15225259008)
 - Artifact retention: **5 December 2026, 13:01:04 UTC**
 - APK filename inside ZIP: `Divslayer-QA.apk`
 - Package ID: `com.example.divslayer.qa`
 - Version: `0.43.0-qa` (version code 1)
 - Android manifest: minimum SDK 24; target SDK 36; ABIs ARM64-v8a, ARMv7, x86_64.
-- APK SHA-256: `2fbddeaff8576041590ce6d9db4d9c67b9b42ed3dcdf29c492df59a1824aa751`
+- APK SHA-256: `935a941ac6a9c696979c89b42bdc90b6a07c57d505965ab7f9bd6df4bd6352ac`
 
 The APK was extracted from the GitHub Actions artifact and its SHA-256 was independently recomputed; it matches the checksum file included in the ZIP. The workflow's package/signature verification step passed. The artifact also includes APK badging metadata, emulator logcat, and a launch screenshot.
 
@@ -62,7 +62,7 @@ Get-FileHash .\Divslayer-QA.apk -Algorithm SHA256
 Expected SHA-256:
 
 ```text
-2fbddeaff8576041590ce6d9db4d9c67b9b42ed3dcdf29c492df59a1824aa751
+935a941ac6a9c696979c89b42bdc90b6a07c57d505965ab7f9bd6df4bd6352ac
 ```
 
 ## Physical-device test checklist / چک‌لیست آزمایش روی گوشی واقعی
@@ -86,7 +86,7 @@ Please record only tests you actually performed. Report failures with steps to r
 
 ```text
 Divslayer QA version: 0.43.0-qa
-Source commit: 6fdc3c5176fbf87b07d59e1910fcdce26ebf4df2
+Source commit: 2ed61c97dc83b91ff5ebb6ae4d96541d33af1864
 Device model:
 Android version:
 RAM / storage (if known):
@@ -114,9 +114,9 @@ Share bug reports through [GitHub Issues](https://github.com/miladesmaeilpoor85-
 
 ## What the automated run proves / نتیجهٔ تست خودکار
 
-- Godot 4.7.2 CI [run 44906428789](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/44906428789) passed all four headless test shards.
-- Android QA [run 44906428530](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/44906428530) completed successfully on `main` commit `6fdc3c5176fbf87b07d59e1910fcdce26ebf4df2`.
-- The workflow exported and package/signature-checked the APK, installed/launched it in the Android emulator, detected `OnGodotSetupCompleted`, confirmed the game Activity remained in the foreground, scanned logs for fatal/script errors and ANR, and uploaded the installable artifact.
+- Godot 4.7.2 CI [run 46312856632](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46312856632) passed all four headless test shards.
+- Android QA [run 46054264277](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277) completed successfully on game-code commit `2ed61c97dc83b91ff5ebb6ae4d96541d33af1864`; later changes through the current `main` HEAD are documentation-only.
+- The workflow exported and package/signature-checked the APK, installed/launched it in the Android emulator, detected `OnGodotSetupCompleted`, confirmed the game Activity remained in the foreground, checked captured logs for fatal native signals and Godot script/parse errors, and uploaded the installable artifact.
 - The captured emulator screenshot shows the **Godot splash screen**, not the title menu or gameplay. A tester must confirm those screens on a physical device.
 - This does not establish compatibility with every Android device, completion of the gameplay checklist, production signing, Google Play approval, or commercial asset clearance.
 
