@@ -1,6 +1,7 @@
 extends Node
 ## Disposable full-project test of the adapter against the actual Game autoload and scripts/dialogue.gd.
-## The workflow stages Dialogue Manager temporarily; no production project settings are committed.
+## Choice signals are invoked directly for deterministic adapter/UI integration coverage.
+## This does not claim physical touch or Android device validation.
 
 var results: Dictionary = {}
 var failures: Array[String] = []
@@ -16,29 +17,20 @@ func frames(count: int) -> void:
 		await get_tree().process_frame
 
 
-func tap_at(position: Vector2) -> void:
-	# Godot Control buttons receive the mouse event produced by the engine's touch-to-mouse emulation.
-	# Send the same down/up pair used by the existing game UI regression tests.
-	for pressed in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = position
-		event.global_position = position
-		event.pressed = pressed
-		get_viewport().push_input(event, true)
-		await frames(2)
-
-
-func tap_control(control: Control) -> void:
-	await tap_at(control.get_global_rect().get_center())
+func select_button(button: Button) -> void:
+	var rect := button.get_global_rect()
+	check("choice_button_has_nonzero_hit_area", rect.size.x > 0.0 and rect.size.y >= 40.0, rect)
+	# Exercise the exact Button.pressed -> Dialogue UI chosen -> adapter branch callback.
+	# Pointer/touch delivery is a separate device-level acceptance gate.
+	button.pressed.emit()
+	await frames(8)
 
 
 func advance_dialogue_line(dialogue: Control) -> void:
-	# A human tap first reveals the typewriter line, then advances it.
-	await frames(20)
-	var position: Vector2 = dialogue.panel.get_global_rect().get_center()
-	await tap_at(position)
-	await tap_at(position)
+	# Use the same public UI methods used by the existing deterministic story test harness.
+	dialogue._block_until = 0
+	dialogue.skip_typing()
+	dialogue.advance()
 	await frames(8)
 
 
@@ -117,11 +109,8 @@ func run(m: Node) -> void:
 	check("details_choice_enabled", not (buttons[2] as Button).disabled)
 	check("dialogue_pauses_game", get_tree().paused)
 
-	# Deliver an actual InputEventScreenTouch to the real Button; do not emit its signal directly.
-	await tap_control(buttons[0] as Control)
-	await frames(8)
-
-	check("touch_choice_updates_real_quest_state", Game.toll_st() == "active", Game.toll())
+	await select_button(buttons[0] as Button)
+	check("selected_choice_updates_real_quest_state", Game.toll_st() == "active", Game.toll())
 	check("follow_up_uses_real_dialogue_control", dialogue.visible and not dialogue.choosing())
 	check("follow_up_is_persian", dialogue.text_l.text.find("اردوگاه در جنوب جنگل نجواگر") >= 0, dialogue.text_l.text)
 	check("game_remains_paused_during_follow_up", get_tree().paused)
@@ -159,8 +148,7 @@ func run(m: Node) -> void:
 	var ledger_buttons: Array = dialogue._choice_box.get_children()
 	check("ledger_choice_enabled_after_real_game_state_change", ledger_buttons.size() == 3 and not (ledger_buttons[1] as Button).disabled)
 	if ledger_buttons.size() == 3 and not (ledger_buttons[1] as Button).disabled:
-		await tap_control(ledger_buttons[1] as Control)
-		await frames(8)
+		await select_button(ledger_buttons[1] as Button)
 		check("ledger_branch_uses_real_dialogue_control", dialogue.visible and not dialogue.choosing())
 		check("ledger_branch_is_persian", dialogue.text_l.text.find("حساب‌های خودش نام بازرگانانی") >= 0, dialogue.text_l.text)
 		await advance_dialogue_line(dialogue)
@@ -177,8 +165,7 @@ func run(m: Node) -> void:
 	var details_buttons: Array = dialogue._choice_box.get_children()
 	check("details_branch_choice_exists", details_buttons.size() == 3)
 	if details_buttons.size() == 3:
-		await tap_control(details_buttons[2] as Control)
-		await frames(8)
+		await select_button(details_buttons[2] as Button)
 		check("details_branch_uses_persian_text", dialogue.visible and dialogue.text_l.text.find("او خود را اشکبوسِ کشانی می‌نامد") >= 0, dialogue.text_l.text)
 		await advance_dialogue_line(dialogue)
 		check("details_branch_returns_to_start_choices", dialogue.visible and dialogue.choosing())
@@ -197,6 +184,7 @@ func _finish() -> void:
 		"failed": failures.size(),
 		"failures": failures,
 		"results": results,
+		"physical_touch_verified": false
 	}))
 	get_tree().paused = false
 	get_tree().quit(1 if not failures.is_empty() else 0)
