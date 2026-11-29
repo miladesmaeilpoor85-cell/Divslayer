@@ -37,7 +37,7 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 - The bridge binds to `127.0.0.1` by default. Do not expose it on a LAN or public interface.
 - The MCP server's `--read-only` mode exposes observation tools only; it deliberately removes game-running and input-injection operations, so it cannot perform a playthrough.
 - Full upstream mode is used only as a private child process of `player_agent_proxy.mjs`. The model-facing client does **not** connect to it and never receives its tool list.
-- The player proxy exposes exactly five operations: `player_controls`, `player_game_control` (freeze/status/thaw only), `player_step` (short bounded steps), `player_observe` (visible entities/UI only), and `player_screenshot`.
+- The player proxy exposes exactly five operations: `player_controls`, `player_game_control` (freeze/status/thaw only), `player_step` (short bounded steps), `player_key_step` (up to two allowlisted keyboard keys for one second), and `player_screenshot`. There is no `player_observe` or hidden entity/state interface; screenshots are the only observation surface.
 - The proxy has no launch/stop/restart, project editing, scene/node/resource editing, raw Godot tool forwarding, shell, or filesystem operation. The test harness, not the agent, starts and stops the game.
 - Project-name checking alone is not treated as isolation: before exposing any tools, the proxy requires `GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH` to be an explicit absolute path and compares it exactly with the live editor's project path. It also requires a matching `player-agent-sandbox.json` marker in that project root. A production project with the same name but a different path or without the marker is rejected.
 - `player_step` accepts only an allowlisted `action_name`, optional numeric strength, and bounded timing. It rejects unknown fields and action names. The proxy never forwards the upstream `godot_game_time.step_until` predicate or its optional GDScript `report` expressions.
@@ -61,7 +61,7 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 9. The harness starts the sandbox game, closes its unrestricted client, then starts the model-facing allowlist proxy as a separate process.
 10. The proxy refuses startup unless the live editor's absolute project path exactly matches the explicit disposable-copy path and a repository/purpose marker inside the copy validates.
 11. The proxy exposes exactly five player tools, not the upstream `godot_*` tool list; CI tries raw `godot_exec`, GDScript `report`, and an unlisted input action and expects rejection.
-12. The proxy successfully forwards a bounded named input step, visible-state observation, and screenshot; only the test harness can stop the game.
+12. The proxy successfully forwards bounded named actions and real allowlisted keyboard events; screenshot capture is the only model-visible observation channel. Only the test harness can stop the game.
 
 This is a bridge integration test, **not** evidence that an agent can finish Divslayer or behave like a human player. No LLM is used in CI, no real Divslayer asset or save is loaded, and the smoke game is intentionally tiny and deterministic.
 
@@ -99,3 +99,14 @@ Do not activate this addon in the production project until all of these are done
 The workflow checks out the pinned upstream commit, downloads the project's exact Godot 4.7.2 build (SHA-256 verified), stages the addon into `experiments/godot-mcp/sandbox/addons/`, and runs the smoke client. Evidence is uploaded as a GitHub Actions artifact.
 
 No production dependency is added by this experiment.
+
+
+## Updated screenshot-only agent direction (2026-11-29)
+
+The player gateway contract has since been tightened: **`player_observe` is not exposed**. The current five-tool allowlist is `player_controls`, `player_game_control`, `player_step`, `player_key_step`, and `player_screenshot`. The screenshot is the sole observation source; the proxy does not return entities, node paths, health, quest flags, or inventory telemetry.
+
+A new vision-policy runner lives in `visual_player_agent.mjs`, with the strict JSON/action contract in `visual_agent_core.mjs` and offline validation tests in `visual_agent_core.test.mjs`. The model receives one screenshot at a time and may propose up to three actions; each action is capped at two keys and 1000 ms. Keys outside the project's fixed input allowlist and arbitrary fields are rejected. Completion is accepted only with explicit evidence visible on the screen.
+
+The manual workflow `.github/workflows/divslayer-visual-player-agent.yml` builds a fresh disposable project copy, starts the editor, and lets the harness launch/stop the game. To run a live vision session, configure the repository Actions secret `OPENAI_API_KEY`, then dispatch that workflow with a class, start area, vision-capable model, and turn limit. The API secret is kept out of the child MCP process. The PR validation job runs the decision-contract unit tests without making external model calls.
+
+**Not yet proven:** autonomous game completion, full map traversal, successful quest completion, reliable loot pickup, or Android touch interaction. Those require an actual live vision-agent run and inspection of its screenshots and report. The deterministic four-class input matrix remains a different test and must not be described as autonomous play.
