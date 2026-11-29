@@ -5,7 +5,60 @@ import argparse, configparser, json, os, re, secrets, shutil, subprocess, sys, t
 import urllib.error, urllib.request
 from pathlib import Path
 
-BLOCKED = ["execute_code", "write_file", "delete_file", "move_file", "copy_file", "apply_script_refactor"]
+BLOCKED = [
+    "execute_code",
+    "plan_script_refactor",
+    "open_scene",
+    "save_scene",
+    "save_scene_as",
+    "write_file",
+    "create_script",
+    "edit_script",
+    "patch_script",
+    "open_script",
+    "enter_play_mode",
+    "play_main_scene",
+    "exit_play_mode",
+    "simulate_action",
+    "simulate_key_event",
+    "simulate_mouse_button",
+    "simulate_mouse_drag",
+    "simulate_input_sequence",
+    "set_time_scale",
+    "request_script_reload",
+    "log_message",
+    "editor_undo",
+    "editor_redo",
+    "install_runtime_bridge",
+    "remove_runtime_bridge",
+    "query_runtime_node",
+    "capture_runtime_view",
+    "send_runtime_input",
+    "generate_project_skills",
+    "plan_asset_import",
+    "wait_msec",
+    "select_node",
+    "select_file",
+]
+
+SAFE_TOOLS = {
+    "get_project_info", "get_scene_info", "get_scene_tree", "get_selection",
+    "map_project", "find_usages", "list_scenes",
+    "list_files", "search_files", "file_exists", "read_file",
+    "list_scripts", "get_dotnet_project_info",
+    "get_play_state", "get_time_scale", "get_performance_snapshot",
+    "analyze_scene_complexity", "get_console_logs",
+    "validate_script", "get_script_errors",
+    "list_tool_catalog", "funplay_help", "get_dashboard_status",
+    "get_capability_status", "get_editor_protocol_status", "get_release_readiness",
+    "get_undo_redo_status", "get_runtime_bridge_status", "get_runtime_events",
+    "list_workflow_coverage", "get_project_skills_status",
+    "list_project_features", "list_project_settings", "get_project_setting",
+    "list_input_actions", "get_input_action", "list_autoloads",
+    "assert_node_exists", "assert_node_property", "assert_signal_connected",
+    "capture_editor_view", "get_node_info", "list_node_properties",
+    "list_node_signals", "list_node_methods", "find_nodes",
+}
 
 def request(url: str, payload=None, token=None):
     data = None if payload is None else json.dumps(payload).encode()
@@ -137,8 +190,14 @@ def main():
             required = {"get_project_info", "get_scene_tree", "map_project", "read_file"}
             if required - names:
                 raise RuntimeError(f"Missing read/diagnostic tools: {sorted(required - names)}")
+            unexpected = sorted(names - SAFE_TOOLS)
+            missing_safe = sorted(SAFE_TOOLS - names)
+            if unexpected:
+                raise RuntimeError(f"Non-allowlisted tools remain exposed: {unexpected}")
+            if missing_safe:
+                raise RuntimeError(f"Expected inspection tools are missing: {missing_safe}")
             if set(BLOCKED) & names:
-                raise RuntimeError(f"High-risk tools still exposed: {sorted(set(BLOCKED) & names)}")
+                raise RuntimeError(f"Blocked mutating tools still exposed: {sorted(set(BLOCKED) & names)}")
 
             code, read_result = request(endpoint, {
                 "jsonrpc": "2.0", "id": 4, "method": "tools/call",
@@ -165,7 +224,7 @@ def main():
                 "auth_required": True,
                 "unauthenticated_post_status": unauthorized_status,
                 "tool_count": len(tools),
-                "blocked_tools_absent": BLOCKED,
+                "allowlisted_tool_count": len(SAFE_TOOLS),\n                "blocked_tools_absent": BLOCKED,
                 "read_project_file": "PASS",
                 "query_project_info": "PASS",
             }
