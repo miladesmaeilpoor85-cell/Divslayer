@@ -286,6 +286,7 @@ try {
     "player_proxy_identifies_only_the_disposable_sandbox",
     controls?.project_name === "Divslayer MCP Isolated Sandbox" &&
       controls?.project_path === resolve(process.env.GITHUB_WORKSPACE, "experiments/godot-mcp/sandbox") &&
+      controls?.sandbox_marker_verified === true &&
       Array.isArray(controls?.allowed_actions) &&
       controls.allowed_actions.includes("mcp_probe"),
     controls,
