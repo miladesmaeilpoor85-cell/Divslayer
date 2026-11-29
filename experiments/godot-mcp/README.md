@@ -36,11 +36,14 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 - The experiment does not edit the production `project.godot`, scenes, scripts, save format, assets or Android export settings.
 - The bridge binds to `127.0.0.1` by default. Do not expose it on a LAN or public interface.
 - The MCP server's `--read-only` mode exposes observation tools only; it deliberately removes game-running and input-injection operations, so it cannot perform a playthrough.
-- The fixed CI smoke client uses full mode only because it must inject one deterministic test input. No LLM or autonomous agent is connected to that session, and the script calls only a small, hard-coded set of operations.
-- Full mode still advertises the upstream tool surface, including `godot_exec` (in-game GDScript execution), editor/project mutation, and other powerful tools. The upstream denylist is an accident guard, **not a security boundary**. A fixed client script is not a sandbox for a model. Do not give full mode directly to an autonomous player agent.
-- Important hidden execution surface: `godot_input`'s optional `report` expressions are evaluated as GDScript. A future player-agent proxy must remove that field (and unneeded actions such as `type_text`) rather than forwarding the upstream input schema unchanged.
-- Before any autonomous play session, put a separate MCP allowlist proxy in front of the server. Expose only narrowly validated input, deterministic game-time control, runtime-state observation, and screenshot capture. Do not expose `godot_exec`, scene/node/resource/editor mutation, arbitrary GDScript expressions, shell commands, or filesystem access to the agent. Run it against a disposable copy, not the working project or its saves.
-- Keep the bridge bound to `127.0.0.1`; do not enable WSL/custom/LAN binding for agent runs.
+- Full upstream mode is used only as a private child process of `player_agent_proxy.mjs`. The model-facing client does **not** connect to it and never receives its tool list.
+- The player proxy exposes exactly five operations: `player_controls`, `player_game_control` (freeze/status/thaw only), `player_step` (short bounded steps), `player_observe` (visible entities/UI only), and `player_screenshot`.
+- The proxy has no launch/stop/restart, project editing, scene/node/resource editing, raw Godot tool forwarding, shell, or filesystem operation. The test harness, not the agent, starts and stops the game.
+- `player_step` accepts only an allowlisted `action_name`, optional numeric strength, and bounded timing. It rejects unknown fields and action names. The proxy never forwards the upstream `godot_game_time.step_until` predicate or its optional GDScript `report` expressions.
+- The hidden execution surfaces were explicitly checked: full upstream mode includes `godot_exec`, editor/project mutation, and `godot_input.report` evaluates GDScript. The upstream denylist is an accident guard, **not a security boundary**. The proxy intentionally does not expose any of those surfaces.
+- The CI session contains no LLM. It proves the tool gateway's allowlist and a deterministic input round-trip, not that an autonomous agent can complete the game.
+- The proxy binds its upstream Godot connection to `127.0.0.1`; do not enable WSL/custom/LAN binding for agent runs.
+- Run it against a disposable project copy, never the working project or valuable saves. The production Divslayer project is not loaded or edited by this PR.
 - The local usage log is enabled by default and stays on the machine. The experiment sets `GODOT_MCP_USAGE_LOG=0`.
 - The bridge itself is local and does not provide an LLM. Any model calls, data handling and token charges depend on the MCP client/agent connected to it.
 
@@ -53,7 +56,10 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 5. The smoke client waits for the Godot WebSocket **and** a completed addon/server version handshake; `connected=true` by itself is not accepted.
 6. The reported server and addon versions must both equal the pinned `4.3.0` release and `versions_match` must be `true`.
 7. The local MCP client connects to the sandbox editor and reads project metadata.
-8. The fixed smoke client launches the sandbox scene frozen, injects a test action during a controlled game-time step, and confirms that the running game's `_mcp_state()` reports the input.
+8. The fixed smoke client injects a test action during a controlled game-time step and confirms that the running game's `_mcp_state()` reports the input.
+9. The harness starts the sandbox game, closes its unrestricted client, then starts the model-facing allowlist proxy as a separate process.
+10. The proxy exposes exactly five player tools, not the upstream `godot_*` tool list; CI tries raw `godot_exec`, GDScript `report`, and an unlisted input action and expects rejection.
+11. The proxy successfully forwards a bounded named input step, visible-state observation, and screenshot; only the test harness can stop the game.
 
 This is a bridge integration test, **not** evidence that an agent can finish Divslayer or behave like a human player. No LLM is used in CI, no real Divslayer asset or save is loaded, and the smoke game is intentionally tiny and deterministic.
 
@@ -68,7 +74,9 @@ Successful run: [Godot MCP isolated bridge experiment #46226112653](https://gith
 - The sandbox game stopped cleanly; no script/parse errors were found in the editor log.
 - The evidence artifact is retained by GitHub until 2026-12-06.
 
-**Version-handshake gate:** the smoke test now distinguishes the open WebSocket from completion of the Godot addon handshake. It polls while addon metadata is still `unknown`, but fails on a real mismatch or if the server/addon versions do not both equal the pinned `4.3.0`. This closes the earlier false-green gap where `connected=true` was incorrectly treated as proof of compatibility. The updated CI run must pass this new gate before the experiment can advance.
+**Version-handshake gate:** the smoke test distinguishes an open WebSocket from completion of the Godot addon handshake. It waits while metadata is `unknown` and fails on a real mismatch or unless both versions equal the pinned `4.3.0` and `versions_match=true`. The new proxy gate separately proves that a model-facing player client cannot call upstream developer tools.
+
+**Current limitation for a real Divslayer playthrough:** the sandbox probe confirms MCP transport, but Divslayer's on-screen touch pad currently dispatches touch events directly to player methods. `project.godot` has no keyboard `[input]` section, so the action names in the player proxy are not yet a verified keyboard/controller control path for the real hero. The upstream bridge does not inject touchscreen taps. Add and test a supported keyboard/controller InputMap path for the existing player controls before calling this a real-game player agent. This PR deliberately does not fake touch events or invoke `player.attack()`/other game methods.
 
 This pass validates only the isolated bridge. It does not yet test Divslayer maps, combat, quests, any of the four player classes, saves, mobile input, or autonomous human-like decision-making.
 
@@ -77,11 +85,12 @@ This pass validates only the isolated bridge. It does not yet test Divslayer map
 Do not activate this addon in the production project until all of these are done in a disposable copy:
 
 1. Verify the addon import and runtime bridge against the exact Divslayer Godot 4.7.2 project.
-2. Put an allowlist proxy between the agent and Godot MCP. Permit only narrowly validated player input (without the `report` GDScript expression field), bounded game-time control, runtime-state observation and screenshots. Keep `godot_exec`, `type_text`, all editor/project mutation, arbitrary script execution, shell and filesystem tools unavailable. Keep launch/stop under the test harness rather than the agent.
-3. Run a bounded route through the actual village, forest, camp and boss arenas for Warrior, Mage, Rogue and Paladin.
-4. Compare the agent's observations with the existing game-state assertions and capture the screenshots/reports.
-5. Confirm no writes to project settings, game files, assets or saves outside the disposable copy.
-6. Measure run cost and reliability before deciding whether this should become a maintained developer tool.
+2. Use `player_agent_proxy.mjs` as the only model-facing gateway. It already blocks `godot_exec`, `type_text`, all editor/project mutation, arbitrary GDScript expressions, raw keys, shell and filesystem tools. Keep launch/stop under the test harness rather than the agent.
+3. Add and verify keyboard/controller InputMap bindings that drive the existing player's normal input path. Do not replace the game's touch pad or call player methods directly from the agent.
+4. After that, test a bounded route through the actual village, forest, camp and boss arenas for Warrior, Mage, Rogue and Paladin.
+5. Compare the agent's visual observations with test-harness assertions and capture per-stage screenshots/reports.
+6. Confirm no writes to project settings, game files, assets or saves outside the disposable copy.
+7. Measure run cost and reliability before deciding whether this should become a maintained developer tool.
 
 ## Reproduction
 
