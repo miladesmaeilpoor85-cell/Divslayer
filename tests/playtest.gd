@@ -547,7 +547,7 @@ func walk_to(goal: Vector2, max_sec: float, near := 14.0, intended_exit := "") -
 			# centre, so use a body-sized arrival radius there. Keep the final exit
 			# target precise so the player still has to enter the authored portal.
 			var last_waypoint := waypoint_index == route.size() - 1
-			var waypoint_near := near if last_waypoint else maxf(near, PlayerRouteNavigator.BODY_RADIUS + 4.0)
+			var waypoint_near := PlayerRouteNavigator.waypoint_arrival_radius(near, last_waypoint)
 			var waypoint_start := _feet()
 			var segment_result: String = await _walk_to_segment(
 				route[waypoint_index], remaining, waypoint_near, intended_exit, deadline, map0
