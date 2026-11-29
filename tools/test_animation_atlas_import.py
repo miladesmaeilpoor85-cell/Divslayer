@@ -26,8 +26,8 @@ def build_valid_atlas(path: Path) -> Image.Image:
     pose_lines = (
         ((14, 40), (50, 20)),
         ((14, 20), (50, 40)),
-        ((32, 8), (32, 55)),
-        ((15, 55), (49, 55)),
+        ((32, 10), (32, 52)),
+        ((15, 52), (49, 52)),
     )
     for row in range(3):
         for column, (start, end) in enumerate(pose_lines):
