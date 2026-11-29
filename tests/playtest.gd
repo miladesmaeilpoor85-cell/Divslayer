@@ -925,7 +925,7 @@ func fight(sec: float, shots_every: float, focus_type := "") -> String:
 				dd += 400.0          # behind a wall: a player picks another foe first
 			# Close Anvilward adds and the Ancient Wyrm's wyrmlings can interrupt the
 			# boss approach, so clear those immediate threats before returning to the focus.
-			if PlayerAgent.should_prioritize_focus_add(focus_type, str(e.type), e.is_in_group("bosses"), dd, bool(e.get("alert"))) and dd < urgent_add_dist:
+			if PlayerAgent.should_prioritize_focus_add(focus_type, str(e.type), e.is_in_group("bosses"), dd, bool(e.get("alert")), 240.0, str(Game.cls)) and dd < urgent_add_dist:
 				urgent_add_tgt = e
 				urgent_add_dist = dd
 			if dd < bd:
