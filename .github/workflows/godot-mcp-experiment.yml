@@ -161,7 +161,7 @@ jobs:
             exit 1
           fi
 
-      - name: Stop headless Godot editor
+      - name: Stop Godot editor
         if: always()
         shell: bash
         run: |
