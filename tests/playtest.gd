@@ -1051,10 +1051,11 @@ func fight(sec: float, shots_every: float, focus_type := "") -> String:
 		if verbose and int(t * 10) % 5 == 0:
 			_log("  t %.1f feet %s joy %s tgt %s at %d reach %d" % [t, str(p.global_position.round()), str(p.joy), tgt.type, int(to.length()), int(46.0 + float(tgt.hit_rect().size.x) * 0.5)])
 		if verbose and tgt.is_in_group("bosses") and int(t * 10) % 5 == 0:
-			_log("BOSS_TARGET type=%s dist=%d hp=%.1f/%.1f targetable=%s hidden=%s inv=%.2f phase=%d busy=%.2f last_move=%s" % [
+			_log("BOSS_TARGET type=%s dist=%d hp=%.1f/%.1f targetable=%s hidden=%s inv=%.2f phase=%d busy=%.2f last_move=%s armor=%s heat=%.1f vent=%.1f casts=%d spell_hits=%d" % [
 				str(tgt.type), int(to.length()), float(tgt.hp), float(tgt.max_hp), tgt.targetable(),
 				bool(tgt.get("cloaked")), float(tgt.get("inv")), int(tgt.get("ph")),
-				float(tgt.get("busy")), str(tgt.get("last_move"))
+				float(tgt.get("busy")), str(tgt.get("last_move")), str(bool(tgt.get("armor"))),
+				float(tgt.get("heat")), float(tgt.get("vent")), int(p.caster.casts), int(p.caster.spell_hits)
 			])
 		var reach: float = 46.0 + (float(tgt.hit_rect().size.x) * 0.5 if tgt.has_method("hit_rect") else 12.0)
 		# Rogues use the actual stealth toggle to approach an unaware ordinary foe before
