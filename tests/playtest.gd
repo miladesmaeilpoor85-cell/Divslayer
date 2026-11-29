@@ -535,19 +535,29 @@ func walk_to(goal: Vector2, max_sec: float, near := 14.0, intended_exit := "") -
 			var planning_failure := "no safe touch route from %s to exit %s" % [map0, intended_exit]
 			_log("PLAYER_ROUTE_PLAN_FAILED " + planning_failure)
 			return planning_failure
-		_log("PLAYER_ROUTE_PLAN map=%s exit=%s waypoints=%d" % [map0, intended_exit, route.size() - 1])
+		_log("PLAYER_ROUTE_PLAN map=%s exit=%s start=%s goal=%s waypoints=%d path=%s" % [
+			map0, intended_exit, str(_feet().round()), str(goal.round()), route.size() - 1, str(route)
+		])
 		for waypoint_index in range(1, route.size()):
 			var remaining := float(deadline - Time.get_ticks_msec()) / 1000.0
 			if remaining <= 0.0:
 				return "route deadline expired before waypoint %d/%d" % [waypoint_index, route.size() - 1]
+			# Intermediate A* nodes are clearance points, not exact destinations.
+			# A live CollisionShape can stop the hero a few pixels short of a grid
+			# centre, so use a body-sized arrival radius there. Keep the final exit
+			# target precise so the player still has to enter the authored portal.
+			var last_waypoint := waypoint_index == route.size() - 1
+			var waypoint_near := near if last_waypoint else maxf(near, PlayerRouteNavigator.BODY_RADIUS + 4.0)
+			var waypoint_start := _feet()
 			var segment_result: String = await _walk_to_segment(
-				route[waypoint_index], remaining, near, intended_exit, deadline, map0
+				route[waypoint_index], remaining, waypoint_near, intended_exit, deadline, map0
 			)
 			if segment_result.begins_with("changed map ->"):
 				return segment_result
 			if not segment_result.begins_with("arrived"):
-				return "route waypoint %d/%d failed: %s" % [
-					waypoint_index, route.size() - 1, segment_result
+				return "route waypoint %d/%d at %s failed from %s (near %.1f): %s" % [
+					waypoint_index, route.size() - 1, str(route[waypoint_index].round()),
+					str(waypoint_start.round()), waypoint_near, segment_result
 				]
 		return "arrived via planned route (%d waypoints)" % (route.size() - 1)
 	return await _walk_to_segment(goal, max_sec, near, intended_exit, deadline, map0)
