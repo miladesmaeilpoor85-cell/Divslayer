@@ -53,6 +53,9 @@ func _boot_disposable_session() -> void:
 	if stage in ["boss", "region"]:
 		var pre_entry_test_player = main.get("player")
 		if is_instance_valid(pre_entry_test_player):
+			# Map smoke asserts scene/camera/input, not combat balance. Refill the
+			# disposable test hero before destination enemies/hazards can tick.
+			Game.hp = Game.max_hp()
 			pre_entry_test_player.invuln = maxf(float(pre_entry_test_player.invuln), 120.0)
 
 	match stage:
