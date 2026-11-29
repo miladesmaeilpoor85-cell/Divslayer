@@ -17,6 +17,12 @@ const GAME_ACTIONS = [
   "dodge", "potion", "skill1", "skill2", "ult", "mana",
   "ui_accept", "ui_cancel", "ui_left", "ui_right", "ui_up", "ui_down",
 ];
+// Raw keyboard events are restricted to controls already used by Divslayer's InputMap.
+const GAME_KEYS = new Set([
+  "a", "d", "w", "s", "space", "j", "k", "c", "n", "e", "q",
+  "shift", "1", "l", "x", "2", "i", "r", "3", "u", "t", "z",
+  "ctrl", "b", "f", "h",
+]);
 
 if (!existsSync(SERVER_ENTRY)) {
   throw new Error(`Pinned Godot MCP server entry was not found: ${SERVER_ENTRY}`);
@@ -96,8 +102,21 @@ function buildToolList(allowedActions) {
       },
     },
     {
+      name: "player_key_step",
+      description: "Press one or two allowlisted real keyboard keys (WASD and Divslayer's mapped combat keys) for up to one second. This sends actual keyboard events through Godot's InputMap; no raw keycodes, arbitrary text, scripts, or mouse controls are exposed.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          keys: { type: "array", items: { type: "string", enum: [...GAME_KEYS] }, minItems: 1, maxItems: 2 },
+          duration_ms: { type: "integer", minimum: 0, maximum: 1000 },
+        },
+        required: ["keys"],
+        additionalProperties: false,
+      },
+    },
+    {
       name: "player_observe",
-      description: "Read a snapshot of visible in-game entities and visible UI state only. It does not query hidden quest, enemy, save, or game-manager telemetry.",
+      description: "Read a sanitized snapshot of visible entities' broad type and on-screen position. Node paths, groups, script state, hidden quest state, health, saves, and game-manager telemetry are removed.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
     },
     {
@@ -255,10 +274,9 @@ async function initialize() {
         case "player_controls": {
           assertOnlyKeys(args, new Set(), "player_controls");
           const payload = {
-            project_name: projectName,
-            project_path: actualProjectPath,
-            sandbox_marker_verified: true,
-            allowed_actions: allowedActions,
+            profile: "player",
+            allowed_actions: allowedActions.filter((action) => !action.startsWith("ui_")),
+            allowed_keyboard_keys: [...GAME_KEYS],
           };
           return {
             content: [{ type: "text", text: JSON.stringify(payload) }],
@@ -323,13 +341,50 @@ async function initialize() {
           // report expressions, step_until predicates, or custom paths.
           return await callUpstream("godot_game_time", stepArgs);
         }
+        case "player_key_step": {
+          assertOnlyKeys(args, new Set(["keys", "duration_ms"]), "player_key_step");
+          if (!Array.isArray(args.keys) || args.keys.length < 1 || args.keys.length > 2) {
+            fail("keys must contain one or two allowlisted keyboard keys");
+          }
+          for (const key of args.keys) {
+            if (typeof key !== "string" || !GAME_KEYS.has(key)) {
+              fail("keys contains a keyboard key that is not allowlisted");
+            }
+          }
+          const duration = args.duration_ms ?? 0;
+          if (!Number.isInteger(duration) || duration < 0 || duration > 1000) {
+            fail("duration_ms must be an integer between 0 and 1000");
+          }
+          // The proxy emits actual key events, not direct Player method calls or a synthetic test action.
+          return await callUpstream("godot_input", {
+            action: "sequence",
+            inputs: args.keys.map((key) => ({ key, duration_ms: duration })),
+          });
+        }
         case "player_observe": {
           assertOnlyKeys(args, new Set(), "player_observe");
-          return await callUpstream("godot_runtime_state", {
-            action: "digest",
-            select: "visible",
-            max_nodes: 80,
-          });
+          const raw = unwrap(
+            await callUpstream("godot_runtime_state", {
+              action: "digest",
+              select: "visible",
+              max_nodes: 80,
+            }),
+            "godot_runtime_state digest",
+          );
+          const entities = Array.isArray(raw?.entities)
+            ? raw.entities.map((entity) => ({
+                type: typeof entity?.type === "string" ? entity.type : "VisibleObject",
+                position: entity?.pos && Number.isFinite(entity.pos.x) && Number.isFinite(entity.pos.y)
+                  ? { x: entity.pos.x, y: entity.pos.y }
+                  : null,
+                rotation: Number.isFinite(entity?.rot) ? entity.rot : null,
+              }))
+            : [];
+          const payload = { visible_entity_count: entities.length, entities };
+          return {
+            content: [{ type: "text", text: JSON.stringify(payload) }],
+            structuredContent: payload,
+          };
         }
         case "player_screenshot": {
           assertOnlyKeys(args, new Set(), "player_screenshot");
