@@ -177,9 +177,15 @@ static func localized_character(character: String) -> String:
 ## because Dialogue Manager v4.2 exposes response tags but not response-note comments at runtime.
 static func visible_responses(line: DialogueLine) -> Array:
 	var visible: Array = []
+	var hero_class := str(Game.get("cls")) if Game.get("cls") != null else "warrior"
 	for response: DialogueResponse in line.responses:
-		# Character-specific parley routes should not appear for the other three classes.
-		if response.static_id in ["TOLL_PARLEY_OATH", "TOLL_PARLEY_HAND", "TOLL_PARLEY_DRAGON"] and not response.is_allowed:
+		# Hide class-only options for incompatible classes, but keep the Mage dragon
+		# option visible and disabled when the character lacks the required mana.
+		if response.static_id == "TOLL_PARLEY_OATH" and hero_class != "paladin":
+			continue
+		if response.static_id == "TOLL_PARLEY_HAND" and hero_class != "rogue":
+			continue
+		if response.static_id == "TOLL_PARLEY_DRAGON" and hero_class != "mage":
 			continue
 		visible.append(response)
 	return visible
