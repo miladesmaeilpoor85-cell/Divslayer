@@ -13,7 +13,14 @@ const PERSIAN_LINES := {
 	"TOLL_LEDGER_REPLY": "حساب‌های خودش نام بازرگانانی را آشکار می‌کند که قصد غارتشان را داشت.",
 	"TOLL_DETAILS": "دربارهٔ اشکبوس بیشتر بگو.",
 	"TOLL_DETAIL": "او خود را اشکبوسِ کشانی می‌نامد. مراقب جاده است، اما مراقب افراد خودش نیست.",
-	"TOLL_PARLEY_PROMPT": "راه خروج ساده است: دویست سکه بده و صندوقچه را با خودت ببر."
+	"TOLL_PARLEY_PROMPT": "راه خروج ساده است: دویست سکه بده و صندوقچه را با خودت ببر.",
+	"TOLL_PARLEY_PAY": "باج را بپرداز (۲۰۰ سکه)",
+	"TOLL_PARLEY_FAME": "از سرداب برایش بگو",
+	"TOLL_PARLEY_OATH": "رحم پیشنهاد کن، با سوگند به اخگر",
+	"TOLL_PARLEY_HAND": "نشان دست خاکستر را نشان بده",
+	"TOLL_PARLEY_DRAGON": "اژدهایی از شعله احضار کن (۶ مانا)",
+	"TOLL_PARLEY_LEDGER": "دفتر حساب اشکبوس را پیش رویش بگذار",
+	"TOLL_PARLEY_FIGHT": "با راهزن‌ها بجنگ"
 }
 
 const RESPONSE_NOTES := {
@@ -37,7 +44,7 @@ const RESPONSE_NOTES := {
 
 const PERSIAN_CHARACTERS := {
 	"Sindokht": "سیندخت",
-	"Ashkbus of Kushan": "اشکبوسِ کشانی"
+	"Ashkbus": "اشکبوسِ کشانی"
 }
 
 var _resource: DialogueResource
