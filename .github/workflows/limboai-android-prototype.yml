@@ -106,6 +106,34 @@ jobs:
           rm -f "$addon/bin/limboai.gdextension" "$addon/bin/limboai.gdextension.uid"
           test -s "$addon/limboai.gdextension"
           test "$(find "$addon" -type f -name 'limboai.gdextension' | wc -l)" -eq 1
+          # The upstream package ships Android editor and template_release binaries,
+          # but no Android template_debug binary. This workflow exports a debug APK
+          # for diagnostics, so redirect only its android.debug selectors to the
+          # official template_release libraries. Loading the editor variant inside
+          # the Android runtime is not a valid runtime compatibility test.
+          python3 - "$addon/limboai.gdextension" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          text = path.read_text(encoding="utf-8")
+          for abi in ("arm64", "arm32", "x86_64", "x86_32"):
+              release_key = f"android.release.{abi}"
+              debug_key = f"android.debug.{abi}"
+              release = re.search(rf"^{re.escape(release_key)}\\s*=\\s*(.+)$", text, re.M)
+              if release is None:
+                  continue
+              text, count = re.subn(
+                  rf"^{re.escape(debug_key)}\\s*=\\s*.+$",
+                  f"{debug_key} = {release.group(1)}",
+                  text,
+                  count=1,
+                  flags=re.M,
+              )
+              if count != 1:
+                  raise SystemExit(f"Could not map {debug_key} to its template_release library")
+          path.write_text(text, encoding="utf-8")
+          PY
           test -s "$addon/bin/liblimboai.linux.editor.x86_64.so"
           test -s "$addon/bin/liblimboai.android.template_release.arm64.so"
           test -s "$addon/bin/liblimboai.android.template_release.x86_64.so"
@@ -188,6 +216,13 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose "$apk"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$apk" | tee "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
           grep -F "package: name='com.example.divslayer.limboaiqa'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
+          unzip -Z1 "$apk" > "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"
+          grep -Fx "lib/arm64-v8a/liblimboai.android.template_release.arm64.so" "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"
+          grep -Fx "lib/x86_64/liblimboai.android.template_release.x86_64.so" "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"
+          if grep -E "liblimboai\\.android\\.editor\\.(arm64|x86_64)\\.so" "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"; then
+            echo "::error::Android runtime APK must not package LimboAI editor-only GDExtension binaries."
+            exit 1
+          fi
           grep -F "native-code: 'arm64-v8a'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
           grep -F "'x86_64'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
           sha256sum "$apk" | tee "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk.sha256"
