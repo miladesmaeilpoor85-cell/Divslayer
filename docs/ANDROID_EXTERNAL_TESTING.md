@@ -4,7 +4,7 @@
 **Baseline date / تاریخ مبنا:** 21 November 2026  
 **Source commit / commit سورس:** `6fdc3c5176fbf87b07d59e1910fcdce26ebf4df2`  
 **Current main HEAD / آخرین main:** [live commit history / تاریخچهٔ زندهٔ main](https://github.com/miladesmaeilpoor85-cell/Divslayer/commits/main/)  
-**Status / وضعیت:** verified emulator QA artifact from the earlier `6fdc3c...` baseline; it is not an Android verification of current `main` (`9fc428...`). Physical-device tester results still required. This is not a production release.
+**Status / وضعیت:** verified emulator QA artifact from the earlier `6fdc3c...` baseline; it is not an Android verification of the current `main` HEAD; see the live commit history above. Physical-device tester results still required. This is not a production release.
 
 ## Download / دریافت
 
