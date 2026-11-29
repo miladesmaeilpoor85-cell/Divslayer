@@ -83,6 +83,8 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
                                     "owner declaration is recorded; independently review the applicable source/provider terms before commercial release",
                                 )
                             )
+                    if not artwork:
+                        errors.append("Artwork rights register contains no asset records")
         except (OSError, csv.Error, UnicodeError) as exc:
             errors.append(f"Could not read artwork register: {exc}")
 
@@ -118,6 +120,8 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
                                 "owner declaration is recorded; independently review the exact generation route, account plan, download channel and provider terms before commercial release",
                             )
                         )
+                if not music:
+                    errors.append("data/audio_credits.json contains no music records")
         except (OSError, json.JSONDecodeError) as exc:
             errors.append(f"Could not read audio credits: {exc}")
 
