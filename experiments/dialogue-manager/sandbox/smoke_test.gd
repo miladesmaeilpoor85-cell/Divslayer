@@ -1,17 +1,44 @@
-extends SceneTree
-## Headless integration smoke test for the pinned Dialogue Manager runtime and Divslayer adapter.
+extends Node
+## Runs the isolated Dialogue Manager and Divslayer adapter checks as the sandbox main scene.
+## Using a project scene (rather than --script) ensures project autoloads are actually initialized.
 
 const Adapter = preload("res://dialogue_adapter.gd")
 
 var failures: Array[String] = []
+var passed_count: int = 0
 
 
-func _initialize() -> void:
+class MockDialogueUI extends Node:
+	signal finished
+	signal chosen(index: int)
+
+	var last_method: String = ""
+	var last_speaker: String = ""
+	var last_lines: Array = []
+	var last_options: Array = []
+	var last_portrait: String = ""
+
+	func open(who: String, lines: Array, portrait := "") -> void:
+		last_method = "open"
+		last_speaker = who
+		last_lines = lines.duplicate()
+		last_portrait = portrait
+
+	func choose(who: String, text: String, options: Array, portrait := "") -> void:
+		last_method = "choose"
+		last_speaker = who
+		last_lines = [text]
+		last_options = options.duplicate(true)
+		last_portrait = portrait
+
+
+func _ready() -> void:
 	call_deferred("_run")
 
 
 func _check(label: String, condition: bool, info: String = "") -> void:
 	if condition:
+		passed_count += 1
 		print("PASS " + label)
 	else:
 		var detail := "FAIL " + label
@@ -26,14 +53,14 @@ func _run() -> void:
 	var source := FileAccess.get_file_as_string("res://toll_prototype.dialogue")
 	_check("prototype_dialogue_file_readable", not source.is_empty())
 	if source.is_empty():
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	var generated: Resource = DialogueManager.create_resource_from_text(source)
 	var resource := generated as DialogueResource
 	_check("dialogue_dsl_compiles", resource != null)
 	if resource == null:
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	var quest_state: Dictionary = Game.toll()
@@ -68,10 +95,13 @@ func _run() -> void:
 		resource, detail_response.next_id, extra_states
 	)
 	_check("details_branch_reaches_its_line", detail_line != null and detail_line.static_id == "TOLL_DETAIL")
-	var loop_line: DialogueLine = await DialogueManager.get_next_dialogue_line(
-		resource, detail_line.next_id, extra_states
-	)
-	_check("details_branch_returns_to_start", loop_line != null and loop_line.static_id == "TOLL_INTRO")
+	if detail_line != null:
+		var loop_line: DialogueLine = await DialogueManager.get_next_dialogue_line(
+			resource, detail_line.next_id, extra_states
+		)
+		_check("details_branch_returns_to_start", loop_line != null and loop_line.static_id == "TOLL_INTRO")
+	else:
+		_check("details_branch_returns_to_start", false, "details branch returned no line")
 
 	quest_state["ledger"] = true
 	var ledger_intro: DialogueLine = await DialogueManager.get_next_dialogue_line(
@@ -82,28 +112,36 @@ func _run() -> void:
 		ledger_intro != null and ledger_intro.responses.size() == 3 and ledger_intro.responses[1].is_allowed
 	)
 
+	# Exercise the real adapter's signal wiring against a minimal stand-in for dialogue.gd.
 	Game.reset_for_test()
 	quest_state = Game.toll()
-	extra_states = [{"quest": quest_state}]
-	intro = await DialogueManager.get_next_dialogue_line(resource, "start", extra_states)
-	var accept_response: DialogueResponse = intro.responses[0]
-	var accepted_line: DialogueLine = await DialogueManager.get_next_dialogue_line(
-		resource, accept_response.next_id, extra_states
-	)
-	_check("accept_branch_persists_existing_quest_state", Game.toll().get("st", "") == "active")
-	_check("accept_branch_uses_existing_save_hook", Game.save_count == 1)
+	var ui := MockDialogueUI.new()
+	get_tree().root.add_child(ui)
+	var adapter = Adapter.new()
+	await adapter.start(resource, ui, "start", {"Sindokht": "merchant"})
+	_check("adapter_opens_existing_choice_ui", ui.last_method == "choose")
+	_check("adapter_preserves_portrait_argument", ui.last_portrait == "merchant")
+	_check("adapter_supplies_all_three_choice_options", ui.last_options.size() == 3)
+	ui.chosen.emit(0)
+	for i in 5:
+		await get_tree().process_frame
+	_check("selected_response_mutates_existing_quest_state", Game.toll().get("st", "") == "active")
+	_check("selected_response_uses_existing_save_hook", Game.save_count == 1)
 	_check(
-		"accept_branch_displays_follow_up_line",
-		accepted_line != null and accepted_line.static_id == "TOLL_ACCEPTED"
+		"adapter_returns_to_existing_line_ui",
+		ui.last_method == "open" and not ui.last_lines.is_empty()
 	)
-	var end_line: DialogueLine = await DialogueManager.get_next_dialogue_line(
-		resource, accepted_line.next_id, extra_states
-	)
-	_check("accepted_branch_ends_cleanly", end_line == null)
+	if ui.last_method == "open" and not ui.last_lines.is_empty():
+		_check(
+			"adapter_displays_expected_follow_up",
+			str(ui.last_lines[0]).find("The camp lies south") >= 0
+		)
+	else:
+		_check("adapter_displays_expected_follow_up", false, "no follow-up line reached the mock UI")
 
 	print("DIALOGUE_MANAGER_EXPERIMENT_JSON " + JSON.stringify({
-		"failures": failures,
-		"passed": 15 - failures.size(),
-		"failed": failures.size()
+		"passed": passed_count,
+		"failed": failures.size(),
+		"failures": failures
 	}))
-	quit(1 if not failures.is_empty() else 0)
+	get_tree().quit(1 if not failures.is_empty() else 0)

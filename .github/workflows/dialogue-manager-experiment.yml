@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           cd experiments/dialogue-manager/sandbox
           set +e
-          godot --headless --path . --script res://smoke_test.gd 2>&1 | tee "$RUNNER_TEMP/dialogue-manager-smoke.log"
+          godot --headless --path . --quit-after 1800 2>&1 | tee "$RUNNER_TEMP/dialogue-manager-smoke.log"
           status=\${PIPESTATUS[0]}
           set -e
           if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload|FAIL " "$RUNNER_TEMP/dialogue-manager-smoke.log"; then
