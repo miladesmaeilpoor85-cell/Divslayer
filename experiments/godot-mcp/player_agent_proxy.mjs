@@ -168,6 +168,10 @@ async function waitForCompatibleGodot(timeoutMs = 20000) {
 
 async function initialize() {
   await upstream.connect(upstreamTransport);
+  // The MCP stdio server starts before its background WebSocket connection.
+  // Wait for a completed, compatible addon handshake before issuing get_info;
+  // otherwise an immediate tool call can race the asynchronous Godot connect.
+  await waitForCompatibleGodot();
   const project = unwrap(
     await callUpstream("godot_project", { action: "get_info" }),
     "godot_project get_info",
@@ -215,8 +219,6 @@ async function initialize() {
   ) {
     fail("Refusing to expose player tools: disposable-copy marker does not match this project");
   }
-
-  await waitForCompatibleGodot();
 
   // The probe exists only in the disposable MCP sandbox. It is never present in
   // a normal Divslayer project, so it cannot appear in a real play session.
