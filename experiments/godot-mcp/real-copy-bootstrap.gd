@@ -45,6 +45,16 @@ func _boot_disposable_session() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
+	# Arm the disposable QA hero BEFORE switching into a region with nearby
+	# enemies or hazards. Previously this grace was applied only after goto_map,
+	# so the first world ticks could damage or kill low-health classes while the
+	# destination scene was being assembled. This protects only CI's disposable
+	# smoke-test copy; it does not change HP, damage, enemy AI or production code.
+	if stage in ["boss", "region"]:
+		var pre_entry_test_player = main.get("player")
+		if is_instance_valid(pre_entry_test_player):
+			pre_entry_test_player.invuln = maxf(float(pre_entry_test_player.invuln), 120.0)
+
 	match stage:
 		"forest":
 			# Mage starts in the quiet eastern clearing, away from the first slime spawn.
