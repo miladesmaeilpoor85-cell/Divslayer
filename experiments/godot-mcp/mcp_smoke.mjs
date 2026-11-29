@@ -7,6 +7,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const reportPath = process.env.GODOT_MCP_SMOKE_REPORT ?? "godot-mcp-smoke-report.json";
+const expectedVersion = process.env.GODOT_MCP_EXPECTED_VERSION ?? "4.3.0";
 const report = {
   upstream: "satelliteoflove/godot-mcp@d25dfbb1684e890c4f24ec8e761126aa1e907c3d",
   started_at: new Date().toISOString(),
@@ -68,15 +69,48 @@ async function call(client, name, args) {
   return unwrap(await client.callTool({ name, arguments: args }));
 }
 
-async function waitForConnection(client, timeoutMs = 20000) {
+async function waitForCompatibleAddon(client, timeoutMs = 20000) {
   const end = Date.now() + timeoutMs;
+  const startedAt = Date.now();
   let lastStatus = null;
   while (Date.now() < end) {
     lastStatus = await call(client, "godot_project", { action: "addon_status" });
-    if (lastStatus?.connected === true) return lastStatus;
+
+    // A WebSocket being OPEN is not proof that the Godot addon's version
+    // handshake has completed. In particular, addon_status can briefly report
+    // connected=true with addon_version=unknown while the handshake is pending.
+    const addonVersion = lastStatus?.addon_version;
+    const serverVersion = lastStatus?.server_version;
+    const hasAddonVersion =
+      typeof addonVersion === "string" &&
+      addonVersion.trim() !== "" &&
+      addonVersion !== "unknown";
+    const hasServerVersion =
+      typeof serverVersion === "string" &&
+      serverVersion.trim() !== "" &&
+      serverVersion !== "unknown";
+
+    if (lastStatus?.connected === true && hasAddonVersion && hasServerVersion) {
+      if (addonVersion !== serverVersion) {
+        throw new Error(
+          `Godot MCP version mismatch: addon=${addonVersion}, server=${serverVersion}. ` +
+          `Expected both to be ${expectedVersion}. Last status: ${JSON.stringify(lastStatus)}`
+        );
+      }
+      if (serverVersion !== expectedVersion || lastStatus.versions_match !== true) {
+        throw new Error(
+          `Godot MCP did not match the pinned release ${expectedVersion}. ` +
+          `Last status: ${JSON.stringify(lastStatus)}`
+        );
+      }
+      return { ...lastStatus, handshake_wait_ms: Date.now() - startedAt };
+    }
     await delay(300);
   }
-  throw new Error(`Timed out waiting for Godot addon connection. Last status: ${JSON.stringify(lastStatus)}`);
+  throw new Error(
+    `Timed out waiting for a completed, compatible Godot MCP version handshake. ` +
+    `A WebSocket connection alone is insufficient. Last status: ${JSON.stringify(lastStatus)}`
+  );
 }
 
 try {
@@ -89,7 +123,7 @@ try {
   check("read_only_hides_input_injection", !readOnlyNames.has("godot_input"));
   check("read_only_hides_editor_mutation", !readOnlyNames.has("godot_editor_edit"));
   check("read_only_hides_in_game_code_execution", !readOnlyNames.has("godot_exec"));
-  await waitForConnection(readOnlyClient);
+  await waitForCompatibleAddon(readOnlyClient);
   const readOnlyInfo = await call(readOnlyClient, "godot_project", { action: "get_info" });
   check("read_only_reads_sandbox_project", JSON.stringify(readOnlyInfo).includes("Divslayer MCP Isolated Sandbox"));
   await readOnlyClient.close();
@@ -106,12 +140,25 @@ try {
   check("full_mode_exposes_deterministic_game_time", fullNames.has("godot_game_time"));
   check("full_mode_exposes_runtime_observation", fullNames.has("godot_runtime_state"));
 
-  const status = await waitForConnection(fullClient);
-  check("editor_addon_connected", status.connected === true, {
-    addon_version: status.addon_version,
+  const status = await waitForCompatibleAddon(fullClient);
+  check("server_version_matches_pinned_release", status.server_version === expectedVersion, {
+    expected_version: expectedVersion,
     server_version: status.server_version,
-    versions_match: status.versions_match,
+    handshake_wait_ms: status.handshake_wait_ms,
   });
+  check("addon_version_matches_pinned_release", status.addon_version === expectedVersion, {
+    expected_version: expectedVersion,
+    addon_version: status.addon_version,
+  });
+  check("version_handshake_completed_and_matched",
+    status.connected === true &&
+    status.versions_match === true &&
+    status.addon_version === status.server_version, {
+      addon_version: status.addon_version,
+      server_version: status.server_version,
+      versions_match: status.versions_match,
+      handshake_wait_ms: status.handshake_wait_ms,
+    });
 
   const info = await call(fullClient, "godot_project", { action: "get_info" });
   check("project_metadata_matches_sandbox", JSON.stringify(info).includes("Divslayer MCP Isolated Sandbox"), info);
