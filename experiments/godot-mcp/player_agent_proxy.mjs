@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { isAbsolute, resolve, join } from "node:path";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -176,6 +176,27 @@ async function initialize() {
   if (!PROJECT_NAMES.has(projectName)) {
     fail(`Refusing to expose player tools to unapproved project: ${projectName || "unknown"}`);
   }
+
+  // Project name alone is not a security boundary: a production project and
+  // its disposable copy can share the same name. Require the harness/operator
+  // to provide the exact absolute disposable-copy path, and fail closed when
+  // it is missing or differs from the path reported by the live editor.
+  const allowedProjectPath = process.env.GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH;
+  if (!allowedProjectPath || !isAbsolute(allowedProjectPath)) {
+    fail("GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH must be set to an absolute disposable-project path");
+  }
+  const actualProjectPath = resolve(String(project?.path ?? ""));
+  const expectedProjectPath = resolve(allowedProjectPath);
+  const pathsMatch = process.platform === "win32"
+    ? actualProjectPath.toLowerCase() === expectedProjectPath.toLowerCase()
+    : actualProjectPath === expectedProjectPath;
+  if (!pathsMatch) {
+    fail(
+      `Refusing to expose player tools outside the approved disposable copy. ` +
+      `Expected path=${expectedProjectPath}; connected path=${actualProjectPath || "unknown"}.`
+    );
+  }
+
   await waitForCompatibleGodot();
 
   // The probe exists only in the disposable MCP sandbox. It is never present in
@@ -212,7 +233,7 @@ async function initialize() {
       switch (name) {
         case "player_controls": {
           assertOnlyKeys(args, new Set(), "player_controls");
-          const payload = { project_name: projectName, allowed_actions: allowedActions };
+          const payload = { project_name: projectName, project_path: actualProjectPath, allowed_actions: allowedActions };
           return {
             content: [{ type: "text", text: JSON.stringify(payload) }],
             structuredContent: payload,
