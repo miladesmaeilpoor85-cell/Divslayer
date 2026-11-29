@@ -202,19 +202,6 @@ jobs:
           test -s "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
           stat --printf='STAGED_APK_BYTES=%s\\n' "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
 
-      - name: Prepare shared emulator staging directory
-        shell: bash
-        run: |
-          set -euo pipefail
-          shared="/tmp/limboai-android-qa"
-          sudo mkdir -p "$shared/build/android"
-          sudo chmod -R a+rwx "$shared"
-          cp "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk" "$shared/build/android/LimboAI-QA.apk"
-          test -s "$shared/build/android/LimboAI-QA.apk"
-          touch "$shared/build/android/runner-write-check.txt"
-          ls -ld "$shared" "$shared/build/android"
-          stat --printf='SHARED_APK_BYTES=%s\\n' "$shared/build/android/LimboAI-QA.apk"
-
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -236,21 +223,24 @@ jobs:
           disable-animations: true
           script: |
             set -eu
-            project="/tmp/limboai-android-qa"
-            apk="$project/build/android/LimboAI-QA.apk"
+            # The APK is staged by the preceding host-runner step. Read it
+            # directly from the mounted workspace; do not mkdir/write there
+            # from inside the emulator action.
+            apk="${{ github.workspace }}/.limboai-android-qa/build/android/LimboAI-QA.apk"
+            output="$RUNNER_TEMP/limboai-emulator-output"
+            mkdir -p "$output"
+            test -r "$apk"
             test -s "$apk"
-            test -f "$project/build/android/runner-write-check.txt"
-            touch "$project/build/android/emulator-script-started.txt"
             ls -l "$apk"
 
             capture_emulator_diagnostics() {
               result=$?
               set +e
-              printf 'EMULATOR_SCRIPT_EXIT=%s\\n' "$result" > "$project/build/android/emulator-exit.txt"
-              timeout 20s adb devices -l > "$project/build/android/adb-devices.txt" 2>&1
-              timeout 20s adb logcat -d -v time > "$project/build/android/emulator-logcat.txt" 2>&1
+              printf 'EMULATOR_SCRIPT_EXIT=%s\\n' "$result" > "$output/emulator-exit.txt"
+              timeout 20s adb devices -l > "$output/adb-devices.txt" 2>&1
+              timeout 20s adb logcat -d -v time > "$output/emulator-logcat.txt" 2>&1
               timeout 20s adb shell screencap -p /sdcard/limboai-qa.png >/dev/null 2>&1
-              timeout 20s adb pull /sdcard/limboai-qa.png "$project/build/android/emulator-limboai.png" >/dev/null 2>&1
+              timeout 20s adb pull /sdcard/limboai-qa.png "$output/emulator-limboai.png" >/dev/null 2>&1
             }
             trap capture_emulator_diagnostics EXIT
 
@@ -276,15 +266,15 @@ jobs:
             adb shell pm path com.example.divslayer.limboaiqa | grep -F 'package:'
             timeout 30s adb shell monkey -p com.example.divslayer.limboaiqa 1
             sleep 12
-            timeout 30s adb logcat -d -v time > "$project/build/android/emulator-logcat.txt"
-            grep -F "LIMBOAI_SMOKE_PASS" "$project/build/android/emulator-logcat.txt"
-            if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_SMOKE_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$project/build/android/emulator-logcat.txt"; then
+            timeout 30s adb logcat -d -v time > "$output/emulator-logcat.txt"
+            grep -F "LIMBOAI_SMOKE_PASS" "$output/emulator-logcat.txt"
+            if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_SMOKE_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$output/emulator-logcat.txt"; then
               echo "::error::LimboAI Android runtime reported a fatal or extension-load error."
               exit 1
             fi
             timeout 30s adb shell screencap -p /sdcard/limboai-qa.png
-            timeout 30s adb pull /sdcard/limboai-qa.png "$project/build/android/emulator-limboai.png"
-            test -s "$project/build/android/emulator-limboai.png"
+            timeout 30s adb pull /sdcard/limboai-qa.png "$output/emulator-limboai.png"
+            test -s "$output/emulator-limboai.png"
       - name: Collect test logs
         if: always()
         shell: bash
@@ -294,7 +284,7 @@ jobs:
             [ ! -f "$f" ] || cp "$f" experiments/limboai/artifacts/
           done
           [ ! -d "$RUNNER_TEMP/limboai-prototype/build/android" ] || cp -a "$RUNNER_TEMP/limboai-prototype/build/android/." experiments/limboai/artifacts/
-          [ ! -d /tmp/limboai-android-qa/build/android ] || cp -a /tmp/limboai-android-qa/build/android/. experiments/limboai/artifacts/
+          [ ! -d "$RUNNER_TEMP/limboai-emulator-output" ] || cp -a "$RUNNER_TEMP/limboai-emulator-output/." experiments/limboai/artifacts/
 
       - name: Upload prototype report and installable APK
         if: always()
