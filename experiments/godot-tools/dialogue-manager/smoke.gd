@@ -17,7 +17,7 @@ func _run() -> void:
     var states: Array = [{"quest": quest_state}]
     var source := """
 ~ start
-Jamshid: The road is closed until I trust you.
+Jamshid: The road is closed until I trust you. [ID:QUEST_PROMPT]
 - Take the Kindling Key [if quest.trust >= 3 /] [ID:TAKE_KEY]
     $> quest.step = "key_received"
     Jamshid: The key is yours. [ID:KEY_RECEIVED]
@@ -34,7 +34,7 @@ Jamshid: The road is closed until I trust you.
         expect(first.responses[0].is_allowed, "high-trust response condition passes")
         expect(not first.responses[1].is_allowed, "low-trust response condition fails")
         expect(first.responses[0].static_id == "TAKE_KEY", "response has a stable localization ID")
-        expect(first.static_id == "The road is closed until I trust you.", "line exposes a stable source key")
+        expect(first.static_id == "QUEST_PROMPT", "line exposes a stable source key")
 
         var selected: DialogueResponse = first.responses[0]
         var next_line: DialogueLine = await manager.call("get_next_dialogue_line", resource, selected.next_id, states)
