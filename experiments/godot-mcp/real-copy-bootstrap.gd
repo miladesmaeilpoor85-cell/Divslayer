@@ -109,6 +109,17 @@ func _boot_disposable_session() -> void:
 	if main.has_method("_safe_arrival"):
 		main.call("_safe_arrival")
 
+	# Region/boss smoke cases only validate map loading, camera framing and bounded
+	# keyboard injection. The model agent does not perform sustained combat here.
+	# Keep the disposable test hero invulnerable while the MCP editor bridge starts
+	# and the screenshot/input probe runs; otherwise enemies or map hazards can kill
+	# a low-health class before the harness reaches its first assertion. This change
+	# exists only in the temporary CI copy and never touches production game code.
+	if stage in ["boss", "region"]:
+		var test_player = main.get("player")
+		if is_instance_valid(test_player):
+			test_player.invuln = maxf(float(test_player.invuln), 120.0)
+
 	# Region and boss matrix jobs are bounded scene/camera/input smoke tests, not
 	# combat trials. A few maps place ordinary enemies beside the intended camera
 	# position; the game's 3.5-second arrival grace can expire while the MCP bridge
