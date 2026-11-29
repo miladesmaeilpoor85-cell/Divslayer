@@ -224,14 +224,31 @@ jobs:
           script: |
             set -eu
             apk="${{ github.workspace }}/.limboai-android-qa/build/android/LimboAI-QA.apk"
-            project="${{ github.workspace }}/.limboai-android-qa"
+            project="$RUNNER_TEMP/limboai-android-qa"
             mkdir -p "$project/build/android"
+            {
+              echo "RUNNER_TEMP=$RUNNER_TEMP"
+              echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"
+              echo "APK=$apk"
+            } > "$project/build/android/emulator-environment.txt"
+
+            # Keep emulator output outside the checked-out workspace. The runner
+            # action can boot the AVD, but its script process may not have write
+            # access to the checkout's hidden staging directory.
+            capture_emulator_diagnostics() {
+              result=$?
+              set +e
+              printf 'EMULATOR_SCRIPT_EXIT=%s\\n' "$result" > "$project/build/android/emulator-exit.txt"
+              timeout 20s adb devices -l > "$project/build/android/adb-devices.txt" 2>&1
+              timeout 20s adb logcat -d -v time > "$project/build/android/emulator-logcat.txt" 2>&1
+              timeout 20s adb shell screencap -p /sdcard/limboai-qa.png >/dev/null 2>&1
+              timeout 20s adb pull /sdcard/limboai-qa.png "$project/build/android/emulator-limboai.png" >/dev/null 2>&1
+            }
+            trap capture_emulator_diagnostics EXIT
+
             ls -l "$apk"
             test -s "$apk"
-            mkdir -p "$project/build/android"
 
-            # The emulator can initially appear as "offline" while ADB and
-            # Android finish booting. Do not attempt install until boot-complete.
             adb start-server
             timeout 120s adb wait-for-device
             booted=0
@@ -272,8 +289,7 @@ jobs:
             [ ! -f "$f" ] || cp "$f" experiments/limboai/artifacts/
           done
           [ ! -d "$RUNNER_TEMP/limboai-prototype/build/android" ] || cp -a "$RUNNER_TEMP/limboai-prototype/build/android/." experiments/limboai/artifacts/
-          [ ! -d "$GITHUB_WORKSPACE/.limboai-android-qa/build/android" ] || cp -a "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/." experiments/limboai/artifacts/
-          [ ! -d "$GITHUB_WORKSPACE/.limboai-android-qa/build/android" ] || cp -a "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/." experiments/limboai/artifacts/
+          [ ! -d "$RUNNER_TEMP/limboai-android-qa/build/android" ] || cp -a "$RUNNER_TEMP/limboai-android-qa/build/android/." experiments/limboai/artifacts/
 
       - name: Upload prototype report and installable APK
         if: always()
