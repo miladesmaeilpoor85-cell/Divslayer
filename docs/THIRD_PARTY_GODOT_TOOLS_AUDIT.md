@@ -7,7 +7,7 @@ This document records repository reuse decisions for Divslayer. Popularity metri
 | Project | Stars / forks | Last push | Open issues | License | Release / engine fit | Decision |
 |---|---:|---|---:|---|---|---|
 | Funplay MCP for Godot | 59 / 6 | 10 Oct 2026 | 0 | MIT | v0.10.1; README says Godot 4.2+, its CI uses 4.6.3; must verify on 4.7.2 | Isolated editor experiment |
-| Dialogue Manager | 4,012 / 293 | 25 Nov 2026 | 2 | MIT | v4.2.0 for Godot 4.7 | Potential story-authoring experiment; do not replace current dialogue UI |
+| Dialogue Manager | 4,012 / 293 | 25 Nov 2026 | 2 | MIT | v4.2.0 for Godot 4.7 | Godot 4.7.2 smoke passed in PR #75; no integration yet; keep current dialogue UI |
 | LimboAI | 3,148 / 160 | 28 Nov 2026 | 61 | MIT | v1.8.1 release; README currently says supported Godot 4.6 | Not selected until 4.7.2 and Android GDExtension compatibility are proved |
 | GUT | 2,798 / 157 | 18 Aug 2026 | 83 | Not confirmed in this audit | 9.7.1 branch/tag supports Godot 4.7.x | Not selected; Divslayer already has an extensive in-house GDScript CI suite |
 
