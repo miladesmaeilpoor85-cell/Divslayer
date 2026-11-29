@@ -101,7 +101,11 @@ jobs:
           # original file in bin/ for its res:// library paths and mirror it at
           # the addon's root for Godot's expected addon entry point.
           cp "$addon/bin/limboai.gdextension" "$addon/limboai.gdextension"
+          # Godot discovers every *.gdextension file recursively. Keep one
+          # active descriptor only: the root copy points at the binaries in bin/.
+          rm -f "$addon/bin/limboai.gdextension" "$addon/bin/limboai.gdextension.uid"
           test -s "$addon/limboai.gdextension"
+          test "$(find "$addon" -type f -name 'limboai.gdextension' | wc -l)" -eq 1
           test -s "$addon/bin/liblimboai.linux.editor.x86_64.so"
           test -s "$addon/bin/liblimboai.android.template_release.arm64.so"
           test -s "$addon/bin/liblimboai.android.template_release.x86_64.so"
@@ -117,7 +121,7 @@ jobs:
           import_log="$RUNNER_TEMP/limboai-import.log"
           godot --headless --editor --path "$LIMBOAI_PROJECT" --quit > "$import_log" 2>&1
           cat "$import_log"
-          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension" "$import_log"; then
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension|Attempt to register extension class|Singleton already registered|Editor plugin already registered" "$import_log"; then
             echo "::error::LimboAI GDExtension failed during project import."
             exit 1
           fi
