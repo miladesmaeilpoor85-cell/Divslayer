@@ -27,14 +27,14 @@ jobs:
       - name: Fail before building the disposable game if the key is missing
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI }}
         run: |
           set -euo pipefail
           if [[ -z "$OPENAI_API_KEY" ]]; then
-            echo "::error::Add OPENAI_API_KEY under repository Settings → Secrets and variables → Actions before running this dispatcher."
+            echo "::error::Add the OPENAI repository secret under Settings → Secrets and variables → Actions before running this dispatcher."
             exit 1
           fi
-          echo "OPENAI_API_KEY is configured."
+          echo "The OPENAI repository secret is configured."
 
   visual-agent:
     needs: [verify-secret]
@@ -47,4 +47,4 @@ jobs:
       vision_model: gpt-4o-mini
       max_turns: ${{ fromJSON(inputs.max_turns) }}
     secrets:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI }}
