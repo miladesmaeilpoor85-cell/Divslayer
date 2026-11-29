@@ -72,7 +72,7 @@ func _run() -> void:
 	_check("opening_line_has_static_id", intro != null and intro.static_id == "TOLL_INTRO")
 	_check("opening_line_has_three_choices", intro != null and intro.responses.size() == 3)
 
-	var options := Adapter.response_options(intro)
+	var options: Array = Adapter.response_options(intro)
 	_check("adapter_preserves_all_choices", options.size() == 3)
 	_check("ledger_choice_starts_disabled", options.size() == 3 and not bool(options[1].get("ok", true)))
 	_check(
@@ -86,7 +86,7 @@ func _run() -> void:
 		Adapter.localized_line(intro) == "راهزن‌های اشکبوس صندوقچه‌ام را دزدیده‌اند. آن را از خارزار بازگردان."
 	)
 	_check("speaker_name_uses_game_t_for_persian", Adapter.localized_character("Sindokht") == "سیندخت")
-	var fa_options := Adapter.response_options(intro)
+	var fa_options: Array = Adapter.response_options(intro)
 	_check("choice_label_uses_game_t_for_persian", str(fa_options[0].get("label", "")) == "صندوقچه‌ات را پس می‌گیرم.")
 
 	Game.lang = "en"

@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dialogue-manager-experiment-\${{ github.ref }}
+  group: dialogue-manager-experiment-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
