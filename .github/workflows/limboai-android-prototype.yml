@@ -97,6 +97,10 @@ jobs:
           package_addon="$RUNNER_TEMP/limboai-gdextension/addons/limboai"
           test -s "$package_addon/limboai.gdextension"
           cp -R "$package_addon/." "$addon/"
+          # The release ZIP stores limboai.gdextension under bin/, but its
+          # res:// paths are rooted at addons/limboai/bin/. Place the descriptor
+          # at the addon's root while retaining the binary directory unchanged.
+          cp "$addon/bin/limboai.gdextension" "$addon/limboai.gdextension"
           test -s "$addon/bin/liblimboai.linux.editor.x86_64.so"
           test -s "$addon/bin/liblimboai.android.template_release.arm64.so"
           test -s "$addon/bin/liblimboai.android.template_release.x86_64.so"
