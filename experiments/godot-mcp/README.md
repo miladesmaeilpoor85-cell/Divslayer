@@ -51,6 +51,21 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 
 This is a bridge integration test, **not** evidence that an agent can finish Divslayer or behave like a human player. No LLM is used in CI, no real Divslayer asset or save is loaded, and the smoke game is intentionally tiny and deterministic.
 
+## CI result (2026-11-29)
+
+Successful run: [Godot MCP isolated bridge experiment #46226112653](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46226112653).
+
+- Both jobs passed: upstream build/unit/coverage/protocol and the Godot 4.7.2 live bridge probe.
+- The smoke report records **13/13 assertions passed**.
+- Read-only mode hid input injection, editor mutation, and in-game GDScript execution.
+- The full session connected, read the Godot 4.7.2 sandbox project, started the game, advanced 253 ms / 137 frames with two input events, and observed `probe_hits: 1` from the running scene's `_mcp_state()`.
+- The sandbox game stopped cleanly; no script/parse errors were found in the editor log.
+- The evidence artifact is retained by GitHub until 2026-12-06.
+
+**Outstanding metadata warning:** `godot_project addon_status` returned `addon_version: "unknown"` and `versions_match: false`, although the bridge connected and the tool round-trip passed. The version handshake / plugin metadata needs investigation before testing the actual Divslayer copy. It is not being treated as a successful version match.
+
+This pass validates only the isolated bridge. It does not yet test Divslayer maps, combat, quests, any of the four player classes, saves, mobile input, or autonomous human-like decision-making.
+
 ## Promotion gates for Divslayer
 
 Do not activate this addon in the production project until all of these are done in a disposable copy:
