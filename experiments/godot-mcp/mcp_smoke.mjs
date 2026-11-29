@@ -48,13 +48,19 @@ async function startClient(readOnly) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: ["dist/index.js"],
-    env,
+    cwd: process.cwd(),
+    env: Object.fromEntries(Object.entries(env).filter((entry) => typeof entry[1] === "string")),
+    stderr: "inherit",
   });
+  transport.onerror = (error) => console.error(`MCP transport error: ${error.stack ?? error.message}`);
+  transport.onclose = () => console.error("MCP transport closed by child process");
   const client = new Client(
     { name: "divslayer-godot-mcp-isolated-smoke", version: "0.1.0" },
     { capabilities: {} },
   );
+  console.log(`Starting pinned MCP server in ${process.cwd()} (readOnly=${readOnly})`);
   await client.connect(transport);
+  console.log("MCP server handshake completed");
   return client;
 }
 
