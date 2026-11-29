@@ -17,6 +17,7 @@ concurrency:
 
 env:
   GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+  GODOT_MCP_EXPECTED_VERSION: "4.3.0"
 
 jobs:
   upstream-server:
