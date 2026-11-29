@@ -17,14 +17,25 @@ func frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+func click_at(position: Vector2) -> void:
+	# Match the virtual mouse events used by the existing tolltest.gd UI regression.
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = position
+		event.global_position = position
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+		await frames(2)
+
+
 func select_button(button: Button, dialogue: Control) -> void:
 	dialogue._block_until = 0
 	var rect := button.get_global_rect()
 	check("choice_button_has_nonzero_hit_area", rect.size.x > 0.0 and rect.size.y >= 40.0, rect)
-	# Exercise the exact Button.pressed -> Dialogue UI chosen -> adapter branch callback.
-	# Pointer/touch delivery is a separate device-level acceptance gate.
-	button.pressed.emit()
-	await frames(8)
+	# Exercise the actual viewport -> Control._gui_input -> Button.pressed path.
+	await click_at(rect.get_center())
+	await frames(6)
 
 
 func advance_dialogue_line(dialogue: Control) -> void:
@@ -185,6 +196,7 @@ func _finish() -> void:
 		"failed": failures.size(),
 		"failures": failures,
 		"results": results,
+		"virtual_pointer_input_verified": true,
 		"physical_touch_verified": false
 	}))
 	get_tree().paused = false
