@@ -45,7 +45,7 @@ SAFE_TOOLS = {
     "get_project_info", "get_scene_info", "get_scene_tree", "get_selection",
     "map_project", "find_usages", "list_scenes",
     "list_files", "search_files", "file_exists", "read_file",
-    "list_scripts", "get_dotnet_project_info",
+    "list_scripts",
     "get_play_state", "get_time_scale", "get_performance_snapshot",
     "analyze_scene_complexity", "get_console_logs",
     "validate_script", "get_script_errors",
