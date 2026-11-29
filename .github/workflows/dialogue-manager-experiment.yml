@@ -1,0 +1,87 @@
+name: Dialogue Manager isolated experiment
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/dialogue-manager/**"
+      - ".github/workflows/dialogue-manager-experiment.yml"
+  push:
+    branches:
+      - "experiment/dialogue-manager-toll-20261129"
+    paths:
+      - "experiments/dialogue-manager/**"
+      - ".github/workflows/dialogue-manager-experiment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dialogue-manager-experiment-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dialogue-manager-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_SHA256: "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+      UPSTREAM_DIALOGUE_MANAGER_COMMIT: "bbf9d2a5f6a9eaa276310eea8b1379a936239d2e"
+    steps:
+      - name: Check out Divslayer
+        uses: actions/checkout@v4
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl --fail --location --silent --show-error \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip" \
+            --output "$RUNNER_TEMP/godot/godot.zip"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot/godot.zip" | sha256sum --check -
+          unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          echo "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_PATH"
+
+      - name: Download pinned MIT Dialogue Manager source
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/dialogue-manager.zip"
+          curl --fail --location --silent --show-error \
+            "https://github.com/nathanhoad/godot_dialogue_manager/archive/$UPSTREAM_DIALOGUE_MANAGER_COMMIT.zip" \
+            --output "$archive"
+          unzip -q "$archive" -d "$RUNNER_TEMP/dialogue-manager"
+          source_dir="$RUNNER_TEMP/dialogue-manager/godot_dialogue_manager-$UPSTREAM_DIALOGUE_MANAGER_COMMIT/addons/dialogue_manager"
+          test -s "$source_dir/dialogue_manager.gd"
+          test -s "$source_dir/LICENSE"
+          mkdir -p experiments/dialogue-manager/sandbox/addons
+          cp -R "$source_dir" experiments/dialogue-manager/sandbox/addons/dialogue_manager
+
+      - name: Import the isolated Godot sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd experiments/dialogue-manager/sandbox
+          godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/dialogue-manager-import.log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$RUNNER_TEMP/dialogue-manager-import.log"; then
+            echo "::error::Godot reported a script or autoload error during import."
+            exit 1
+          fi
+
+      - name: Run Dialogue Manager and Divslayer adapter smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd experiments/dialogue-manager/sandbox
+          set +e
+          godot --headless --path . --script res://smoke_test.gd 2>&1 | tee "$RUNNER_TEMP/dialogue-manager-smoke.log"
+          status=\${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload|FAIL " "$RUNNER_TEMP/dialogue-manager-smoke.log"; then
+            echo "::error::Dialogue Manager experiment smoke checks reported a failure."
+            exit 1
+          fi
+          exit "$status"
