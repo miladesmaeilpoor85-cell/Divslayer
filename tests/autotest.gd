@@ -9,6 +9,22 @@ func frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
 
+## Finish a dialogue deterministically without depending on typing speed or real-time waits.
+## This mirrors the tested helper in questpointtest.gd and guarantees the game is unpaused.
+func finish_dialogue() -> bool:
+	var dialogue = main.hud.dialogue
+	var guard := 0
+	while dialogue.visible and not dialogue.choosing() and guard < 40:
+		if not dialogue.typing_done():
+			dialogue._block_until = 0
+			dialogue.advance()
+		dialogue._block_until = 0
+		dialogue.advance()
+		guard += 1
+		await frames(1)
+	await frames(2)
+	return not dialogue.visible and not get_tree().paused
+
 func map_keys() -> Array:
 	var out := []
 	var d := DirAccess.open("res://data/Maps")
@@ -205,12 +221,17 @@ func run(m: Node) -> void:
 			elder = n
 	main._on_interact(elder)
 	var opened: bool = main.hud.dialogue.visible and get_tree().paused
-	var pages := 0
-	while main.hud.dialogue.visible and pages < 10:
-		await get_tree().create_timer(0.3, true, false, true).timeout
-		main.hud.dialogue.advance()
-		pages += 1
-	report["elder_talk"] = {"opened": opened, "pages": pages, "q1": Game.q(1), "unpaused": not get_tree().paused}
+	var pages: int = main.hud.dialogue.lines.size()
+	var elder_closed := await finish_dialogue()
+	report["elder_talk"] = {
+		"opened": opened,
+		"pages": pages,
+		"closed": elder_closed,
+		"q1": Game.q(1),
+		"unpaused": not get_tree().paused,
+	}
+	if not opened or not elder_closed or get_tree().paused:
+		printerr("FAIL autotest_elder_dialogue_must_close_and_unpause " + str(report["elder_talk"]))
 	report["quest_clue_stage_started"] = Game.quest_step("q1") == "forest_clues" and Game.quest_collection("q1", "forest_clues").is_empty()
 	main.goto_map("forest", Vector2(560, 470))
 	await frames(4)
@@ -219,23 +240,38 @@ func run(m: Node) -> void:
 		if str(n.get_meta("point_id", "")) == "forest_wagon":
 			wagon_point = n
 	var wagon_visible: bool = wagon_point != null and wagon_point.visible
+	var wagon_opened := false
+	var wagon_closed := true
 	if wagon_point:
 		main._on_interact(wagon_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		wagon_opened = main.hud.dialogue.visible
+		wagon_closed = await finish_dialogue()
 	var duplicate_clue: Dictionary = Game.quest_point_interact("forest", "forest_wagon")
+	var duplicate_blocked := duplicate_clue.is_empty()
 	var banner_point = null
 	for n in get_tree().get_nodes_in_group("quest_points"):
 		if str(n.get_meta("point_id", "")) == "forest_banner":
 			banner_point = n
+	var banner_opened := false
+	var banner_closed := true
 	if banner_point:
 		main._on_interact(banner_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
-	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_clue.is_empty(),
-		"count": Game.quest_collection("q1", "forest_clues").size(), "next_step": Game.quest_step("q1")}
+		banner_opened = main.hud.dialogue.visible
+		banner_closed = await finish_dialogue()
+	var clue_count := Game.quest_collection("q1", "forest_clues").size()
+	var clue_step := Game.quest_step("q1")
+	report["quest_clues"] = {
+		"wagon_spawned": wagon_visible,
+		"wagon_dialogue_opened": wagon_opened,
+		"wagon_dialogue_closed": wagon_closed,
+		"duplicate_blocked": duplicate_blocked,
+		"banner_dialogue_opened": banner_opened,
+		"banner_dialogue_closed": banner_closed,
+		"count": clue_count,
+		"next_step": clue_step,
+	}
+	if not wagon_visible or not wagon_opened or not wagon_closed or not duplicate_blocked or not banner_opened or not banner_closed or clue_count != 2 or clue_step != "crypt_entry":
+		printerr("FAIL autotest_forest_clues_must_collect_twice_without_duplicates " + str(report["quest_clues"]))
 	var forest_target := Game.quest_target()
 	report["crypt_exit_target"] = forest_target.get("map", "") == "forest" and forest_target.get("kind", "") == "exit"
 	main.goto_map("dungeon", Vector2(470, 700))
@@ -246,13 +282,21 @@ func run(m: Node) -> void:
 		if str(n.get_meta("point_id", "")) == "crypt_inscription":
 			inscription = n
 	var inscription_visible: bool = inscription != null and inscription.visible
+	var inscription_opened := false
+	var inscription_closed := true
 	if inscription:
 		main._on_interact(inscription)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		inscription_opened = main.hud.dialogue.visible
+		inscription_closed = await finish_dialogue()
 	await frames(4)
-	report["inscription_unlocks_boss"] = inscription_visible and Game.quest_step("q1") == "boss_ready"
+	report["inscription_unlocks_boss"] = inscription_visible and inscription_opened and inscription_closed and Game.quest_step("q1") == "boss_ready"
+	if not report["inscription_unlocks_boss"]:
+		printerr("FAIL autotest_inscription_dialogue_must_unlock_arzhang " + str({
+			"visible": inscription_visible,
+			"opened": inscription_opened,
+			"closed": inscription_closed,
+			"step": Game.quest_step("q1"),
+		}))
 	var guardian = null
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.type == "boss":
@@ -277,9 +321,10 @@ func run(m: Node) -> void:
 	var g0 := int(Game.state["gold"])
 	for round in 2:     # reward talk, then the talk that opens the peaks
 		main._on_interact(elder)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		var elder_page_opened := main.hud.dialogue.visible
+		var elder_page_closed := await finish_dialogue()
+		if not elder_page_opened or not elder_page_closed:
+			printerr("FAIL autotest_return_to_zal_dialogue_must_close round=%d opened=%s closed=%s" % [round + 1, elder_page_opened, elder_page_closed])
 		await frames(2)
 	report["reward"] = {"gold_gain": int(Game.state["gold"]) - g0, "q1": Game.q(1), "q2": Game.q(2), "objective": Game.objective()}
 	main.goto_map("forest", Vector2(560, 470))
@@ -338,9 +383,7 @@ func run(m: Node) -> void:
 		main._on_interact(elder)
 		await get_tree().create_timer(0.5, true, false, true).timeout
 		get_viewport().get_texture().get_image().save_png(shots_dir.path_join("ui_dialogue.png"))
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		await finish_dialogue()
 		Game.state["gold"] = 700
 		main.hud.shop.open("smith")
 		await get_tree().create_timer(0.5, true, false, true).timeout
