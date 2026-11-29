@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import process from "node:process";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+const reportPath = process.env.GODOT_MCP_SMOKE_REPORT ?? "godot-mcp-smoke-report.json";
+const report = {
+  upstream: "satelliteoflove/godot-mcp@d25dfbb1684e890c4f24ec8e761126aa1e907c3d",
+  started_at: new Date().toISOString(),
+  checks: [],
+  error: null,
+};
+
+let readOnlyClient;
+let fullClient;
+let gameStarted = false;
+
+function check(name, passed, details = null) {
+  report.checks.push({ name, passed: Boolean(passed), details });
+  console.log(`${passed ? "PASS" : "FAIL"} ${name}${details == null ? "" : ` — ${JSON.stringify(details)}`}`);
+  assert.ok(passed, `${name}${details == null ? "" : `: ${JSON.stringify(details)}`}`);
+}
+
+function unwrap(result) {
+  if (result?.isError) {
+    throw new Error((result.content ?? []).map((item) => item.text ?? "").join("\n") || "MCP tool returned an error");
+  }
+  if (result?.structuredContent !== undefined) return result.structuredContent;
+  const text = (result?.content ?? []).filter((item) => item.type === "text").map((item) => item.text).join("\n");
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+async function startClient(readOnly) {
+  const env = {
+    ...process.env,
+    GODOT_HOST: "127.0.0.1",
+    GODOT_PORT: "6550",
+    GODOT_MCP_USAGE_LOG: "0",
+    GODOT_MCP_READ_ONLY: readOnly ? "1" : "0",
+  };
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: ["dist/index.js"],
+    env,
+  });
+  const client = new Client(
+    { name: "divslayer-godot-mcp-isolated-smoke", version: "0.1.0" },
+    { capabilities: {} },
+  );
+  await client.connect(transport);
+  return client;
+}
+
+async function call(client, name, args) {
+  return unwrap(await client.callTool({ name, arguments: args }));
+}
+
+async function waitForConnection(client, timeoutMs = 20000) {
+  const end = Date.now() + timeoutMs;
+  let lastStatus = null;
+  while (Date.now() < end) {
+    lastStatus = await call(client, "godot_project", { action: "addon_status" });
+    if (lastStatus?.connected === true) return lastStatus;
+    await delay(300);
+  }
+  throw new Error(`Timed out waiting for Godot addon connection. Last status: ${JSON.stringify(lastStatus)}`);
+}
+
+try {
+  // First connect in read-only mode. It must not advertise input injection,
+  // editor mutation, or in-game script execution.
+  readOnlyClient = await startClient(true);
+  const readOnlyTools = await readOnlyClient.listTools();
+  const readOnlyNames = new Set(readOnlyTools.tools.map((tool) => tool.name));
+  check("read_only_keeps_project_observation", readOnlyNames.has("godot_project"));
+  check("read_only_hides_input_injection", !readOnlyNames.has("godot_input"));
+  check("read_only_hides_editor_mutation", !readOnlyNames.has("godot_editor_edit"));
+  check("read_only_hides_in_game_code_execution", !readOnlyNames.has("godot_exec"));
+  await waitForConnection(readOnlyClient);
+  const readOnlyInfo = await call(readOnlyClient, "godot_project", { action: "get_info" });
+  check("read_only_reads_sandbox_project", JSON.stringify(readOnlyInfo).includes("Divslayer MCP Isolated Sandbox"));
+  await readOnlyClient.close();
+  readOnlyClient = null;
+  await delay(350);
+
+  // The second session is driven by this fixed smoke script, not by an LLM.
+  // It only calls project inspection, starting/stopping, timed input and state
+  // observation; it never invokes godot_exec or any project-edit operation.
+  fullClient = await startClient(false);
+  const fullTools = await fullClient.listTools();
+  const fullNames = new Set(fullTools.tools.map((tool) => tool.name));
+  check("full_mode_exposes_player_input", fullNames.has("godot_input"));
+  check("full_mode_exposes_deterministic_game_time", fullNames.has("godot_game_time"));
+  check("full_mode_exposes_runtime_observation", fullNames.has("godot_runtime_state"));
+
+  const status = await waitForConnection(fullClient);
+  check("editor_addon_connected", status.connected === true, {
+    addon_version: status.addon_version,
+    server_version: status.server_version,
+    versions_match: status.versions_match,
+  });
+
+  const info = await call(fullClient, "godot_project", { action: "get_info" });
+  check("project_metadata_matches_sandbox", JSON.stringify(info).includes("Divslayer MCP Isolated Sandbox"), info);
+
+  await call(fullClient, "godot_editor_edit", { action: "run", frozen: true });
+  gameStarted = true;
+  await delay(500);
+
+  const step = await call(fullClient, "godot_game_time", {
+    action: "step",
+    duration_ms: 250,
+    inputs: [{ action_name: "mcp_probe", duration_ms: 150 }],
+  });
+  check("controlled_game_time_step_completed", step?.completed === true || JSON.stringify(step).toLowerCase().includes("completed"), step);
+
+  const digest = await call(fullClient, "godot_runtime_state", {
+    action: "digest",
+    select: "group",
+    group: "mcp_watch",
+  });
+  const digestText = JSON.stringify(digest);
+  const hitsMatch = digestText.match(/"probe_hits"\s*:\s*(\d+)/);
+  const hits = hitsMatch ? Number(hitsMatch[1]) : 0;
+  check("injected_input_reached_running_game", hits >= 1, { probe_hits: hits, digest });
+
+  await call(fullClient, "godot_editor_edit", { action: "stop" });
+  gameStarted = false;
+  check("sandbox_game_stopped_cleanly", true);
+} catch (error) {
+  report.error = error instanceof Error ? error.stack ?? error.message : String(error);
+  console.error(report.error);
+  process.exitCode = 1;
+} finally {
+  if (fullClient && gameStarted) {
+    try {
+      await call(fullClient, "godot_editor_edit", { action: "stop" });
+    } catch (error) {
+      report.cleanup_error = String(error);
+    }
+  }
+  for (const client of [fullClient, readOnlyClient]) {
+    if (client) {
+      try {
+        await client.close();
+      } catch {
+        // The server process may already have exited after a failed handshake.
+      }
+    }
+  }
+  report.finished_at = new Date().toISOString();
+  await mkdir(dirname(reportPath), { recursive: true });
+  await writeFile(reportPath, JSON.stringify(report, null, 2) + "\n", "utf8");
+  console.log(`GODOT_MCP_SMOKE_REPORT ${JSON.stringify(report)}`);
+}
