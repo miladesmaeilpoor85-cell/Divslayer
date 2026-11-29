@@ -19,15 +19,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: divslayer-real-copy-player-${{ github.event.pull_request.number || github.ref }}-${{ matrix.class }}-${{ matrix.stage }}
-  cancel-in-progress: true
-
 jobs:
   real-copy-player:
     name: ${{ matrix.class }} / ${{ matrix.stage }} (Godot 4.7.2, live keyboard input)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    concurrency:
+      group: divslayer-real-copy-player-${{ github.event.pull_request.number || github.ref }}-${{ matrix.class }}-${{ matrix.stage }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
