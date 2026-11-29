@@ -115,13 +115,8 @@ function buildToolList(allowedActions) {
       },
     },
     {
-      name: "player_observe",
-      description: "Read a sanitized snapshot of visible entities' broad type and on-screen position. Node paths, groups, script state, hidden quest state, health, saves, and game-manager telemetry are removed.",
-      inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    },
-    {
       name: "player_screenshot",
-      description: "Capture one screenshot of the running game for visual inspection. The screenshot is read-only.",
+      description: "Capture the visible game screen. This is the player's only observation channel; no runtime entities, node paths, health values, quest telemetry, or hidden state are exposed.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
     },
   ];
@@ -258,7 +253,7 @@ async function initialize() {
       capabilities: { tools: {} },
       instructions:
         "You are a player, not a developer or game debugger. Use only the exposed player tools. " +
-        "Observe visible screens, make a decision, send a short bounded input step, then observe again. " +
+        "Use only screenshots to observe the visible screen, then send short bounded real keyboard inputs. " +
         "Do not assume hidden quest, enemy, health, inventory, save, or objective state. " +
         "Use screenshots and visible UI; do not invent success. The harness controls game launch and stop. " +
         "You cannot execute scripts, inspect files, edit scenes, or call arbitrary Godot tools.",
@@ -360,31 +355,6 @@ async function initialize() {
             action: "sequence",
             inputs: args.keys.map((key) => ({ key, duration_ms: duration })),
           });
-        }
-        case "player_observe": {
-          assertOnlyKeys(args, new Set(), "player_observe");
-          const raw = unwrap(
-            await callUpstream("godot_runtime_state", {
-              action: "digest",
-              select: "visible",
-              max_nodes: 80,
-            }),
-            "godot_runtime_state digest",
-          );
-          const entities = Array.isArray(raw?.entities)
-            ? raw.entities.map((entity) => ({
-                type: typeof entity?.type === "string" ? entity.type : "VisibleObject",
-                position: entity?.pos && Number.isFinite(entity.pos.x) && Number.isFinite(entity.pos.y)
-                  ? { x: entity.pos.x, y: entity.pos.y }
-                  : null,
-                rotation: Number.isFinite(entity?.rot) ? entity.rot : null,
-              }))
-            : [];
-          const payload = { visible_entity_count: entities.length, entities };
-          return {
-            content: [{ type: "text", text: JSON.stringify(payload) }],
-            structuredContent: payload,
-          };
         }
         case "player_screenshot": {
           assertOnlyKeys(args, new Set(), "player_screenshot");
