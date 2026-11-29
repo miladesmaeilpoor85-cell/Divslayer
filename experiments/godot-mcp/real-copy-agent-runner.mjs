@@ -1,0 +1,267 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import process from "node:process";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+const serverDir = process.env.GODOT_MCP_SERVER_DIR ?? process.cwd();
+const serverEntry = join(serverDir, "dist", "cli.js");
+const proxyPath = process.env.GODOT_MCP_PLAYER_PROXY_PATH;
+const projectPath = resolve(process.env.GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH ?? "");
+const heroClass = process.env.DIVSLAYER_AGENT_CLASS ?? "";
+const stage = process.env.DIVSLAYER_AGENT_STAGE ?? "";
+const outputDir = resolve(process.env.DIVSLAYER_AGENT_OUTPUT_DIR ?? "agent-artifacts");
+const report = {
+  class: heroClass,
+  stage,
+  project: "Divslayer disposable full-project copy",
+  input_mode: "raw keyboard events via godot_input sequence, allowlisted by player proxy",
+  checks: [],
+  screenshots: [],
+  errors: [],
+  started_at: new Date().toISOString(),
+};
+
+let harnessClient = null;
+let playerClient = null;
+let gameStarted = false;
+
+function note(name, passed, details = null) {
+  report.checks.push({ name, passed: Boolean(passed), details });
+  console.log((passed ? "PASS " : "FAIL ") + name + (details == null ? "" : " — " + JSON.stringify(details)));
+  assert.ok(passed, name + (details == null ? "" : ": " + JSON.stringify(details)));
+}
+
+function unwrap(result, label) {
+  if (result?.isError) {
+    const detail = (result.content ?? []).filter((part) => part.type === "text").map((part) => part.text).join("\n");
+    throw new Error(label + ": " + (detail || "MCP tool error"));
+  }
+  if (result?.structuredContent !== undefined) return result.structuredContent;
+  const value = (result?.content ?? []).filter((part) => part.type === "text").map((part) => part.text).join("\n");
+  try { return JSON.parse(value); } catch { return value; }
+}
+
+async function createClient({ proxy = false } = {}) {
+  const env = Object.fromEntries(Object.entries({
+    ...process.env,
+    GODOT_HOST: "127.0.0.1",
+    GODOT_PORT: "6550",
+    GODOT_MCP_USAGE_LOG: "0",
+    GODOT_MCP_EXPECTED_VERSION: "4.3.0",
+    GODOT_MCP_SERVER_DIR: serverDir,
+    GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH: projectPath,
+  }).filter(([, value]) => typeof value === "string"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: proxy ? [proxyPath] : [serverEntry],
+    cwd: serverDir,
+    env,
+    stderr: "inherit",
+  });
+  const client = new Client(
+    { name: proxy ? "divslayer-real-copy-player" : "divslayer-real-copy-harness", version: "1.0.0" },
+    { capabilities: {} },
+  );
+  await client.connect(transport);
+  return client;
+}
+
+async function waitForAddon(client, timeoutMs = 25000) {
+  const deadline = Date.now() + timeoutMs;
+  let latest = null;
+  while (Date.now() < deadline) {
+    latest = unwrap(await client.callTool({
+      name: "godot_project",
+      arguments: { action: "addon_status" },
+    }), "Godot MCP addon status");
+    if (latest?.connected === true &&
+        latest?.server_version === "4.3.0" &&
+        latest?.addon_version === "4.3.0" &&
+        latest?.versions_match === true) return latest;
+    await delay(250);
+  }
+  throw new Error("Godot MCP addon handshake did not complete: " + JSON.stringify(latest));
+}
+
+async function playerCall(name, args = {}) {
+  return unwrap(await playerClient.callTool({ name, arguments: args }), name);
+}
+
+async function press(keys, durationMs = 100) {
+  const result = await playerClient.callTool({
+    name: "player_key_step",
+    arguments: { keys, duration_ms: durationMs },
+  });
+  unwrap(result, "player_key_step " + keys.join("+"));
+  report.checks.push({
+    name: "keyboard_event_" + keys.join("_"),
+    passed: true,
+    details: { keys, duration_ms: durationMs },
+  });
+}
+
+async function screenshot(name) {
+  const result = await playerClient.callTool({ name: "player_screenshot", arguments: {} });
+  if (result?.isError) throw new Error("Screenshot " + name + " failed");
+  const images = (result.content ?? []).filter((part) => part.type === "image" && typeof part.data === "string");
+  if (images.length === 0) throw new Error("Screenshot " + name + " did not return an image");
+  const file = join(outputDir, String(report.screenshots.length + 1).padStart(2, "0") + "-" + name + ".png");
+  await writeFile(file, Buffer.from(images[0].data, "base64"));
+  report.screenshots.push(file);
+  console.log("SCREENSHOT " + file);
+}
+
+function playerPositions(snapshot) {
+  return (snapshot?.entities ?? [])
+    .filter((entity) => entity.type === "CharacterBody2D" && entity.position)
+    .map((entity) => entity.position);
+}
+
+try {
+  assert.ok(["warrior", "mage", "rogue", "paladin"].includes(heroClass), "unsupported class");
+  assert.ok(["forest", "village", "boss"].includes(stage), "unsupported stage");
+  assert.ok(proxyPath, "player proxy path missing");
+  assert.ok(projectPath.length > 1, "disposable project path missing");
+  await mkdir(outputDir, { recursive: true });
+
+  // The harness owns launch. The player proxy is connected only after the
+  // unrestricted harness client has released the editor's single-client slot.
+  harnessClient = await createClient();
+  await waitForAddon(harnessClient);
+  const projectInfo = unwrap(await harnessClient.callTool({
+    name: "godot_project",
+    arguments: { action: "get_info" },
+  }), "project info");
+  note("connected_to_full_divslayer_copy",
+    projectInfo?.name === "Divslayer" && resolve(projectInfo?.path ?? "") === projectPath,
+    { name: projectInfo?.name, godot_version: projectInfo?.godot_version });
+  await harnessClient.callTool({
+    name: "godot_editor_edit",
+    arguments: { action: "run", frozen: false },
+  });
+  gameStarted = true;
+  await delay(stage === "boss" ? 3500 : 2300);
+  await harnessClient.close();
+  harnessClient = null;
+  await delay(800);
+
+  playerClient = await createClient({ proxy: true });
+  const listed = await playerClient.listTools();
+  const names = listed.tools.map((tool) => tool.name).sort();
+  const expected = [
+    "player_controls", "player_game_control", "player_key_step",
+    "player_observe", "player_screenshot", "player_step",
+  ].sort();
+  note("model_facing_client_has_only_player_tools",
+    names.length === expected.length && expected.every((name) => names.includes(name)),
+    names);
+  const controls = await playerCall("player_controls");
+  note("agent_receives_no_project_paths_or_internal_state",
+    controls?.profile === "player" &&
+      !("project_path" in controls) &&
+      !("project_name" in controls) &&
+      !("sandbox_marker_verified" in controls),
+    controls);
+
+  const initial = await playerCall("player_observe");
+  note("sanitized_visible_observation_available",
+    Array.isArray(initial?.entities) &&
+      initial.entities.every((entity) =>
+        !("path" in entity) && !("groups" in entity) && !("state" in entity)),
+    { visible_entity_count: initial?.visible_entity_count });
+  await writeFile(join(outputDir, "visible-start.json"), JSON.stringify(initial, null, 2));
+  await screenshot(stage + "-" + heroClass + "-start");
+
+  if (stage === "forest") {
+    const before = playerPositions(initial);
+    await press(["d"], 500);
+    const afterMove = await playerCall("player_observe");
+    const after = playerPositions(afterMove);
+    const moved = before.length > 0 && after.length > 0 &&
+      before.some((a) => after.some((b) => Math.hypot(a.x - b.x, a.y - b.y) > 2));
+    note("WASD_D_key_changes_live_player_position", moved,
+      { before: before[0] ?? null, after: after[0] ?? null });
+    await press(["j"], 120);
+    await press(["j"], 120);
+    await press(["k"], 160);
+    await press(["c"], 350);
+    await press(["q"], 120);
+    if (heroClass === "mage") {
+      await press(["shift"], 120);
+      await press(["x"], 120);
+    } else {
+      await press(["shift"], 120);
+      await press(["f"], 120);
+    }
+    await delay(250);
+    const combatView = await playerCall("player_observe");
+    await writeFile(join(outputDir, "visible-after-combat-inputs.json"), JSON.stringify(combatView, null, 2));
+    await screenshot(stage + "-" + heroClass + "-combat");
+    note("combat_dodge_block_and_skill_keyboard_events_sent",
+      report.checks.some((item) => item.name === "keyboard_event_k") &&
+      report.checks.some((item) => item.name === "keyboard_event_c") &&
+      report.checks.some((item) => item.name === "keyboard_event_j"),
+      { class: heroClass });
+  } else if (stage === "village") {
+    await press(["d"], 950);
+    await press(["e"], 180);
+    await delay(500);
+    const dialogueView = await playerCall("player_observe");
+    await writeFile(join(outputDir, "visible-after-npc-interaction.json"), JSON.stringify(dialogueView, null, 2));
+    await screenshot("village-warrior-npc-interaction");
+    note("npc_interaction_key_event_sent", true, { key: "e" });
+  } else if (stage === "boss") {
+    // The boss intro and camera framing are observed as they occur in the real scene.
+    await delay(1000);
+    await screenshot("boss-intro-and-framing");
+    await press(["e"], 80);
+    await press(["j"], 120);
+    await press(["k"], 160);
+    await delay(400);
+    const bossView = await playerCall("player_observe");
+    await writeFile(join(outputDir, "visible-after-boss-inputs.json"), JSON.stringify(bossView, null, 2));
+    await screenshot("boss-fight-camera");
+    note("boss_scene_keyboard_controls_sent", true, { class: heroClass });
+  }
+
+  report.finished_at = new Date().toISOString();
+} catch (error) {
+  report.errors.push(error instanceof Error ? error.stack ?? error.message : String(error));
+  console.error(report.errors.at(-1));
+  process.exitCode = 1;
+} finally {
+  if (playerClient) {
+    try { await playerClient.close(); } catch {}
+    playerClient = null;
+  }
+  await delay(800);
+  if (gameStarted) {
+    try {
+      harnessClient = await createClient();
+      await waitForAddon(harnessClient);
+      await harnessClient.callTool({
+        name: "godot_editor_edit",
+        arguments: { action: "stop" },
+      });
+      report.checks.push({ name: "harness_stopped_game_after_player_session", passed: true });
+      gameStarted = false;
+    } catch (error) {
+      report.errors.push("cleanup: " + String(error));
+      process.exitCode = 1;
+    }
+  }
+  if (harnessClient) {
+    try { await harnessClient.close(); } catch {}
+  }
+  report.finished_at ??= new Date().toISOString();
+  try {
+    await mkdir(outputDir, { recursive: true });
+    await writeFile(join(outputDir, "player-agent-report.json"), JSON.stringify(report, null, 2));
+  } catch (error) {
+    console.error("Could not write test report: " + String(error));
+    process.exitCode = 1;
+  }
+}
