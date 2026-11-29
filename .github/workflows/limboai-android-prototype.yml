@@ -202,6 +202,14 @@ jobs:
           test -s "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
           stat --printf='STAGED_APK_BYTES=%s\\n' "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
 
+      - name: Prepare emulator diagnostic output directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/limboai-emulator-output"
+          chmod -R a+rwX "$RUNNER_TEMP/limboai-emulator-output"
+          test -d "$RUNNER_TEMP/limboai-emulator-output"
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -227,7 +235,7 @@ jobs:
             # directly from the mounted workspace; do not mkdir/write there
             # from inside the emulator action.
             apk="${{ github.workspace }}/.limboai-android-qa/build/android/LimboAI-QA.apk"
-            output="$RUNNER_TEMP/limboai-emulator-output"
+            output="${{ runner.temp }}/limboai-emulator-output"
             mkdir -p "$output"
             test -r "$apk"
             test -s "$apk"
