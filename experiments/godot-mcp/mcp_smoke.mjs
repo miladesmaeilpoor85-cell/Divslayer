@@ -47,7 +47,7 @@ async function startClient(readOnly) {
   };
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: ["dist/index.js"],
+    args: ["dist/cli.js", ...(readOnly ? ["--read-only"] : [])],
     cwd: process.cwd(),
     env: Object.fromEntries(Object.entries(env).filter((entry) => typeof entry[1] === "string")),
     stderr: "inherit",
