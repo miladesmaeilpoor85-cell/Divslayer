@@ -151,7 +151,7 @@ func run(m: Node) -> void:
 	main.player.combo_t = 0.0
 	main.player.atk_cd = 0.0
 	var h0: float = dummy.hp
-	var hits_before_light := main.player.hits_landed
+	var hits_before_light: int = main.player.hits_landed
 	main.player.attack(false)
 	# Warrior Starter's authored attack contact is frame 2 at 24 FPS (about 83 ms).
 	# Wait beyond the impact frame before measuring actual HP change.
@@ -164,7 +164,7 @@ func run(m: Node) -> void:
 	await frames(2)
 	main.player.combo_t = 0.0
 	h0 = dummy.hp
-	var hits_before_heavy := main.player.hits_landed
+	var hits_before_heavy: int = main.player.hits_landed
 	main.player.attack(true)
 	await frames(10)
 	var heavy: float = h0 - dummy.hp
