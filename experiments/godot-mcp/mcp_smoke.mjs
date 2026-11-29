@@ -231,6 +231,9 @@ try {
   await delay(500);
   await fullClient.close();
   fullClient = null;
+  // The upstream Godot addon accepts one WebSocket client at a time. Let the
+  // harness-owned MCP child finish its graceful shutdown and release that slot.
+  await delay(750);
 
   proxyClient = await startProxyClient();
   const proxyTools = await proxyClient.listTools();
