@@ -193,6 +193,15 @@ jobs:
           sha256sum "$apk" | tee "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk.sha256"
           stat --printf='APK_BYTES=%s\n' "$apk" | tee "$LIMBOAI_PROJECT/build/android/apk-size.txt"
 
+      - name: Stage APK inside the GitHub workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/.limboai-android-qa"
+          cp "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk" "$GITHUB_WORKSPACE/.limboai-android-qa/LimboAI-QA.apk"
+          test -s "$GITHUB_WORKSPACE/.limboai-android-qa/LimboAI-QA.apk"
+          stat --printf='STAGED_APK_BYTES=%s\\n' "$GITHUB_WORKSPACE/.limboai-android-qa/LimboAI-QA.apk"
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -214,8 +223,9 @@ jobs:
           disable-animations: true
           script: |
             set -eu
-            apk="${{ runner.temp }}/limboai-prototype/build/android/LimboAI-QA.apk"
-            project="${{ runner.temp }}/limboai-prototype"
+            apk="${{ github.workspace }}/.limboai-android-qa/LimboAI-QA.apk"
+            project="${{ github.workspace }}/.limboai-android-qa"
+            ls -l "$apk"
             test -s "$apk"
             adb logcat -c
             timeout 240s adb install -r "$apk"
