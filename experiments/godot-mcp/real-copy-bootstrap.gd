@@ -76,7 +76,9 @@ func _boot_disposable_session() -> void:
 					for arena_enemy in get_tree().get_nodes_in_group("enemies"):
 						if not is_instance_valid(arena_enemy) or arena_enemy.dead:
 							continue
-						if bool(arena_enemy.get("boss")) and str(arena_enemy.get("type")) == target_boss:
+						# Include scripted minibosses such as camp Captain/Ashkbus. They share the enemies group
+						# but intentionally are not flagged boss=true (unlike full arena bosses).
+						if str(arena_enemy.get("type")) == target_boss:
 							selected_boss_node = arena_enemy
 							break
 					if selected_boss_node != null:
