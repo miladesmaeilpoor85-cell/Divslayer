@@ -28,6 +28,7 @@ func _ready() -> void:
 		return
 	var bt_player := BTPlayer.new()
 	bt_player.name = "BTPlayer"
+	bt_player.set_scene_root_hint(self)
 	bt_player.behavior_tree = tree
 	enemy.add_child(bt_player)
 
