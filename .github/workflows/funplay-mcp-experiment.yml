@@ -1,0 +1,58 @@
+name: Funplay MCP isolated editor experiment
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/godot-tools/funplay-mcp/**"
+      - "tools/funplay_mcp_ci_smoke.py"
+      - ".github/workflows/funplay-mcp-experiment.yml"
+  push:
+    branches:
+      - "experiment/funplay-mcp-isolated-20261129"
+    paths:
+      - "experiments/godot-tools/funplay-mcp/**"
+      - "tools/funplay_mcp_ci_smoke.py"
+      - ".github/workflows/funplay-mcp-experiment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: funplay-mcp-experiment-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editor-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out Divslayer
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl --fail --location --silent --show-error \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip" \
+            --output "$RUNNER_TEMP/godot/godot.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/godot/godot.zip" | sha256sum --check -
+          unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --version
+      - name: Stage plugin only inside the CI checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p addons
+          cp -R experiments/godot-tools/funplay-mcp/addons/funplay_mcp addons/funplay_mcp
+      - name: Verify the isolated editor MCP bridge
+        run: |
+          python tools/funplay_mcp_ci_smoke.py \
+            --godot "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
