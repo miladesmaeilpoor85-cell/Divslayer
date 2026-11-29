@@ -1,6 +1,13 @@
 name: Divslayer all regions and boss arenas coverage
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/divslayer-world-coverage.yml"
+      - "experiments/godot-mcp/region_boss_matrix.json"
+      - "experiments/godot-mcp/real-copy-bootstrap.gd"
+      - "experiments/godot-mcp/real-copy-agent-runner.mjs"
   workflow_dispatch:
     inputs:
       hero_class:
@@ -14,7 +21,36 @@ permissions:
   contents: read
 
 jobs:
+  validate-coverage-manifest:
+    name: Validate region and boss matrix against world data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate coverage manifest and YAML scenario entries
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+          const manifest = JSON.parse(fs.readFileSync("experiments/godot-mcp/region_boss_matrix.json", "utf8"));
+          const world = JSON.parse(fs.readFileSync("data/world_graph.json", "utf8"));
+          const maps = Object.keys(world).sort();
+          assert.deepEqual([...manifest.maps].sort(), maps, "region manifest must cover every world_graph map exactly once");
+          const bosses = [];
+          for (const [map, entry] of Object.entries(world)) for (const boss of Object.keys(entry.bosses ?? {})) bosses.push(map + "/" + boss);
+          const declared = manifest.bosses.map(item => item.map + "/" + item.type).sort();
+          assert.deepEqual(declared, bosses.sort(), "boss manifest must cover every world boss exactly once");
+          const workflow = fs.readFileSync(".github/workflows/divslayer-world-coverage.yml", "utf8");
+          for (const map of manifest.maps) assert.ok(workflow.includes("map: " + map), "missing map workflow entry: " + map);
+          for (const boss of manifest.bosses) assert.ok(workflow.includes("map: " + boss.map + "\n            boss: " + boss.type), "missing boss workflow entry: " + boss.map + "/" + boss.type);
+          assert.ok(workflow.includes("matrix.boss || 'region'"), "artifact names must include boss to avoid duplicate names");
+          console.log("WORLD_COVERAGE_MANIFEST_PASS maps=" + maps.length + " bosses=" + bosses.length);
+          NODE
+
   all-regions:
+    if: github.event_name == 'workflow_dispatch'
     name: Map ${{ matrix.map }} / ${{ inputs.hero_class }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -232,7 +268,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Divslayer-${{ matrix.map }}-${{ inputs.hero_class }}-coverage
+          name: Divslayer-${{ matrix.map }}-${{ matrix.boss || 'region' }}-${{ inputs.hero_class }}-coverage
           path: |
             world-coverage-artifacts/
             ${{ runner.temp }}/world-coverage-import.log
@@ -242,6 +278,7 @@ jobs:
 
 
   all-bosses:
+    if: github.event_name == 'workflow_dispatch'
     name: Boss ${{ matrix.boss }} / ${{ inputs.hero_class }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
