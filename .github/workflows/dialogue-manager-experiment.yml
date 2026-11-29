@@ -43,6 +43,7 @@ jobs:
           echo "$GODOT_SHA256  $RUNNER_TEMP/godot/godot.zip" | sha256sum --check -
           unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
           chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          ln -sf "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
           echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
 
       - name: Download pinned MIT Dialogue Manager source
