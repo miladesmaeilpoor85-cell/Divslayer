@@ -60,7 +60,7 @@ jobs:
           test -s "$source_dir/LICENSE"
           mkdir -p experiments/dialogue-manager/sandbox/addons
           cp -R "$source_dir" experiments/dialogue-manager/sandbox/addons/dialogue_manager
-          cmp "$RUNNER_TEMP/dialogue-manager/godot_dialogue_manager-$UPSTREAM_DIALOGUE_MANAGER_COMMIT/LICENSE" experiments/dialogue-manager/sandbox/addons/dialogue_manager/LICENSE
+          cmp "$source_dir/LICENSE" experiments/dialogue-manager/sandbox/addons/dialogue_manager/LICENSE
 
       - name: Import the isolated Godot sandbox
         shell: bash
