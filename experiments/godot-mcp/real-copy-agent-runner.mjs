@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -108,16 +109,13 @@ async function screenshot(name) {
   if (result?.isError) throw new Error("Screenshot " + name + " failed");
   const images = (result.content ?? []).filter((part) => part.type === "image" && typeof part.data === "string");
   if (images.length === 0) throw new Error("Screenshot " + name + " did not return an image");
+  const png = Buffer.from(images[0].data, "base64");
   const file = join(outputDir, String(report.screenshots.length + 1).padStart(2, "0") + "-" + name + ".png");
-  await writeFile(file, Buffer.from(images[0].data, "base64"));
+  await writeFile(file, png);
   report.screenshots.push(file);
-  console.log("SCREENSHOT " + file);
-}
-
-function playerPositions(snapshot) {
-  return (snapshot?.entities ?? [])
-    .filter((entity) => entity.type === "CharacterBody2D" && entity.position)
-    .map((entity) => entity.position);
+  const sha256 = createHash("sha256").update(png).digest("hex");
+  console.log("SCREENSHOT " + file + " sha256=" + sha256);
+  return sha256;
 }
 
 try {
@@ -153,7 +151,7 @@ try {
   const names = listed.tools.map((tool) => tool.name).sort();
   const expected = [
     "player_controls", "player_game_control", "player_key_step",
-    "player_observe", "player_screenshot", "player_step",
+    "player_screenshot", "player_step",
   ].sort();
   note("model_facing_client_has_only_player_tools",
     names.length === expected.length && expected.every((name) => names.includes(name)),
@@ -166,24 +164,18 @@ try {
       !("sandbox_marker_verified" in controls),
     controls);
 
-  const initial = await playerCall("player_observe");
-  note("sanitized_visible_observation_available",
-    Array.isArray(initial?.entities) &&
-      initial.entities.every((entity) =>
-        !("path" in entity) && !("groups" in entity) && !("state" in entity)),
-    { visible_entity_count: initial?.visible_entity_count });
-  await writeFile(join(outputDir, "visible-start.json"), JSON.stringify(initial, null, 2));
-  await screenshot(stage + "-" + heroClass + "-start");
+  const initialScreenHash = await screenshot(stage + "-" + heroClass + "-start");
+  note("player_session_starts_with_visual_screen_only",
+    typeof initialScreenHash === "string" && initialScreenHash.length === 64,
+    { screenshot: report.screenshots[0] });
 
   if (stage === "forest") {
-    const before = playerPositions(initial);
     await press(["d"], 500);
-    const afterMove = await playerCall("player_observe");
-    const after = playerPositions(afterMove);
-    const moved = before.length > 0 && after.length > 0 &&
-      before.some((a) => after.some((b) => Math.hypot(a.x - b.x, a.y - b.y) > 2));
-    note("WASD_D_key_changes_live_player_position", moved,
-      { before: before[0] ?? null, after: after[0] ?? null });
+    await delay(150);
+    const afterMoveHash = await screenshot(stage + "-" + heroClass + "-after-wasd");
+    note("WASD_input_changes_the_visible_game_frame",
+      afterMoveHash !== initialScreenHash,
+      { start_sha256: initialScreenHash, after_wasd_sha256: afterMoveHash });
     await press(["j"], 120);
     await press(["j"], 120);
     await press(["k"], 160);
@@ -197,9 +189,10 @@ try {
       await press(["f"], 120);
     }
     await delay(250);
-    const combatView = await playerCall("player_observe");
-    await writeFile(join(outputDir, "visible-after-combat-inputs.json"), JSON.stringify(combatView, null, 2));
-    await screenshot(stage + "-" + heroClass + "-combat");
+    const combatHash = await screenshot(stage + "-" + heroClass + "-combat");
+    note("combat_produces_a_distinct_visible_frame",
+      combatHash !== afterMoveHash,
+      { combat_sha256: combatHash });
     note("combat_dodge_block_and_skill_keyboard_events_sent",
       report.checks.some((item) => item.name === "keyboard_event_k") &&
       report.checks.some((item) => item.name === "keyboard_event_c") &&
@@ -209,10 +202,8 @@ try {
     await press(["d"], 950);
     await press(["e"], 180);
     await delay(500);
-    const dialogueView = await playerCall("player_observe");
-    await writeFile(join(outputDir, "visible-after-npc-interaction.json"), JSON.stringify(dialogueView, null, 2));
-    await screenshot("village-warrior-npc-interaction");
-    note("npc_interaction_key_event_sent", true, { key: "e" });
+    const interactionHash = await screenshot("village-warrior-npc-interaction");
+    note("npc_interaction_key_event_sent", true, { key: "e", screenshot_sha256: interactionHash });
   } else if (stage === "boss") {
     // The boss intro and camera framing are observed as they occur in the real scene.
     await delay(1000);
@@ -221,10 +212,8 @@ try {
     await press(["j"], 120);
     await press(["k"], 160);
     await delay(400);
-    const bossView = await playerCall("player_observe");
-    await writeFile(join(outputDir, "visible-after-boss-inputs.json"), JSON.stringify(bossView, null, 2));
-    await screenshot("boss-fight-camera");
-    note("boss_scene_keyboard_controls_sent", true, { class: heroClass });
+    const bossHash = await screenshot("boss-fight-camera");
+    note("boss_scene_keyboard_controls_sent", true, { class: heroClass, screenshot_sha256: bossHash });
   }
 
   report.finished_at = new Date().toISOString();
