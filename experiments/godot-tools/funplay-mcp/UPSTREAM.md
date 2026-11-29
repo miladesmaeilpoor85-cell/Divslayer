@@ -17,7 +17,7 @@ The upstream README advertises 129 tools. Its CI uses Godot 4.6.3, so upstream C
 1. The HTTP transport binds to 127.0.0.1, not 0.0.0.0.
 2. POST requests require a generated/persisted token; host, origin and referer checks accept loopback hosts only.
 3. execute_code is arbitrary GDScript execution. Its safety layer is a string/substring deny-list, not a sandbox; passing safety_checks=false bypasses it. Divslayer's experiment config disables execute_code outright.
-4. The upstream core profile is not read-only: it includes script creation/editing, scene saving, project-setting changes, input-map changes, runtime input, and editor node mutations. This experiment disables all 33 non-inspection core tools and exposes only a 46-tool inspection/diagnostics allowlist; CI fails if any non-allowlisted tool appears.
+4. The upstream core profile is not read-only: it includes script creation/editing, scene saving, project-setting changes, input-map changes, runtime input, and editor node mutations. This experiment disables all 33 non-inspection core tools and exposes only a 45-tool inspection/diagnostics allowlist; CI fails if any non-allowlisted tool appears.
 5. The editor plugin is never registered in the committed project.godot. CI temporarily enables it, uses a disposable HOME and restores the original project file afterwards.
 6. Runtime bridge installation, Android export and gameplay code are not changed. No files from this experiment are copied into the game's APK by the experiment workflow.
 
