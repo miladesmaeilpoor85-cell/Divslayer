@@ -128,8 +128,7 @@ jobs:
           value = path.read_text(encoding="utf-8")
           original = 'VisualPlaytest="*res://visual3d/addition.gd"'
           assert original in value, "Could not locate the expected VisualPlaytest autoload"
-          value = value.replace(original, original + '
-AgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
+          value = value.replace(original, original + chr(10) + 'AgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
           path.write_text(value, encoding="utf-8")
           PY
           test -s "$copy/addons/godot_mcp/plugin.cfg"
@@ -165,10 +164,7 @@ AgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
           path = Path(sys.argv[1])
           value = path.read_text(encoding="utf-8")
           assert "[editor_plugins]" not in value, "MCP plugin is already enabled"
-          value += '
-[editor_plugins]
-enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
-'
+          value += chr(10) + '[editor_plugins]' + chr(10) + 'enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")' + chr(10)
           path.write_text(value, encoding="utf-8")
           PY
 
