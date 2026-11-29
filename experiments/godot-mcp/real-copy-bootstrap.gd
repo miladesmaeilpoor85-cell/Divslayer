@@ -80,6 +80,20 @@ func _boot_disposable_session() -> void:
 	if main.has_method("_safe_arrival"):
 		main.call("_safe_arrival")
 
+	# Region and boss matrix jobs are bounded scene/camera/input smoke tests, not
+	# combat trials. A few maps place ordinary enemies beside the intended camera
+	# position; the game's 3.5-second arrival grace can expire while the MCP bridge
+	# connects. In the disposable test copy only, extend calm for ordinary enemies
+	# in this active world so the smoke harness can capture and send its inputs.
+	# Do not modify HP, damage, movement speed, boss AI, or production game code.
+	if stage in ["boss", "region"]:
+		var active_world: Variant = main.get("world")
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(enemy) or enemy.dead or enemy.boss or enemy.world != active_world:
+				continue
+			enemy.alert = false
+			enemy.calm = maxf(float(enemy.calm), 15.0)
+
 	# Harness-only health/death observation. This node is in the disposable copy
 	# only and is never exposed through the model-facing player proxy.
 	var monitor_script := load("res://agent_ci/player_health_monitor.gd")
