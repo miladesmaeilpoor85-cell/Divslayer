@@ -5,11 +5,11 @@ This folder is a disposable, standalone test project. It is not a production dep
 ## What it tests
 
 - The official LimboAI 1.8.1 GDExtension package and BTPlayer node.
-- A minimal Behavior Tree that finds the player group and pursues the player.
+- A minimal Behavior Tree built from BTRepeat and BTCallMethod that finds the player group and approaches it through a method on the agent.
 - A headless runtime assertion that the enemy closes the distance.
 - An Android APK export and an Android emulator smoke test using the official Godot 4.7.2 native libraries.
 
-The prototype deliberately uses no demo art or demo-project scenes. It contains only original test shapes and two short GDScript BTAction tasks.
+The prototype deliberately uses no demo art or demo-project scenes. It contains only original test shapes and one small Node2D agent method invoked by LimboAI's built-in BTCallMethod task.
 
 ## Pinned upstream
 
