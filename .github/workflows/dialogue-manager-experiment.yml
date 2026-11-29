@@ -3,7 +3,7 @@ name: Dialogue Manager isolated side-quest prototype
 on:
   push:
     branches:
-      - "experiment/dialogue-manager-toll-20261129"
+      - "experiment/dialogue-manager-toll-prototype-20261129"
     paths:
       - "experiments/dialogue-manager/**"
       - ".github/workflows/dialogue-manager-experiment.yml"
@@ -22,7 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GODOT_VERSION: "4.7.2"
       GODOT_DIR: ${{ runner.temp }}/godot
     steps:
       - name: Check out Divslayer
