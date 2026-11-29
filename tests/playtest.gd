@@ -1,5 +1,7 @@
 extends Node
 
+const PlayerRouteNavigator = preload("res://tests/player_route_navigator.gd")
+
 const PlayerAgent = preload("res://tests/player_agent.gd")
 const PlayerBrain = preload("res://tests/player_brain.gd")
 ## The playtest runner (v0.23): plays the game the way a phone player does — through touches — from a scenario file,
@@ -518,13 +520,52 @@ func _feet() -> Vector2:
 	return main.player.global_position
 
 func walk_to(goal: Vector2, max_sec: float, near := 14.0, intended_exit := "") -> String:
+	var map0: String = main.world.key
+	var deadline := Time.get_ticks_msec() + int(max_sec * 1000.0)
+	if not intended_exit.is_empty():
+		var route := PlayerRouteNavigator.plan(
+			main.world.size,
+			main.world.wall_rects,
+			main.world.data.get("exits", []),
+			_feet(),
+			goal,
+			intended_exit
+		)
+		if route.is_empty():
+			var planning_failure := "no safe touch route from %s to exit %s" % [map0, intended_exit]
+			_log("PLAYER_ROUTE_PLAN_FAILED " + planning_failure)
+			return planning_failure
+		_log("PLAYER_ROUTE_PLAN map=%s exit=%s waypoints=%d" % [map0, intended_exit, route.size() - 1])
+		for waypoint_index in range(1, route.size()):
+			var remaining := float(deadline - Time.get_ticks_msec()) / 1000.0
+			if remaining <= 0.0:
+				return "route deadline expired before waypoint %d/%d" % [waypoint_index, route.size() - 1]
+			var segment_result: String = await _walk_to_segment(
+				route[waypoint_index], remaining, near, intended_exit, deadline, map0
+			)
+			if segment_result.begins_with("changed map ->"):
+				return segment_result
+			if not segment_result.begins_with("arrived"):
+				return "route waypoint %d/%d failed: %s" % [
+					waypoint_index, route.size() - 1, segment_result
+				]
+		return "arrived via planned route (%d waypoints)" % (route.size() - 1)
+	return await _walk_to_segment(goal, max_sec, near, intended_exit, deadline, map0)
+
+func _walk_to_segment(
+	goal: Vector2,
+	max_sec: float,
+	near: float,
+	intended_exit: String,
+	deadline_msec: int,
+	map0: String
+) -> String:
 	var t := 0.0
 	var last := _feet()
 	var stuck := 0.0
 	var side := 1.0
 	var detour := 0.0
-	var map0: String = main.world.key
-	while t < max_sec:
+	while t < max_sec and Time.get_ticks_msec() < deadline_msec:
 		if main.world == null or not is_instance_valid(main.world) or main.world.key != map0:
 			await stick(Vector2.ZERO)
 			return "changed map -> %s" % (main.world.key if main.world else "?")
@@ -539,8 +580,8 @@ func walk_to(goal: Vector2, max_sec: float, near := 14.0, intended_exit := "") -
 		if detour > 0.0:
 			dir = dir.rotated(side * 1.2)
 			detour -= 0.1
-		# Keep collision detours from taking the touch bot through an unrelated
-		# map exit (notably the hidden shrine entrance in the Whispering Forest).
+		# Planned exit routes already keep a collision-sized margin around every
+		# unrelated portal. This final guard keeps live touch steering consistent.
 		dir = _avoid_exits(dir, intended_exit)
 		await stick(dir)
 		await wait(0.1)
@@ -555,7 +596,7 @@ func walk_to(goal: Vector2, max_sec: float, near := 14.0, intended_exit := "") -
 			stuck = 0.0
 		last = _feet()
 	await stick(Vector2.ZERO)
-	return "gave up after %.0f s, %d px short" % [max_sec, int(goal.distance_to(_feet()))]
+	return "gave up after %.1f s, %d px short" % [t, int(goal.distance_to(_feet()))]
 
 func npc_node(id: String) -> Node:
 	for n in get_tree().get_nodes_in_group("npcs"):

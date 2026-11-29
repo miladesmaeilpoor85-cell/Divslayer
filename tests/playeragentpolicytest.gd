@@ -3,6 +3,7 @@ extends Node
 ## A player should break all but one active grave pillar to avoid triggering another wave.
 
 const PlayerAgent = preload("res://tests/player_agent.gd")
+const PlayerRouteNavigator = preload("res://tests/player_route_navigator.gd")
 const PlayerBrain = preload("res://tests/player_brain.gd")
 const PlayerObservation = preload("res://tests/player_observation.gd")
 const PlayerVisualPerception = preload("res://tests/player_visual_perception.gd")
@@ -492,6 +493,43 @@ func run(_main: Node) -> void:
 	var peaks_safety_exits: Array = PlayerAgent.route_exit_safety_candidates("peaks", unrelated_exits)
 	check("peaks_only_defers_the_emberforge_exit",
 		peaks_safety_exits.size() == 1 and str(peaks_safety_exits[0].get("to", "")) == "emberforge")
+
+	var route_walls: Array[Rect2] = [
+		Rect2(-200, -200, 1040, 200),
+		Rect2(-200, 480, 1040, 200),
+		Rect2(-200, 0, 200, 480),
+		Rect2(640, 0, 200, 480),
+		Rect2(260, 130, 80, 220)
+	]
+	var route_exits: Array[Dictionary] = [
+		{"x": 180.0, "y": 200.0, "w": 16.0, "h": 80.0, "to": "shrine"},
+		{"x": 620.0, "y": 190.0, "w": 20.0, "h": 100.0, "to": "peaks"}
+	]
+	var planned_route := PlayerRouteNavigator.plan(
+		Vector2(640, 480), route_walls, route_exits,
+		Vector2(40, 240), Vector2(630, 240), "peaks"
+	)
+	var route_blockers: Array[Rect2] = []
+	for wall in route_walls:
+		route_blockers.append(wall.grow(PlayerRouteNavigator.BODY_RADIUS + 2.0))
+	route_blockers.append(Rect2(180, 200, 16, 80).grow(
+		PlayerRouteNavigator.BODY_RADIUS + PlayerRouteNavigator.EXIT_CLEARANCE
+	))
+	var route_segments_clear := planned_route.size() >= 3
+	for route_index in range(1, planned_route.size() - 1):
+		route_segments_clear = route_segments_clear and PlayerRouteNavigator.segment_clear(
+			planned_route[route_index - 1], planned_route[route_index], route_blockers
+		)
+	check("touch_route_planner_finds_a_path_around_walls_and_hidden_shrine",
+		planned_route.size() >= 3 and planned_route[-1].distance_to(Vector2(630, 240)) < 0.1
+		and route_segments_clear, planned_route)
+	var sealed_walls: Array[Rect2] = route_walls.duplicate()
+	sealed_walls.append(Rect2(300, -100, 40, 680))
+	var impossible_route := PlayerRouteNavigator.plan(
+		Vector2(640, 480), sealed_walls, route_exits,
+		Vector2(40, 240), Vector2(630, 240), "peaks"
+	)
+	check("touch_route_planner_refuses_to_cross_a_full_collision_barrier", impossible_route.is_empty())
 	check("enemy_outside_forge_exit_safety_margin_remains_engageable",
 		not PlayerAgent.should_skip_route_threat_near_exit(Vector2(575, 1000), forge_exit))
 	check("empty_exit_list_does_not_hide_route_threats",

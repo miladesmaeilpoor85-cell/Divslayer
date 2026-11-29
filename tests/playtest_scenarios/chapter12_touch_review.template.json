@@ -380,6 +380,10 @@
     "y": 300
   },
   {
+    "do": "isolate_boss",
+    "target_foe": "matriarch"
+  },
+  {
     "do": "shot",
     "name": "ch1_sorceress_start"
   },
