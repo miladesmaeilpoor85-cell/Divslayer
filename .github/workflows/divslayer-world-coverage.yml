@@ -235,11 +235,14 @@ jobs:
           set -euo pipefail
           server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
           cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
+          cp experiments/godot-mcp/real-copy-agent-runner.mjs "$server/divslayer-real-copy-agent-runner.mjs"
+          node --check "$server/divslayer-player-agent-proxy.mjs"
+          node --check "$server/divslayer-real-copy-agent-runner.mjs"
           DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}" \
           GODOT_MCP_SERVER_DIR="$server" \
           GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
           GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
-            node experiments/godot-mcp/real-copy-agent-runner.mjs
+            node "$server/divslayer-real-copy-agent-runner.mjs"
 
       - name: Check editor log
         if: always()
@@ -446,11 +449,14 @@ jobs:
           set -euo pipefail
           server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
           cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
+          cp experiments/godot-mcp/real-copy-agent-runner.mjs "$server/divslayer-real-copy-agent-runner.mjs"
+          node --check "$server/divslayer-player-agent-proxy.mjs"
+          node --check "$server/divslayer-real-copy-agent-runner.mjs"
           DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}" \
           GODOT_MCP_SERVER_DIR="$server" \
           GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
           GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
-            node experiments/godot-mcp/real-copy-agent-runner.mjs
+            node "$server/divslayer-real-copy-agent-runner.mjs"
 
       - name: Check editor log
         if: always()
