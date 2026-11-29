@@ -1,8 +1,8 @@
-"""Audit declared commercial-use rights for registered artwork and music.
+"""Audit documented asset rights without mistaking owner attestation for legal clearance.
 
-The audit distinguishes independently verified records from rights confirmed by
-the project owner. It checks evidence-record completeness; it is not legal advice
-and does not decide whether AI-generated output attracts statutory copyright.
+This checks the completeness of records and separately reports independently
+verified rights versus rights declared by the project owner. An owner declaration
+is useful provenance, but it does not independently verify the provider terms.
 """
 from __future__ import annotations
 
@@ -14,15 +14,22 @@ from typing import Any
 
 OWNER_CONFIRMED = "OWNER_CONFIRMED_FULL_RIGHTS"
 INDEPENDENTLY_VERIFIED = "VERIFIED"
-ACCEPTED_STATUSES = {OWNER_CONFIRMED, INDEPENDENTLY_VERIFIED}
+ACCEPTED_RECORD_STATUSES = {OWNER_CONFIRMED, INDEPENDENTLY_VERIFIED}
 
 
-def _status_counts(items: list[dict[str, str]]) -> tuple[int, int]:
+def _status_counts(items: list[dict[str, str]]) -> tuple[int, int, int]:
     independently_verified = sum(
         item["status"] == INDEPENDENTLY_VERIFIED for item in items
     )
     owner_confirmed = sum(item["status"] == OWNER_CONFIRMED for item in items)
-    return independently_verified, owner_confirmed
+    unverified = sum(
+        item["status"] not in ACCEPTED_RECORD_STATUSES for item in items
+    )
+    return independently_verified, owner_confirmed, unverified
+
+
+def _record_blocker(kind: str, asset: str, reason: str) -> dict[str, str]:
+    return {"kind": kind, "asset": asset, "reason": reason}
 
 
 def audit_release_evidence(root: Path) -> dict[str, Any]:
@@ -59,16 +66,23 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
                         if path in seen:
                             errors.append(f"Duplicate artwork rights record: {path}")
                         seen.add(path)
-                        artwork.append({"asset": path, "status": status})
-                        if status not in ACCEPTED_STATUSES or not proof:
-                            blockers.append({
-                                "kind": "artwork",
-                                "asset": path,
-                                "reason": (
-                                    "status must be VERIFIED or OWNER_CONFIRMED_FULL_RIGHTS "
-                                    "and a proof reference must be recorded"
-                                ),
-                            })
+                        artwork.append({"asset": path, "status": status, "proof": proof})
+                        if status not in ACCEPTED_RECORD_STATUSES or not proof:
+                            blockers.append(
+                                _record_blocker(
+                                    "artwork",
+                                    path,
+                                    "record needs a recognized status and an evidence reference",
+                                )
+                            )
+                        elif status == OWNER_CONFIRMED:
+                            blockers.append(
+                                _record_blocker(
+                                    "artwork",
+                                    path,
+                                    "owner declaration is recorded; independently review the applicable source/provider terms before commercial release",
+                                )
+                            )
         except (OSError, csv.Error, UnicodeError) as exc:
             errors.append(f"Could not read artwork register: {exc}")
 
@@ -87,40 +101,76 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
                     title = str(track.get("title", f"music[{index}]"))
                     status = str(track.get("commercial_use_status", "UNVERIFIED")).strip().upper()
                     proof = str(track.get("proof_reference_private_location", "")).strip()
-                    music.append({"asset": title, "status": status})
-                    if status not in ACCEPTED_STATUSES or not proof:
-                        blockers.append({
-                            "kind": "music",
-                            "asset": title,
-                            "reason": (
-                                "status must be VERIFIED or OWNER_CONFIRMED_FULL_RIGHTS "
-                                "and a proof reference must be recorded"
-                            ),
-                        })
+                    music.append({"asset": title, "status": status, "proof": proof})
+                    if status not in ACCEPTED_RECORD_STATUSES or not proof:
+                        blockers.append(
+                            _record_blocker(
+                                "music",
+                                title,
+                                "record needs a recognized status and an evidence reference",
+                            )
+                        )
+                    elif status == OWNER_CONFIRMED:
+                        blockers.append(
+                            _record_blocker(
+                                "music",
+                                title,
+                                "owner declaration is recorded; independently review the exact generation route, account plan, download channel and provider terms before commercial release",
+                            )
+                        )
         except (OSError, json.JSONDecodeError) as exc:
             errors.append(f"Could not read audio credits: {exc}")
 
-    art_verified, art_owner_confirmed = _status_counts(artwork)
-    music_verified, music_owner_confirmed = _status_counts(music)
-    art_blockers = sum(item["kind"] == "artwork" for item in blockers)
-    music_blockers = sum(item["kind"] == "music" for item in blockers)
+    art_verified, art_owner_confirmed, art_unverified = _status_counts(artwork)
+    music_verified, music_owner_confirmed, music_unverified = _status_counts(music)
+    art_record_blockers = sum(
+        item["kind"] == "artwork"
+        and "recognized status" in item["reason"]
+        for item in blockers
+    )
+    music_record_blockers = sum(
+        item["kind"] == "music"
+        and "recognized status" in item["reason"]
+        for item in blockers
+    )
+    art_independent_review_blockers = sum(
+        item["kind"] == "artwork"
+        and "independently review" in item["reason"]
+        for item in blockers
+    )
+    music_independent_review_blockers = sum(
+        item["kind"] == "music"
+        and "independently review" in item["reason"]
+        for item in blockers
+    )
+    records_complete = not errors and not art_record_blockers and not music_record_blockers
+    release_ready = records_complete and not blockers and all(
+        item["status"] == INDEPENDENTLY_VERIFIED for item in artwork + music
+    )
+
     return {
-        "release_ready": not errors and not blockers,
+        "records_complete": records_complete,
+        "release_ready": release_ready,
         "artwork_records": len(artwork),
         "artwork_independently_verified_records": art_verified,
         "artwork_owner_confirmed_records": art_owner_confirmed,
-        "artwork_evidence_blockers": art_blockers,
+        "artwork_unverified_records": art_unverified,
+        "artwork_record_blockers": art_record_blockers,
+        "artwork_independent_review_blockers": art_independent_review_blockers,
         "music_records": len(music),
         "music_independently_verified_records": music_verified,
         "music_owner_confirmed_records": music_owner_confirmed,
-        "music_evidence_blockers": music_blockers,
+        "music_unverified_records": music_unverified,
+        "music_record_blockers": music_record_blockers,
+        "music_independent_review_blockers": music_independent_review_blockers,
         "errors": errors,
         "blockers": blockers,
         "note": (
-            "Record completeness only. OWNER_CONFIRMED_FULL_RIGHTS records rely on "
-            "the project owner's declaration of official API use and applicable output "
-            "rights. This audit is not an independent legal opinion and does not decide "
-            "whether AI-generated output attracts statutory copyright in any jurisdiction."
+            "Owner confirmation is a recorded rights-holder declaration, not "
+            "independent verification of provider terms or a legal opinion. "
+            "Commercial release remains blocked until applicable provider/source "
+            "terms and supporting evidence are independently reviewed for every "
+            "registered artwork and music asset."
         ),
     }
 
@@ -144,17 +194,24 @@ def main() -> int:
             f"Artwork records: {report['artwork_records']} "
             f"| owner-confirmed: {report['artwork_owner_confirmed_records']} "
             f"| independent: {report['artwork_independently_verified_records']} "
-            f"| blockers: {report['artwork_evidence_blockers']}"
+            f"| record blockers: {report['artwork_record_blockers']} "
+            f"| independent review blockers: {report['artwork_independent_review_blockers']}"
         )
         print(
             f"Music records: {report['music_records']} "
             f"| owner-confirmed: {report['music_owner_confirmed_records']} "
             f"| independent: {report['music_independently_verified_records']} "
-            f"| blockers: {report['music_evidence_blockers']}"
+            f"| record blockers: {report['music_record_blockers']} "
+            f"| independent review blockers: {report['music_independent_review_blockers']}"
         )
         for error in report["errors"]:
             print("ERROR: " + error)
-        print("RECORDS_COMPLETE" if report["release_ready"] else "RELEASE_BLOCKED")
+        if report["release_ready"]:
+            print("RELEASE_EVIDENCE_INDEPENDENTLY_VERIFIED")
+        elif report["records_complete"]:
+            print("RECORDS_COMPLETE_BUT_INDEPENDENT_REVIEW_REQUIRED")
+        else:
+            print("RELEASE_EVIDENCE_RECORDS_INCOMPLETE")
     return 1 if report["errors"] else 0
 
 
