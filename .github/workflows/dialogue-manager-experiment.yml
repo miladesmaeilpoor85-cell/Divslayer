@@ -152,6 +152,22 @@ jobs:
           grep -F 'DIALOGUE_MANAGER_FULL_GAME_UI_JSON' "$log"
           exit "$status"
 
+      - name: Test every Ashkbus parley branch through Dialogue Manager and the live game resolver
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/dialogue-manager-parley-routes.log"
+          set +e
+          godot --headless --path . -- --test res://experiments/dialogue-manager/parley_route_test.gd 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|FAIL " "$log"; then
+            echo "::error::Dialogue Manager parley route integration checks failed."
+            exit 1
+          fi
+          grep -F 'DIALOGUE_MANAGER_PARLEY_ROUTES_JSON' "$log"
+          exit "$status"
+
       - name: Run existing Thornwood Toll end-to-end route regression with temporary runtime present
         shell: bash
         run: |
