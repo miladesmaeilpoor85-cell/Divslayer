@@ -224,7 +224,8 @@ def main():
                 "auth_required": True,
                 "unauthenticated_post_status": unauthorized_status,
                 "tool_count": len(tools),
-                "allowlisted_tool_count": len(SAFE_TOOLS),\n                "blocked_tools_absent": BLOCKED,
+                "allowlisted_tool_count": len(SAFE_TOOLS),
+                "blocked_tools_absent": BLOCKED,
                 "read_project_file": "PASS",
                 "query_project_info": "PASS",
             }
