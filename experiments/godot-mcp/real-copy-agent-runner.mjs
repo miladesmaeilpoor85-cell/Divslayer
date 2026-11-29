@@ -100,13 +100,15 @@ async function readHarnessPlayerState(client) {
   let lastError = null;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
+      // The pinned MCP runtime-state group tier walks current_scene only.
+      // Use the monitor's explicit absolute node path so lookup does not depend
+      // on group indexing or scene-tree traversal timing.
       const digest = unwrap(await client.callTool({
         name: "godot_runtime_state",
         arguments: {
           action: "digest",
-          select: "group",
-          group: "mcp_watch",
-          name: "PlayerAgentHealthMonitor",
+          select: "none",
+          paths: ["/root/Main/PlayerAgentHealthMonitor"],
           include: ["state"],
         },
       }), "Godot runtime-state player health check");
