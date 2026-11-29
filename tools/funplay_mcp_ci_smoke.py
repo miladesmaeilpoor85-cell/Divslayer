@@ -199,6 +199,30 @@ def main():
             if set(BLOCKED) & names:
                 raise RuntimeError(f"Blocked mutating tools still exposed: {sorted(set(BLOCKED) & names)}")
 
+            blocked_write_status, blocked_write = request(endpoint, {
+                "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                "params": {
+                    "name": "write_file",
+                    "arguments": {
+                        "path": "res://__funplay_mcp_blocked_write_probe__.txt",
+                        "content": "This file must never be written by the smoke test.",
+                    },
+                },
+            }, token)
+            blocked_write_error = "error" in blocked_write or bool(blocked_write.get("result", {}).get("isError", False))
+            if blocked_write_status != 200 or not blocked_write_error:
+                raise RuntimeError(f"Disabled write_file invocation was not rejected: {blocked_write}")
+            if (root / "__funplay_mcp_blocked_write_probe__.txt").exists():
+                raise RuntimeError("The disabled write_file tool created a probe file")
+
+            blocked_exec_status, blocked_exec = request(endpoint, {
+                "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                "params": {"name": "execute_code", "arguments": {"code": "print('must not execute')"}},
+            }, token)
+            blocked_exec_error = "error" in blocked_exec or bool(blocked_exec.get("result", {}).get("isError", False))
+            if blocked_exec_status != 200 or not blocked_exec_error:
+                raise RuntimeError(f"Disabled execute_code invocation was not rejected: {blocked_exec}")
+
             code, read_result = request(endpoint, {
                 "jsonrpc": "2.0", "id": 4, "method": "tools/call",
                 "params": {
@@ -225,6 +249,8 @@ def main():
                 "unauthenticated_post_status": unauthorized_status,
                 "tool_count": len(tools),
                 "allowlisted_tool_count": len(SAFE_TOOLS),
+                "blocked_write_probe": "PASS",
+                "blocked_execute_probe": "PASS",
                 "blocked_tools_absent": BLOCKED,
                 "read_project_file": "PASS",
                 "query_project_info": "PASS",
