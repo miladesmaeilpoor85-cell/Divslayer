@@ -3,7 +3,7 @@
 
 **Baseline date / تاریخ مبنا:** 21 November 2026  
 **Source commit / commit سورس:** `6fdc3c5176fbf87b07d59e1910fcdce26ebf4df2`  
-**Current main HEAD / آخرین main:** `9fc428df9475e066d9403c9cd77d50f95302e8`  
+**Current main HEAD / آخرین main:** `9fc428df9475e066d9403c9cd77e4d50f95302e8`  
 **Status / وضعیت:** verified emulator QA artifact from the earlier `6fdc3c...` baseline; it is not an Android verification of current `main` (`9fc428...`). Physical-device tester results still required. This is not a production release.
 
 ## Download / دریافت
