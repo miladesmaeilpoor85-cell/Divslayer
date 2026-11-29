@@ -63,6 +63,21 @@ func _boot_disposable_session() -> void:
 					Game.set_q(1, "active")
 					Game.set_quest_step("q1", "boss_ready")
 				main.call("goto_map", target_map, boss_spawn)
+				# This stage verifies arena loading, framing and bounded player input,
+				# not combat. Hold only the selected boss in the game's existing
+				# parley state inside this disposable copy so the target remains
+				# visible beside the player without attacking during MCP startup.
+				var target_boss_found := false
+				for arena_enemy in get_tree().get_nodes_in_group("enemies"):
+					if not is_instance_valid(arena_enemy) or arena_enemy.dead:
+						continue
+					if bool(arena_enemy.get("boss")) and str(arena_enemy.get("type")) == target_boss:
+						arena_enemy.set("parley", true)
+						arena_enemy.set("engaged", false)
+						target_boss_found = true
+				if not target_boss_found:
+					push_error("Selected boss did not spawn in disposable arena: " + target_map + "/" + target_boss)
+					return
 			else:
 				Game.set_q(1, "active")
 				Game.set_quest_step("q1", "boss_ready")
@@ -141,18 +156,21 @@ func _near_boss_spawn(_main: Node, map_key: String, boss_key: String) -> Vector2
 	var map_data: Dictionary = Game.map_data(map_key).get("data", {})
 	var map_width := float(map_data.get("w", 1000))
 	var map_height := float(map_data.get("h", 800))
-	var all_boss_positions: Array[Vector2] = []
-	for other_raw in boss_entries.values():
+	var other_boss_positions: Array[Vector2] = []
+	for other_key in boss_entries:
+		if str(other_key) == boss_key:
+			continue
+		var other_raw = boss_entries[other_key]
 		if typeof(other_raw) == TYPE_ARRAY and other_raw.size() >= 2:
-			all_boss_positions.append(Vector2(float(other_raw[0]), float(other_raw[1])))
+			other_boss_positions.append(Vector2(float(other_raw[0]), float(other_raw[1])))
 
-	# The old 140–190 px offsets placed the hero inside active boss aggro.
-	# Start a genuine arena smoke test at a clear, visible standoff distance:
-	# close enough for a normal camera view when possible, but far enough that
-	# the hero survives editor startup and the first screenshot.
+	# Boss-stage smoke tests inspect the arena and send bounded inputs; they are
+	# not combat tests. Pick a nearby unobstructed point so the player and selected
+	# boss are both in view. The bootstrap holds this boss in parley in the
+	# disposable copy; ordinary enemies are calmed separately during MCP startup.
 	var best_candidate: Vector2 = Vector2.INF
 	var best_score: float = -INF
-	var radii: Array[float] = [460.0, 520.0, 580.0, 640.0]
+	var radii: Array[float] = [220.0, 260.0, 300.0]
 	for radius_index in range(radii.size()):
 		var radius: float = radii[radius_index]
 		for angle_index in range(24):
@@ -178,14 +196,14 @@ func _near_boss_spawn(_main: Node, map_key: String, boss_key: String) -> Vector2
 			if blocked:
 				continue
 
-			var nearest_boss_distance := INF
-			for other_position in all_boss_positions:
-				nearest_boss_distance = min(nearest_boss_distance, candidate.distance_to(other_position))
-			if nearest_boss_distance < 430.0:
+			var nearest_other_boss := INF
+			for other_position in other_boss_positions:
+				nearest_other_boss = min(nearest_other_boss, candidate.distance_to(other_position))
+			if nearest_other_boss < 180.0:
 				continue
 
 			var target_distance: float = candidate.distance_to(target_position)
-			var score: float = 1000.0 - abs(target_distance - 520.0) + nearest_boss_distance * 0.15
+			var score: float = 1000.0 - abs(target_distance - 260.0) + nearest_other_boss * 0.05
 			if score > best_score:
 				best_score = score
 				best_candidate = candidate
