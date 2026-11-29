@@ -146,8 +146,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          node --check experiments/godot-mcp/player_agent_proxy.mjs
+          node --check experiments/godot-mcp/mcp_smoke.mjs
           cp experiments/godot-mcp/mcp_smoke.mjs upstream/godot-mcp/server/divslayer-smoke.mjs
           cd upstream/godot-mcp/server
+          GODOT_MCP_PLAYER_PROXY_PATH="$GITHUB_WORKSPACE/experiments/godot-mcp/player_agent_proxy.mjs" \
+          GODOT_MCP_SERVER_DIR="$GITHUB_WORKSPACE/upstream/godot-mcp/server" \
+          GODOT_MCP_EXPECTED_VERSION="$GODOT_MCP_EXPECTED_VERSION" \
           GODOT_MCP_SMOKE_REPORT="$GITHUB_WORKSPACE/experiments/godot-mcp/artifacts/mcp-smoke-report.json" \
             node divslayer-smoke.mjs
 
