@@ -242,11 +242,12 @@ try {
     "player_controls",
     "player_game_control",
     "player_step",
+    "player_key_step",
     "player_observe",
     "player_screenshot",
   ];
   check(
-    "player_proxy_exposes_only_the_five_player_tools",
+    "player_proxy_exposes_only_the_six_player_tools",
     proxyNames.size === expectedProxyNames.length &&
       expectedProxyNames.every((name) => proxyNames.has(name)),
     [...proxyNames],
@@ -268,13 +269,24 @@ try {
   const stepProperties = stepSchema?.properties ?? {};
   const inputProperties = stepProperties.inputs?.items?.properties ?? {};
   check(
-    "player_proxy_step_schema_excludes_code_and_report_fields",
+    "player_proxy_step_schema_excludes_code_and_raw_keys",
     !("report" in stepProperties) &&
       !("until" in stepProperties) &&
       !("code" in stepProperties) &&
       !("report" in inputProperties) &&
       !("key" in inputProperties),
     { step_properties: Object.keys(stepProperties), input_properties: Object.keys(inputProperties) },
+  );
+  const keySchema = proxyTools.tools.find((tool) => tool.name === "player_key_step")?.inputSchema;
+  const keyProperties = keySchema?.properties ?? {};
+  check(
+    "player_proxy_key_step_uses_fixed_keyboard_allowlist",
+    Array.isArray(keyProperties.keys?.items?.enum) &&
+      keyProperties.keys.items.enum.includes("w") &&
+      keyProperties.keys.items.enum.includes("d") &&
+      !keyProperties.keys.items.enum.includes("f12") &&
+      keyProperties.duration_ms?.maximum === 1000,
+    { key_properties: Object.keys(keyProperties), key_allowlist: keyProperties.keys?.items?.enum },
   );
   check(
     "player_proxy_inputs_are_named_action_only",
@@ -286,12 +298,15 @@ try {
 
   const controls = await call(proxyClient, "player_controls", {});
   check(
-    "player_proxy_identifies_only_the_disposable_sandbox",
-    controls?.project_name === "Divslayer MCP Isolated Sandbox" &&
-      controls?.project_path === resolve(process.env.GITHUB_WORKSPACE, "experiments/godot-mcp/sandbox") &&
-      controls?.sandbox_marker_verified === true &&
+    "player_controls_exposes_only_player_level_controls",
+    controls?.profile === "player" &&
+      !("project_path" in controls) &&
+      !("project_name" in controls) &&
+      !("sandbox_marker_verified" in controls) &&
       Array.isArray(controls?.allowed_actions) &&
-      controls.allowed_actions.includes("mcp_probe"),
+      controls.allowed_actions.includes("mcp_probe") &&
+      Array.isArray(controls?.allowed_keyboard_keys) &&
+      controls.allowed_keyboard_keys.includes("w"),
     controls,
   );
 
@@ -317,6 +332,12 @@ try {
   });
   check("player_proxy_rejects_unlisted_input_actions", forbiddenAction.isError === true);
 
+  const forbiddenKey = await proxyClient.callTool({
+    name: "player_key_step",
+    arguments: { keys: ["f12"], duration_ms: 100 },
+  });
+  check("player_proxy_rejects_unlisted_keyboard_keys", forbiddenKey.isError === true);
+
   await call(proxyClient, "player_game_control", { action: "freeze" });
   const proxyStep = await call(proxyClient, "player_step", {
     duration_ms: 250,
@@ -335,7 +356,10 @@ try {
     "player_proxy_observes_visible_runtime_only",
     observation !== null &&
       typeof observation === "object" &&
-      Array.isArray(observation.entities),
+      Array.isArray(observation.entities) &&
+      observation.entities.every((entity) =>
+        !("path" in entity) && !("groups" in entity) && !("state" in entity)
+      ),
     observation,
   );
 
