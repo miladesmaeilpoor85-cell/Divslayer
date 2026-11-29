@@ -107,12 +107,17 @@ jobs:
           test -f experiments/godot-mcp/sandbox/addons/godot_mcp/plugin.cfg
           grep -Fq 'version="4.3.0"' experiments/godot-mcp/sandbox/addons/godot_mcp/plugin.cfg
 
-      - name: Start headless editor and wait for local addon bridge
+      - name: Install virtual display for the editor-launched game process
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+
+      - name: Start editor under Xvfb and wait for local addon bridge
         shell: bash
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/godot-mcp-editor.log"
-          godot --headless --editor --path experiments/godot-mcp/sandbox --verbose >"$log" 2>&1 &
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --editor --path experiments/godot-mcp/sandbox --verbose >"$log" 2>&1 &
           editor_pid=$!
           echo "$editor_pid" > "$RUNNER_TEMP/godot-mcp-editor.pid"
 
