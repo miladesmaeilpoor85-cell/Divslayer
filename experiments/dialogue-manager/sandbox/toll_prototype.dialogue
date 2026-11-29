@@ -7,7 +7,8 @@ Sindokht: Bandits under Ashkbus stole my strongbox. Bring it back from the Thorn
 	Sindokht: The camp lies south of the Whispering Forest. You may fight, bargain, or move unseen. [ID:TOLL_ACCEPTED]
 	=> END
 
-- I have found Ashkbus's ledger. [if quest.ledger /] [#note=ledger_needed] [ID:TOLL_LEDGER]
+## Available only after the Ashkbus ledger has been recovered.
+- I have found Ashkbus's ledger. [if quest.ledger /] [ID:TOLL_LEDGER]
 	Sindokht: His own accounts expose the merchants he planned to rob. [ID:TOLL_LEDGER_REPLY]
 	=> END
 

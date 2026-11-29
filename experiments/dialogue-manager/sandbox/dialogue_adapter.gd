@@ -15,8 +15,11 @@ const PERSIAN_LINES := {
 	"TOLL_DETAIL": "او خود را اشکبوسِ کشانی می‌نامد. مراقب جاده است، اما مراقب افراد خودش نیست."
 }
 
-const PERSIAN_NOTES := {
-	"ledger_needed": "برای این گزینه باید دفتر حساب اشکبوس را پیدا کرده باشی."
+const RESPONSE_NOTES := {
+	"TOLL_LEDGER": {
+		"en": "Find Ashkbus's ledger first.",
+		"fa": "برای این گزینه باید دفتر حساب اشکبوس را پیدا کرده باشی."
+	}
 }
 
 const PERSIAN_CHARACTERS := {
@@ -118,14 +121,15 @@ static func localized_character(character: String) -> String:
 
 
 ## Convert a DialogueLine's responses into the current dialogue.gd option contract.
-## Disallowed responses remain visible but disabled; a #note tag provides a player-facing reason.
+## Disallowed responses remain visible but disabled. Player-facing notes are keyed by stable response ID,
+## because Dialogue Manager v4.2 exposes response tags but not response-note comments at runtime.
 static func response_options(line: DialogueLine) -> Array:
 	var options: Array = []
 	for response: DialogueResponse in line.responses:
 		var note := ""
-		var note_key := response.get_tag_value("note")
-		if PERSIAN_NOTES.has(note_key):
-			note = Game.t("Find Ashkbus's ledger first.", str(PERSIAN_NOTES[note_key]))
+		var note_data: Dictionary = RESPONSE_NOTES.get(response.static_id, {})
+		if not note_data.is_empty():
+			note = Game.t(str(note_data.get("en", "")), str(note_data.get("fa", "")))
 		options.append({
 			"label": Game.t(
 				response.text,
