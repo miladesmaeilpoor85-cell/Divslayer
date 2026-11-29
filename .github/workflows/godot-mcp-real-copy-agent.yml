@@ -91,6 +91,7 @@ jobs:
           copy="$RUNNER_TEMP/divslayer-agent-copy"
           mkdir -p "$copy" "$RUNNER_TEMP/divslayer-user-data"
           tar --exclude=.git --exclude=.godot --exclude=./upstream --exclude=upstream -cf - . | tar -xf - -C "$copy"
+          test ! -e "$copy/upstream/godot-mcp"
           mkdir -p "$copy/addons" "$copy/agent_ci"
           cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/"
           cp experiments/godot-mcp/real-copy-bootstrap.gd "$copy/agent_ci/bootstrap.gd"
