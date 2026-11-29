@@ -226,7 +226,9 @@ def import_atlas(
             bbox = _visible_bbox(cell)
             edge_margin = min(bbox[0], bbox[1], src_w - bbox[2], src_h - bbox[3])
             oversized = bbox[2] - bbox[0] > src_w * 0.96 or bbox[3] - bbox[1] > src_h * 0.98
-            if oversized and not allow_edge_contact:
+            # A small sprite can still be clipped by touching one cell edge; the old
+            # oversized-only check let those cases through despite the documented gate.
+            if (edge_margin == 0 or oversized) and not allow_edge_contact:
                 raise ValueError(f"{direction}/{label}: character touches the cell bounds")
             extracted.append({
                 "direction": direction, "label": label, "index": column,
