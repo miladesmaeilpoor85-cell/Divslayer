@@ -4,7 +4,6 @@ extends Node
 
 var results: Dictionary = {}
 var failures: Array[String] = []
-var _adapter_done := false
 var main: Node
 
 
@@ -17,15 +16,40 @@ func frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+func tap_at(position: Vector2) -> void:
+	var down := InputEventScreenTouch.new()
+	down.index = 0
+	down.position = position
+	down.pressed = true
+	get_viewport().push_input(down, true)
+	await frames(1)
+
+	var up := InputEventScreenTouch.new()
+	up.index = 0
+	up.position = position
+	up.pressed = false
+	get_viewport().push_input(up, true)
+	await frames(2)
+
+
+func tap_control(control: Control) -> void:
+	await tap_at(control.get_global_rect().get_center())
+
+
+func advance_dialogue_line(dialogue: Control) -> void:
+	# A human tap first reveals the typewriter line, then advances it.
+	await frames(20)
+	var position: Vector2 = dialogue.panel.get_global_rect().get_center()
+	await tap_at(position)
+	await tap_at(position)
+	await frames(8)
+
+
 func check(label: String, ok: bool, info = null) -> void:
 	results[label] = ok if info == null else {"ok": ok, "info": info}
 	if not ok:
 		failures.append(label)
 	printerr(("PASS " if ok else "FAIL ") + label + ("" if info == null else "  " + str(info)))
-
-
-func _on_adapter_completed() -> void:
-	_adapter_done = true
 
 
 func run(m: Node) -> void:
@@ -68,12 +92,13 @@ func run(m: Node) -> void:
 		_finish()
 		return
 
+	var dialogue = main.hud.dialogue
 	var adapter = adapter_script.new()
-	adapter.completed.connect(_on_adapter_completed, CONNECT_ONE_SHOT)
-	await adapter.start(resource, main.hud.dialogue, "start", {"Sindokht": "merchant"})
+	var adapter_done := [false]
+	adapter.completed.connect(func(): adapter_done[0] = true, CONNECT_ONE_SHOT)
+	await adapter.start(resource, dialogue, "start", {"Sindokht": "merchant"})
 	await frames(4)
 
-	var dialogue = main.hud.dialogue
 	check("adapter_opens_real_dialogue_control", dialogue.visible and dialogue.choosing())
 	check("persian_speaker_label", dialogue.name_l.text == "سیندخت", dialogue.name_l.text)
 	check("persian_dialogue_text", dialogue.text_l.text.find("راهزن‌های اشکبوس") >= 0, dialogue.text_l.text)
@@ -90,30 +115,82 @@ func run(m: Node) -> void:
 		_finish()
 		return
 	check("first_choice_enabled", not (buttons[0] as Button).disabled)
-	check("ledger_choice_disabled", (buttons[1] as Button).disabled)
+	check("ledger_choice_disabled_without_ledger", (buttons[1] as Button).disabled)
 	check("disabled_choice_explains_requirement", (buttons[1] as Button).text.find("دفتر حساب") >= 0, (buttons[1] as Button).text)
+	check("details_choice_enabled", not (buttons[2] as Button).disabled)
 	check("dialogue_pauses_game", get_tree().paused)
 
-	# Trigger the same Button.pressed signal used by touch/mouse input.
-	# This validates the actual UI signal connection, but not a physical touchscreen event.
-	dialogue._block_until = 0
-	(buttons[0] as Button).pressed.emit()
+	# Deliver an actual InputEventScreenTouch to the real Button; do not emit its signal directly.
+	await tap_control(buttons[0] as Control)
 	await frames(8)
 
-	check("selected_choice_updates_real_quest_state", Game.toll_st() == "active", Game.toll())
+	check("touch_choice_updates_real_quest_state", Game.toll_st() == "active", Game.toll())
 	check("follow_up_uses_real_dialogue_control", dialogue.visible and not dialogue.choosing())
 	check("follow_up_is_persian", dialogue.text_l.text.find("اردوگاه در جنوب جنگل نجواگر") >= 0, dialogue.text_l.text)
 	check("game_remains_paused_during_follow_up", get_tree().paused)
 
-	# Advance the final line through the same public UI method used by the game.
-	dialogue._block_until = 0
-	dialogue.skip_typing()
-	dialogue.advance()
-	await frames(8)
+	# Verify the existing save schema without touching the player's real user://save.json.
+	var test_save_path := "user://dialogue-manager-toll-test.json"
+	var save_document := {
+		"v": 2,
+		"cls": Game.cls,
+		"state": Game.state.duplicate(true),
+		"hp": Game.hp,
+		"mp": Game.mp
+	}
+	var saved_ok := Game.write_safe(test_save_path, JSON.stringify(save_document))
+	var saved = Game.read_game_save(test_save_path) if saved_ok else null
+	var saved_state: Dictionary = saved.get("state", {}) if typeof(saved) == TYPE_DICTIONARY else {}
+	var saved_toll: Dictionary = saved_state.get("toll", {})
+	check("quest_state_serializes_with_existing_save_schema", saved_ok)
+	check("quest_acceptance_survives_save_round_trip", saved_toll.get("st", "") == "active", saved_toll)
+	for suffix in ["", ".tmp", ".bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save_path + suffix))
 
-	check("adapter_reaches_dialogue_end", _adapter_done)
+	await advance_dialogue_line(dialogue)
+	check("first_adapter_reaches_dialogue_end", adapter_done[0])
 	check("dialogue_closes_and_unpauses", not dialogue.visible and not get_tree().paused)
-	check("quest_state_remains_saved_in_game_session", Game.toll_st() == "active")
+	check("quest_state_remains_active_after_dialogue_end", Game.toll_st() == "active")
+
+	# Changing the real quest ledger flag must enable the conditional Dialogue Manager response.
+	Game.toll()["ledger"] = true
+	var ledger_adapter = adapter_script.new()
+	var ledger_done := [false]
+	ledger_adapter.completed.connect(func(): ledger_done[0] = true, CONNECT_ONE_SHOT)
+	await ledger_adapter.start(resource, dialogue, "start", {"Sindokht": "merchant"})
+	await frames(4)
+	var ledger_buttons: Array = dialogue._choice_box.get_children()
+	check("ledger_choice_enabled_after_real_game_state_change", ledger_buttons.size() == 3 and not (ledger_buttons[1] as Button).disabled)
+	if ledger_buttons.size() == 3 and not (ledger_buttons[1] as Button).disabled:
+		await tap_control(ledger_buttons[1] as Control)
+		await frames(8)
+		check("ledger_branch_uses_real_dialogue_control", dialogue.visible and not dialogue.choosing())
+		check("ledger_branch_is_persian", dialogue.text_l.text.find("حساب‌های خودش نام بازرگانانی") >= 0, dialogue.text_l.text)
+		await advance_dialogue_line(dialogue)
+		check("ledger_branch_completes", ledger_done[0])
+	else:
+		check("ledger_branch_completes", false, "Conditional response was not enabled")
+
+	# The details response must follow its branch and return to the start cue.
+	var details_adapter = adapter_script.new()
+	var details_done := [false]
+	details_adapter.completed.connect(func(): details_done[0] = true, CONNECT_ONE_SHOT)
+	await details_adapter.start(resource, dialogue, "start", {"Sindokht": "merchant"})
+	await frames(4)
+	var details_buttons: Array = dialogue._choice_box.get_children()
+	check("details_branch_choice_exists", details_buttons.size() == 3)
+	if details_buttons.size() == 3:
+		await tap_control(details_buttons[2] as Control)
+		await frames(8)
+		check("details_branch_uses_persian_text", dialogue.visible and dialogue.text_l.text.find("او خود را اشکبوسِ کشانی می‌نامد") >= 0, dialogue.text_l.text)
+		await advance_dialogue_line(dialogue)
+		check("details_branch_returns_to_start_choices", dialogue.visible and dialogue.choosing())
+		check("details_loop_does_not_complete_early", not details_done[0])
+	else:
+		check("details_branch_returns_to_start_choices", false, "Opening choices were not rendered")
+
+	dialogue.visible = false
+	get_tree().paused = false
 	_finish()
 
 
