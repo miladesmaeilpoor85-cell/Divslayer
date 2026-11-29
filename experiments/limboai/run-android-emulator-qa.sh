@@ -41,8 +41,15 @@ fi
 adb logcat -c
 timeout 240s adb install -r "$apk"
 adb shell pm path com.example.divslayer.limboaiqa | grep -F 'package:'
+
+# Android 15/16 can show a system "Viewing full screen" confirmation
+# the first time an immersive application launches. Suppress it and also
+# dismiss the Pixel 6 landscape confirmation dialog defensively.
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 timeout 30s adb shell monkey -p com.example.divslayer.limboaiqa 1
-sleep 12
+sleep 2
+timeout 15s adb shell input tap 1960 460 >/dev/null 2>&1 || true
+sleep 10
 timeout 30s adb logcat -d -v time > "$output_dir/emulator-logcat.txt"
 grep -F "LIMBOAI_SMOKE_PASS" "$output_dir/emulator-logcat.txt"
 if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_SMOKE_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$output_dir/emulator-logcat.txt"; then
