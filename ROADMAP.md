@@ -44,10 +44,23 @@ See [animation pipeline](docs/ANIMATION_PIPELINE.md), [production plan](docs/ANI
 
 See [Alborz art production brief](docs/ALBORZ_ART_PRODUCTION_BRIEF.md).
 
+## 0. Verified QA evidence — 30 November 2026
+
+- [x] Complete bounded region smoke matrix: 22 maps × 4 classes = 88/88 jobs passed; all 88 distinct class/map report artifacts are retained ([run 46315378126](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46315378126)).
+- [x] Separate Warrior map and boss smoke matrix: 36/36 jobs passed ([run 46315422751](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46315422751)).
+- [x] Four-class Chapter I–II natural-player journey passed with zero QA findings; five maps observed per report, full-game completion not confirmed ([run 46312447763](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46312447763)).
+- [x] Thornwood Toll / Pulad of Ghandi Dialogue Manager experiment: 203 integration/regression checks passed, including all seven Ashkbus parley routes ([run 46317767140](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46317767140)); this remains an isolated experiment and physical Android touch is unverified.
+- [ ] Vision-driven human-like play has not run; owner secret and manual workflow dispatch are required.
+- [ ] Genuine Mage and Paladin Starter attack atlases remain uncreated; the connected generation account is blocked by exhausted balance.
+- [ ] Physical Android device, performance, touch and full-campaign acceptance remain outstanding.
+- [ ] All 403 image rights entries remain `UNVERIFIED`; per-track music rights evidence and qualified legal review remain outstanding.
+
+See [the full dated evidence report](docs/DEVELOPMENT_STATUS_2026-11-30.md).
+
 ## 5. Asset rights and legal readiness / حقوق دارایی‌ها
 
 - [x] Create a per-image rights register covering the current image files.
-- [ ] Verify provenance and commercial-use status for all 399 currently registered image entries.
+- [ ] Verify provenance and commercial-use status for all 403 currently registered image entries.
 - [ ] Collect Suno/Hoosha receipts, generation IDs, dates, paid-plan evidence, API/download authorization, and dated terms for all 30 soundtrack tracks; current commercial-use evidence remains unverified.
 - [ ] Verify CC0 source/notice for each ambience and SFX file without extending those terms to unrelated assets.
 - [ ] Obtain qualified legal review of the license, CLA, privacy statements, and distribution terms before public contributions or commercial release.
