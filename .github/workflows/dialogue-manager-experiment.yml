@@ -80,7 +80,7 @@ jobs:
           cd experiments/dialogue-manager/sandbox
           set +e
           godot --headless --path . --quit-after 1800 2>&1 | tee "$RUNNER_TEMP/dialogue-manager-smoke.log"
-          status=\${PIPESTATUS[0]}
+          status=${PIPESTATUS[0]}
           set -e
           if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload|FAIL " "$RUNNER_TEMP/dialogue-manager-smoke.log"; then
             echo "::error::Dialogue Manager sandbox smoke checks reported a failure."
@@ -117,7 +117,7 @@ jobs:
           log="$RUNNER_TEMP/full-game-dialogue-import.log"
           set +e
           godot --headless --editor --path . --quit 2>&1 | tee "$log"
-          status=\${PIPESTATUS[0]}
+          status=${PIPESTATUS[0]}
           set -e
           if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
             echo "::error::The disposable full-game import reported a script or autoload error."
@@ -132,7 +132,7 @@ jobs:
           log="$RUNNER_TEMP/full-game-dialogue-ui.log"
           set +e
           godot --headless --path . -- --test res://experiments/dialogue-manager/full_game_ui_test.gd 2>&1 | tee "$log"
-          status=\${PIPESTATUS[0]}
+          status=${PIPESTATUS[0]}
           set -e
           if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|FAIL " "$log"; then
             echo "::error::Full-game UI integration checks failed."
