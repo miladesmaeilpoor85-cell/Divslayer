@@ -124,10 +124,15 @@ static func safe_evasion_direction(body_bounds: Rect2, desired: Vector2, wall_re
 ## Prioritize only enemies that have actually noticed the player and remain inside
 ## their active chase envelope. Emberforge mobs acquire aggro at 270 px; squad calls
 ## extend that envelope to 1.65x (445.5 px). Never pull passive packs into the duel.
-static func should_prioritize_focus_add(focus_type: String, enemy_type: String, is_boss: bool, distance: float, is_alerted: bool, radius: float = 240.0) -> bool:
+static func should_prioritize_focus_add(focus_type: String, enemy_type: String, is_boss: bool, distance: float, is_alerted: bool, radius: float = 240.0, hero_class := "") -> bool:
 	if is_boss or distance < 0.0 or not is_alerted:
 		return false
 	var pressure_radius := 445.5 if focus_type == "anvilward" else radius
+	# The Mage is a ranged caster. Keep Anvilward as the objective unless an add
+	# has closed to immediate-threat distance; chasing the full squad radius broke
+	# the Mage spell rotation and left the boss fight stalled while adds were pursued.
+	if focus_type == "anvilward" and hero_class == "mage":
+		pressure_radius = 120.0
 	if distance > pressure_radius:
 		return false
 	if focus_type in ["anvilward", "boss"]:
@@ -635,9 +640,10 @@ func _tap_dialogue_choice(terms: Array) -> String:
 	driver._log("PLAYER_AGENT_DIALOGUE_CHOICE " + label)
 	return "selected dialogue choice: " + label
 
-func visit_shop(vendor: String, prioritize_health := false) -> String:
+func visit_shop(vendor: String, prioritize_health := false, potion_target := 3) -> String:
 	if vendor not in ["merchant", "smith", "hesk"]:
 		return "unsupported vendor: " + vendor
+	var health_target := clampi(int(potion_target), 1, 6)
 	var npc: Node = driver.npc_node(vendor)
 	if npc == null:
 		return "no %s vendor on the current map" % vendor
@@ -730,7 +736,7 @@ func visit_shop(vendor: String, prioritize_health := false) -> String:
 	var selected: Dictionary = {}
 	# On a dangerous expedition, a player with fewer than two health potions
 	# can deliberately prioritize a visible consumable before another upgrade.
-	if vendor == "merchant" and prioritize_health and int(Game.state.get("potions", 0)) < 3:
+	if vendor == "merchant" and prioritize_health and int(Game.state.get("potions", 0)) < health_target:
 		for item in catalog:
 			if str(item.get("id", "")) == "hp_potion" and int(Game.state.get("gold", 0)) >= int(item.get("price", 0)):
 				selected = item
@@ -746,7 +752,7 @@ func visit_shop(vendor: String, prioritize_health := false) -> String:
 
 	# If equipment is not yet affordable, keep enough gold for the next armour tier before
 	# buying consumables. Refill health supplies only when the carried stock is low.
-	if selected.is_empty() and vendor == "merchant" and int(Game.state.get("potions", 0)) < 3:
+	if selected.is_empty() and vendor == "merchant" and int(Game.state.get("potions", 0)) < health_target:
 		var armor_next := 0
 		for armor_item in Game.table("SHOPS").get("smith", {}).get("items", []):
 			if armor_item.has("tier") and int(armor_item.get("tier", 0)) == int(Game.state.get("armor", 0)) + 1:
@@ -1045,14 +1051,14 @@ func recover_from_death() -> String:
 	return "recovery choice was tapped but the player did not return to play"
 
 func prepare_route_supplies(minimum_potions := 2) -> String:
-	var target_stock := clampi(int(minimum_potions), 1, 3)
+	var target_stock := clampi(int(minimum_potions), 1, 6)
 	var report: Array[String] = []
 	var initial_stock := int(Game.state.get("potions", 0))
-	for purchase_index in range(3):
+	for purchase_index in range(6):
 		var stock_before := int(Game.state.get("potions", 0))
 		if stock_before >= target_stock:
 			break
-		var purchase_result: String = await visit_shop("merchant", true)
+		var purchase_result: String = await visit_shop("merchant", true, target_stock)
 		report.append(purchase_result)
 		var stock_after := int(Game.state.get("potions", 0))
 		driver._log("PLAYER_AGENT_ROUTE_SUPPLIES pass=%d stock=%d->%d gold=%d" % [
@@ -1179,7 +1185,19 @@ func follow_objective(max_steps := 8, stop_after_interaction := false, boss_figh
 		driver._log("PLAYER_AGENT_OBJECTIVE map=%s target_map=%s kind=%s pos=%s" % [current_map, target_map, str(target.get("kind", "")), str(target.get("pos", Vector2.ZERO))])
 		if target_map != current_map:
 			if current_map == "village" and target_map == "emberforge" and Game.brann_sync() == "anvil":
-				report.append(await prepare_route_supplies(3))
+				if Game.cls == "mage":
+					# Chapter I boss XP can unlock Chain after the earlier loadout step.
+					# Refresh the actual UI-bound spells/talents and buy a fair defensive loadout
+					# before the Chapter II forge boss instead of entering with stale bindings.
+					report.append("Mage final prep — armour: " + await visit_shop("smith"))
+					report.append("Mage final prep — gear: " + await equip_best_accessory())
+					report.append("Mage final prep — talents: " + await spend_talents())
+					report.append("Mage final prep — spells: " + await bind_adaptive_spells())
+					if Game.Skills.known("chain") and not Game.slots().has("chain"):
+						driver._log("PLAYER_AGENT_FINAL_PREP_WARNING class=mage chain_unlocked_but_unbound")
+					report.append(await prepare_route_supplies(6))
+				else:
+					report.append(await prepare_route_supplies(3))
 			var hop := Game.next_hop(current_map, target_map)
 			if hop == "":
 				report.append("no world-graph route from %s to %s" % [current_map, target_map])
