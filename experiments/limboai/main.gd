@@ -42,7 +42,7 @@ func _ready() -> void:
 		push_error("LimboAI BehaviorTree resource failed to load")
 		return
 
-	var bt_instance := ClassDB.instantiate("BTPlayer")
+	var bt_instance: Object = ClassDB.instantiate("BTPlayer")
 	if not (bt_instance is Node):
 		push_error("ClassDB could not instantiate LimboAI BTPlayer")
 		return
