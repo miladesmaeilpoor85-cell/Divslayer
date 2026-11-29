@@ -204,36 +204,33 @@ jobs:
           sudo chmod 666 /dev/kvm
 
       - name: Run the APK on an x86_64 Android 35 emulator
-        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-boot-timeout: 600
           emulator-options: -no-window -gpu auto -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          disable-spellchecker: true
-          disable-linux-hw-accel: false
           script: |
             set -eu
-            apk="$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk"
+            apk="${{ runner.temp }}/limboai-prototype/build/android/LimboAI-QA.apk"
+            project="${{ runner.temp }}/limboai-prototype"
+            test -s "$apk"
             adb logcat -c
             timeout 240s adb install -r "$apk"
             adb shell pm path com.example.divslayer.limboaiqa | grep -F 'package:'
             timeout 30s adb shell monkey -p com.example.divslayer.limboaiqa 1
             sleep 12
-            timeout 30s adb logcat -d -v time > "$LIMBOAI_PROJECT/build/android/emulator-logcat.txt"
-            grep -F "LIMBOAI_SMOKE_PASS" "$LIMBOAI_PROJECT/build/android/emulator-logcat.txt"
-            if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_SMOKE_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$LIMBOAI_PROJECT/build/android/emulator-logcat.txt"; then
+            timeout 30s adb logcat -d -v time > "$project/build/android/emulator-logcat.txt"
+            grep -F "LIMBOAI_SMOKE_PASS" "$project/build/android/emulator-logcat.txt"
+            if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_SMOKE_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$project/build/android/emulator-logcat.txt"; then
               echo "::error::LimboAI Android runtime reported a fatal or extension-load error."
               exit 1
             fi
             timeout 30s adb shell screencap -p /sdcard/limboai-qa.png
-            timeout 30s adb pull /sdcard/limboai-qa.png "$LIMBOAI_PROJECT/build/android/emulator-limboai.png"
-            test -s "$LIMBOAI_PROJECT/build/android/emulator-limboai.png"
-
+            timeout 30s adb pull /sdcard/limboai-qa.png "$project/build/android/emulator-limboai.png"
+            test -s "$project/build/android/emulator-limboai.png"
       - name: Collect test logs
         if: always()
         shell: bash
