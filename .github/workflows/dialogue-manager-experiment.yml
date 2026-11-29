@@ -114,10 +114,10 @@ jobs:
           setting = "import/use_multiple_threads=false"
           if editor_section in content:
               before, after = content.split(editor_section, 1)
-              if setting not in after.split("\\n[", 1)[0]:
-                  content = before + editor_section + "\\n" + setting + "\\n" + after
+              if setting not in after.split("\n[", 1)[0]:
+                  content = before + editor_section + "\n" + setting + "\n" + after
           else:
-              content += "\\n" + editor_section + "\\n" + setting + "\\n"
+              content += "\n" + editor_section + "\n" + setting + "\n"
           path.write_text(content, encoding="utf-8")
           PY
 
