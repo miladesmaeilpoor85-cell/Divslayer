@@ -7,6 +7,14 @@ const CELL_SIZE := 32.0
 const BODY_RADIUS := 16.0
 const EXIT_CLEARANCE := 52.0
 
+## Intermediate grid points are clearance waypoints. The final point is the portal
+## trigger itself, so it must retain the caller's precise arrival tolerance.
+static func waypoint_arrival_radius(requested_near: float, is_final_waypoint: bool, body_radius := BODY_RADIUS) -> float:
+	var requested := maxf(0.0, requested_near)
+	if is_final_waypoint:
+		return requested
+	return maxf(requested, maxf(0.0, body_radius) + 4.0)
+
 static func plan(
 	map_size: Vector2,
 	wall_rects: Array,
