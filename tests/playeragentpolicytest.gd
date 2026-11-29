@@ -523,6 +523,11 @@ func run(_main: Node) -> void:
 	check("touch_route_planner_finds_a_path_around_walls_and_hidden_shrine",
 		planned_route.size() >= 3 and planned_route[-1].distance_to(Vector2(630, 240)) < 0.1
 		and route_segments_clear, planned_route)
+
+	check("intermediate_route_waypoint_uses_body_sized_arrival_radius",
+		PlayerRouteNavigator.waypoint_arrival_radius(6.0, false) == 20.0)
+	check("final_route_exit_keeps_precise_arrival_radius",
+		PlayerRouteNavigator.waypoint_arrival_radius(6.0, true) == 6.0)
 	var sealed_walls: Array[Rect2] = route_walls.duplicate()
 	sealed_walls.append(Rect2(300, -100, 40, 680))
 	var impossible_route := PlayerRouteNavigator.plan(
