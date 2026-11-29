@@ -1,5 +1,9 @@
 extends Node2D
 ## Small visual smoke scene: a BTPlayer drives the enemy toward the player.
+## The GDExtension is loaded before any LimboAI resource or custom BT task is parsed.
+
+const LIMBOAI_EXTENSION := "res://addons/limboai/limboai.gdextension"
+const CHASER_TREE := "res://ai/player_chaser.tres"
 
 var player: Node2D
 var enemy: Node2D
@@ -10,6 +14,15 @@ var pass_reported := false
 var fail_reported := false
 
 func _ready() -> void:
+	var extension_status := GDExtensionManager.load_extension(LIMBOAI_EXTENSION)
+	if extension_status not in [0, 2]: # LOAD_STATUS_OK or LOAD_STATUS_ALREADY_LOADED
+		push_error("LimboAI GDExtension failed to load; status=%s" % extension_status)
+		return
+	if not ClassDB.class_exists("BehaviorTree") or not ClassDB.class_exists("BTPlayer"):
+		push_error("LimboAI native classes were not registered after extension load")
+		return
+	print("LIMBOAI_EXTENSION_READY loaded=", GDExtensionManager.is_extension_loaded(LIMBOAI_EXTENSION))
+
 	player = Node2D.new()
 	player.name = "Player"
 	player.position = Vector2(710, 275)
@@ -22,14 +35,21 @@ func _ready() -> void:
 	add_child(enemy)
 	initial_distance = enemy.global_position.distance_to(player.global_position)
 
-	var tree := load("res://ai/player_chaser.tres") as BehaviorTree
+	# Load only after the native extension is registered: the .tres and custom
+	# GDScript BTAction resources depend on LimboAI's global native classes.
+	var tree := ResourceLoader.load(CHASER_TREE) as Resource
 	if tree == null:
 		push_error("LimboAI BehaviorTree resource failed to load")
 		return
-	var bt_player := BTPlayer.new()
+
+	var bt_instance := ClassDB.instantiate("BTPlayer")
+	if not (bt_instance is Node):
+		push_error("ClassDB could not instantiate LimboAI BTPlayer")
+		return
+	var bt_player := bt_instance as Node
 	bt_player.name = "BTPlayer"
-	bt_player.set_scene_root_hint(self)
-	bt_player.behavior_tree = tree
+	bt_player.call("set_scene_root_hint", self)
+	bt_player.set("behavior_tree", tree)
 	enemy.add_child(bt_player)
 
 	var ui := CanvasLayer.new()
