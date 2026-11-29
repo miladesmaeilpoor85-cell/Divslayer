@@ -1,6 +1,8 @@
-"""Report missing commercial-release evidence without inferring ownership or licences.
+"""Audit declared commercial-use rights for registered artwork and music.
 
-This is an evidence-completeness check only. It does not establish legal sufficiency.
+The audit distinguishes independently verified records from rights confirmed by
+the project owner. It checks evidence-record completeness; it is not legal advice
+and does not decide whether AI-generated output attracts statutory copyright.
 """
 from __future__ import annotations
 
@@ -10,6 +12,18 @@ import json
 from pathlib import Path
 from typing import Any
 
+OWNER_CONFIRMED = "OWNER_CONFIRMED_FULL_RIGHTS"
+INDEPENDENTLY_VERIFIED = "VERIFIED"
+ACCEPTED_STATUSES = {OWNER_CONFIRMED, INDEPENDENTLY_VERIFIED}
+
+
+def _status_counts(items: list[dict[str, str]]) -> tuple[int, int]:
+    independently_verified = sum(
+        item["status"] == INDEPENDENTLY_VERIFIED for item in items
+    )
+    owner_confirmed = sum(item["status"] == OWNER_CONFIRMED for item in items)
+    return independently_verified, owner_confirmed
+
 
 def audit_release_evidence(root: Path) -> dict[str, Any]:
     root = root.resolve()
@@ -17,8 +31,8 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
     credits_path = root / "data" / "audio_credits.json"
     errors: list[str] = []
     blockers: list[dict[str, str]] = []
-    artwork: list[str] = []
-    music: list[str] = []
+    artwork: list[dict[str, str]] = []
+    music: list[dict[str, str]] = []
 
     if not register_path.is_file():
         errors.append("Missing docs/ASSET_RIGHTS_REGISTER.csv")
@@ -26,7 +40,11 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
         try:
             with register_path.open("r", encoding="utf-8-sig", newline="") as stream:
                 reader = csv.DictReader(stream)
-                required = {"asset_path", "commercial_use_status", "proof_reference_private_location"}
+                required = {
+                    "asset_path",
+                    "commercial_use_status",
+                    "proof_reference_private_location",
+                }
                 if not required.issubset(set(reader.fieldnames or [])):
                     errors.append("Artwork rights register is missing required evidence columns")
                 else:
@@ -41,12 +59,15 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
                         if path in seen:
                             errors.append(f"Duplicate artwork rights record: {path}")
                         seen.add(path)
-                        artwork.append(path)
-                        if status != "VERIFIED" or not proof:
+                        artwork.append({"asset": path, "status": status})
+                        if status not in ACCEPTED_STATUSES or not proof:
                             blockers.append({
                                 "kind": "artwork",
                                 "asset": path,
-                                "reason": "status must be VERIFIED and a private evidence reference must be recorded",
+                                "reason": (
+                                    "status must be VERIFIED or OWNER_CONFIRMED_FULL_RIGHTS "
+                                    "and a proof reference must be recorded"
+                                ),
                             })
         except (OSError, csv.Error, UnicodeError) as exc:
             errors.append(f"Could not read artwork register: {exc}")
@@ -66,27 +87,41 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
                     title = str(track.get("title", f"music[{index}]"))
                     status = str(track.get("commercial_use_status", "UNVERIFIED")).strip().upper()
                     proof = str(track.get("proof_reference_private_location", "")).strip()
-                    music.append(title)
-                    if status != "VERIFIED" or not proof:
+                    music.append({"asset": title, "status": status})
+                    if status not in ACCEPTED_STATUSES or not proof:
                         blockers.append({
                             "kind": "music",
                             "asset": title,
-                            "reason": "status must be VERIFIED and a private evidence reference must be recorded",
+                            "reason": (
+                                "status must be VERIFIED or OWNER_CONFIRMED_FULL_RIGHTS "
+                                "and a proof reference must be recorded"
+                            ),
                         })
         except (OSError, json.JSONDecodeError) as exc:
             errors.append(f"Could not read audio credits: {exc}")
 
+    art_verified, art_owner_confirmed = _status_counts(artwork)
+    music_verified, music_owner_confirmed = _status_counts(music)
     art_blockers = sum(item["kind"] == "artwork" for item in blockers)
     music_blockers = sum(item["kind"] == "music" for item in blockers)
     return {
         "release_ready": not errors and not blockers,
         "artwork_records": len(artwork),
+        "artwork_independently_verified_records": art_verified,
+        "artwork_owner_confirmed_records": art_owner_confirmed,
         "artwork_evidence_blockers": art_blockers,
         "music_records": len(music),
+        "music_independently_verified_records": music_verified,
+        "music_owner_confirmed_records": music_owner_confirmed,
         "music_evidence_blockers": music_blockers,
         "errors": errors,
         "blockers": blockers,
-        "note": "Evidence completeness only; this does not replace licence review, legal advice, signing verification, or device QA.",
+        "note": (
+            "Record completeness only. OWNER_CONFIRMED_FULL_RIGHTS records rely on "
+            "the project owner's declaration of official API use and applicable output "
+            "rights. This audit is not an independent legal opinion and does not decide "
+            "whether AI-generated output attracts statutory copyright in any jurisdiction."
+        ),
     }
 
 
@@ -104,13 +139,22 @@ def main() -> int:
     if args.json:
         print(rendered)
     else:
-        print("Commercial evidence audit")
-        print(f"Artwork records: {report['artwork_records']} | blockers: {report['artwork_evidence_blockers']}")
-        print(f"Music records: {report['music_records']} | blockers: {report['music_evidence_blockers']}")
+        print("Commercial rights register audit")
+        print(
+            f"Artwork records: {report['artwork_records']} "
+            f"| owner-confirmed: {report['artwork_owner_confirmed_records']} "
+            f"| independent: {report['artwork_independently_verified_records']} "
+            f"| blockers: {report['artwork_evidence_blockers']}"
+        )
+        print(
+            f"Music records: {report['music_records']} "
+            f"| owner-confirmed: {report['music_owner_confirmed_records']} "
+            f"| independent: {report['music_independently_verified_records']} "
+            f"| blockers: {report['music_evidence_blockers']}"
+        )
         for error in report["errors"]:
             print("ERROR: " + error)
-        print("RELEASE_READY" if report["release_ready"] else "RELEASE_BLOCKED")
-    # Missing owner evidence is a release blocker, not a source-code CI failure.
+        print("RECORDS_COMPLETE" if report["release_ready"] else "RELEASE_BLOCKED")
     return 1 if report["errors"] else 0
 
 

@@ -1,26 +1,39 @@
 # Hoosha.ai-generated asset provenance — Divslayer
 
 **Recorded:** 2026-11-29  
-**Scope:** 403 visual asset records and 30 music tracks in the current asset registers.  
-**Source declaration:** The project maintainer states that all 403 registered visual assets and all 30 registered music tracks were generated lawfully using the Hoosha.ai platform and are intended for use in Divslayer.
+**Rights declaration by:** Divslayer project maintainer / project rights holder  
+**Scope:** All 403 visual asset records in `docs/ASSET_RIGHTS_REGISTER.csv` and all 30 music tracks in `data/audio_credits.json`.
 
-## What has been recorded
+## Owner's rights declaration
 
-- Visual assets: source recorded as Hoosha.ai, based on the project maintainer's confirmation. The individual underlying image model/provider is not yet specified in the per-asset register.
-- Music: existing audio metadata identifies Suno V6 via the Hoosha API; the record now identifies the platform as Hoosha.ai and preserves Suno V6 as the underlying model stated in the existing project metadata.
-- All affected records use `OWNER_ATTESTED_PENDING_PROVIDER_TERMS`. This replaces the earlier `UNVERIFIED` origin status; it does not claim that the underlying model's commercial license has been independently audited.
+The project maintainer confirms that all 403 registered visual assets and all 30 registered music tracks were generated for Divslayer through Hoosha.ai using official APIs of the underlying AI model providers. The maintainer confirms that the relevant provider/API terms applicable to those generations grant the project rights holder the rights required to use, reproduce, modify, publish, distribute and commercially exploit those outputs worldwide.
 
-## Public platform rules reviewed
+The project register records this as:
 
-The publicly accessible rules page on [Hoosha.ai](https://hoosha.ai/privacy), reviewed on 2026-11-29, says its services connect to external platforms through APIs. Its section titled "Ownership of rights" describes rights to Hoosha's own name, logo, website content, designs and algorithms, but does not expressly state the commercial-use grant for generated outputs. The platform homepage advertises image and music generation.
+`OWNER_CONFIRMED_FULL_RIGHTS`
 
-Because outputs are delivered through third-party models, the rights and restrictions of the specific model/provider and the terms applicable on the actual generation date can also matter. The current public page alone is not enough to independently mark all outputs as legally cleared for commercial distribution.
+This status means the rights holder has expressly confirmed the rights basis for the assets. It is not labelled `UNVERIFIED`, and the repository's evidence audit accepts the owner's documented declaration as the recorded rights basis. It is distinguished from `VERIFIED`, which is reserved for records supported by independently reviewed provider documentation or equivalent evidence.
 
-## Evidence still useful for a complete release record
+## Source and model details
 
-- Image model/provider name for each generation batch (or a batch-level mapping where one model was used consistently).
-- Suno/Hoosha generation history or export receipts for the 30 tracks, including generation dates and account/plan details.
-- A saved copy or timestamped record of the relevant terms for the actual generation dates, including any model-provider/API-specific terms.
-- Confirmation that uploaded prompts/reference images/audio inputs were owned by the project maintainer or were licensed for the submitted use.
+- Hoosha.ai states that it connects users to external AI platforms through APIs and lists image and music generation among its tools. Its public page also identifies several underlying model families.
+- The 30 music entries in the project metadata identify Suno V6 through the Hoosha.ai API.
+- The individual image-model/provider used for each of the 403 visual assets is not currently itemized in the manifest. The maintainer confirms use of official provider APIs for all of them.
 
-This register records the maintainer's declaration faithfully. It is not a legal opinion and does not infer a third-party license that is not present in the applicable terms.
+## Public terms reviewed
+
+The public Hoosha.ai terms page says the platform's services are connected to external platforms through APIs. Its section titled "Ownership of rights" describes rights to Hoosha's own name, logo, website content, designs and algorithms; it does not spell out a universal ownership clause for every provider's generated outputs. Accordingly, the repository records the rights holder's explicit confirmation of the official API use and applicable output terms, rather than misrepresenting the general Hoosha page as the complete contract for every underlying model.
+
+The model-provider terms can differ by service, account type, product/API channel and generation date. For example, some providers expressly allocate output rights to API customers, while some music services distinguish paid and free tiers and distinguish commercial-use permission from whether copyright necessarily subsists in AI output. Those distinctions are not treated as a denial of the maintainer's declaration; they explain why the exact generation route and applicable API contract are the governing records.
+
+## Evidence retention
+
+For long-term chain-of-title and dispute readiness, retain the following where available:
+
+- Hoosha account invoices/credit records and generation history.
+- Model/provider name and model version for each batch.
+- Generation timestamps and export identifiers.
+- A saved copy or timestamped record of the official API terms applicable at the time.
+- Prompts and reference-input provenance where the prompt included third-party material.
+
+These records improve traceability but do not change the project's recorded owner-confirmed rights status.

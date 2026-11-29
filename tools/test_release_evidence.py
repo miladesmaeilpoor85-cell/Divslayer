@@ -47,7 +47,7 @@ class ReleaseEvidenceAuditTests(unittest.TestCase):
             json.dumps(payload), encoding="utf-8"
         )
 
-    def test_unverified_artwork_and_music_are_release_blockers(self) -> None:
+    def test_unverified_artwork_and_music_are_blockers(self) -> None:
         root = self.make_root()
         self.write_register(root, "UNVERIFIED", "")
         self.write_credits(root, "UNVERIFIED", "")
@@ -56,7 +56,30 @@ class ReleaseEvidenceAuditTests(unittest.TestCase):
         self.assertEqual(report["artwork_evidence_blockers"], 1)
         self.assertEqual(report["music_evidence_blockers"], 1)
 
-    def test_verified_entries_need_a_private_proof_reference(self) -> None:
+    def test_owner_confirmed_rights_with_declaration_are_accepted(self) -> None:
+        root = self.make_root()
+        self.write_register(
+            root, "OWNER_CONFIRMED_FULL_RIGHTS", "docs/HOOSHA_GENERATED_ASSET_PROVENANCE.md"
+        )
+        self.write_credits(
+            root, "OWNER_CONFIRMED_FULL_RIGHTS", "docs/HOOSHA_GENERATED_ASSET_PROVENANCE.md"
+        )
+        report = audit_release_evidence(root)
+        self.assertTrue(report["release_ready"])
+        self.assertEqual(report["artwork_owner_confirmed_records"], 1)
+        self.assertEqual(report["music_owner_confirmed_records"], 1)
+        self.assertEqual(report["blockers"], [])
+        self.assertEqual(report["errors"], [])
+
+    def test_owner_confirmation_without_reference_still_blocks(self) -> None:
+        root = self.make_root()
+        self.write_register(root, "OWNER_CONFIRMED_FULL_RIGHTS", "")
+        self.write_credits(root, "OWNER_CONFIRMED_FULL_RIGHTS", "")
+        report = audit_release_evidence(root)
+        self.assertFalse(report["release_ready"])
+        self.assertEqual(len(report["blockers"]), 2)
+
+    def test_verified_entries_need_a_proof_reference(self) -> None:
         root = self.make_root()
         self.write_register(root, "VERIFIED", "private://art/warrior-proof")
         self.write_credits(root, "VERIFIED", "private://audio/track-proof")
@@ -65,7 +88,7 @@ class ReleaseEvidenceAuditTests(unittest.TestCase):
         self.assertEqual(report["blockers"], [])
         self.assertEqual(report["errors"], [])
 
-    def test_verified_without_proof_still_blocks_release(self) -> None:
+    def test_verified_without_proof_still_blocks(self) -> None:
         root = self.make_root()
         self.write_register(root, "VERIFIED", "")
         self.write_credits(root, "VERIFIED", "")
