@@ -20,8 +20,19 @@ on:
         description: Starting area for the visual play session
         required: true
         type: choice
-        options: [village, forest, boss]
-        default: village
+        options: [village, forest, boss, region]
+        default: region
+      target_map:
+        description: Map to load before the vision agent starts (used by region/boss)
+        required: true
+        type: choice
+        options: [village, forest, dungeon, camp, peaks, shadowfen, sanctum, shrine_shadows, shrine_embers, shrine_weight, shrine_fuse, shrine_tides, shrine_light, shrine_echoes, trial, damavand, zahhakcave, emberforge, frostvale, wyrmhollow, alborz, alborz_eyrie]
+        default: forest
+      target_boss:
+        description: Optional boss identifier when stage is boss
+        required: false
+        type: choice
+        options: [captain, kondrow, boss, anvilward, ignarok, glaciertitan, boss2, arbiter, toadking, matriarch, ancientwyrm, zahhak, alborzwarden]
       vision_model:
         description: Vision-capable OpenAI-compatible model name
         required: true
@@ -61,9 +72,11 @@ jobs:
     env:
       DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class }}
       DIVSLAYER_AGENT_STAGE: ${{ inputs.stage }}
+      DIVSLAYER_AGENT_MAP: ${{ inputs.target_map }}
+      DIVSLAYER_AGENT_BOSS: ${{ inputs.target_boss }}
       DIVSLAYER_VISION_MODEL: ${{ inputs.vision_model }}
       DIVSLAYER_VISION_MAX_TURNS: ${{ inputs.max_turns }}
-      DIVSLAYER_AGENT_GOAL: "Play the selected Divslayer area as a human. Explore visible paths, speak with NPCs, fight enemies, collect reachable loot and pursue visible quest objectives. Confirm every outcome from screenshots."
+      DIVSLAYER_AGENT_GOAL: "Play the selected Divslayer area as a human. Explore visible paths, speak with NPCs, fight enemies, collect reachable loot and pursue visible quest objectives. Confirm every outcome from screenshots. Requested stage: ${{ inputs.stage }}; selected map: ${{ inputs.target_map }}; selected boss: ${{ inputs.target_boss }}."
       GODOT_MCP_EXPECTED_VERSION: "4.3.0"
       GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
     steps:
