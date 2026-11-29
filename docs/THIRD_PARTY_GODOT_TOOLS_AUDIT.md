@@ -21,7 +21,7 @@ The upstream snapshot is pinned at ec595d2d9b3e664bf7d15064f140f121c07e7d97 (v0.
 
 - The HTTP server binds to loopback and authenticates POST calls with a generated token.
 - The upstream execute_code guard is a heuristic source-text deny-list, not a security sandbox. This experiment disables the tool rather than trusting that guard.
-- The upstream core profile is not read-only: it also contains scene/script saving and editing, project/input settings mutations, runtime input, and editor-node changes. The smoke configuration disables all 33 non-inspection core tools and enforces a 46-tool inspection/diagnostics allowlist; CI fails closed if any unexpected tool is exposed.
+- The upstream core profile is not read-only: it also contains scene/script saving and editing, project/input settings mutations, runtime input, and editor-node changes. The smoke configuration disables all 33 non-inspection core tools and enforces a 45-tool inspection/diagnostics allowlist; CI fails closed if any unexpected tool is exposed.
 - Plugin registration is transient in CI; the committed project.godot is not enabled for MCP.
 - No game scripts, scenes, art, gameplay autoloads, export presets or APK settings are modified.
 - All changes are isolated on experiment/funplay-mcp-isolated-20261129; no merge to main is performed by this experiment.
