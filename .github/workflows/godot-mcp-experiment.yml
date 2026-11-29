@@ -242,7 +242,7 @@ jobs:
           mkdir -p "$copy" "$RUNNER_TEMP/divslayer-xdg"
           echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-xdg" >> "$GITHUB_ENV"
           tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=.godot --exclude=upstream --exclude=artifacts -cf - . | tar -C "$copy" -xf -
-          mkdir -p "$copy/addons" "$copy/.player_agent_probe"
+          mkdir -p "$copy/addons" "$copy/player_agent_probe"
           cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/godot_mcp"
           grep -Fq 'version="4.3.0"' "$copy/addons/godot_mcp/plugin.cfg"
           cat >> "$copy/project.godot" <<'EOF'
@@ -257,7 +257,7 @@ jobs:
             for map in village forest; do
               name="$cls-$map"
               if [ "$map" = "village" ]; then x=420; y=490; else x=520; y=420; fi
-              cat > "$copy/.player_agent_probe/$name.gd" <<EOF
+              cat > "$copy/player_agent_probe/$name.gd" <<EOF
           extends "res://scripts/main.gd"
           func _ready() -> void:
           	Game.new_game("$cls")
@@ -266,16 +266,16 @@ jobs:
           	Game.state["y"] = $y
           	start_world()
           EOF
-              cat > "$copy/.player_agent_probe/$name.tscn" <<EOF
+              cat > "$copy/player_agent_probe/$name.tscn" <<EOF
           [gd_scene load_steps=2 format=3]
-          [ext_resource type="Script" path="res://.player_agent_probe/$name.gd" id="1"]
+          [ext_resource type="Script" path="res://player_agent_probe/$name.gd" id="1"]
           [node name="PlayerAgentProbe" type="Node"]
           script = ExtResource("1")
           EOF
             done
           done
           test -f "$copy/player-agent-sandbox.json"
-          test -f "$copy/.player_agent_probe/warrior-village.tscn"
+          test -f "$copy/player_agent_probe/warrior-village.tscn"
 
       - name: Import the real game copy and validate script loading
         shell: bash
