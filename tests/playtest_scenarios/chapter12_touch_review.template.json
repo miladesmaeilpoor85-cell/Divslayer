@@ -340,6 +340,10 @@
     "y": 200
   },
   {
+    "do": "isolate_boss",
+    "target_foe": "boss2"
+  },
+  {
     "do": "shot",
     "name": "ch1_king_start"
   },
