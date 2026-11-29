@@ -49,7 +49,7 @@ jobs:
           for (const map of manifest.maps) assert.ok(workflow.includes("map: " + map), "missing map workflow entry: " + map);
           for (const boss of manifest.bosses) assert.ok(workflow.includes("map: " + boss.map + "\n            boss: " + boss.type), "missing boss workflow entry: " + boss.map + "/" + boss.type);
           assert.ok(workflow.includes("matrix.boss || 'region'"), "artifact names must include boss to avoid duplicate names");
-          const classExpressions = [...workflow.matchAll(/^\\s+hero_class: \\$\\{\\{(.*)\\}\\}\\s*$/gm)].map(([, expression]) => expression);
+          const classExpressions = [...workflow.matchAll(/^\s+hero_class: \$\{\{(.*)\}\}\s*$/gm)].map(([, expression]) => expression);
           assert.equal(classExpressions.length, 2, "both coverage matrices must declare the class axis");
           for (const expression of classExpressions) {
             assert.ok(expression.includes("inputs.hero_class"), "matrix class axis must read the dispatch input");
