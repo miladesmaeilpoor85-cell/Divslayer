@@ -243,6 +243,9 @@ jobs:
           echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-xdg" >> "$GITHUB_ENV"
           tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=.godot --exclude=upstream --exclude=artifacts -cf - . | tar -C "$copy" -xf -
           mkdir -p "$copy/addons" "$copy/player_agent_probe"
+          # This stale, unreferenced policy test preloads four scripts that do not exist.
+          # Omit it only from the disposable runtime copy; keep the repository source intact.
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
           cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/godot_mcp"
           grep -Fq 'version="4.3.0"' "$copy/addons/godot_mcp/plugin.cfg"
           cat >> "$copy/project.godot" <<'EOF'
