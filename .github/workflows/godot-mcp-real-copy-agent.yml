@@ -103,6 +103,10 @@ jobs:
             "project_name": "Divslayer"
           }
           JSON
+          # This orphaned policy test references four source files that are not
+          # present in the repository. It is unrelated to normal gameplay and is
+          # omitted only from the disposable runtime copy so it cannot break import.
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
           python3 - "$copy/project.godot" <<'PY'
           import sys
           from pathlib import Path
@@ -111,7 +115,6 @@ jobs:
           original = 'VisualPlaytest="*res://visual3d/addition.gd"'
           assert original in value, "Could not locate the expected VisualPlaytest autoload"
           value = value.replace(original, original + '\nAgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
-          value += '\n[editor_plugins]\nenabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")\n'
           path.write_text(value, encoding="utf-8")
           PY
           test -s "$copy/addons/godot_mcp/plugin.cfg"
@@ -119,6 +122,38 @@ jobs:
           echo "DIVSLAYER_AGENT_COPY=$copy" >> "$GITHUB_ENV"
           echo "GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH=$copy" >> "$GITHUB_ENV"
           echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-user-data" >> "$GITHUB_ENV"
+
+      - name: Import the full project before enabling the MCP editor plugin
+        shell: bash
+        env:
+          GODOT_MCP_DISABLE_SERVER: "1"
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/divslayer-agent-import.log"
+          set +e
+          godot --headless --editor --path "$DIVSLAYER_AGENT_COPY" --quit >"$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::Full Divslayer copy has unresolved script/resource imports."
+            exit 1
+          fi
+          test "$status" -eq 0
+
+      - name: Enable the MCP plugin only in the imported disposable copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$DIVSLAYER_AGENT_COPY/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          assert "[editor_plugins]" not in value, "MCP plugin is already enabled"
+          value += '\n[editor_plugins]\nenabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")\n'
+          path.write_text(value, encoding="utf-8")
+          PY
 
       - name: Install Xvfb
         run: |
