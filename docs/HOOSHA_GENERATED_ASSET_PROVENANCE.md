@@ -37,3 +37,14 @@ For long-term chain-of-title and dispute readiness, retain the following where a
 - Prompts and reference-input provenance where the prompt included third-party material.
 
 These records improve traceability but do not change the project's recorded owner-confirmed rights status.
+
+
+## Commercial-release boundary — 30 November 2026
+
+The status `OWNER_CONFIRMED_FULL_RIGHTS` records the rights holder's declaration only. It is not an independent review of the individual image/audio source, model/provider, API contract, account plan, download channel, generation date, or applicable terms. The repository currently has 403 owner-confirmed artwork records and 30 owner-confirmed music records, with **zero independently verified records**.
+
+The release-evidence audit therefore distinguishes two outcomes:
+- `records_complete: true` means a status and evidence-reference field have been recorded for each asset.
+- `release_ready: false` remains mandatory while any record is only owner-confirmed or otherwise not independently verified.
+
+Do not use the owner-declaration status as a legal clearance, a warranty of copyright subsistence, or permission to launch commercial distribution. Obtain and privately review the provider terms and supporting per-batch/per-asset records, then have qualified counsel review the chain of title for the target markets. The current declaration is preserved as provenance, not promoted to independent verification.
