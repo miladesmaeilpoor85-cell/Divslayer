@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/godot-mcp-real-copy-agent.yml"
       - "experiments/godot-mcp/real-copy-bootstrap.gd"
+      - "experiments/godot-mcp/player_health_monitor.gd"
       - "experiments/godot-mcp/real-copy-agent-runner.mjs"
       - "experiments/godot-mcp/player_agent_proxy.mjs"
       - "experiments/godot-mcp/mcp_smoke.mjs"
@@ -95,6 +96,7 @@ jobs:
           mkdir -p "$copy/addons" "$copy/agent_ci"
           cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/"
           cp experiments/godot-mcp/real-copy-bootstrap.gd "$copy/agent_ci/bootstrap.gd"
+          cp experiments/godot-mcp/player_health_monitor.gd "$copy/agent_ci/player_health_monitor.gd"
           cat > "$copy/player-agent-sandbox.json" <<'JSON'
           {
             "format_version": 1,
