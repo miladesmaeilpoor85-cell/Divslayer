@@ -34,6 +34,12 @@ The adapter in this experiment is a compatibility layer, not a finished producti
 - No active project setting, autoload, scene, dialogue caller, save format, art, gameplay script or Android export setting is changed.
 - The addon is not bundled into the Android game by this experiment.
 
+## Full-game Thornwood Toll regression
+
+The isolated experiment CI now stages the pinned Dialogue Manager runtime only inside a disposable copy of the full game, runs the adapter/UI test, and then also runs the existing `tests/tolltest.gd` suite. That legacy suite exercises the implemented quest outcomes and state paths: stealth/ghost pickup, noticed/snatch alarm, ledger pickup, watcher/parley, pay, fame, class-specific oath/hand/dragon, ledger reward, fight commitment and re-entry, truce break, boss defeat, save round-trip, objective/compass and Sindokht's merchant discount.
+
+This is a **regression check with the add-on staged**, not proof that those legacy paths have already been rewritten as Dialogue Manager nodes. The current DSL file still covers the opening, quest acceptance, conditional ledger response and details loop only. Full DM parity remains a gate before any migration or merge.
+
 ## Current gates and limitations
 
 A passing CI run will prove compiler/runtime behavior for this sample and the adapter's data mapping. It will **not** prove the balloon looks correct at phone resolution, touch input works in the live HUD, the complete Thornwood Toll quest behaves correctly, or an Android APK is unaffected. Those require a later disposable full-game integration test. Keep this PR Draft until that test is performed.
