@@ -1,0 +1,33 @@
+name: Divslayer bounded visual-agent smoke dispatcher
+
+on:
+  workflow_dispatch:
+    inputs:
+      hero_class:
+        description: Player class for the first bounded visual smoke test
+        required: true
+        type: choice
+        options: [warrior, mage, rogue, paladin]
+        default: warrior
+      max_turns:
+        description: Strict cost-limited screenshot/decision/action cycles
+        required: true
+        type: choice
+        options: ["1", "2", "4", "8"]
+        default: "8"
+
+permissions:
+  contents: read
+
+jobs:
+  visual-agent:
+    name: Bounded vision-driven village smoke test
+    uses: miladesmaeilpoor85-cell/Divslayer/.github/workflows/divslayer-visual-player-agent.yml@cbf47e63af504ae10e31aad7a23d155d2efa29a5
+    with:
+      hero_class: ${{ inputs.hero_class }}
+      stage: village
+      target_map: village
+      vision_model: gpt-4o-mini
+      max_turns: ${{ fromJSON(inputs.max_turns) }}
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
