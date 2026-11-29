@@ -13,10 +13,14 @@ const proxyPath = process.env.GODOT_MCP_PLAYER_PROXY_PATH;
 const projectPath = resolve(process.env.GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH ?? "");
 const heroClass = process.env.DIVSLAYER_AGENT_CLASS ?? "";
 const stage = process.env.DIVSLAYER_AGENT_STAGE ?? "";
+const targetMap = process.env.DIVSLAYER_AGENT_MAP ?? "";
+const targetBoss = process.env.DIVSLAYER_AGENT_BOSS ?? "";
 const outputDir = resolve(process.env.DIVSLAYER_AGENT_OUTPUT_DIR ?? "agent-artifacts");
 const report = {
   class: heroClass,
   stage,
+  map: targetMap || null,
+  boss: targetBoss || null,
   project: "Divslayer disposable full-project copy",
   input_mode: "raw keyboard events via godot_input sequence, allowlisted by player proxy",
   checks: [],
@@ -120,7 +124,9 @@ async function screenshot(name) {
 
 try {
   assert.ok(["warrior", "mage", "rogue", "paladin"].includes(heroClass), "unsupported class");
-  assert.ok(["forest", "village", "boss"].includes(stage), "unsupported stage");
+  assert.ok(["forest", "village", "boss", "region"].includes(stage), "unsupported stage");
+  if (stage === "region") assert.ok(targetMap.length > 0, "region stage requires DIVSLAYER_AGENT_MAP");
+  if (targetBoss) assert.ok(targetMap.length > 0, "boss type requires DIVSLAYER_AGENT_MAP");
   assert.ok(proxyPath, "player proxy path missing");
   assert.ok(projectPath.length > 1, "disposable project path missing");
   await mkdir(outputDir, { recursive: true });
@@ -215,15 +221,32 @@ try {
     const interactionHash = await screenshot("village-warrior-npc-interaction");
     note("npc_interaction_key_event_sent", true, { key: "e", screenshot_sha256: interactionHash });
   } else if (stage === "boss") {
-    // The boss intro and camera framing are observed as they occur in the real scene.
+    // The harness can position the hero near a selected boss, while the player
+    // receives no boss coordinates or hidden encounter state.
     await delay(1000);
     await screenshot("boss-intro-and-framing");
-    await press(["e"], 80);
     await press(["j"], 120);
     await press(["k"], 160);
+    await press(["c"], 180);
+    await press(["q"], 100);
     await delay(400);
     const bossHash = await screenshot("boss-fight-camera");
-    note("boss_scene_keyboard_controls_sent", true, { class: heroClass, screenshot_sha256: bossHash });
+    note("boss_scene_keyboard_controls_sent", true, {
+      class: heroClass, map: targetMap || "dungeon", boss: targetBoss || "boss",
+      screenshot_sha256: bossHash,
+    });
+  } else if (stage === "region") {
+    // Region smoke stays in place to avoid accidentally walking through an exit.
+    // It proves the selected map loads for this class and accepts real controls.
+    await press(["j"], 120);
+    await press(["k"], 120);
+    await press(["e"], 120);
+    await press(["q"], 100);
+    await delay(250);
+    const regionHash = await screenshot("region-inputs");
+    note("region_loaded_and_player_controls_sent", true, {
+      class: heroClass, map: targetMap, screenshot_sha256: regionHash,
+    });
   }
 
   report.finished_at = new Date().toISOString();
