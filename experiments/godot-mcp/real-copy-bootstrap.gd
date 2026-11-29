@@ -121,7 +121,7 @@ func _boot_disposable_session() -> void:
 			if not is_instance_valid(enemy) or enemy.dead or enemy.boss or enemy.world != active_world:
 				continue
 			enemy.alert = false
-			enemy.calm = maxf(float(enemy.calm), 15.0)
+			enemy.calm = maxf(float(enemy.calm), 60.0)
 
 	# Harness-only health/death observation. This node is in the disposable copy
 	# only and is never exposed through the model-facing player proxy.
