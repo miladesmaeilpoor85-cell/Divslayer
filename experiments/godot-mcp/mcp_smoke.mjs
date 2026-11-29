@@ -243,11 +243,10 @@ try {
     "player_game_control",
     "player_step",
     "player_key_step",
-    "player_observe",
     "player_screenshot",
   ];
   check(
-    "player_proxy_exposes_only_the_six_player_tools",
+    "player_proxy_exposes_only_the_five_player_tools",
     proxyNames.size === expectedProxyNames.length &&
       expectedProxyNames.every((name) => proxyNames.has(name)),
     [...proxyNames],
@@ -351,16 +350,11 @@ try {
     proxyStep,
   );
 
-  const observation = await call(proxyClient, "player_observe", {});
   check(
-    "player_proxy_observes_visible_runtime_only",
-    observation !== null &&
-      typeof observation === "object" &&
-      Array.isArray(observation.entities) &&
-      observation.entities.every((entity) =>
-        !("path" in entity) && !("groups" in entity) && !("state" in entity)
-      ),
-    observation,
+    "player_proxy_exposes_no_runtime_telemetry",
+    !proxyNames.has("player_observe") &&
+      !proxyNames.has("godot_runtime_state"),
+    [...proxyNames],
   );
 
   const screenshot = await proxyClient.callTool({
