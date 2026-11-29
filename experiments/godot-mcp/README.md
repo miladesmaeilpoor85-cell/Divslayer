@@ -36,7 +36,11 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 - The experiment does not edit the production `project.godot`, scenes, scripts, save format, assets or Android export settings.
 - The bridge binds to `127.0.0.1` by default. Do not expose it on a LAN or public interface.
 - The MCP server's `--read-only` mode exposes observation tools only; it deliberately removes game-running and input-injection operations, so it cannot perform a playthrough.
-- Full mode includes `godot_exec`, which can run GDScript in the live game. Upstream explicitly describes its denylist as an accident guard, **not a security boundary**. Do not expose `godot_exec`, project-editing tools, or arbitrary script execution to an autonomous player agent.
+- The fixed CI smoke client uses full mode only because it must inject one deterministic test input. No LLM or autonomous agent is connected to that session, and the script calls only a small, hard-coded set of operations.
+- Full mode still advertises the upstream tool surface, including `godot_exec` (in-game GDScript execution), editor/project mutation, and other powerful tools. The upstream denylist is an accident guard, **not a security boundary**. A fixed client script is not a sandbox for a model. Do not give full mode directly to an autonomous player agent.
+- Important hidden execution surface: `godot_input`'s optional `report` expressions are evaluated as GDScript. A future player-agent proxy must remove that field (and unneeded actions such as `type_text`) rather than forwarding the upstream input schema unchanged.
+- Before any autonomous play session, put a separate MCP allowlist proxy in front of the server. Expose only narrowly validated input, deterministic game-time control, runtime-state observation, and screenshot capture. Do not expose `godot_exec`, scene/node/resource/editor mutation, arbitrary GDScript expressions, shell commands, or filesystem access to the agent. Run it against a disposable copy, not the working project or its saves.
+- Keep the bridge bound to `127.0.0.1`; do not enable WSL/custom/LAN binding for agent runs.
 - The local usage log is enabled by default and stays on the machine. The experiment sets `GODOT_MCP_USAGE_LOG=0`.
 - The bridge itself is local and does not provide an LLM. Any model calls, data handling and token charges depend on the MCP client/agent connected to it.
 
@@ -46,8 +50,10 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 2. Upstream unit/coverage and stdio protocol tests pass.
 3. Godot 4.7.2 imports the addon inside the disposable sandbox.
 4. MCP read-only mode omits input and editor-mutation tools.
-5. The local MCP client connects to the sandbox editor and reads project metadata.
-6. The smoke client launches the sandbox scene frozen, injects a test action during a controlled game-time step, and confirms that the running game's `_mcp_state()` reports the input.
+5. The smoke client waits for the Godot WebSocket **and** a completed addon/server version handshake; `connected=true` by itself is not accepted.
+6. The reported server and addon versions must both equal the pinned `4.3.0` release and `versions_match` must be `true`.
+7. The local MCP client connects to the sandbox editor and reads project metadata.
+8. The fixed smoke client launches the sandbox scene frozen, injects a test action during a controlled game-time step, and confirms that the running game's `_mcp_state()` reports the input.
 
 This is a bridge integration test, **not** evidence that an agent can finish Divslayer or behave like a human player. No LLM is used in CI, no real Divslayer asset or save is loaded, and the smoke game is intentionally tiny and deterministic.
 
@@ -62,7 +68,7 @@ Successful run: [Godot MCP isolated bridge experiment #46226112653](https://gith
 - The sandbox game stopped cleanly; no script/parse errors were found in the editor log.
 - The evidence artifact is retained by GitHub until 2026-12-06.
 
-**Outstanding metadata warning:** `godot_project addon_status` returned `addon_version: "unknown"` and `versions_match: false`, although the bridge connected and the tool round-trip passed. The version handshake / plugin metadata needs investigation before testing the actual Divslayer copy. It is not being treated as a successful version match.
+**Version-handshake gate:** the smoke test now distinguishes the open WebSocket from completion of the Godot addon handshake. It polls while addon metadata is still `unknown`, but fails on a real mismatch or if the server/addon versions do not both equal the pinned `4.3.0`. This closes the earlier false-green gap where `connected=true` was incorrectly treated as proof of compatibility. The updated CI run must pass this new gate before the experiment can advance.
 
 This pass validates only the isolated bridge. It does not yet test Divslayer maps, combat, quests, any of the four player classes, saves, mobile input, or autonomous human-like decision-making.
 
@@ -71,7 +77,7 @@ This pass validates only the isolated bridge. It does not yet test Divslayer map
 Do not activate this addon in the production project until all of these are done in a disposable copy:
 
 1. Verify the addon import and runtime bridge against the exact Divslayer Godot 4.7.2 project.
-2. Give the player agent only the minimum required tools: observation, `godot_input`, `godot_game_time`, and start/stop. Keep `godot_exec` and all project-edit tools unavailable.
+2. Put an allowlist proxy between the agent and Godot MCP. Permit only narrowly validated player input (without the `report` GDScript expression field), bounded game-time control, runtime-state observation and screenshots. Keep `godot_exec`, `type_text`, all editor/project mutation, arbitrary script execution, shell and filesystem tools unavailable. Keep launch/stop under the test harness rather than the agent.
 3. Run a bounded route through the actual village, forest, camp and boss arenas for Warrior, Mage, Rogue and Paladin.
 4. Compare the agent's observations with the existing game-state assertions and capture the screenshots/reports.
 5. Confirm no writes to project settings, game files, assets or saves outside the disposable copy.
