@@ -329,6 +329,9 @@
     "class": "__CLASS__"
   },
   {
+    "do": "agent_spells"
+  },
+  {
     "do": "set",
     "key": "brann",
     "v": "done"
@@ -379,6 +382,9 @@
     "class": "__CLASS__"
   },
   {
+    "do": "agent_spells"
+  },
+  {
     "do": "goto",
     "map": "shadowfen",
     "x": 660,
@@ -421,6 +427,9 @@
     "do": "preset",
     "name": "ch2",
     "class": "__CLASS__"
+  },
+  {
+    "do": "agent_spells"
   },
   {
     "do": "walk_to_npc",
@@ -492,6 +501,9 @@
     "class": "__CLASS__"
   },
   {
+    "do": "agent_spells"
+  },
+  {
     "do": "goto",
     "map": "frostvale",
     "x": 1000,
@@ -534,6 +546,9 @@
     "do": "preset",
     "name": "ch2",
     "class": "__CLASS__"
+  },
+  {
+    "do": "agent_spells"
   },
   {
     "do": "goto",
