@@ -268,11 +268,14 @@ jobs:
       - name: Check out PR head
         uses: actions/checkout@v4
 
-      - name: Check out PR base for image comparison
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha || format('refs/heads/{0}', github.event.repository.default_branch) }}
-          path: visual-baseline
+      - name: Prepare the PR base in a sibling worktree
+        shell: bash
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          git worktree add --detach "$RUNNER_TEMP/visual-baseline" FETCH_HEAD
 
       - name: Install virtual display and image tools
         run: |
@@ -299,7 +302,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for project in visual-baseline .; do
+          for project in "$RUNNER_TEMP/visual-baseline" "$GITHUB_WORKSPACE"; do
             log_file="$RUNNER_TEMP/import-${project//\//_}.log"
             set +e
             godot --headless --editor --path "$project" --quit 2>&1 | tee "$log_file"
@@ -317,7 +320,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/visual-regression/base" "$RUNNER_TEMP/visual-regression/head"
-          xvfb-run -a -s "-screen 0 1600x720x24" godot --path visual-baseline --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 60 --audio-driver Dummy -- \
+          xvfb-run -a -s "-screen 0 1600x720x24" godot --path "$RUNNER_TEMP/visual-baseline" --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 60 --audio-driver Dummy -- \
             --test res://tests/v35mapshots.gd --out "$RUNNER_TEMP/visual-regression/base" --only village,forest,camp --phase 1
           xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 60 --audio-driver Dummy -- \
             --test res://tests/v35mapshots.gd --out "$RUNNER_TEMP/visual-regression/head" --only village,forest,camp --phase 1
