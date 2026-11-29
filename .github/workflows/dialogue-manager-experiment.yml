@@ -107,6 +107,17 @@ jobs:
           before, after = content.split(section, 1)
           if "DialogueManager=" not in after.split("\n[", 1)[0]:
               content = before + section + "\n" + setting + after
+          # Godot 4.7.2 has a documented race in parallel CSV translation imports.
+          # Divslayer's asset-rights CSV is reimported during a clean full-project scan.
+          # Disable parallel import only in this disposable CI copy; never change production project settings.
+          editor_section = "[editor]"
+          setting = "import/use_multiple_threads=false"
+          if editor_section in content:
+              before, after = content.split(editor_section, 1)
+              if setting not in after.split("\\n[", 1)[0]:
+                  content = before + editor_section + "\\n" + setting + "\\n" + after
+          else:
+              content += "\\n" + editor_section + "\\n" + setting + "\\n"
           path.write_text(content, encoding="utf-8")
           PY
 
