@@ -1,22 +1,17 @@
 [gd_resource type="BehaviorTree" format=3]
 
-[ext_resource type="Script" path="res://ai/find_player.gd" id="1_find"]
-[ext_resource type="Script" path="res://ai/approach_player.gd" id="2_approach"]
+[sub_resource type="BBNode" id="BBNode_enemy"]
+resource_name = "."
+saved_value = NodePath(".")
 
-[sub_resource type="BTAction" id="BTAction_find_player"]
-script = ExtResource("1_find")
-group_name = &"player"
-target_var = &"target"
+[sub_resource type="BTCallMethod" id="BTCallMethod_approach"]
+node = SubResource("BBNode_enemy")
+method = &"approach_player"
+args_include_delta = true
 
-[sub_resource type="BTAction" id="BTAction_approach"]
-script = ExtResource("2_approach")
-target_var = &"target"
-speed = 145.0
-stop_distance = 92.0
-
-[sub_resource type="BTSequence" id="BTSequence_chase"]
-custom_name = "Find and approach the player"
-children = [SubResource("BTAction_find_player"), SubResource("BTAction_approach")]
+[sub_resource type="BTRepeat" id="BTRepeat_forever"]
+children = [SubResource("BTCallMethod_approach")]
+forever = true
 
 [resource]
-root_task = SubResource("BTSequence_chase")
+root_task = SubResource("BTRepeat_forever")
