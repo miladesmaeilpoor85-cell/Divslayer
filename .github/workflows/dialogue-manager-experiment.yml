@@ -152,6 +152,22 @@ jobs:
           grep -F 'DIALOGUE_MANAGER_FULL_GAME_UI_JSON' "$log"
           exit "$status"
 
+      - name: Run existing Thornwood Toll end-to-end route regression with temporary runtime present
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/full-game-thornwood-toll-regression.log"
+          set +e
+          godot --headless --path . -- --test res://tests/tolltest.gd 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|FAIL " "$log"; then
+            echo "::error::Existing Thornwood Toll route regression reported a failure."
+            exit 1
+          fi
+          grep -F 'TOLLTEST_JSON' "$log"
+          exit "$status"
+
       - name: Restore project settings and remove staged add-on
         if: always()
         shell: bash
