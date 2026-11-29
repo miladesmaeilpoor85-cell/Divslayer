@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -82,6 +82,10 @@ async function startProxyClient() {
     GODOT_MCP_USAGE_LOG: "0",
     GODOT_MCP_EXPECTED_VERSION: expectedVersion,
     GODOT_MCP_SERVER_DIR: serverDir,
+    GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH: resolve(
+      process.env.GITHUB_WORKSPACE,
+      "experiments/godot-mcp/sandbox",
+    ),
   };
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -281,6 +285,7 @@ try {
   check(
     "player_proxy_identifies_only_the_disposable_sandbox",
     controls?.project_name === "Divslayer MCP Isolated Sandbox" &&
+      controls?.project_path === resolve(process.env.GITHUB_WORKSPACE, "experiments/godot-mcp/sandbox") &&
       Array.isArray(controls?.allowed_actions) &&
       controls.allowed_actions.includes("mcp_probe"),
     controls,
