@@ -39,6 +39,10 @@
 - [LimboAI/Android run #46299762660](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46299762660) passed the prototype headless behavior test and Android emulator export/load checks on Godot 4.7.2.
 - A passing movement prototype does not show that current boss state machines should be rewritten. Any next step should target one ordinary non-boss enemy in a disposable copy and compare behavior, performance, Android packaging and maintainability against the current implementation.
 
+- **Final Android prototype verification — 2026-11-29:** latest run [#46311429661](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46311429661) completed successfully on the current PR #79 head. The workflow exported and signature-verified the debug QA APK, installed and launched it on an Android 35 x86_64 emulator, and the actual Android logcat recorded `LIMBOAI_SMOKE_PASS distance=96.0 elapsed=3.203445`. The captured emulator screenshot shows `LimboAI 1.8.1 | BTPlayer: ACTIVE` and the enemy 91 px from the player after the runtime test. No fatal exception, native signal, GDExtension load error, or script/parse error was found in the captured log.
+- The APK contains the official `android.template_release` binaries for both arm64 and x86_64, not editor-only binaries. APK SHA-256: `b2f9782083b81a6b912354a0526da2959fb7f0629cea3435bff4d40610ca7b4f`. The installable prototype artifact is [15329897832](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46311429661); retention ends 13 December 2026.
+- This remains a deliberately tiny prototype with synthetic shapes and one approach task. It proves that the pinned GDExtension loads and its BTPlayer executes on this Android emulator; it does not prove that the Divslayer campaign, current bosses, touch controls, or production Android build should depend on LimboAI.
+
 ### 4. Funplay MCP — alternative editor automation
 
 - Pinned experiment upstream: [FunplayAI/funplay-godot-mcp](https://github.com/FunplayAI/funplay-godot-mcp), [v0.10.1](https://github.com/FunplayAI/funplay-godot-mcp/releases/tag/v0.10.1); MIT license.
