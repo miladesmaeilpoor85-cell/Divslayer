@@ -136,12 +136,14 @@ func _near_boss_spawn(_main: Node, map_key: String, boss_key: String) -> Vector2
 	# Start a genuine arena smoke test at a clear, visible standoff distance:
 	# close enough for a normal camera view when possible, but far enough that
 	# the hero survives editor startup and the first screenshot.
-	var best_candidate := Vector2.INF
-	var best_score := -INF
-	for radius in [460.0, 520.0, 580.0, 640.0]:
+	var best_candidate: Vector2 = Vector2.INF
+	var best_score: float = -INF
+	var radii: Array[float] = [460.0, 520.0, 580.0, 640.0]
+	for radius_index in range(radii.size()):
+		var radius: float = radii[radius_index]
 		for angle_index in range(24):
-			var angle := TAU * float(angle_index) / 24.0
-			var candidate := target_position + Vector2(cos(angle), sin(angle)) * radius
+			var angle: float = TAU * float(angle_index) / 24.0
+			var candidate: Vector2 = target_position + Vector2(cos(angle), sin(angle)) * radius
 			if candidate.x < 64.0 or candidate.y < 64.0 or candidate.x > map_width - 64.0 or candidate.y > map_height - 64.0:
 				continue
 
@@ -168,8 +170,8 @@ func _near_boss_spawn(_main: Node, map_key: String, boss_key: String) -> Vector2
 			if nearest_boss_distance < 430.0:
 				continue
 
-			var target_distance := candidate.distance_to(target_position)
-			var score := 1000.0 - abs(target_distance - 520.0) + nearest_boss_distance * 0.15
+			var target_distance: float = candidate.distance_to(target_position)
+			var score: float = 1000.0 - abs(target_distance - 520.0) + nearest_boss_distance * 0.15
 			if score > best_score:
 				best_score = score
 				best_candidate = candidate
