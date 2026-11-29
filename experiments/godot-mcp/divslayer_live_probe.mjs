@@ -121,7 +121,7 @@ async function capture(client, tag) {
 
 async function runAgentSession(cls, map) {
   const tag = cls + "-" + map;
-  const scene = "res://.player_agent_probe/" + tag + ".tscn";
+  const scene = "res://player_agent_probe/" + tag + ".tscn";
   const session = { class: cls, map, scene, actions: [], screenshots: [] };
   await harnessAction("run", { scene_path: scene, frozen: true });
   let client = null;
