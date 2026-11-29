@@ -42,7 +42,11 @@ This is a **regression check with the add-on staged**, not proof that those lega
 
 ## Current gates and limitations
 
-A passing CI run will prove compiler/runtime behavior for this sample and the adapter's data mapping. It will **not** prove the balloon looks correct at phone resolution, touch input works in the live HUD, the complete Thornwood Toll quest behaves correctly, or an Android APK is unaffected. Those require a later disposable full-game integration test. Keep this PR Draft until that test is performed.
+The latest repeated CI runs on the experimental head produced 22/22 DSL smoke assertions, 38/38 full-game UI/adapter assertions, and 60/60 assertions from the existing end-to-end Thornwood Toll regression, with no assertion failures or script/parse errors. The full-game UI test injects `InputEventScreenTouch` into the actual game's Viewport and verifies the choice buttons respond; this is virtual touch-event coverage, **not** a physical Android handset test. The regression suite also runs the current production quest logic unchanged, so it is not proof that all paths have been migrated into Dialogue Manager nodes.
+
+The Godot process reports ObjectDB/resource-in-use warnings during test shutdown (counts vary between runs). They do not fail the test assertions but remain cleanup debt to investigate. The CI staging is temporary and is removed before the job ends.
+
+This still does **not** establish final phone-resolution layout, physical touchscreen delivery, or Android APK behavior on a handset. Keep this PR Draft until a device test, full Dialogue Manager route parity, and resource-cleanup review are complete.
 
 ## Local reproduction
 
