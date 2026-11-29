@@ -51,3 +51,12 @@ This still does **not** establish final phone-resolution layout, physical touchs
 ## Local reproduction
 
 The workflow downloads the pinned upstream source, copies addons/dialogue_manager/ into the sandbox, imports the sandbox with Godot 4.7.2, and runs smoke_test.gd headlessly.
+
+
+## Full parley route coverage — 30 November 2026
+
+The isolated full-game workflow now also loads `sandbox/parley_prototype.dialogue` and runs `parley_route_test.gd` against the real `main._parley_resolve()` handler. It covers the seven Ashkbus choices: pay, fame, Paladin oath, Rogue hand, Mage dragon, ledger, and fight. The adapter does not duplicate reward or combat logic; each selected Dialogue Manager response is delegated to the existing game resolver. Class-only choices are hidden for incompatible classes, while a Mage's dragon choice remains visible but disabled below six mana.
+
+Latest passing verification: [run #46317767140](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46317767140) — 22/22 sandbox DSL, 38/38 real-game UI/save, 83/83 Dialogue Manager parley-route, and 60/60 existing full Thornwood Toll regression checks (203 total, zero failures).
+
+The route test uses virtual viewport touch events and verifies actual game-owned effects. It explicitly reports `physical_android_touch_verified=false`. The real Sindokht production caller still uses the original dialogue flow; no Dialogue Manager addon/autoload or gameplay changes are enabled in the production project. Keep the PR Draft pending physical Android touch/device validation, visual sizing review, resource cleanup, and a reviewed mutation allowlist.
