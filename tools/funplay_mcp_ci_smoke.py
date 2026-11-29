@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI smoke for the isolated Funplay MCP plugin. Does not alter committed settings."""
 from __future__ import annotations
-import argparse, configparser, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, configparser, json, os, re, secrets, shutil, subprocess, sys, tempfile, time
 import urllib.error, urllib.request
 from pathlib import Path
 
@@ -51,8 +51,9 @@ def main():
     settings_dir = home / ".local/share/godot/app_userdata/Divslayer"
     settings_dir.mkdir(parents=True, exist_ok=True)
     settings_file = settings_dir / "funplay_mcp_settings.cfg"
+    token = secrets.token_urlsafe(32)
     settings_file.write_text(
-        "[server]\nenabled=true\nport=18765\ntool_profile=\"core\"\n"
+        "[server]\nenabled=true\nport=18765\nauth_token=\"" + token + "\"\ntool_profile=\"core\"\n"
         "debug_logging_enabled=false\nexecute_code_safety_checks_enabled=true\n\n"
         "[tools]\ndisabled=" + json.dumps(BLOCKED) + "\n",
         encoding="utf-8",
