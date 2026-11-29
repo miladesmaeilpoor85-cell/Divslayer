@@ -452,6 +452,25 @@ func _named_control(wanted: String) -> Control:
 			return node as Control
 	return null
 
+## A control can exist and be visible in the tree while being clipped below a ScrollContainer.
+## Bring skill buttons into the rendered viewport before sending ordinary touch/mouse input.
+func _ensure_control_visible(control: Control) -> bool:
+	if control == null or not is_instance_valid(control) or not control.is_visible_in_tree():
+		return false
+	var ancestor: Node = control.get_parent()
+	while ancestor != null and ancestor != driver.get_tree().root:
+		if ancestor is ScrollContainer:
+			var scroll := ancestor as ScrollContainer
+			scroll.ensure_control_visible(control)
+			await driver.frames(3)
+			if not is_instance_valid(control):
+				return false
+			var clipped_rect := scroll.get_global_rect()
+			var control_rect := control.get_global_rect()
+			return clipped_rect.intersects(control_rect)
+		ancestor = ancestor.get_parent()
+	return true
+
 func _tap_text(label: String) -> bool:
 	var control: Control = driver.find_text(label)
 	return await _tap_control(control)
@@ -929,16 +948,31 @@ func bind_adaptive_spells() -> String:
 		if str(Game.slots()[slot_index]) == id:
 			continue
 		var button := _named_control("Bind%d_%s" % [slot_index, id])
-		if button == null or not await _tap_control(button):
-			driver._log("PLAYER_AGENT_SPELL_BIND_UNAVAILABLE slot=%d spell=%s" % [slot_index, id])
+		if button == null:
+			driver._log("PLAYER_AGENT_SPELL_BIND_UNAVAILABLE slot=%d spell=%s reason=control_not_found" % [slot_index, id])
+			continue
+		if not await _ensure_control_visible(button):
+			driver._log("PLAYER_AGENT_SPELL_BIND_UNAVAILABLE slot=%d spell=%s reason=outside_scroll_view" % [slot_index, id])
+			continue
+		if not await _tap_control(button):
+			driver._log("PLAYER_AGENT_SPELL_BIND_UNAVAILABLE slot=%d spell=%s reason=touch_not_verified" % [slot_index, id])
 			continue
 		await driver.wait(0.2)
+		if slot_index >= Game.slots().size() or str(Game.slots()[slot_index]) != id:
+			driver._log("PLAYER_AGENT_SPELL_BIND_UNAVAILABLE slot=%d spell=%s reason=slot_not_updated" % [slot_index, id])
 	var after: Array = Game.slots().duplicate()
+	var verified := 0
+	for slot_index in 2:
+		if slot_index < after.size() and str(after[slot_index]) == chosen[slot_index]:
+			verified += 1
 	await _close_pause()
 	if after != before:
 		Game.save_game()
-		driver._log("PLAYER_AGENT_SPELLS_BOUND before=%s after=%s" % [str(before), str(after)])
-	return "spell bindings: %s -> %s" % [str(before), str(after)]
+	if verified == 2:
+		driver._log("PLAYER_AGENT_SPELLS_BIND_VERIFIED class=%s chosen=%s actual=%s" % [Game.cls, str(chosen), str(after)])
+	else:
+		driver._log("PLAYER_AGENT_SPELLS_BIND_INCOMPLETE class=%s verified=%d chosen=%s actual=%s" % [Game.cls, verified, str(chosen), str(after)])
+	return "spell bindings: %s -> %s (%d/2 verified)" % [str(before), str(after), verified]
 
 func collect_nearby_pickups(max_items := 8) -> String:
 	var collected: Array[String] = []
