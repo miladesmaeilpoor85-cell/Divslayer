@@ -120,11 +120,11 @@ jobs:
           for abi in ("arm64", "arm32", "x86_64", "x86_32"):
               release_key = f"android.release.{abi}"
               debug_key = f"android.debug.{abi}"
-              release = re.search(rf"^{re.escape(release_key)}\\s*=\\s*(.+)$", text, re.M)
+              release = re.search(rf"^{re.escape(release_key)}\s*=\s*(.+)$", text, re.M)
               if release is None:
                   continue
               text, count = re.subn(
-                  rf"^{re.escape(debug_key)}\\s*=\\s*.+$",
+                  rf"^{re.escape(debug_key)}\s*=\s*.+$",
                   f"{debug_key} = {release.group(1)}",
                   text,
                   count=1,
