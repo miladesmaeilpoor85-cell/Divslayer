@@ -86,7 +86,7 @@ def main():
 
             port = 18765
             health = None
-            for candidate in [18765, *range(8766, 8865)]:
+            for candidate in [18765, 8765, *range(8766, 8865)]:
                 try:
                     code, body = request(f"http://127.0.0.1:{candidate}/health")
                     if code == 200 and body.get("name") == "Funplay MCP Server - Godot":
@@ -96,7 +96,9 @@ def main():
                     pass
                 time.sleep(0.1)
             if health is None:
-                raise TimeoutError("MCP HTTP health endpoint did not start")
+                log.flush()
+                debug_log = log_path.read_text(encoding="utf-8", errors="replace")
+                raise TimeoutError("MCP HTTP health endpoint did not start. Godot editor log:\n" + debug_log[-12000:])
             if not health.get("auth_required", False):
                 raise RuntimeError("The MCP endpoint does not require authentication")
 
