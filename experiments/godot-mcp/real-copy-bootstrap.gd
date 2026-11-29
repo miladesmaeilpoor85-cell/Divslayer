@@ -2,6 +2,13 @@ extends Node
 ## CI-only bootstrap. This file is copied into a disposable Divslayer clone by GitHub Actions.
 ## The model-facing player gateway never exposes this script, its file, or its internal setup calls.
 
+const MAP_KEYS := [
+	"village", "forest", "dungeon", "camp", "peaks", "shadowfen", "sanctum",
+	"shrine_shadows", "shrine_embers", "shrine_weight", "shrine_fuse",
+	"shrine_tides", "shrine_light", "shrine_echoes", "trial", "damavand",
+	"zahhakcave", "emberforge", "frostvale", "wyrmhollow", "alborz", "alborz_eyrie",
+]
+
 func _ready() -> void:
 	call_deferred("_boot_disposable_session")
 
@@ -15,8 +22,16 @@ func _boot_disposable_session() -> void:
 		return
 
 	var stage := OS.get_environment("DIVSLAYER_AGENT_STAGE").to_lower()
-	if stage not in ["forest", "village", "boss"]:
+	var target_map := OS.get_environment("DIVSLAYER_AGENT_MAP").to_lower()
+	var target_boss := OS.get_environment("DIVSLAYER_AGENT_BOSS").to_lower()
+	if stage not in ["forest", "village", "boss", "region"]:
 		push_error("DIVSLAYER_AGENT_STAGE is not an approved scenario")
+		return
+	if stage == "region" and target_map not in MAP_KEYS:
+		push_error("Region smoke requires an approved DIVSLAYER_AGENT_MAP")
+		return
+	if target_map != "" and target_map not in MAP_KEYS:
+		push_error("DIVSLAYER_AGENT_MAP is not an approved Divslayer map key")
 		return
 
 	var main := get_tree().root.get_node_or_null("Main")
@@ -25,8 +40,7 @@ func _boot_disposable_session() -> void:
 		return
 
 	# Scenario setup belongs to the runner, not the agent. From this point on
-	# the agent receives only screenshots, sanitized visible observations and
-	# bounded real keyboard events through the MCP player proxy.
+	# the agent receives only screenshots and bounded real keyboard events.
 	main.call("_on_start", hero_class, false)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -40,9 +54,67 @@ func _boot_disposable_session() -> void:
 		"village":
 			pass
 		"boss":
-			Game.set_q(1, "active")
-			Game.set_quest_step("q1", "boss_ready")
-			main.call("goto_map", "dungeon", Vector2(715, 670))
+			if target_map != "" and target_boss != "":
+				var boss_spawn := _near_boss_spawn(main, target_map, target_boss)
+				if boss_spawn == Vector2.INF:
+					push_error("Boss coordinate not found in data/world_graph.json: " + target_map + "/" + target_boss)
+					return
+				if target_map == "dungeon":
+					Game.set_q(1, "active")
+					Game.set_quest_step("q1", "boss_ready")
+				main.call("goto_map", target_map, boss_spawn)
+			else:
+				Game.set_q(1, "active")
+				Game.set_quest_step("q1", "boss_ready")
+				main.call("goto_map", "dungeon", Vector2(715, 670))
+		"region":
+			var region_spawn := _map_entry_position(target_map)
+			if target_map == "dungeon":
+				Game.set_q(1, "active")
+				Game.set_quest_step("q1", "boss_ready")
+			main.call("goto_map", target_map, region_spawn)
 
 	await get_tree().process_frame
 	queue_free()
+
+func _map_entry_position(map_key: String) -> Vector2:
+	var md: Dictionary = Game.map_data(map_key)
+	var data: Dictionary = md.get("data", {})
+	var player_start = data.get("playerStart", {})
+	if typeof(player_start) == TYPE_DICTIONARY and player_start.has("x") and player_start.has("y"):
+		return Vector2(float(player_start["x"]), float(player_start["y"]))
+
+	# Maps without an authored playerStart use the spawn point on a neighbouring
+	# map's exit. It is the same coordinate used by normal world travel.
+	for source_key in MAP_KEYS:
+		var source_data: Dictionary = Game.map_data(source_key).get("data", {})
+		for exit_data in source_data.get("exits", []):
+			if str(exit_data.get("to", "")) == map_key:
+				return Vector2(
+					float(exit_data.get("spawnX", float(data.get("w", 1000)) * 0.5)),
+					float(exit_data.get("spawnY", float(data.get("h", 800)) * 0.5))
+				)
+
+	return Vector2(float(data.get("w", 1000)) * 0.5, float(data.get("h", 800)) * 0.5)
+
+func _near_boss_spawn(main: Node, map_key: String, boss_key: String) -> Vector2:
+	var world_graph: Dictionary = Game.world_graph()
+	var map_entry: Dictionary = world_graph.get(map_key, {})
+	var boss_entries: Dictionary = map_entry.get("bosses", {})
+	var raw_position = boss_entries.get(boss_key, [])
+	if typeof(raw_position) != TYPE_ARRAY or raw_position.size() < 2:
+		return Vector2.INF
+	var boss_position := Vector2(float(raw_position[0]), float(raw_position[1]))
+	var world = main.get("world")
+	var offsets := [
+		Vector2(-190, 0), Vector2(190, 0), Vector2(0, 190), Vector2(0, -190),
+		Vector2(-140, 120), Vector2(140, 120), Vector2(-140, -120), Vector2(140, -120),
+	]
+	for offset in offsets:
+		var candidate: Vector2 = boss_position + offset
+		if world != null and world.has_method("wall_hit"):
+			if not world.wall_hit(Rect2(candidate - Vector2(10, 20), Vector2(20, 20))):
+				return candidate
+		else:
+			return candidate
+	return boss_position + Vector2(-190, 0)
