@@ -227,6 +227,27 @@ jobs:
             project="${{ github.workspace }}/.limboai-android-qa"
             ls -l "$apk"
             test -s "$apk"
+            mkdir -p "$project/build/android"
+
+            # The emulator can initially appear as "offline" while ADB and
+            # Android finish booting. Do not attempt install until boot-complete.
+            adb start-server
+            timeout 120s adb wait-for-device
+            booted=0
+            for attempt in $(seq 1 180); do
+              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
+              if [ "$boot_state" = "1" ]; then
+                booted=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$booted" -ne 1 ]; then
+              adb devices -l
+              echo "::error::Android emulator did not finish booting."
+              exit 1
+            fi
+
             adb logcat -c
             timeout 240s adb install -r "$apk"
             adb shell pm path com.example.divslayer.limboaiqa | grep -F 'package:'
@@ -250,6 +271,7 @@ jobs:
             [ ! -f "$f" ] || cp "$f" experiments/limboai/artifacts/
           done
           [ ! -d "$RUNNER_TEMP/limboai-prototype/build/android" ] || cp -a "$RUNNER_TEMP/limboai-prototype/build/android/." experiments/limboai/artifacts/
+          [ ! -d "$GITHUB_WORKSPACE/.limboai-android-qa/build/android" ] || cp -a "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/." experiments/limboai/artifacts/
 
       - name: Upload prototype report and installable APK
         if: always()
