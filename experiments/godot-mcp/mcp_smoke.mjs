@@ -17,6 +17,7 @@ const report = {
 
 let readOnlyClient;
 let fullClient;
+let proxyClient;
 let gameStarted = false;
 
 function check(name, passed, details = null) {
@@ -67,6 +68,37 @@ async function startClient(readOnly) {
 
 async function call(client, name, args) {
   return unwrap(await client.callTool({ name, arguments: args }));
+}
+
+async function startProxyClient() {
+  const proxyPath = process.env.GODOT_MCP_PLAYER_PROXY_PATH;
+  const serverDir = process.env.GODOT_MCP_SERVER_DIR;
+  assert.ok(proxyPath, "GODOT_MCP_PLAYER_PROXY_PATH must point to the allowlist proxy");
+  assert.ok(serverDir, "GODOT_MCP_SERVER_DIR must point to the pinned upstream server");
+  const env = {
+    ...process.env,
+    GODOT_HOST: "127.0.0.1",
+    GODOT_PORT: "6550",
+    GODOT_MCP_USAGE_LOG: "0",
+    GODOT_MCP_EXPECTED_VERSION: expectedVersion,
+    GODOT_MCP_SERVER_DIR: serverDir,
+  };
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [proxyPath],
+    cwd: process.cwd(),
+    env: Object.fromEntries(Object.entries(env).filter((entry) => typeof entry[1] === "string")),
+    stderr: "inherit",
+  });
+  transport.onerror = (error) => console.error(`Player proxy transport error: ${error.stack ?? error.message}`);
+  transport.onclose = () => console.error("Player proxy transport closed");
+  const client = new Client(
+    { name: "divslayer-player-proxy-smoke", version: "0.1.0" },
+    { capabilities: {} },
+  );
+  console.log("Starting restricted Divslayer player-agent proxy");
+  await client.connect(transport);
+  return client;
 }
 
 async function waitForCompatibleAddon(client, timeoutMs = 20000) {
@@ -187,6 +219,138 @@ try {
   await call(fullClient, "godot_editor_edit", { action: "stop" });
   gameStarted = false;
   check("sandbox_game_stopped_cleanly", true);
+
+  // The harness, not the agent, launches the game. The proxy must be the only
+  // interface visible to the player agent while the game is running.
+  await call(fullClient, "godot_editor_edit", { action: "run", frozen: true });
+  gameStarted = true;
+  await delay(500);
+  await fullClient.close();
+  fullClient = null;
+
+  proxyClient = await startProxyClient();
+  const proxyTools = await proxyClient.listTools();
+  const proxyNames = new Set(proxyTools.tools.map((tool) => tool.name));
+  const expectedProxyNames = [
+    "player_controls",
+    "player_game_control",
+    "player_step",
+    "player_observe",
+    "player_screenshot",
+  ];
+  check(
+    "player_proxy_exposes_only_the_five_player_tools",
+    proxyNames.size === expectedProxyNames.length &&
+      expectedProxyNames.every((name) => proxyNames.has(name)),
+    [...proxyNames],
+  );
+  check(
+    "player_proxy_hides_all_raw_godot_tools",
+    [...proxyNames].every((name) => !name.startsWith("godot_")),
+    [...proxyNames],
+  );
+  check(
+    "player_proxy_has_no_launch_stop_or_project_edit_tools",
+    !proxyNames.has("player_launch") &&
+      !proxyNames.has("player_stop") &&
+      !proxyNames.has("godot_editor_edit") &&
+      !proxyNames.has("godot_exec"),
+  );
+
+  const stepSchema = proxyTools.tools.find((tool) => tool.name === "player_step")?.inputSchema;
+  const stepProperties = stepSchema?.properties ?? {};
+  const inputProperties = stepProperties.inputs?.items?.properties ?? {};
+  check(
+    "player_proxy_step_schema_excludes_code_and_report_fields",
+    !("report" in stepProperties) &&
+      !("until" in stepProperties) &&
+      !("code" in stepProperties) &&
+      !("report" in inputProperties) &&
+      !("key" in inputProperties),
+    { step_properties: Object.keys(stepProperties), input_properties: Object.keys(inputProperties) },
+  );
+  check(
+    "player_proxy_inputs_are_named_action_only",
+    ["action_name", "strength", "start_ms", "duration_ms"].every((key) => key in inputProperties) &&
+      inputProperties.action_name?.enum?.includes("mcp_probe") === true &&
+      inputProperties.action_name?.enum?.includes("move_left") === true,
+    inputProperties,
+  );
+
+  const controls = await call(proxyClient, "player_controls", {});
+  check(
+    "player_proxy_identifies_only_the_disposable_sandbox",
+    controls?.project_name === "Divslayer MCP Isolated Sandbox" &&
+      Array.isArray(controls?.allowed_actions) &&
+      controls.allowed_actions.includes("mcp_probe"),
+    controls,
+  );
+
+  const forbiddenExec = await proxyClient.callTool({
+    name: "godot_exec",
+    arguments: { code: "OS.execute('whoami', [], [])" },
+  });
+  check("player_proxy_rejects_raw_godot_exec", forbiddenExec.isError === true);
+
+  const forbiddenReport = await proxyClient.callTool({
+    name: "player_step",
+    arguments: {
+      duration_ms: 250,
+      inputs: [{ action_name: "mcp_probe", duration_ms: 150 }],
+      report: ["OS.execute('whoami', [], [])"],
+    },
+  });
+  check("player_proxy_rejects_gdscript_report_injection", forbiddenReport.isError === true);
+
+  const forbiddenAction = await proxyClient.callTool({
+    name: "player_step",
+    arguments: { duration_ms: 250, inputs: [{ action_name: "not_a_game_action" }] },
+  });
+  check("player_proxy_rejects_unlisted_input_actions", forbiddenAction.isError === true);
+
+  await call(proxyClient, "player_game_control", { action: "freeze" });
+  const proxyStep = await call(proxyClient, "player_step", {
+    duration_ms: 250,
+    inputs: [{ action_name: "mcp_probe", duration_ms: 150 }],
+  });
+  check(
+    "player_proxy_forwards_bounded_real_input",
+    proxyStep?.completed === true &&
+      proxyStep?.events_fired >= 1 &&
+      proxyStep?.frozen === true,
+    proxyStep,
+  );
+
+  const observation = await call(proxyClient, "player_observe", {});
+  check(
+    "player_proxy_observes_visible_runtime_only",
+    observation !== null &&
+      typeof observation === "object" &&
+      Array.isArray(observation.entities),
+    observation,
+  );
+
+  const screenshot = await proxyClient.callTool({
+    name: "player_screenshot",
+    arguments: {},
+  });
+  check(
+    "player_proxy_forwards_read_only_game_screenshot",
+    screenshot.isError !== true &&
+      (screenshot.content ?? []).some((part) => part.type === "image"),
+    (screenshot.content ?? []).map((part) => part.type),
+  );
+
+  await proxyClient.close();
+  proxyClient = null;
+
+  // Only the fixed test harness reconnects with the upstream full client to stop
+  // the game. The player-facing proxy deliberately has no stop operation.
+  fullClient = await startClient(false);
+  await waitForCompatibleAddon(fullClient);
+  await call(fullClient, "godot_editor_edit", { action: "stop" });
+  gameStarted = false;
+  check("test_harness_stops_game_outside_player_proxy", true);
 } catch (error) {
   report.error = error instanceof Error ? error.stack ?? error.message : String(error);
   console.error(report.error);
@@ -199,13 +363,24 @@ try {
       report.cleanup_error = String(error);
     }
   }
-  for (const client of [fullClient, readOnlyClient]) {
+  for (const client of [proxyClient, fullClient, readOnlyClient]) {
     if (client) {
       try {
         await client.close();
       } catch {
         // The server process may already have exited after a failed handshake.
       }
+    }
+  }
+  if (gameStarted) {
+    try {
+      const cleanupClient = fullClient ?? await startClient(false);
+      await waitForCompatibleAddon(cleanupClient);
+      await call(cleanupClient, "godot_editor_edit", { action: "stop" });
+      if (cleanupClient !== fullClient) await cleanupClient.close();
+      gameStarted = false;
+    } catch (error) {
+      report.cleanup_error = String(error);
     }
   }
   report.finished_at = new Date().toISOString();
