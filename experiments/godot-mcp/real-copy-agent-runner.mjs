@@ -96,25 +96,41 @@ async function playerCall(name, args = {}) {
 }
 
 async function readHarnessPlayerState(client) {
-  const digest = unwrap(await client.callTool({
-    name: "godot_runtime_state",
-    arguments: {
-      action: "digest",
-      select: "group",
-      group: "mcp_watch",
-      name: "PlayerAgentHealthMonitor",
-      include: ["state"],
-    },
-  }), "Godot runtime-state player health check");
-  const monitor = (digest?.entities ?? []).find((entity) =>
-    typeof entity?.path === "string" &&
-    entity.path.endsWith("/PlayerAgentHealthMonitor") &&
-    entity?.state && typeof entity.state === "object"
-  );
-  if (!monitor) {
-    throw new Error("CI health monitor was not returned by godot_runtime_state: " + JSON.stringify(digest));
+  let lastDigest = null;
+  let lastError = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      const digest = unwrap(await client.callTool({
+        name: "godot_runtime_state",
+        arguments: {
+          action: "digest",
+          select: "group",
+          group: "mcp_watch",
+          name: "PlayerAgentHealthMonitor",
+          include: ["state"],
+        },
+      }), "Godot runtime-state player health check");
+      lastDigest = digest;
+      const monitor = (digest?.entities ?? []).find((entity) =>
+        typeof entity?.path === "string" &&
+        entity.path.endsWith("/PlayerAgentHealthMonitor") &&
+        entity?.state && typeof entity.state === "object"
+      );
+      if (monitor) return monitor.state;
+    } catch (error) {
+      lastError = error;
+    }
+    // The bridge can become ready a fraction before the disposable bootstrap's
+    // mcp_watch node is indexed. Retry a bounded number of times; never turn a
+    // missing observer into a pass.
+    if (attempt < 7) await delay(300);
   }
-  return monitor.state;
+  if (lastError) {
+    throw new Error("Could not read CI player health monitor after 8 attempts: " +
+      String(lastError) + "; last digest=" + JSON.stringify(lastDigest));
+  }
+  throw new Error("CI health monitor was not returned by godot_runtime_state after 8 attempts: " +
+    JSON.stringify(lastDigest));
 }
 
 async function press(keys, durationMs = 100) {
