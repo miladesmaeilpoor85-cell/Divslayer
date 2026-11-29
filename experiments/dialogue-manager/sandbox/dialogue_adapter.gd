@@ -12,23 +12,38 @@ const PERSIAN_LINES := {
 	"TOLL_LEDGER": "دفتر حساب اشکبوس را پیدا کرده‌ام.",
 	"TOLL_LEDGER_REPLY": "حساب‌های خودش نام بازرگانانی را آشکار می‌کند که قصد غارتشان را داشت.",
 	"TOLL_DETAILS": "دربارهٔ اشکبوس بیشتر بگو.",
-	"TOLL_DETAIL": "او خود را اشکبوسِ کشانی می‌نامد. مراقب جاده است، اما مراقب افراد خودش نیست."
+	"TOLL_DETAIL": "او خود را اشکبوسِ کشانی می‌نامد. مراقب جاده است، اما مراقب افراد خودش نیست.",
+	"TOLL_PARLEY_PROMPT": "راه خروج ساده است: دویست سکه بده و صندوقچه را با خودت ببر."
 }
 
 const RESPONSE_NOTES := {
 	"TOLL_LEDGER": {
 		"en": "Find Ashkbus's ledger first.",
 		"fa": "برای این گزینه باید دفتر حساب اشکبوس را پیدا کرده باشی."
+	},
+	"TOLL_PARLEY_PAY": {
+		"en": "You need 200 gold.",
+		"fa": "برای این معامله ۲۰۰ سکه لازم داری."
+	},
+	"TOLL_PARLEY_FAME": {
+		"en": "Defeat Arzhang first.",
+		"fa": "پیش از این باید ارژنگ دیو را شکست داده باشی."
+	},
+	"TOLL_PARLEY_DRAGON": {
+		"en": "You need 6 mana.",
+		"fa": "برای احضار اژدها دست‌کم ۶ مانا لازم داری."
 	}
 }
 
 const PERSIAN_CHARACTERS := {
-	"Sindokht": "سیندخت"
+	"Sindokht": "سیندخت",
+	"Ashkbus of Kushan": "اشکبوسِ کشانی"
 }
 
 var _resource: DialogueResource
 var _dialogue_ui: Node
 var _portraits: Dictionary = {}
+var _response_handler: Callable = Callable()
 
 
 ## Start the resource using the current game's quest dictionary as a read-only condition context.
@@ -37,7 +52,8 @@ func start(
 	dialogue_resource: DialogueResource,
 	dialogue_ui: Node,
 	cue: String = "start",
-	portraits: Dictionary = {}
+	portraits: Dictionary = {},
+	response_handler: Callable = Callable()
 ) -> void:
 	if dialogue_resource == null or not is_instance_valid(dialogue_ui):
 		push_error("Dialogue adapter requires a resource and a valid dialogue UI.")
@@ -49,6 +65,7 @@ func start(
 	_resource = dialogue_resource
 	_dialogue_ui = dialogue_ui
 	_portraits = portraits.duplicate()
+	_response_handler = response_handler
 	await _show_line(cue)
 
 
@@ -57,7 +74,15 @@ func _show_line(cue: String) -> void:
 		completed.emit()
 		return
 
-	var extra_game_states: Array = [{"quest": Game.toll()}]
+	var extra_game_states: Array = [{
+		"quest": Game.toll(),
+		"hero": {
+			"hero_class": Game.cls,
+			"gold": int(Game.state.get("gold", 0)),
+			"mp": Game.mp,
+			"boss_defeated": Game.is_defeated("boss")
+		}
+	}]
 	var line: DialogueLine = await DialogueManager.get_next_dialogue_line(
 		_resource,
 		cue,
@@ -105,8 +130,21 @@ func _on_choice_selected(index: int, source_line: DialogueLine) -> void:
 	if index < 0 or index >= source_line.responses.size():
 		return
 
-	var response: DialogueResponse = source_line.responses[index]
+	var responses := visible_responses(source_line)
+	if index < 0 or index >= responses.size():
+		return
+
+	var response: DialogueResponse = responses[index]
 	if not response.is_allowed:
+		return
+
+	if response.static_id.begins_with("TOLL_PARLEY_"):
+		if not _response_handler.is_valid():
+			push_error("Parley response requires the existing game resolver.")
+			return
+		var route_id := response.static_id.trim_prefix("TOLL_PARLEY_").to_lower()
+		_response_handler.call(route_id)
+		completed.emit()
 		return
 
 	await _show_line(response.next_id)
@@ -123,9 +161,19 @@ static func localized_character(character: String) -> String:
 ## Convert a DialogueLine's responses into the current dialogue.gd option contract.
 ## Disallowed responses remain visible but disabled. Player-facing notes are keyed by stable response ID,
 ## because Dialogue Manager v4.2 exposes response tags but not response-note comments at runtime.
+static func visible_responses(line: DialogueLine) -> Array:
+	var visible: Array = []
+	for response: DialogueResponse in line.responses:
+		# Character-specific parley routes should not appear for the other three classes.
+		if response.static_id in ["TOLL_PARLEY_OATH", "TOLL_PARLEY_HAND", "TOLL_PARLEY_DRAGON"] and not response.is_allowed:
+			continue
+		visible.append(response)
+	return visible
+
+
 static func response_options(line: DialogueLine) -> Array:
 	var options: Array = []
-	for response: DialogueResponse in line.responses:
+	for response: DialogueResponse in visible_responses(line):
 		var note := ""
 		var note_data: Dictionary = RESPONSE_NOTES.get(response.static_id, {})
 		if not note_data.is_empty():
