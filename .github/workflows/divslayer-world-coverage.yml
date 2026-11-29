@@ -9,6 +9,8 @@ on:
       - "experiments/godot-mcp/real-copy-bootstrap.gd"
       - "experiments/godot-mcp/player_health_monitor.gd"
       - "experiments/godot-mcp/real-copy-agent-runner.mjs"
+      - "experiments/godot-mcp/player_agent_proxy.mjs"
+      - "data/world_graph.json"
   workflow_dispatch:
     inputs:
       hero_class:
@@ -162,7 +164,7 @@ jobs:
           cat > "$copy/player-agent-sandbox.json" <<'JSON'
           {
             "format_version": 1,
-            "purpose": "disposable-world-coverage-player-copy",
+            "purpose": "disposable-player-agent-test-copy",
             "repository": "miladesmaeilpoor85-cell/Divslayer",
             "project_name": "Divslayer"
           }
@@ -372,11 +374,13 @@ jobs:
           mkdir -p "$copy/addons" "$copy/agent_ci"
           cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/"
           cp experiments/godot-mcp/real-copy-bootstrap.gd "$copy/agent_ci/bootstrap.gd"
+          cp experiments/godot-mcp/player_health_monitor.gd "$copy/agent_ci/player_health_monitor.gd"
+          test -s "$copy/agent_ci/player_health_monitor.gd"
           rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
           cat > "$copy/player-agent-sandbox.json" <<'JSON'
           {
             "format_version": 1,
-            "purpose": "disposable-world-coverage-player-copy",
+            "purpose": "disposable-player-agent-test-copy",
             "repository": "miladesmaeilpoor85-cell/Divslayer",
             "project_name": "Divslayer"
           }
