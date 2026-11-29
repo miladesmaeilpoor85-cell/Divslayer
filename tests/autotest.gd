@@ -321,7 +321,7 @@ func run(m: Node) -> void:
 	var g0 := int(Game.state["gold"])
 	for round in 2:     # reward talk, then the talk that opens the peaks
 		main._on_interact(elder)
-		var elder_page_opened := main.hud.dialogue.visible
+		var elder_page_opened: bool = main.hud.dialogue.visible
 		var elder_page_closed := await finish_dialogue()
 		if not elder_page_opened or not elder_page_closed:
 			printerr("FAIL autotest_return_to_zal_dialogue_must_close round=%d opened=%s closed=%s" % [round + 1, elder_page_opened, elder_page_closed])
