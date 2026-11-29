@@ -1,0 +1,307 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import process from "node:process";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { PLAYER_TOOL_NAMES, extractScreenshot, parseVisionDecision } from "./visual_agent_core.mjs";
+
+const SERVER_DIR = resolve(process.env.GODOT_MCP_SERVER_DIR ?? process.cwd());
+const SERVER_ENTRY = join(SERVER_DIR, "dist", "cli.js");
+const PROXY_PATH = resolve(process.env.GODOT_MCP_PLAYER_PROXY_PATH ?? "");
+const PROJECT_PATH = resolve(process.env.GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH ?? "");
+const OUTPUT_DIR = resolve(process.env.DIVSLAYER_VISION_OUTPUT_DIR ?? "visual-agent-artifacts");
+const API_KEY = process.env.OPENAI_API_KEY ?? "";
+const API_BASE = (process.env.DIVSLAYER_VISION_API_BASE_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "");
+const MODEL = process.env.DIVSLAYER_VISION_MODEL ?? "gpt-4o-mini";
+const MAX_TURNS = Number.parseInt(process.env.DIVSLAYER_VISION_MAX_TURNS ?? "60", 10);
+const GOAL = process.env.DIVSLAYER_AGENT_GOAL ??
+  "Explore the current area as a human player, follow visible quest objectives, talk to NPCs, fight enemies, collect visible loot, and verify progress from the screen.";
+
+const SYSTEM_PROMPT = [
+  "You are an autonomous human-style player of Divslayer, a 2D fantasy action RPG inspired by Persian mythology.",
+  "You are not a developer, debugger, game tester with hidden telemetry, or game master. You can only see the supplied screenshot.",
+  "Choose cautious, short real keyboard actions and verify their effects in the next screenshot.",
+  "Navigate using W/A/S/D. Interact or talk to nearby people and collect nearby objects using E. Attack with J or Space; dodge with K; block with C or N; use a potion with Q; use class skills with Shift, X, R, or the other visible mapped controls.",
+  "Read dialogue and visible quest text. Advance dialogue only after reading it. Choose a dialogue option only when its meaning is visible.",
+  "Explore visible exits and paths. In combat, approach carefully, attack when in range, evade visible threats, and use skills/potions when the screen suggests they are useful.",
+  "Pick up loot only when it is visible and reachable. Do not claim that an item, enemy, NPC interaction, or quest succeeded unless the next screenshot confirms it.",
+  "The screen is the only source of game state. Never invent health, inventory, enemy positions, quest flags, map coordinates, or hidden objectives.",
+  "Return exactly one JSON object with fields: goal, rationale, actions, done, completion_evidence.",
+  "actions is an array with zero to three items. Each item has keys (one or two lowercase allowed key names) and duration_ms (80 to 1000). Allowed key names are w,a,s,d,space,j,k,c,n,e,q,shift,1,l,x,2,i,r,3,u,t,z,ctrl,b,f,h.",
+  "When the screen is ambiguous, use a short observation-oriented movement or no action, then inspect the next screenshot. Never emit scripts, tool names, paths, code, or extra fields.",
+  "Set done=true only if the screen explicitly shows the requested goal or a clear quest/game completion state. In that case actions must be empty and completion_evidence must describe visible text or a visible completion panel.",
+].join(" ");
+
+let playerClient = null;
+let harnessClient = null;
+let gameStarted = false;
+const report = {
+  agent: "screenshot-driven-vision-policy",
+  observation_channel: "player_screenshot only",
+  control_channel: "player_key_step only",
+  model: MODEL,
+  goal: GOAL,
+  max_turns: MAX_TURNS,
+  started_at: new Date().toISOString(),
+  turns: [],
+  screenshots: [],
+  status: "starting",
+  errors: [],
+};
+
+function unwrap(result, label) {
+  if (result?.isError) {
+    const message = (result.content ?? []).filter((item) => item.type === "text").map((item) => item.text).join("\n");
+    throw new Error(label + " failed: " + (message || "MCP tool returned an error"));
+  }
+  if (result?.structuredContent !== undefined) return result.structuredContent;
+  const message = (result?.content ?? []).filter((item) => item.type === "text").map((item) => item.text).join("\n");
+  try { return JSON.parse(message); } catch { return message; }
+}
+
+function createMcpClient(proxy) {
+  const env = Object.fromEntries(Object.entries({
+    ...process.env,
+    GODOT_HOST: "127.0.0.1",
+    GODOT_PORT: process.env.GODOT_PORT ?? "6550",
+    GODOT_MCP_USAGE_LOG: "0",
+    GODOT_MCP_EXPECTED_VERSION: "4.3.0",
+    GODOT_MCP_SERVER_DIR: SERVER_DIR,
+    GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH: PROJECT_PATH,
+  }).filter((entry) => typeof entry[1] === "string"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: proxy ? [PROXY_PATH] : [SERVER_ENTRY],
+    cwd: SERVER_DIR,
+    env,
+    stderr: "inherit",
+  });
+  const client = new Client(
+    { name: proxy ? "divslayer-visual-player" : "divslayer-agent-harness", version: "1.0.0" },
+    { capabilities: {} },
+  );
+  return client.connect(transport).then(() => client);
+}
+
+async function waitForAddon(client, timeoutMs = 25000) {
+  const deadline = Date.now() + timeoutMs;
+  let latest = null;
+  while (Date.now() < deadline) {
+    latest = unwrap(await client.callTool({
+      name: "godot_project",
+      arguments: { action: "addon_status" },
+    }), "Godot MCP addon_status");
+    if (latest?.connected === true && latest?.server_version === "4.3.0" &&
+        latest?.addon_version === "4.3.0" && latest?.versions_match === true) return latest;
+    await delay(250);
+  }
+  throw new Error("Godot MCP addon handshake timed out: " + JSON.stringify(latest));
+}
+
+async function harnessAction(action) {
+  harnessClient = await createMcpClient(false);
+  await waitForAddon(harnessClient);
+  const project = unwrap(await harnessClient.callTool({
+    name: "godot_project",
+    arguments: { action: "get_info" },
+  }), "project info");
+  assert.equal(project?.name, "Divslayer", "Harness must connect to Divslayer");
+  assert.equal(resolve(project?.path ?? ""), PROJECT_PATH, "Harness project path must be the disposable copy");
+  if (action === "run") {
+    unwrap(await harnessClient.callTool({
+      name: "godot_editor_edit",
+      arguments: { action: "run", frozen: false },
+    }), "launch copied Divslayer");
+    gameStarted = true;
+  } else if (action === "stop") {
+    unwrap(await harnessClient.callTool({
+      name: "godot_editor_edit",
+      arguments: { action: "stop" },
+    }), "stop copied Divslayer");
+    gameStarted = false;
+  }
+  await harnessClient.close();
+  harnessClient = null;
+}
+
+async function connectPlayerProxy() {
+  playerClient = await createMcpClient(true);
+  const listed = await playerClient.listTools();
+  const actual = listed.tools.map((item) => item.name).sort();
+  const expected = [...PLAYER_TOOL_NAMES].sort();
+  assert.deepEqual(actual, expected, "Only the five restricted player tools may be visible to the model");
+  const controls = unwrap(await playerClient.callTool({
+    name: "player_controls",
+    arguments: {},
+  }), "player_controls");
+  assert.equal(controls?.profile, "player");
+  assert.ok(Array.isArray(controls?.allowed_keyboard_keys));
+  assert.ok(Array.isArray(controls?.allowed_actions));
+}
+
+async function takeScreenshot(turn) {
+  const result = await playerClient.callTool({ name: "player_screenshot", arguments: {} });
+  const image = extractScreenshot(result);
+  const bytes = Buffer.from(image.base64, "base64");
+  const filename = String(turn).padStart(3, "0") + "-screen." + (image.mime === "image/jpeg" ? "jpg" : image.mime === "image/webp" ? "webp" : "png");
+  await writeFile(join(OUTPUT_DIR, filename), bytes);
+  const record = {
+    file: filename,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    mime: image.mime,
+  };
+  report.screenshots.push(record);
+  return { ...image, filename, sha256: record.sha256 };
+}
+
+async function askVisionModel(screenshot, turn) {
+  const history = report.turns.slice(-5).map((item) => ({
+    goal: item.decision.goal,
+    rationale: item.decision.rationale,
+    actions: item.decision.actions,
+    done: item.decision.done,
+  }));
+  const response = await fetch(API_BASE + "/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + API_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      temperature: 0.15,
+      max_tokens: 500,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Player goal: " + GOAL + "\nTurn: " + turn + " of " + MAX_TURNS +
+              "\nRecent visual-action history: " + JSON.stringify(history) +
+              "\nCurrent screenshot SHA-256: " + screenshot.sha256 +
+              "\nChoose the next bounded player action from what is visible now." },
+            {
+              type: "image_url",
+              image_url: { url: "data:" + screenshot.mime + ";base64," + screenshot.base64 },
+            },
+          ],
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof data?.error?.message === "string" ? data.error.message : response.statusText;
+    throw new Error("Vision API HTTP " + response.status + ": " + detail);
+  }
+  const content = data?.choices?.[0]?.message?.content;
+  const text = Array.isArray(content) ? content.map((part) => part.text ?? "").join("\n") : content;
+  return parseVisionDecision(text);
+}
+
+async function runAgent() {
+  if (!API_KEY) throw new Error("OPENAI_API_KEY is not configured in the workflow environment");
+  if (!PROJECT_PATH || PROJECT_PATH === "/") throw new Error("GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH must name the disposable copy");
+  if (!PROXY_PATH) throw new Error("GODOT_MCP_PLAYER_PROXY_PATH is required");
+  if (!Number.isInteger(MAX_TURNS) || MAX_TURNS < 1 || MAX_TURNS > 200) throw new Error("DIVSLAYER_VISION_MAX_TURNS must be 1..200");
+  if (!MODEL.trim()) throw new Error("DIVSLAYER_VISION_MODEL cannot be empty");
+  await mkdir(OUTPUT_DIR, { recursive: true });
+
+  await harnessAction("run");
+  await delay(1800);
+  await connectPlayerProxy();
+
+  let idleTurns = 0;
+  for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
+    const screenshot = await takeScreenshot(turn);
+    const decision = await askVisionModel(screenshot, turn);
+    const turnRecord = {
+      turn,
+      screenshot: screenshot.filename,
+      screenshot_sha256: screenshot.sha256,
+      decision,
+      executed_actions: [],
+      at: new Date().toISOString(),
+    };
+    if (decision.done) {
+      turnRecord.completion_verified_from_visible_screen = true;
+      report.turns.push(turnRecord);
+      report.status = "completed_by_visible_evidence";
+      report.completion_evidence = decision.completion_evidence;
+      break;
+    }
+
+    for (const action of decision.actions) {
+      const result = await playerClient.callTool({
+        name: "player_key_step",
+        arguments: { keys: action.keys, duration_ms: action.duration_ms },
+      });
+      unwrap(result, "player_key_step");
+      turnRecord.executed_actions.push(action);
+      await delay(180);
+    }
+    report.turns.push(turnRecord);
+    if (decision.actions.length === 0) idleTurns += 1;
+    else idleTurns = 0;
+    console.log("VISUAL_AGENT_TURN " + JSON.stringify({
+      turn,
+      goal: decision.goal,
+      rationale: decision.rationale,
+      action_count: decision.actions.length,
+      screenshot: screenshot.filename,
+    }));
+    if (idleTurns >= 3) {
+      report.status = "stalled_after_three_observation_only_turns";
+      break;
+    }
+    if (turn === MAX_TURNS) report.status = "stopped_at_turn_limit";
+  }
+  if (report.status === "starting") report.status = "stopped_without_completion";
+}
+
+async function main() {
+  try {
+    await runAgent();
+  } catch (error) {
+    report.status = "failed";
+    report.errors.push(error instanceof Error ? error.stack ?? error.message : String(error));
+    console.error(report.errors.at(-1));
+    process.exitCode = 1;
+  } finally {
+    if (playerClient) {
+      try { await playerClient.close(); } catch {}
+      playerClient = null;
+    }
+    await delay(900);
+    if (gameStarted) {
+      try {
+        await harnessAction("stop");
+      } catch (error) {
+        report.errors.push("Game cleanup failed: " + String(error));
+        process.exitCode = 1;
+      }
+    }
+    if (harnessClient) {
+      try { await harnessClient.close(); } catch {}
+      harnessClient = null;
+    }
+    report.finished_at = new Date().toISOString();
+    try {
+      await mkdir(OUTPUT_DIR, { recursive: true });
+      await writeFile(join(OUTPUT_DIR, "visual-agent-report.json"), JSON.stringify(report, null, 2));
+    } catch (error) {
+      console.error("Could not write visual-agent report: " + String(error));
+      process.exitCode = 1;
+    }
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await main();
+}
