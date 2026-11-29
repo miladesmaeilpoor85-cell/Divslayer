@@ -57,7 +57,7 @@ func _boot_disposable_session() -> void:
 			if target_map != "" and target_boss != "":
 				var boss_spawn := _near_boss_spawn(main, target_map, target_boss)
 				if boss_spawn == Vector2.INF:
-					push_error("Boss coordinate not found in data/world_graph.json: " + target_map + "/" + target_boss)
+					push_error("No safe player spawn found near the selected boss arena: " + target_map + "/" + target_boss)
 					return
 				if target_map == "dungeon":
 					Game.set_q(1, "active")
@@ -115,38 +115,63 @@ func _map_entry_position(map_key: String) -> Vector2:
 
 	return Vector2(float(data.get("w", 1000)) * 0.5, float(data.get("h", 800)) * 0.5)
 
-func _near_boss_spawn(main: Node, map_key: String, boss_key: String) -> Vector2:
+func _near_boss_spawn(_main: Node, map_key: String, boss_key: String) -> Vector2:
 	var world_graph: Dictionary = Game.world_graph()
 	var map_entry: Dictionary = world_graph.get(map_key, {})
 	var boss_entries: Dictionary = map_entry.get("bosses", {})
 	var raw_position = boss_entries.get(boss_key, [])
 	if typeof(raw_position) != TYPE_ARRAY or raw_position.size() < 2:
 		return Vector2.INF
-	var boss_position := Vector2(float(raw_position[0]), float(raw_position[1]))
+
+	var target_position := Vector2(float(raw_position[0]), float(raw_position[1]))
 	var map_data: Dictionary = Game.map_data(map_key).get("data", {})
 	var map_width := float(map_data.get("w", 1000))
 	var map_height := float(map_data.get("h", 800))
-	var offsets := [
-		Vector2(-190, 0), Vector2(190, 0), Vector2(0, 190), Vector2(0, -190),
-		Vector2(-140, 120), Vector2(140, 120), Vector2(-140, -120), Vector2(140, -120),
-	]
-	for offset in offsets:
-		var candidate: Vector2 = boss_position + offset
-		var actor_rect := Rect2(candidate - Vector2(10, 20), Vector2(20, 20))
-		if candidate.x < 24 or candidate.y < 24 or candidate.x > map_width - 24 or candidate.y > map_height - 24:
-			continue
-		var blocked := false
-		for wall in map_data.get("walls", []):
-			var wall_rect := Rect2(float(wall["x"]), float(wall["y"]), float(wall["w"]), float(wall["h"]))
-			if actor_rect.intersects(wall_rect):
-				blocked = true
-				break
-		if not blocked:
+	var all_boss_positions: Array[Vector2] = []
+	for other_raw in boss_entries.values():
+		if typeof(other_raw) == TYPE_ARRAY and other_raw.size() >= 2:
+			all_boss_positions.append(Vector2(float(other_raw[0]), float(other_raw[1])))
+
+	# The old 140–190 px offsets placed the hero inside active boss aggro.
+	# Start a genuine arena smoke test at a clear, visible standoff distance:
+	# close enough for a normal camera view when possible, but far enough that
+	# the hero survives editor startup and the first screenshot.
+	var best_candidate := Vector2.INF
+	var best_score := -INF
+	for radius in [460.0, 520.0, 580.0, 640.0]:
+		for angle_index in range(24):
+			var angle := TAU * float(angle_index) / 24.0
+			var candidate := target_position + Vector2(cos(angle), sin(angle)) * radius
+			if candidate.x < 64.0 or candidate.y < 64.0 or candidate.x > map_width - 64.0 or candidate.y > map_height - 64.0:
+				continue
+
+			var actor_rect := Rect2(candidate - Vector2(10, 20), Vector2(20, 20))
+			var blocked := false
+			for wall in map_data.get("walls", []):
+				var wall_rect := Rect2(float(wall["x"]), float(wall["y"]), float(wall["w"]), float(wall["h"]))
+				if actor_rect.intersects(wall_rect):
+					blocked = true
+					break
+			if blocked:
+				continue
 			for hazard in map_data.get("hazards", []):
 				var hazard_rect := Rect2(float(hazard["x"]), float(hazard["y"]), float(hazard["w"]), float(hazard["h"]))
 				if actor_rect.intersects(hazard_rect):
 					blocked = true
 					break
-		if not blocked:
-			return candidate
-	return boss_position + Vector2(-190, 0)
+			if blocked:
+				continue
+
+			var nearest_boss_distance := INF
+			for other_position in all_boss_positions:
+				nearest_boss_distance = min(nearest_boss_distance, candidate.distance_to(other_position))
+			if nearest_boss_distance < 430.0:
+				continue
+
+			var target_distance := candidate.distance_to(target_position)
+			var score := 1000.0 - abs(target_distance - 520.0) + nearest_boss_distance * 0.15
+			if score > best_score:
+				best_score = score
+				best_candidate = candidate
+
+	return best_candidate
