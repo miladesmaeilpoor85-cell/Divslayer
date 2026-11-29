@@ -105,16 +105,30 @@ func _near_boss_spawn(main: Node, map_key: String, boss_key: String) -> Vector2:
 	if typeof(raw_position) != TYPE_ARRAY or raw_position.size() < 2:
 		return Vector2.INF
 	var boss_position := Vector2(float(raw_position[0]), float(raw_position[1]))
-	var world = main.get("world")
+	var map_data: Dictionary = Game.map_data(map_key).get("data", {})
+	var map_width := float(map_data.get("w", 1000))
+	var map_height := float(map_data.get("h", 800))
 	var offsets := [
 		Vector2(-190, 0), Vector2(190, 0), Vector2(0, 190), Vector2(0, -190),
 		Vector2(-140, 120), Vector2(140, 120), Vector2(-140, -120), Vector2(140, -120),
 	]
 	for offset in offsets:
 		var candidate: Vector2 = boss_position + offset
-		if world != null and world.has_method("wall_hit"):
-			if not world.wall_hit(Rect2(candidate - Vector2(10, 20), Vector2(20, 20))):
-				return candidate
-		else:
+		var actor_rect := Rect2(candidate - Vector2(10, 20), Vector2(20, 20))
+		if candidate.x < 24 or candidate.y < 24 or candidate.x > map_width - 24 or candidate.y > map_height - 24:
+			continue
+		var blocked := false
+		for wall in map_data.get("walls", []):
+			var wall_rect := Rect2(float(wall["x"]), float(wall["y"]), float(wall["w"]), float(wall["h"]))
+			if actor_rect.intersects(wall_rect):
+				blocked = true
+				break
+		if not blocked:
+			for hazard in map_data.get("hazards", []):
+				var hazard_rect := Rect2(float(hazard["x"]), float(hazard["y"]), float(hazard["w"]), float(hazard["h"]))
+				if actor_rect.intersects(hazard_rect):
+					blocked = true
+					break
+		if not blocked:
 			return candidate
 	return boss_position + Vector2(-190, 0)
