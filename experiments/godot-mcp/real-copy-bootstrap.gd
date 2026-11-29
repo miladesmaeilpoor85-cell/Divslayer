@@ -42,6 +42,17 @@ func _boot_disposable_session() -> void:
 	# Scenario setup belongs to the runner, not the agent. From this point on
 	# the agent receives only screenshots and bounded real keyboard events.
 	main.call("_on_start", hero_class, false)
+
+	# The all-map matrix is a scene/camera/input smoke test, not a balance or
+	# combat test. Initialize a deterministic full-health hero in this disposable
+	# project copy BEFORE the first map transition so hazards/nearby enemies
+	# cannot kill low-HP classes during scene bootstrap or bridge startup.
+	# This never changes the production player, HP, damage, or save data.
+	var initial_player = main.get("player")
+	if is_instance_valid(initial_player):
+		Game.hp = Game.max_hp()
+		initial_player.invuln = maxf(float(initial_player.invuln), 120.0)
+
 	await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -118,6 +129,7 @@ func _boot_disposable_session() -> void:
 	if stage in ["boss", "region"]:
 		var test_player = main.get("player")
 		if is_instance_valid(test_player):
+			Game.hp = Game.max_hp()
 			test_player.invuln = maxf(float(test_player.invuln), 120.0)
 
 	# Region and boss matrix jobs are bounded scene/camera/input smoke tests, not
