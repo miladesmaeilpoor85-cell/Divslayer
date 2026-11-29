@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from visual_regression import compare_directories
 from PIL import Image
+from visual_regression import compare_directories
 
 
 class VisualRegressionTests(unittest.TestCase):
