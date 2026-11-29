@@ -14,10 +14,10 @@ on:
   workflow_dispatch:
     inputs:
       hero_class:
-        description: Class used for this full map and boss coverage sweep
+        description: Choose one class, or all four classes, for the full map and boss coverage sweep
         required: true
         type: choice
-        options: [warrior, mage, rogue, paladin]
+        options: [warrior, mage, rogue, paladin, all]
         default: warrior
 
 permissions:
@@ -54,13 +54,14 @@ jobs:
 
   all-regions:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
-    name: Map ${{ matrix.map }} / ${{ inputs.hero_class || 'warrior' }}
+    name: Map ${{ matrix.map }} / ${{ matrix.hero_class }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
+        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', matrix.hero_class)) }}
         include:
           - map: village
             boss: 
@@ -107,7 +108,7 @@ jobs:
           - map: alborz_eyrie
             boss: 
     env:
-      DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class || 'warrior' }}
+      DIVSLAYER_AGENT_CLASS: ${{ matrix.hero_class }}
       DIVSLAYER_AGENT_STAGE: region
       DIVSLAYER_AGENT_MAP: ${{ matrix.map }}
       GODOT_MCP_EXPECTED_VERSION: "4.3.0"
@@ -243,7 +244,7 @@ jobs:
           cp experiments/godot-mcp/real-copy-agent-runner.mjs "$server/divslayer-real-copy-agent-runner.mjs"
           node --check "$server/divslayer-player-agent-proxy.mjs"
           node --check "$server/divslayer-real-copy-agent-runner.mjs"
-          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}" \
+          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ matrix.hero_class }}" \
           GODOT_MCP_SERVER_DIR="$server" \
           GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
           GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
@@ -276,7 +277,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Divslayer-${{ matrix.map }}-${{ matrix.boss || 'region' }}-${{ inputs.hero_class || 'warrior' }}-coverage
+          name: Divslayer-${{ matrix.map }}-${{ matrix.boss || 'region' }}-${{ matrix.hero_class }}-coverage
           path: |
             world-coverage-artifacts/
             ${{ runner.temp }}/world-coverage-import.log
@@ -287,13 +288,14 @@ jobs:
 
   all-bosses:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
-    name: Boss ${{ matrix.boss }} / ${{ inputs.hero_class || 'warrior' }}
+    name: Boss ${{ matrix.boss }} / ${{ matrix.hero_class }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
+        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', matrix.hero_class)) }}
         include:
           - map: camp
             boss: captain
@@ -322,7 +324,7 @@ jobs:
           - map: alborz_eyrie
             boss: alborzwarden
     env:
-      DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class || 'warrior' }}
+      DIVSLAYER_AGENT_CLASS: ${{ matrix.hero_class }}
       DIVSLAYER_AGENT_STAGE: boss
       DIVSLAYER_AGENT_MAP: ${{ matrix.map }}
       DIVSLAYER_AGENT_BOSS: ${{ matrix.boss }}
@@ -459,7 +461,7 @@ jobs:
           cp experiments/godot-mcp/real-copy-agent-runner.mjs "$server/divslayer-real-copy-agent-runner.mjs"
           node --check "$server/divslayer-player-agent-proxy.mjs"
           node --check "$server/divslayer-real-copy-agent-runner.mjs"
-          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}" \
+          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ matrix.hero_class }}" \
           GODOT_MCP_SERVER_DIR="$server" \
           GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
           GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
@@ -492,7 +494,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Divslayer-${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}-coverage
+          name: Divslayer-${{ matrix.map }}-${{ matrix.hero_class }}-coverage
           path: |
             world-coverage-artifacts/
             ${{ runner.temp }}/world-coverage-import.log
