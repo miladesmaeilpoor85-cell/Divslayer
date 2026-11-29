@@ -45,40 +45,50 @@ adb logcat -c
 timeout 240s adb install -r "$apk"
 adb shell pm path com.example.divslayer.limboaiqa | grep -F 'package:'
 
-# Android 15/16 can show a system "Viewing full screen" confirmation
-# the first time an immersive application launches. Suppress it and also
-# dismiss the Pixel 6 landscape confirmation dialog defensively.
+# Android's first-run immersive confirmation is suppressed before launch. The
+# Pixel 6 profile is landscape for the game, so rotate before creating the
+# Godot Activity; otherwise Android can recreate the Activity mid-initialization.
 adb shell settings put secure immersive_mode_confirmations confirmed || true
-timeout 30s adb shell monkey -p com.example.divslayer.limboaiqa 1
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 3
 
-# Wait for Godot's actual Activity window before sending the first touch.
-# On the Pixel 6 profile, native startup can take >6 seconds; a fixed 2-second
-# delay sends the tap to the splash screen before Android draws its modal.
+timeout 45s adb shell am start -W -n com.example.divslayer.limboaiqa/com.godot.game.GodotAppLauncher
 foreground=0
-for attempt in $(seq 1 30); do
+for attempt in $(seq 1 60); do
   focus="$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E 'mCurrentFocus=.*com\.example\.divslayer\.limboaiqa' || true)"
-  if [ -n "$focus" ]; then
+  pid="$(adb shell pidof com.example.divslayer.limboaiqa 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$focus" ] && [ -n "$pid" ]; then
     foreground=1
     printf '%s\n' "$focus" | tee "$output_dir/app-window-focus.txt"
+    printf '%s\n' "$pid" > "$output_dir/app-pid-start.txt"
     break
   fi
   sleep 1
 done
 if [ "$foreground" -ne 1 ]; then
-  echo "Godot activity never became the focused window." >&2
+  echo "Godot activity/process did not remain in the foreground." >&2
   adb shell dumpsys activity activities >&2 || true
   exit 1
 fi
-sleep 4
-# Dismiss Android's first-run immersive-mode confirmation after it is visible.
-# Use both the positive-button location and Enter as independent fallbacks.
-timeout 15s adb shell input tap 1960 460 >/dev/null 2>&1 || true
-sleep 1
-timeout 15s adb shell input keyevent 66 >/dev/null 2>&1 || true
-sleep 1
-timeout 15s adb shell input tap 1960 460 >/dev/null 2>&1 || true
-sleep 10
-timeout 30s adb logcat -d -v time > "$output_dir/emulator-logcat.txt"
+
+# Do not inject arbitrary taps during native startup. With the emulator already
+# landscape and the immersive dialog suppressed, observe the exported game loop.
+pass=0
+for attempt in $(seq 1 60); do
+  adb logcat -d -v time > "$output_dir/emulator-logcat.txt"
+  if grep -Fq "LIMBOAI_SMOKE_PASS" "$output_dir/emulator-logcat.txt"; then
+    pass=1
+    break
+  fi
+  current_pid="$(adb shell pidof com.example.divslayer.limboaiqa 2>/dev/null | tr -d '\r' || true)"
+  if [ -z "$current_pid" ]; then
+    echo "Godot process exited before the LimboAI runtime assertion." >&2
+    break
+  fi
+  sleep 1
+done
+test "$pass" -eq 1
 grep -F "LIMBOAI_SMOKE_PASS" "$output_dir/emulator-logcat.txt"
 if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_SMOKE_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$output_dir/emulator-logcat.txt"; then
   echo "LimboAI Android runtime reported a fatal or extension-load error." >&2
