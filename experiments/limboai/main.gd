@@ -19,9 +19,9 @@ func _ready() -> void:
 	if extension_status not in [0, 2]: # LOAD_STATUS_OK or LOAD_STATUS_ALREADY_LOADED
 		push_error("LimboAI GDExtension failed to load; status=%s" % extension_status)
 		return
-	for class_name in ["BehaviorTree", "BTPlayer", "BTCallMethod", "BTRepeat"]:
-		if not ClassDB.class_exists(class_name):
-			push_error("LimboAI native class was not registered: " + class_name)
+	for native_class in ["BehaviorTree", "BTPlayer", "BTCallMethod", "BTRepeat"]:
+		if not ClassDB.class_exists(native_class):
+			push_error("LimboAI native class was not registered: " + native_class)
 			return
 	print("LIMBOAI_EXTENSION_READY loaded=", GDExtensionManager.is_extension_loaded(LIMBOAI_EXTENSION))
 
@@ -34,7 +34,7 @@ func _ready() -> void:
 	enemy = Node2D.new()
 	enemy.name = "LimboAIEnemy"
 	enemy.position = Vector2(150, 275)
-	enemy.set_script(load(ENEMY_SCRIPT))
+	enemy.set_script(load(ENEMY_SCRIPT) as Script)
 	add_child(enemy)
 	initial_distance = enemy.global_position.distance_to(player.global_position)
 
