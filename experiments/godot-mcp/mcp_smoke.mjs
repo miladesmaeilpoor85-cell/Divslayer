@@ -372,12 +372,17 @@ try {
       }
     }
   }
+  proxyClient = null;
+  fullClient = null;
+  readOnlyClient = null;
   if (gameStarted) {
     try {
-      const cleanupClient = fullClient ?? await startClient(false);
+      // Reconnect with a fresh harness-owned client after closing any possibly
+      // stale MCP transport. The player proxy never receives a stop operation.
+      const cleanupClient = await startClient(false);
       await waitForCompatibleAddon(cleanupClient);
       await call(cleanupClient, "godot_editor_edit", { action: "stop" });
-      if (cleanupClient !== fullClient) await cleanupClient.close();
+      await cleanupClient.close();
       gameStarted = false;
     } catch (error) {
       report.cleanup_error = String(error);
