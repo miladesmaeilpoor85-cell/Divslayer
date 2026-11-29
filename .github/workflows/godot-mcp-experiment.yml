@@ -242,6 +242,10 @@ jobs:
           mkdir -p "$copy" "$RUNNER_TEMP/divslayer-xdg"
           echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-xdg" >> "$GITHUB_ENV"
           tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=.godot --exclude=upstream --exclude=artifacts -cf - . | tar -C "$copy" -xf -
+          # This orphaned policy test references four player-agent files absent
+          # from the repository. Remove it only from the disposable test clone;
+          # do not alter the game's tracked tests or project sources.
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
           mkdir -p "$copy/addons" "$copy/player_agent_probe"
           # This stale, unreferenced policy test preloads four scripts that do not exist.
           # Omit it only from the disposable runtime copy; keep the repository source intact.
