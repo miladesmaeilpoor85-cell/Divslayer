@@ -13,7 +13,7 @@ ls -l "$apk"
 capture_emulator_diagnostics() {
   local result=$?
   set +e
-  printf 'EMULATOR_SCRIPT_EXIT=%s\\n' "$result" > "$output_dir/emulator-exit.txt"
+  printf 'EMULATOR_SCRIPT_EXIT=%s\n' "$result" > "$output_dir/emulator-exit.txt"
   timeout 20s adb devices -l > "$output_dir/adb-devices.txt" 2>&1
   timeout 20s adb shell dumpsys activity activities > "$output_dir/activity-activities.txt" 2>&1
   timeout 20s adb shell dumpsys window windows > "$output_dir/window-windows.txt" 2>&1
@@ -28,7 +28,7 @@ adb start-server
 timeout 120s adb wait-for-device
 booted=0
 for attempt in $(seq 1 180); do
-  boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
+  boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   if [ "$boot_state" = "1" ]; then
     booted=1
     break
@@ -56,10 +56,10 @@ timeout 30s adb shell monkey -p com.example.divslayer.limboaiqa 1
 # delay sends the tap to the splash screen before Android draws its modal.
 foreground=0
 for attempt in $(seq 1 30); do
-  focus="$(adb shell dumpsys window 2>/dev/null | tr -d '\\r' | grep -E 'mCurrentFocus=.*com\\.example\\.divslayer\\.limboaiqa' || true)"
+  focus="$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E 'mCurrentFocus=.*com\.example\.divslayer\.limboaiqa' || true)"
   if [ -n "$focus" ]; then
     foreground=1
-    printf '%s\\n' "$focus" | tee "$output_dir/app-window-focus.txt"
+    printf '%s\n' "$focus" | tee "$output_dir/app-window-focus.txt"
     break
   fi
   sleep 1
