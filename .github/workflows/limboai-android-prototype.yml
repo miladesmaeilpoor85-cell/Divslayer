@@ -193,7 +193,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$apk" | tee "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
           grep -F "package: name='com.example.divslayer.limboaiqa'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
-          grep -F "native-code: 'x86_64'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
+          grep -F "'x86_64'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
           sha256sum "$apk" | tee "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk.sha256"
           stat --printf='APK_BYTES=%s\n' "$apk" | tee "$LIMBOAI_PROJECT/build/android/apk-size.txt"
 
