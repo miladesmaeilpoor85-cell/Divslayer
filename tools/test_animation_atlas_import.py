@@ -41,7 +41,7 @@ def build_valid_atlas(path: Path) -> Image.Image:
             draw.rectangle((27, 42, 31, 55), fill=body_color)
             draw.rectangle((33, 42, 37, 55), fill=body_color)
             # A clearly changing staff pose gives adjacent frames real motion.
-            draw.line((start, end), fill=gold, width=4)
+            draw.line((start, end), fill=gold, width=5)
             draw.ellipse((end[0] - 2, end[1] - 2, end[0] + 2, end[1] + 2), fill=gold)
             atlas.alpha_composite(cell, (column * cell_size, row * cell_size))
     atlas.save(path)
