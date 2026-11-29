@@ -3,7 +3,7 @@ name: Divslayer all regions and boss arenas coverage
 on:
   push:
     branches:
-      - qa/full-world-matrix-all-classes-20261130
+      - qa/full-world-boss-matrix-all-classes-20261130
   pull_request:
     branches: [main]
     paths:
@@ -75,7 +75,7 @@ jobs:
           NODE
 
   all-regions:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     needs: validate-coverage-manifest
     name: Map ${{ matrix.map }} / ${{ matrix.hero_class }}
     runs-on: ubuntu-latest
@@ -265,7 +265,7 @@ jobs:
 
 
   all-bosses:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
     needs: validate-coverage-manifest
     name: Boss ${{ matrix.boss }} / ${{ matrix.hero_class }}
     runs-on: ubuntu-latest
