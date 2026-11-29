@@ -110,6 +110,21 @@ jobs:
           # This review intentionally uses preset/goto/isolate_boss diagnostics.
           # It measures boss damage and player survival, not a natural playthrough or boss kill.
           assert any(step.get("do") == "preset" and step.get("name") == "ch2" for step in scenario)
+          focused_bosses = ["boss2", "matriarch", "arbiter", "glaciertitan", "ancientwyrm"]
+          for target in focused_bosses:
+              fight_index = next(
+                  i for i, step in enumerate(scenario)
+                  if step.get("do") == "fight" and step.get("target_foe") == target
+              )
+              previous_preset = max(
+                  i for i in range(fight_index)
+                  if scenario[i].get("do") == "preset"
+              )
+              assert any(
+                  step.get("do") == "agent_spells"
+                  for step in scenario[previous_preset + 1:fight_index]
+              ), f"{target} diagnostic must bind class-appropriate spells after its preset"
+          assert sum(step.get("do") == "agent_spells" for step in scenario) >= 5
           destination.write_text(json.dumps(scenario, ensure_ascii=False, indent=2), encoding="utf-8")
           PY
 
