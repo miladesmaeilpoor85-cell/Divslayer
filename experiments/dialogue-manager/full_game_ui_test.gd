@@ -17,7 +17,8 @@ func frames(count: int) -> void:
 		await get_tree().process_frame
 
 
-func select_button(button: Button) -> void:
+func select_button(button: Button, dialogue: Control) -> void:
+	dialogue._block_until = 0
 	var rect := button.get_global_rect()
 	check("choice_button_has_nonzero_hit_area", rect.size.x > 0.0 and rect.size.y >= 40.0, rect)
 	# Exercise the exact Button.pressed -> Dialogue UI chosen -> adapter branch callback.
@@ -109,7 +110,7 @@ func run(m: Node) -> void:
 	check("details_choice_enabled", not (buttons[2] as Button).disabled)
 	check("dialogue_pauses_game", get_tree().paused)
 
-	await select_button(buttons[0] as Button)
+	await select_button(buttons[0] as Button, dialogue)
 	check("selected_choice_updates_real_quest_state", Game.toll_st() == "active", Game.toll())
 	check("follow_up_uses_real_dialogue_control", dialogue.visible and not dialogue.choosing())
 	check("follow_up_is_persian", dialogue.text_l.text.find("اردوگاه در جنوب جنگل نجواگر") >= 0, dialogue.text_l.text)
@@ -148,7 +149,7 @@ func run(m: Node) -> void:
 	var ledger_buttons: Array = dialogue._choice_box.get_children()
 	check("ledger_choice_enabled_after_real_game_state_change", ledger_buttons.size() == 3 and not (ledger_buttons[1] as Button).disabled)
 	if ledger_buttons.size() == 3 and not (ledger_buttons[1] as Button).disabled:
-		await select_button(ledger_buttons[1] as Button)
+		await select_button(ledger_buttons[1] as Button, dialogue)
 		check("ledger_branch_uses_real_dialogue_control", dialogue.visible and not dialogue.choosing())
 		check("ledger_branch_is_persian", dialogue.text_l.text.find("حساب‌های خودش نام بازرگانانی") >= 0, dialogue.text_l.text)
 		await advance_dialogue_line(dialogue)
@@ -165,7 +166,7 @@ func run(m: Node) -> void:
 	var details_buttons: Array = dialogue._choice_box.get_children()
 	check("details_branch_choice_exists", details_buttons.size() == 3)
 	if details_buttons.size() == 3:
-		await select_button(details_buttons[2] as Button)
+		await select_button(details_buttons[2] as Button, dialogue)
 		check("details_branch_uses_persian_text", dialogue.visible and dialogue.text_l.text.find("او خود را اشکبوسِ کشانی می‌نامد") >= 0, dialogue.text_l.text)
 		await advance_dialogue_line(dialogue)
 		check("details_branch_returns_to_start_choices", dialogue.visible and dialogue.choosing())
