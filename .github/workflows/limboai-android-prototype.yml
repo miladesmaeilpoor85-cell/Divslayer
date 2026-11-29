@@ -202,6 +202,19 @@ jobs:
           test -s "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
           stat --printf='STAGED_APK_BYTES=%s\\n' "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
 
+      - name: Prepare shared emulator staging directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          shared="/tmp/limboai-android-qa"
+          sudo mkdir -p "$shared/build/android"
+          sudo chmod -R a+rwx "$shared"
+          cp "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk" "$shared/build/android/LimboAI-QA.apk"
+          test -s "$shared/build/android/LimboAI-QA.apk"
+          touch "$shared/build/android/runner-write-check.txt"
+          ls -ld "$shared" "$shared/build/android"
+          stat --printf='SHARED_APK_BYTES=%s\\n' "$shared/build/android/LimboAI-QA.apk"
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -223,18 +236,13 @@ jobs:
           disable-animations: true
           script: |
             set -eu
-            apk="${{ github.workspace }}/.limboai-android-qa/build/android/LimboAI-QA.apk"
-            project="$RUNNER_TEMP/limboai-android-qa"
-            mkdir -p "$project/build/android"
-            {
-              echo "RUNNER_TEMP=$RUNNER_TEMP"
-              echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"
-              echo "APK=$apk"
-            } > "$project/build/android/emulator-environment.txt"
+            project="/tmp/limboai-android-qa"
+            apk="$project/build/android/LimboAI-QA.apk"
+            test -s "$apk"
+            test -f "$project/build/android/runner-write-check.txt"
+            touch "$project/build/android/emulator-script-started.txt"
+            ls -l "$apk"
 
-            # Keep emulator output outside the checked-out workspace. The runner
-            # action can boot the AVD, but its script process may not have write
-            # access to the checkout's hidden staging directory.
             capture_emulator_diagnostics() {
               result=$?
               set +e
@@ -245,9 +253,6 @@ jobs:
               timeout 20s adb pull /sdcard/limboai-qa.png "$project/build/android/emulator-limboai.png" >/dev/null 2>&1
             }
             trap capture_emulator_diagnostics EXIT
-
-            ls -l "$apk"
-            test -s "$apk"
 
             adb start-server
             timeout 120s adb wait-for-device
@@ -289,7 +294,7 @@ jobs:
             [ ! -f "$f" ] || cp "$f" experiments/limboai/artifacts/
           done
           [ ! -d "$RUNNER_TEMP/limboai-prototype/build/android" ] || cp -a "$RUNNER_TEMP/limboai-prototype/build/android/." experiments/limboai/artifacts/
-          [ ! -d "$RUNNER_TEMP/limboai-android-qa/build/android" ] || cp -a "$RUNNER_TEMP/limboai-android-qa/build/android/." experiments/limboai/artifacts/
+          [ ! -d /tmp/limboai-android-qa/build/android ] || cp -a /tmp/limboai-android-qa/build/android/. experiments/limboai/artifacts/
 
       - name: Upload prototype report and installable APK
         if: always()
