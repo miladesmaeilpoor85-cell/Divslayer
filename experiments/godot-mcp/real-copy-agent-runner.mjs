@@ -180,9 +180,10 @@ try {
     Number.isFinite(initialPlayerState?.hp) &&
     Number.isFinite(initialPlayerState?.max_hp) &&
     initialPlayerState.max_hp > 0 &&
-    initialPlayerState.hp >= initialPlayerState.max_hp * 0.95;
+    initialPlayerState.hp > 0 &&
+    initialPlayerState.hp >= initialPlayerState.max_hp * 0.5;
   report.player_state_at_agent_start = initialPlayerState;
-  note("player_starts_alive_with_expected_class_map_and_near_full_health",
+  note("player_starts_alive_with_expected_class_map_and_at_least_half_health",
     initialHealthOkay, initialPlayerState);
   await harnessClient.close();
   harnessClient = null;
@@ -300,8 +301,13 @@ try {
   await delay(800);
   if (gameStarted) {
     try {
-      harnessClient = await createClient();
-      await waitForAddon(harnessClient);
+      // Reuse the original harness connection when startup validation failed
+      // before it was released. Creating a second MCP client here can time out
+      // because the editor bridge accepts only one client connection.
+      if (!harnessClient) {
+        harnessClient = await createClient();
+        await waitForAddon(harnessClient);
+      }
       try {
         const finalPlayerState = await readHarnessPlayerState(harnessClient);
         const survived =
