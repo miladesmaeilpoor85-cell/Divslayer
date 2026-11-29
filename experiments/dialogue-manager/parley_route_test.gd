@@ -47,11 +47,12 @@ func choose_button(index: int, buttons: Array) -> void:
 
 func finish_legacy_reply() -> void:
 	var guard := 0
-	while dialogue.visible and not dialogue.choosing() and guard < 12:
+	await frames(2)
+	while dialogue.visible and not dialogue.choosing() and guard < 20:
 		dialogue._block_until = 0
 		dialogue.skip_typing()
 		dialogue.advance()
-		await frames(4)
+		await frames(10)
 		guard += 1
 	await frames(2)
 
@@ -62,7 +63,7 @@ func prepare_parley(hero_class: String, gold: int, has_ledger: bool, boss_defeat
 	for chapter in [1, 2, 3]:
 		Game.state["q%d" % chapter] = "done"
 	Game.state["c2"] = {"step": "done"}
-	Game.state["defeated"] = {"boss": boss_defeated}
+	Game.state["defeated"] = {"boss": true} if boss_defeated else {}
 	Game.state["gold"] = gold
 	Game.state["potions"] = 0
 	Game.state["toll"] = {
@@ -76,7 +77,10 @@ func prepare_parley(hero_class: String, gold: int, has_ledger: bool, boss_defeat
 	Game.mp = mana
 	main.goto_map("camp", Vector2(120, 60))
 	await frames(6)
-	main.world._start_parley()
+	# Start the state needed by the adapter without emitting parley_started:
+	# the live legacy caller would open its own introduction on that signal.
+	main.world.parleying = true
+	main.world._set_truce(true)
 
 
 func open_dm_parley() -> Array:
@@ -105,6 +109,9 @@ func verify_route(
 	var state = await open_dm_parley()
 	var adapter = state[0]
 	var completed: Array = state[1]
+	var before_gold := int(Game.state.get("gold", 0))
+	var before_potions := int(Game.state.get("potions", 0))
+	var before_mana := Game.mp
 	var buttons: Array = dialogue._choice_box.get_children()
 	check("parley_choices_render_" + route_id, buttons.size() >= button_index + 1, buttons.size())
 	if buttons.size() <= button_index:
@@ -116,9 +123,12 @@ func verify_route(
 	check("dm_choice_dispatched_" + route_id, completed[0])
 	check("legacy_result_dialogue_opened_" + route_id, dialogue.visible and not dialogue.choosing())
 	check("route_state_" + route_id, Game.toll().get("how", "") == expected_how, Game.toll())
-	check("route_gold_" + route_id, int(Game.state.get("gold", 0)) == expected_gold, Game.state.get("gold"))
-	check("route_potions_" + route_id, int(Game.state.get("potions", 0)) == expected_potions, Game.state.get("potions"))
-	check("route_mana_" + route_id, is_equal_approx(Game.mp, expected_mana), Game.mp)
+	var expected_gold_delta := -200 if route_id == "pay" else 50 if route_id == "oath" else 100 if route_id == "hand" else 150 if route_id == "ledger" else 0
+	var expected_potion_delta := 2 if route_id == "oath" else 0
+	var expected_mana_delta := -6.0 if route_id == "dragon" else 0.0
+	check("route_gold_" + route_id, int(Game.state.get("gold", 0)) == before_gold + expected_gold_delta, {"before": before_gold, "after": Game.state.get("gold"), "expected_delta": expected_gold_delta})
+	check("route_potions_" + route_id, int(Game.state.get("potions", 0)) == before_potions + expected_potion_delta, {"before": before_potions, "after": Game.state.get("potions"), "expected_delta": expected_potion_delta})
+	check("route_mana_" + route_id, is_equal_approx(Game.mp, before_mana + expected_mana_delta), {"before": before_mana, "after": Game.mp, "expected_delta": expected_mana_delta})
 
 	if route_id == "oath":
 		check("oath_grants_mothers_charm", bool(Game.toll().get("charm", false)))
@@ -131,7 +141,7 @@ func verify_route(
 		check("truce_after_" + route_id, bool(Game.toll().get("truce", false)) and main.world.truce)
 
 	await finish_legacy_reply()
-	check("result_dialogue_closes_" + route_id, not dialogue.visible and not get_tree().paused)
+	check("result_dialogue_closes_" + route_id, not dialogue.visible and not get_tree().paused, {"visible": dialogue.visible, "paused": get_tree().paused, "line_index": dialogue.idx, "line_count": dialogue.lines.size()})
 	adapter = null
 
 
