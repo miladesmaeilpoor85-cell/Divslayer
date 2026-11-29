@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/godot-mcp-real-copy-agent.yml"
+      - ".github/workflows/divslayer-world-coverage.yml"
       - "experiments/godot-mcp/real-copy-bootstrap.gd"
       - "experiments/godot-mcp/player_health_monitor.gd"
       - "experiments/godot-mcp/real-copy-agent-runner.mjs"
