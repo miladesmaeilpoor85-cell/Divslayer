@@ -15,7 +15,7 @@ const PROXY_PATH = resolve(process.env.GODOT_MCP_PLAYER_PROXY_PATH ?? "");
 const PROJECT_PATH = resolve(process.env.GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH ?? "");
 const OUTPUT_DIR = resolve(process.env.DIVSLAYER_VISION_OUTPUT_DIR ?? "visual-agent-artifacts");
 const API_KEY = process.env.OPENAI_API_KEY ?? "";
-const API_BASE = (process.env.DIVSLAYER_VISION_API_BASE_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "");
+const API_BASE = (process.env.DIVSLAYER_VISION_API_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
 const MODEL = process.env.DIVSLAYER_VISION_MODEL ?? "gpt-4o-mini";
 const MAX_TURNS = Number.parseInt(process.env.DIVSLAYER_VISION_MAX_TURNS ?? "60", 10);
 const GOAL = process.env.DIVSLAYER_AGENT_GOAL ??
@@ -64,8 +64,12 @@ function unwrap(result, label) {
 }
 
 function createMcpClient(proxy) {
+  const childProcessEnv = { ...process.env };
+  // Keep the model API secret inside this agent process; the upstream MCP child
+  // receives only the local bridge settings needed to connect to Godot.
+  delete childProcessEnv.OPENAI_API_KEY;
   const env = Object.fromEntries(Object.entries({
-    ...process.env,
+    ...childProcessEnv,
     GODOT_HOST: "127.0.0.1",
     GODOT_PORT: process.env.GODOT_PORT ?? "6550",
     GODOT_MCP_USAGE_LOG: "0",
