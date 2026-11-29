@@ -74,6 +74,24 @@ func _boot_disposable_session() -> void:
 				Game.set_quest_step("q1", "boss_ready")
 			main.call("goto_map", target_map, region_spawn)
 
+	# Apply the game's normal safe-arrival grace after the CI harness moves the hero
+	# away from the village. Without this, a low-health Rogue can be killed before
+	# the player agent receives its first screenshot.
+	if main.has_method("_safe_arrival"):
+		main.call("_safe_arrival")
+
+	# Harness-only health/death observation. This node is in the disposable copy
+	# only and is never exposed through the model-facing player proxy.
+	var monitor_script := load("res://agent_ci/player_health_monitor.gd")
+	if monitor_script == null:
+		push_error("Could not load the CI-only player health monitor")
+		return
+	var monitor := Node.new()
+	monitor.name = "PlayerAgentHealthMonitor"
+	monitor.set_script(monitor_script)
+	monitor.add_to_group("mcp_watch")
+	main.add_child(monitor)
+
 	await get_tree().process_frame
 	queue_free()
 
