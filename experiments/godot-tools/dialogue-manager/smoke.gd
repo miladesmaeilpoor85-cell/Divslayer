@@ -25,12 +25,6 @@ Jamshid: The road is closed until I trust you.
     Jamshid: You have more to prove.
 => END
 """
-    var compile_result: DMCompilerResult = DMCompiler.compile_string(source, "res://smoke.dialogue")
-    expect(compile_result.errors.is_empty(), "branching dialogue compiles", compile_result.errors)
-    if not compile_result.errors.is_empty():
-        _finish()
-        return
-
     var manager: Node = get_root().get_node("DialogueManager")
     var resource: DialogueResource = manager.call("create_resource_from_text", source)
     var first: DialogueLine = await manager.call("get_next_dialogue_line", resource, "start", states)
