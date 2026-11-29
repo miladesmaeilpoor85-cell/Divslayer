@@ -67,17 +67,29 @@ func _boot_disposable_session() -> void:
 				# not combat. Hold only the selected boss in the game's existing
 				# parley state inside this disposable copy so the target remains
 				# visible beside the player without attacking during MCP startup.
-				var target_boss_found := false
-				for arena_enemy in get_tree().get_nodes_in_group("enemies"):
-					if not is_instance_valid(arena_enemy) or arena_enemy.dead:
-						continue
-					if bool(arena_enemy.get("boss")) and str(arena_enemy.get("type")) == target_boss:
-						arena_enemy.set("parley", true)
-						arena_enemy.set("engaged", false)
-						target_boss_found = true
-				if not target_boss_found:
-					push_error("Selected boss did not spawn in disposable arena: " + target_map + "/" + target_boss)
+				var selected_boss_node: Node = null
+				# goto_map can finish before deferred enemy-spawn work has entered
+				# the scene tree. Wait a bounded number of frames for the selected
+				# boss; otherwise the harness would return before creating its
+				# health monitor and MCP would report an empty mcp_watch group.
+				for spawn_attempt in range(20):
+					for arena_enemy in get_tree().get_nodes_in_group("enemies"):
+						if not is_instance_valid(arena_enemy) or arena_enemy.dead:
+							continue
+						if bool(arena_enemy.get("boss")) and str(arena_enemy.get("type")) == target_boss:
+							selected_boss_node = arena_enemy
+							break
+					if selected_boss_node != null:
+						break
+					await get_tree().process_frame
+				if selected_boss_node == null:
+					push_error("Selected boss did not spawn in disposable arena after 20 frames: " + target_map + "/" + target_boss)
 					return
+				# This stage verifies arena loading, framing and bounded player input,
+				# not combat. Keep only the selected target in its existing parley
+				# state in this disposable copy; its visual sprite remains present.
+				selected_boss_node.set("parley", true)
+				selected_boss_node.set("engaged", false)
 			else:
 				Game.set_q(1, "active")
 				Game.set_quest_step("q1", "boss_ready")
