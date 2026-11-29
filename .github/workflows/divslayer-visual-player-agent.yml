@@ -1,0 +1,326 @@
+name: Divslayer screenshot-driven visual player agent
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/divslayer-visual-player-agent.yml"
+      - "experiments/godot-mcp/visual_agent_core.mjs"
+      - "experiments/godot-mcp/visual_agent_core.test.mjs"
+      - "experiments/godot-mcp/visual_player_agent.mjs"
+      - "experiments/godot-mcp/real-copy-bootstrap.gd"
+      - "experiments/godot-mcp/player_health_monitor.gd"
+      - "experiments/godot-mcp/player_agent_proxy.mjs"
+  workflow_dispatch:
+    inputs:
+      hero_class:
+        description: Player class to launch in the disposable copy
+        required: true
+        type: choice
+        options: [warrior, mage, rogue, paladin]
+        default: warrior
+      stage:
+        description: Starting area for the visual play session
+        required: true
+        type: choice
+        options: [village, forest, boss, region]
+        default: region
+      target_map:
+        description: Map to load before the vision agent starts (used by region/boss)
+        required: true
+        type: choice
+        options: [village, forest, dungeon, camp, peaks, shadowfen, sanctum, shrine_shadows, shrine_embers, shrine_weight, shrine_fuse, shrine_tides, shrine_light, shrine_echoes, trial, damavand, zahhakcave, emberforge, frostvale, wyrmhollow, alborz, alborz_eyrie]
+        default: forest
+      target_boss:
+        description: Optional boss identifier when stage is boss
+        required: false
+        type: choice
+        options: [captain, kondrow, boss, anvilward, ignarok, glaciertitan, boss2, arbiter, toadking, matriarch, ancientwyrm, zahhak, alborzwarden]
+      vision_model:
+        description: Vision-capable OpenAI-compatible model name
+        required: true
+        type: string
+        default: gpt-4o-mini
+      max_turns:
+        description: Maximum screenshot/decision/action cycles (1–200)
+        required: true
+        type: number
+        default: 60
+
+  workflow_call:
+    inputs:
+      hero_class:
+        description: Player class to launch in the disposable copy
+        required: true
+        type: string
+      stage:
+        description: Starting area for the visual play session
+        required: true
+        type: string
+      target_map:
+        description: Map to load before the vision agent starts
+        required: true
+        type: string
+      target_boss:
+        description: Optional boss identifier when stage is boss
+        required: false
+        type: string
+      vision_model:
+        description: Vision-capable OpenAI-compatible model name
+        required: true
+        type: string
+        default: gpt-4o-mini
+      max_turns:
+        description: Maximum screenshot/decision/action cycles (1–200)
+        required: true
+        type: number
+        default: 8
+    secrets:
+      OPENAI_API_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-agent-contract:
+    name: Validate visual decision contract and safety tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1b51d91633295d568b8b0aa937b62737d28d07ff
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check JavaScript syntax
+        run: |
+          node --check experiments/godot-mcp/visual_agent_core.mjs
+          node --check experiments/godot-mcp/visual_player_agent.mjs
+      - name: Run visual-agent safety tests
+        run: node --test experiments/godot-mcp/visual_agent_core.test.mjs
+
+      - name: Check out pinned Godot MCP dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Install pinned Godot MCP dependencies for import validation
+        working-directory: upstream/godot-mcp/server
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify visual-agent MCP SDK module resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          agent_modules="$GITHUB_WORKSPACE/experiments/godot-mcp/node_modules"
+          test ! -e "$agent_modules"
+          ln -s "$GITHUB_WORKSPACE/upstream/godot-mcp/server/node_modules" "$agent_modules"
+          node --input-type=module -e 'import("./experiments/godot-mcp/visual_player_agent.mjs").then(() => console.log("Visual player agent imports its pinned MCP SDK successfully."))'
+
+  autonomous-visual-play:
+    name: Vision-driven ${{ inputs.hero_class }} / ${{ inputs.stage }}
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
+    needs: [validate-agent-contract]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class }}
+      DIVSLAYER_AGENT_STAGE: ${{ inputs.stage }}
+      DIVSLAYER_AGENT_MAP: ${{ inputs.target_map }}
+      DIVSLAYER_AGENT_BOSS: ${{ inputs.target_boss }}
+      DIVSLAYER_VISION_MODEL: ${{ inputs.vision_model }}
+      DIVSLAYER_VISION_MAX_TURNS: ${{ inputs.max_turns }}
+      DIVSLAYER_AGENT_GOAL: "Play the selected Divslayer area as a human. Explore visible paths, speak with NPCs, fight enemies, collect reachable loot and pursue visible quest objectives. Confirm every outcome from screenshots. Requested stage: ${{ inputs.stage }}; selected map: ${{ inputs.target_map }}; selected boss: ${{ inputs.target_boss }}."
+      GODOT_MCP_EXPECTED_VERSION: "4.3.0"
+      GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+    steps:
+      - name: Check out pinned Divslayer experiment source
+        uses: actions/checkout@v4
+        with:
+          ref: 1b51d91633295d568b8b0aa937b62737d28d07ff
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check out pinned Godot MCP server
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Install and build pinned MCP server
+        working-directory: upstream/godot-mcp/server
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Prepare disposable full Divslayer copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/divslayer-visual-agent-copy"
+          mkdir -p "$copy" "$RUNNER_TEMP/divslayer-visual-agent-xdg"
+          tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=.godot --exclude=upstream --exclude=artifacts -cf - . | tar -C "$copy" -xf -
+          mkdir -p "$copy/addons" "$copy/agent_ci"
+          cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/"
+          cp experiments/godot-mcp/real-copy-bootstrap.gd "$copy/agent_ci/bootstrap.gd"
+          cp experiments/godot-mcp/player_health_monitor.gd "$copy/agent_ci/player_health_monitor.gd"
+          test -s "$copy/agent_ci/player_health_monitor.gd"
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
+          cat > "$copy/player-agent-sandbox.json" <<'JSON'
+          {
+            "format_version": 1,
+            "purpose": "disposable-player-agent-test-copy",
+            "repository": "miladesmaeilpoor85-cell/Divslayer",
+            "project_name": "Divslayer"
+          }
+          JSON
+          python3 - "$copy/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          original = 'VisualPlaytest="*res://visual3d/addition.gd"'
+          assert original in value, "Could not locate the expected VisualPlaytest autoload"
+          value = value.replace(original, original + chr(10) + 'AgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
+          path.write_text(value, encoding="utf-8")
+          PY
+          test -s "$copy/addons/godot_mcp/plugin.cfg"
+          echo "DIVSLAYER_VISUAL_COPY=$copy" >> "$GITHUB_ENV"
+          echo "GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH=$copy" >> "$GITHUB_ENV"
+          echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-visual-agent-xdg" >> "$GITHUB_ENV"
+
+      - name: Import full project before enabling MCP editor plugin
+        shell: bash
+        env:
+          GODOT_MCP_DISABLE_SERVER: "1"
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/visual-agent-import.log"
+          set +e
+          godot --headless --editor --path "$DIVSLAYER_VISUAL_COPY" --quit > "$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::Full Divslayer copy has unresolved script/resource imports."
+            exit 1
+          fi
+          test "$status" -eq 0
+
+      - name: Enable MCP plugin only in disposable copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$DIVSLAYER_VISUAL_COPY/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          assert "[editor_plugins]" not in value, "MCP plugin is already enabled"
+          value += chr(10) + '[editor_plugins]' + chr(10) + 'enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")' + chr(10)
+          path.write_text(value, encoding="utf-8")
+          PY
+
+      - name: Install virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+
+      - name: Start Godot editor and local MCP bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/visual-agent-editor.log"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --editor --path "$DIVSLAYER_VISUAL_COPY" --verbose > "$log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/visual-agent-editor.pid"
+          ready=0
+          for _ in $(seq 1 90); do
+            if grep -Fq "Server listening on 127.0.0.1:6550" "$log"; then ready=1; break; fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/visual-agent-editor.pid")" 2>/dev/null; then cat "$log"; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat "$log"; echo "::error::Timed out waiting for the local Godot MCP bridge."; exit 1; fi
+
+      - name: Expose pinned MCP SDK to the visual player agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          agent_modules="$GITHUB_WORKSPACE/experiments/godot-mcp/node_modules"
+          test ! -e "$agent_modules"
+          ln -s "$GITHUB_WORKSPACE/upstream/godot-mcp/server/node_modules" "$agent_modules"
+          node --input-type=module -e 'import("./experiments/godot-mcp/visual_player_agent.mjs").then(() => console.log("Visual player agent imports its pinned MCP SDK successfully."))'
+
+      - name: Run screenshot-driven visual player
+        shell: bash
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DIVSLAYER_VISION_API_BASE_URL: ${{ vars.DIVSLAYER_VISION_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::Add OPENAI_API_KEY as a repository Actions secret before dispatching the autonomous visual play."
+            exit 1
+          fi
+          server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
+          cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
+          DIVSLAYER_VISION_OUTPUT_DIR="$GITHUB_WORKSPACE/visual-agent-artifacts/$DIVSLAYER_AGENT_CLASS-$DIVSLAYER_AGENT_STAGE" \
+          GODOT_MCP_SERVER_DIR="$server" \
+          GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
+          GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_VISUAL_COPY" \
+            node experiments/godot-mcp/visual_player_agent.mjs
+
+      - name: Check Godot editor log for script failures
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/visual-agent-editor.log"
+          if [ -f "$log" ] && grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension" "$log"; then
+            echo "::error::Godot reported a script or resource failure during visual-agent play."
+            exit 1
+          fi
+
+      - name: Stop Godot editor
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          pid_file="$RUNNER_TEMP/visual-agent-editor.pid"
+          if [ -f "$pid_file" ]; then
+            editor_pid="$(cat "$pid_file")"
+            kill "$editor_pid" 2>/dev/null || true
+            wait "$editor_pid" 2>/dev/null || true
+          fi
+
+      - name: Upload visual-agent screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-visual-agent-${{ inputs.hero_class }}-${{ inputs.stage }}
+          path: |
+            visual-agent-artifacts/
+            ${{ runner.temp }}/visual-agent-import.log
+            ${{ runner.temp }}/visual-agent-editor.log
+          if-no-files-found: warn
+          retention-days: 14

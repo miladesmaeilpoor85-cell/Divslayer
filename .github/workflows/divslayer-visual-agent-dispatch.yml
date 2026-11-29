@@ -39,7 +39,7 @@ jobs:
   visual-agent:
     needs: [verify-secret]
     name: Bounded vision-driven village smoke test
-    uses: miladesmaeilpoor85-cell/Divslayer/.github/workflows/divslayer-visual-player-agent.yml@cbf47e63af504ae10e31aad7a23d155d2efa29a5
+    uses: miladesmaeilpoor85-cell/Divslayer/.github/workflows/divslayer-visual-player-agent.yml@0f1d9b6694784c8adccf75f8a476c2f1857a84df
     with:
       hero_class: ${{ inputs.hero_class }}
       stage: village
