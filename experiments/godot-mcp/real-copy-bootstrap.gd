@@ -33,7 +33,10 @@ func _boot_disposable_session() -> void:
 
 	match stage:
 		"forest":
-			main.call("goto_map", "forest", Vector2(230, 220))
+			# Mage starts in the quiet eastern clearing, away from the first slime spawn.
+			# Its low starting HP made the previous 70px spawn distance an immediate death.
+			var forest_spawn := Vector2(1000, 700) if hero_class == "mage" else Vector2(230, 220)
+			main.call("goto_map", "forest", forest_spawn)
 		"village":
 			pass
 		"boss":
