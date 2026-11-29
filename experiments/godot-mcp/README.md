@@ -78,9 +78,9 @@ Successful run: [Godot MCP isolated bridge experiment #46226112653](https://gith
 
 **Version-handshake gate:** the smoke test distinguishes an open WebSocket from completion of the Godot addon handshake. It waits while metadata is `unknown` and fails on a real mismatch or unless both versions equal the pinned `4.3.0` and `versions_match=true`. The new proxy gate separately proves that a model-facing player client cannot call upstream developer tools.
 
-**Current limitation for a real Divslayer playthrough:** the sandbox probe confirms MCP transport, but Divslayer's on-screen touch pad currently dispatches touch events directly to player methods. `project.godot` has no keyboard `[input]` section, so the action names in the player proxy are not yet a verified keyboard/controller control path for the real hero. The upstream bridge does not inject touchscreen taps. Add and test a supported keyboard/controller InputMap path for the existing player controls before calling this a real-game player agent. This PR deliberately does not fake touch events or invoke `player.attack()`/other game methods.
+**Important correction about real Divslayer input:** `project.godot` has no static keyboard `[input]` section, but the `Game` autoload calls `_setup_input()` from `_ready()` and dynamically registers the player's action names in `InputMap`. It maps movement to WASD/arrow keys and maps attack, dodge, potion, interact, skills, block, sneak, scroll and signature actions to keyboard keys. `player.gd` consumes those actions in its normal `_physics_process()` path. Therefore the named actions exposed by the proxy match an existing real keyboard input path; no replacement for the touch pad or new InputMap is required. The MCP smoke test has not yet exercised those actions in a live Divslayer copy: its successful input round-trip still uses the disposable sandbox's synthetic `mcp_probe`. The bridge does not fake touchscreen taps or invoke `player.attack()`/other game methods.
 
-This pass validates only the isolated bridge. It does not yet test Divslayer maps, combat, quests, any of the four player classes, saves, mobile input, or autonomous human-like decision-making.
+This pass validates the isolated bridge and security boundary. It does not yet prove actual Divslayer movement, combat, quests, any of the four player classes, saves, Android runtime input, or autonomous human-like completion.
 
 ## Promotion gates for Divslayer
 
@@ -88,8 +88,8 @@ Do not activate this addon in the production project until all of these are done
 
 1. Verify the addon import and runtime bridge against the exact Divslayer Godot 4.7.2 project.
 2. Use `player_agent_proxy.mjs` as the only model-facing gateway. It already blocks `godot_exec`, `type_text`, all editor/project mutation, arbitrary GDScript expressions, raw keys, shell and filesystem tools. Keep launch/stop under the test harness rather than the agent.
-3. Add and verify keyboard/controller InputMap bindings that drive the existing player's normal input path. Do not replace the game's touch pad or call player methods directly from the agent.
-4. After that, test a bounded route through the actual village, forest, camp and boss arenas for Warrior, Mage, Rogue and Paladin.
+3. Launch the copied Divslayer project through the editor and inject the already-registered named keyboard actions. Verify actual hero movement, attack/charge, dodge, block and interaction through the visible game and screenshots. Do not replace the game's touch pad or call player methods directly from the agent.
+4. Then test a bounded route through the actual village, forest, camp and boss arenas for Warrior, Mage, Rogue and Paladin.
 5. Compare the agent's visual observations with test-harness assertions and capture per-stage screenshots/reports.
 6. Confirm no writes to project settings, game files, assets or saves outside the disposable copy.
 7. Measure run cost and reliability before deciding whether this should become a maintained developer tool.
