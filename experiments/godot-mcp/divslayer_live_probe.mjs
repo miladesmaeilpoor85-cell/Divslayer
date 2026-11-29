@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import process from "node:process";
@@ -97,7 +98,7 @@ async function startRestrictedAgent() {
   await client.connect(transport);
   const tools = await client.listTools();
   const names = tools.tools.map((tool) => tool.name).sort();
-  assert.deepEqual(names, ["player_controls", "player_game_control", "player_observe", "player_screenshot", "player_step"].sort());
+  assert.deepEqual(names, ["player_controls", "player_game_control", "player_key_step", "player_screenshot", "player_step"].sort());
   return client;
 }
 
@@ -109,14 +110,18 @@ async function capture(client, tag) {
   const raw = await client.callTool({ name: "player_screenshot", arguments: {} });
   if (raw?.isError) throw new Error("player_screenshot failed");
   let saved = 0;
+  const sha256 = [];
   for (const [index, item] of (raw?.content ?? []).entries()) {
     if (item.type !== "image" || typeof item.data !== "string") continue;
+    const bytes = Buffer.from(item.data, "base64");
     const filename = tag + "-" + (index + 1) + ".png";
-    await writeFile(join(outDir, filename), Buffer.from(item.data, "base64"));
+    await writeFile(join(outDir, filename), bytes);
     report.screenshots.push(filename);
+    sha256.push(createHash("sha256").update(bytes).digest("hex"));
     saved += 1;
   }
-  return { saved, content_types: (raw?.content ?? []).map((item) => item.type) };
+  if (saved === 0) throw new Error("player_screenshot returned no image content");
+  return { saved, sha256, content_types: (raw?.content ?? []).map((item) => item.type) };
 }
 
 async function runAgentSession(cls, map) {
@@ -128,11 +133,14 @@ async function runAgentSession(cls, map) {
   try {
     client = await startRestrictedAgent();
     const controls = await agentCall(client, "player_controls");
-    assert.equal(controls?.sandbox_marker_verified, true);
+    assert.equal(controls?.profile, "player");
+    assert.ok(Array.isArray(controls?.allowed_actions));
+    assert.ok(Array.isArray(controls?.allowed_keyboard_keys));
     session.allowed_actions = controls.allowed_actions;
 
-    session.screenshots.push({ stage: "spawn", ...(await capture(client, tag + "-spawn")) });
-    session.observations_before = await agentCall(client, "player_observe");
+    const spawnCapture = await capture(client, tag + "-spawn");
+    session.screenshots.push({ stage: "spawn", ...spawnCapture });
+    session.initial_screenshot_hashes = spawnCapture.sha256;
 
     if (map === "village") {
       const walk = await agentCall(client, "player_step", {
@@ -179,9 +187,10 @@ async function runAgentSession(cls, map) {
       session.screenshots.push({ stage: "combat-inputs", ...(await capture(client, tag + "-combat")) });
     }
 
-    session.observations_after = await agentCall(client, "player_observe");
-    session.screenshots.push({ stage: "final", ...(await capture(client, tag + "-final")) });
-    session.observation_changed = JSON.stringify(session.observations_before) !== JSON.stringify(session.observations_after);
+    const finalCapture = await capture(client, tag + "-final");
+    session.screenshots.push({ stage: "final", ...finalCapture });
+    session.final_screenshot_hashes = finalCapture.sha256;
+    session.observation_changed = JSON.stringify(session.initial_screenshot_hashes) !== JSON.stringify(session.final_screenshot_hashes);
     report.sessions.push(session);
   } finally {
     if (client) await client.close().catch(() => {});
@@ -202,7 +211,8 @@ try {
     classes,
     maps: ["village", "forest"],
     screenshots: report.screenshots.length,
-    all_sessions_have_spawn_and_final_observations: report.sessions.every((s) => s.observations_before != null && s.observations_after != null),
+    all_sessions_have_spawn_and_final_screenshots: report.sessions.every((s) => s.initial_screenshot_hashes?.length > 0 && s.final_screenshot_hashes?.length > 0),
+    all_sessions_changed_visible_frame: report.sessions.every((s) => s.observation_changed),
     only_restricted_player_tools_exposed: true,
   };
 } catch (error) {
