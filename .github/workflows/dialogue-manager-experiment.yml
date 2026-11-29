@@ -1,0 +1,70 @@
+name: Dialogue Manager isolated side-quest prototype
+
+on:
+  push:
+    branches:
+      - "experiment/dialogue-manager-toll-20261129"
+    paths:
+      - "experiments/dialogue-manager/**"
+      - ".github/workflows/dialogue-manager-experiment.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/dialogue-manager/**"
+      - ".github/workflows/dialogue-manager-experiment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dialogue-prototype:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: "4.7.2"
+      GODOT_DIR: ${{ runner.temp }}/godot
+    steps:
+      - name: Check out Divslayer
+        uses: actions/checkout@v4
+      - name: Check out pinned Dialogue Manager source
+        uses: actions/checkout@v4
+        with:
+          repository: nathanhoad/godot_dialogue_manager
+          ref: bbf9d2a5f6a9eaa276310eea8b1379a936239d2e
+          path: _vendor/dialogue-manager
+      - name: Verify upstream pin and stage addon for this disposable CI job
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C _vendor/dialogue-manager rev-parse HEAD)" = "bbf9d2a5f6a9eaa276310eea8b1379a936239d2e"
+          mkdir -p addons
+          cp -R _vendor/dialogue-manager/addons/dialogue_manager addons/dialogue_manager
+          test -s addons/dialogue_manager/LICENSE
+          grep -F 'version="4.2.0"' addons/dialogue_manager/plugin.cfg
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GODOT_DIR"
+          curl --fail --location --silent --show-error \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip" \
+            --output "$RUNNER_TEMP/godot.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$GODOT_DIR"
+          chmod +x "$GODOT_DIR/Godot_v4.7.2-stable_linux.x86_64"
+          echo "$GODOT_DIR" >> "$GITHUB_PATH"
+      - name: Import scripts and addon class metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot_bin="$GODOT_DIR/Godot_v4.7.2-stable_linux.x86_64"
+          "$godot_bin" --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/dialogue-import.log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" "$RUNNER_TEMP/dialogue-import.log"; then
+            exit 1
+          fi
+      - name: Test compiler, real quest-state mutation, conditions and legacy UI mapping
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_DIR/Godot_v4.7.2-stable_linux.x86_64" --headless --path . --script res://experiments/dialogue-manager/prototype_test.gd

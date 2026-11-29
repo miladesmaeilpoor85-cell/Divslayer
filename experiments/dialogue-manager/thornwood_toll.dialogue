@@ -1,0 +1,41 @@
+using Game
+
+~ start
+if toll_st() == "none"
+	Sindokht: A word before you browse. Bandits under Ashkbus of Kushan have made camp in the Thornwood, south of the Whispering Forest — and they robbed my caravan from Kabul. My strongbox is in his camp. [#fa=پیش از آن‌که چیزی بخری، سخنی دارم. راهزن‌های اشکبوسِ کشانی در خارزار، جنوبِ جنگلِ نجواگر اردو زده‌اند؛ همان‌ها که کاروانم را از کابل غارت کردند. صندوقچه‌ام در اردوگاه اوست.,portrait=sindokht]
+	- Tell me where the camp is. [#fa=جای اردوگاه را به من بگو.]
+		=> camp
+	- I will recover your strongbox. [#fa=صندوقچه‌ات را پس می‌گیرم.]
+		=> accept
+	- Not now. [#fa=فعلاً نه.]
+		=> END
+elif toll_st() == "active"
+	Sindokht: The strongbox is still with Ashkbus. The camp lies south of the Whispering Forest. [#fa=صندوقچه هنوز نزد اشکبوس است. اردوگاه او در جنوبِ جنگلِ نجواگر قرار دارد.,portrait=sindokht]
+	- Remind me where to go. [#fa=دوباره بگو کجا باید بروم.]
+		=> camp
+	- Show me the ledger. [#fa=دفتر حساب را نشانم بده.] [if toll().get("ledger", false) /] => ledger
+	- Leave. [#fa=می‌روم.]
+		=> END
+elif toll_st() == "box"
+	Sindokht: You have my strongbox. Bring it to me and I will settle our account. [#fa=صندوقچه‌ام را پیدا کرده‌ای. آن را نزد من بیاور تا حسابمان را تسویه کنم.,portrait=sindokht]
+	- I will return it now. [#fa=همین حالا آن را بازمی‌گردانم.]
+		=> END
+	- Later. [#fa=بعداً.]
+		=> END
+else
+	Sindokht: The road is safer now. My family remembers what you did. [#fa=اکنون راه امن‌تر است. خاندان من کاری را که کردی به یاد دارد.,portrait=sindokht]
+	- Goodbye. [#fa=بدرود.]
+		=> END
+
+~ accept
+$> toll_set("active")
+Sindokht: Then go carefully. Fight Ashkbus, bargain with him, or slip through the camp unseen. [#fa=پس بااحتیاط برو. با اشکبوس بجنگ، با او معامله کن یا بی‌آن‌که دیده شوی از اردوگاه بگذر.,portrait=sindokht]
+=> END
+
+~ camp
+Sindokht: The Thornwood camp is south of the Whispering Forest. Keep to the tall grass if you mean to avoid the sentries. [#fa=اردوگاه خارزار در جنوبِ جنگلِ نجواگر است. اگر می‌خواهی نگهبان‌ها تو را نبینند، در علف‌های بلند حرکت کن.,portrait=sindokht]
+=> END
+
+~ ledger
+Sindokht: Ashkbus has been stealing from his own men. His ledger may give you leverage. [#fa=اشکبوس از افراد خودش هم دزدی کرده است. دفتر حسابش شاید برگ برنده‌ای به تو بدهد.,portrait=sindokht]
+=> END
