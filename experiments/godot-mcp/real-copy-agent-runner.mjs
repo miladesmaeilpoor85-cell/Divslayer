@@ -170,12 +170,22 @@ try {
     { screenshot: report.screenshots[0] });
 
   if (stage === "forest") {
-    await press(["d"], 500);
+    if (heroClass === "mage") {
+      await press(["a"], 500);
+      await press(["w"], 500);
+    } else {
+      await press(["d"], 500);
+    }
     await delay(150);
     const afterMoveHash = await screenshot(stage + "-" + heroClass + "-after-wasd");
     note("WASD_input_changes_the_visible_game_frame",
       afterMoveHash !== initialScreenHash,
       { start_sha256: initialScreenHash, after_wasd_sha256: afterMoveHash });
+    if (heroClass === "mage") {
+      // Take a short, bounded route toward the nearby slime instead of spawning on top of it.
+      await press(["a"], 350);
+      await press(["w"], 350);
+    }
     await press(["j"], 120);
     await press(["j"], 120);
     await press(["k"], 160);
