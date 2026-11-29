@@ -351,6 +351,7 @@
     "do": "fight",
     "sec": 15,
     "shots_every": 20,
+    "verbose": true,
     "target_foe": "boss2"
   },
   {
