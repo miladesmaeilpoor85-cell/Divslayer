@@ -81,13 +81,20 @@ func _show_line(cue: String) -> void:
 		completed.emit()
 		return
 
+	var quest_state: Dictionary = Game.toll() if Game.has_method("toll") else {}
+	var hero_class := str(Game.get("cls")) if Game.get("cls") != null else "warrior"
+	var hero_mana := float(Game.get("mp")) if Game.get("mp") != null else 0.0
+	var boss_defeated := bool(Game.call("is_defeated", "boss")) if Game.has_method("is_defeated") else false
+	var hero_gold := 0
+	if Game.get("state") is Dictionary:
+		hero_gold = int(Game.get("state").get("gold", 0))
 	var extra_game_states: Array = [{
-		"quest": Game.toll(),
+		"quest": quest_state,
 		"hero": {
-			"hero_class": Game.cls,
-			"gold": int(Game.state.get("gold", 0)),
-			"mp": Game.mp,
-			"boss_defeated": Game.is_defeated("boss")
+			"hero_class": hero_class,
+			"gold": hero_gold,
+			"mp": hero_mana,
+			"boss_defeated": boss_defeated
 		}
 	}]
 	var line: DialogueLine = await DialogueManager.get_next_dialogue_line(
