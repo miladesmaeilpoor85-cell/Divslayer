@@ -39,7 +39,7 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 - Full upstream mode is used only as a private child process of `player_agent_proxy.mjs`. The model-facing client does **not** connect to it and never receives its tool list.
 - The player proxy exposes exactly five operations: `player_controls`, `player_game_control` (freeze/status/thaw only), `player_step` (short bounded steps), `player_observe` (visible entities/UI only), and `player_screenshot`.
 - The proxy has no launch/stop/restart, project editing, scene/node/resource editing, raw Godot tool forwarding, shell, or filesystem operation. The test harness, not the agent, starts and stops the game.
-- Project-name checking alone is not treated as isolation: before exposing any tools, the proxy requires `GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH` to be an explicit absolute path and compares it exactly with the live editor's project path. A production project with the same name but a different path is rejected.
+- Project-name checking alone is not treated as isolation: before exposing any tools, the proxy requires `GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH` to be an explicit absolute path and compares it exactly with the live editor's project path. It also requires a matching `player-agent-sandbox.json` marker in that project root. A production project with the same name but a different path or without the marker is rejected.
 - `player_step` accepts only an allowlisted `action_name`, optional numeric strength, and bounded timing. It rejects unknown fields and action names. The proxy never forwards the upstream `godot_game_time.step_until` predicate or its optional GDScript `report` expressions.
 - The hidden execution surfaces were explicitly checked: full upstream mode includes `godot_exec`, editor/project mutation, and `godot_input.report` evaluates GDScript. The upstream denylist is an accident guard, **not a security boundary**. The proxy intentionally does not expose any of those surfaces.
 - The CI session contains no LLM. It proves the tool gateway's allowlist and a deterministic input round-trip, not that an autonomous agent can complete the game.
@@ -59,7 +59,7 @@ The deterministic clock is especially useful for reproducible combat checks: an 
 7. The local MCP client connects to the sandbox editor and reads project metadata.
 8. The fixed smoke client injects a test action during a controlled game-time step and confirms that the running game's `_mcp_state()` reports the input.
 9. The harness starts the sandbox game, closes its unrestricted client, then starts the model-facing allowlist proxy as a separate process.
-10. The proxy refuses startup unless the live editor's absolute project path exactly matches the explicit disposable-copy path.
+10. The proxy refuses startup unless the live editor's absolute project path exactly matches the explicit disposable-copy path and a repository/purpose marker inside the copy validates.
 11. The proxy exposes exactly five player tools, not the upstream `godot_*` tool list; CI tries raw `godot_exec`, GDScript `report`, and an unlisted input action and expects rejection.
 12. The proxy successfully forwards a bounded named input step, visible-state observation, and screenshot; only the test harness can stop the game.
 
