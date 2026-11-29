@@ -10,7 +10,7 @@
 
 - Android QA workflow: [run 46054264277](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277)
 - Installable artifact: [Divslayer-Android-QA-APK — 15225259008](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277/artifacts/15225259008)
-- Artifact retention: **5 December 2026, 13:01:04 UTC**
+- Artifact retention: **11 December 2026, 19:09:27 UTC**
 - APK filename inside ZIP: `Divslayer-QA.apk`
 - Package ID: `com.example.divslayer.qa`
 - Version: `0.43.0-qa` (version code 1)
