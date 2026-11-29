@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Compare same-run Godot screenshots from the PR base and head revisions.
 
 This is a review aid and catastrophic-rendering guard, not an artistic approval
