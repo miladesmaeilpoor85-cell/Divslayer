@@ -1,26 +1,28 @@
 extends Node2D
-## Small visual smoke scene: a BTPlayer drives the enemy toward the player.
-## The GDExtension is loaded before any LimboAI resource or custom BT task is parsed.
+## Small visual smoke scene: a BTPlayer uses built-in LimboAI tasks to tick
+## a method on the enemy agent. The GDExtension is loaded before its resources.
 
 const LIMBOAI_EXTENSION := "res://addons/limboai/limboai.gdextension"
 const CHASER_TREE := "res://ai/player_chaser.tres"
+const ENEMY_SCRIPT := "res://ai/approach_player.gd"
 
 var player: Node2D
 var enemy: Node2D
 var result_label: Label
-var initial_distance := 0.0
-var elapsed := 0.0
-var pass_reported := false
-var fail_reported := false
+var initial_distance: float = 0.0
+var elapsed: float = 0.0
+var pass_reported: bool = false
+var fail_reported: bool = false
 
 func _ready() -> void:
-	var extension_status := GDExtensionManager.load_extension(LIMBOAI_EXTENSION)
+	var extension_status: int = GDExtensionManager.load_extension(LIMBOAI_EXTENSION)
 	if extension_status not in [0, 2]: # LOAD_STATUS_OK or LOAD_STATUS_ALREADY_LOADED
 		push_error("LimboAI GDExtension failed to load; status=%s" % extension_status)
 		return
-	if not ClassDB.class_exists("BehaviorTree") or not ClassDB.class_exists("BTPlayer"):
-		push_error("LimboAI native classes were not registered after extension load")
-		return
+	for class_name in ["BehaviorTree", "BTPlayer", "BTCallMethod", "BTRepeat"]:
+		if not ClassDB.class_exists(class_name):
+			push_error("LimboAI native class was not registered: " + class_name)
+			return
 	print("LIMBOAI_EXTENSION_READY loaded=", GDExtensionManager.is_extension_loaded(LIMBOAI_EXTENSION))
 
 	player = Node2D.new()
@@ -32,12 +34,13 @@ func _ready() -> void:
 	enemy = Node2D.new()
 	enemy.name = "LimboAIEnemy"
 	enemy.position = Vector2(150, 275)
+	enemy.set_script(load(ENEMY_SCRIPT))
 	add_child(enemy)
 	initial_distance = enemy.global_position.distance_to(player.global_position)
 
-	# Load only after the native extension is registered: the .tres and custom
-	# GDScript BTAction resources depend on LimboAI's global native classes.
-	var tree := ResourceLoader.load(CHASER_TREE) as Resource
+	# Load this only after extension registration. The tree uses built-in
+	# BTRepeat + BTCallMethod nodes, avoiding late-bound custom BTAction scripts.
+	var tree: Resource = ResourceLoader.load(CHASER_TREE)
 	if tree == null:
 		push_error("LimboAI BehaviorTree resource failed to load")
 		return
@@ -46,9 +49,9 @@ func _ready() -> void:
 	if not (bt_instance is Node):
 		push_error("ClassDB could not instantiate LimboAI BTPlayer")
 		return
-	var bt_player := bt_instance as Node
+	var bt_player: Node = bt_instance as Node
 	bt_player.name = "BTPlayer"
-	bt_player.call("set_scene_root_hint", self)
+	bt_player.call("set_scene_root_hint", enemy)
 	bt_player.set("behavior_tree", tree)
 	enemy.add_child(bt_player)
 
@@ -67,7 +70,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player) or not is_instance_valid(enemy):
 		return
 	elapsed += delta
-	var distance := enemy.global_position.distance_to(player.global_position)
+	var distance: float = enemy.global_position.distance_to(player.global_position)
 	if result_label:
 		result_label.text = "LimboAI 1.8.1  |  BTPlayer: ACTIVE\nEnemy to Player: %d px  |  elapsed: %.1f s" % [roundi(distance), elapsed]
 	queue_redraw()
