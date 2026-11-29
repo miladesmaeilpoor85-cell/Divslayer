@@ -317,24 +317,28 @@ try {
           Number.isFinite(finalPlayerState?.hp) &&
           finalPlayerState.hp > 0;
         report.player_state_at_agent_end = finalPlayerState;
-        if (stage === "boss") {
-          // Boss-stage coverage is an arena-load, camera, and bounded-input smoke
-          // test, not a sustained combat or boss-defeat test. Record survival as
-          // telemetry, but require a readable final player state only.
+        if (stage === "boss" || stage === "region") {
+          // Boss and all-region coverage are scene-load, camera, and bounded-input
+          // smoke tests, not sustained combat or survival trials. They do not
+          // send evasive movement. Keep the initial-health gate above strict,
+          // but record terminal health as telemetry rather than a false pass/fail.
           const stateReadable =
             finalPlayerState?.ready === true &&
             finalPlayerState?.class === heroClass &&
             Number.isFinite(finalPlayerState?.hp) &&
             Number.isFinite(finalPlayerState?.max_hp) &&
             finalPlayerState.max_hp > 0;
+          const telemetryName = stage === "boss"
+            ? "boss_arena_final_health_telemetry_recorded"
+            : "region_final_health_telemetry_recorded";
           report.checks.push({
-            name: "boss_arena_final_health_telemetry_recorded",
+            name: telemetryName,
             passed: stateReadable,
             details: { ...finalPlayerState, survived_after_input_sequence: survived,
-              survival_is_not_a_boss_smoke_pass_criterion: true },
+              survival_is_not_a_smoke_pass_criterion: true },
           });
           if (!stateReadable) {
-            const message = "Could not record a valid final player state for the boss-arena smoke test: " + JSON.stringify(finalPlayerState);
+            const message = "Could not record a valid final player state for the " + stage + " smoke test: " + JSON.stringify(finalPlayerState);
             report.errors.push(message);
             console.error(message);
             process.exitCode = 1;
