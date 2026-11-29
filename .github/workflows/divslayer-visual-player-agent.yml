@@ -47,6 +47,38 @@ on:
         type: number
         default: 60
 
+  workflow_call:
+    inputs:
+      hero_class:
+        description: Player class to launch in the disposable copy
+        required: true
+        type: string
+      stage:
+        description: Starting area for the visual play session
+        required: true
+        type: string
+      target_map:
+        description: Map to load before the vision agent starts
+        required: true
+        type: string
+      target_boss:
+        description: Optional boss identifier when stage is boss
+        required: false
+        type: string
+      vision_model:
+        description: Vision-capable OpenAI-compatible model name
+        required: true
+        type: string
+        default: gpt-4o-mini
+      max_turns:
+        description: Maximum screenshot/decision/action cycles (1–200)
+        required: true
+        type: number
+        default: 8
+    secrets:
+      OPENAI_API_KEY:
+        required: true
+
 permissions:
   contents: read
 
@@ -56,6 +88,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '1b51d91633295d568b8b0aa937b62737d28d07ff' }}
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -68,7 +102,7 @@ jobs:
 
   autonomous-visual-play:
     name: Vision-driven ${{ inputs.hero_class }} / ${{ inputs.stage }}
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
     needs: [validate-agent-contract]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -83,8 +117,10 @@ jobs:
       GODOT_MCP_EXPECTED_VERSION: "4.3.0"
       GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
     steps:
-      - name: Check out Divslayer source
+      - name: Check out pinned Divslayer experiment source
         uses: actions/checkout@v4
+        with:
+          ref: 1b51d91633295d568b8b0aa937b62737d28d07ff
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
