@@ -49,6 +49,13 @@ jobs:
           for (const map of manifest.maps) assert.ok(workflow.includes("map: " + map), "missing map workflow entry: " + map);
           for (const boss of manifest.bosses) assert.ok(workflow.includes("map: " + boss.map + "\n            boss: " + boss.type), "missing boss workflow entry: " + boss.map + "/" + boss.type);
           assert.ok(workflow.includes("matrix.boss || 'region'"), "artifact names must include boss to avoid duplicate names");
+          const classExpressions = [...workflow.matchAll(/^\\s+hero_class: \\$\\{\\{(.*)\\}\\}\\s*$/gm)].map(([, expression]) => expression);
+          assert.equal(classExpressions.length, 2, "both coverage matrices must declare the class axis");
+          for (const expression of classExpressions) {
+            assert.ok(expression.includes("inputs.hero_class"), "matrix class axis must read the dispatch input");
+            assert.ok(!expression.includes("matrix.hero_class"), "matrix class axis must not refer to itself");
+          }
+          assert.ok(workflow.includes("options: [warrior, mage, rogue, paladin, all]"), "manual dispatch must expose the all-classes option");
           console.log("WORLD_COVERAGE_MANIFEST_PASS maps=" + maps.length + " bosses=" + bosses.length);
           NODE
 
@@ -61,7 +68,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', matrix.hero_class)) }}
+        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', inputs.hero_class || 'warrior')) }}
         include:
           - map: village
             boss: 
@@ -295,7 +302,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', matrix.hero_class)) }}
+        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', inputs.hero_class || 'warrior')) }}
         include:
           - map: camp
             boss: captain
