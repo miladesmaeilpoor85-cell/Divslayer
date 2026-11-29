@@ -27,12 +27,18 @@ jobs:
   validate-coverage-manifest:
     name: Validate region and boss matrix against world data
     runs-on: ubuntu-latest
+    outputs:
+      region_matrix: ${{ steps.validate.outputs.region_matrix }}
+      boss_matrix: ${{ steps.validate.outputs.boss_matrix }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Validate coverage manifest and YAML scenario entries
+      - name: Validate coverage manifest and build class-aware matrices
+        id: validate
+        env:
+          DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class || 'warrior' }}
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -46,21 +52,28 @@ jobs:
           const declared = manifest.bosses.map(item => item.map + "/" + item.type).sort();
           assert.deepEqual(declared, bosses.sort(), "boss manifest must cover every world boss exactly once");
           const workflow = fs.readFileSync(".github/workflows/divslayer-world-coverage.yml", "utf8");
-          for (const map of manifest.maps) assert.ok(workflow.includes("map: " + map), "missing map workflow entry: " + map);
-          for (const boss of manifest.bosses) assert.ok(workflow.includes("map: " + boss.map + "\n            boss: " + boss.type), "missing boss workflow entry: " + boss.map + "/" + boss.type);
-          assert.ok(workflow.includes("matrix.boss || 'region'"), "artifact names must include boss to avoid duplicate names");
-          const classExpressions = [...workflow.matchAll(/^\s+hero_class: \$\{\{(.*)\}\}\s*$/gm)].map(([, expression]) => expression);
-          assert.equal(classExpressions.length, 2, "both coverage matrices must declare the class axis");
-          for (const expression of classExpressions) {
-            assert.ok(expression.includes("inputs.hero_class"), "matrix class axis must read the dispatch input");
-            assert.ok(!expression.includes("matrix.hero_class"), "matrix class axis must not refer to itself");
-          }
           assert.ok(workflow.includes("options: [warrior, mage, rogue, paladin, all]"), "manual dispatch must expose the all-classes option");
-          console.log("WORLD_COVERAGE_MANIFEST_PASS maps=" + maps.length + " bosses=" + bosses.length);
+          assert.ok(workflow.includes("region_matrix) }}"), "region matrix must use validated manifest output");
+          assert.ok(workflow.includes("boss_matrix) }}"), "boss matrix must use validated manifest output");
+          const classInput = process.env.DIVSLAYER_AGENT_CLASS || "warrior";
+          const classes = classInput === "all" ? ["warrior", "mage", "rogue", "paladin"] : [classInput];
+          assert.ok(["warrior", "mage", "rogue", "paladin"].includes(classInput) || classInput === "all", "unsupported hero_class input");
+          const regionMatrix = manifest.maps.flatMap(map => classes.map(hero_class => ({ map, hero_class })));
+          const bossMatrix = manifest.bosses.flatMap(item => classes.map(hero_class => ({ map: item.map, boss: item.type, hero_class })));
+          assert.equal(regionMatrix.length, manifest.maps.length * classes.length, "region matrix expansion count");
+          assert.equal(bossMatrix.length, manifest.bosses.length * classes.length, "boss matrix expansion count");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,
+            "region_matrix=" + JSON.stringify(regionMatrix) + "\n" +
+            "boss_matrix=" + JSON.stringify(bossMatrix) + "\n"
+          );
+          console.log("WORLD_COVERAGE_MANIFEST_PASS maps=" + maps.length +
+            " bosses=" + bosses.length + " classes=" + classes.join(",") +
+            " region_jobs=" + regionMatrix.length + " boss_jobs=" + bossMatrix.length);
           NODE
 
   all-regions:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    needs: validate-coverage-manifest
     name: Map ${{ matrix.map }} / ${{ matrix.hero_class }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -68,52 +81,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', inputs.hero_class || 'warrior')) }}
-        include:
-          - map: village
-            boss: 
-          - map: forest
-            boss: 
-          - map: dungeon
-            boss: 
-          - map: camp
-            boss: 
-          - map: peaks
-            boss: 
-          - map: shadowfen
-            boss: 
-          - map: sanctum
-            boss: 
-          - map: shrine_shadows
-            boss: 
-          - map: shrine_embers
-            boss: 
-          - map: shrine_weight
-            boss: 
-          - map: shrine_fuse
-            boss: 
-          - map: shrine_tides
-            boss: 
-          - map: shrine_light
-            boss: 
-          - map: shrine_echoes
-            boss: 
-          - map: trial
-            boss: 
-          - map: damavand
-            boss: 
-          - map: zahhakcave
-            boss: 
-          - map: emberforge
-            boss: 
-          - map: frostvale
-            boss: 
-          - map: wyrmhollow
-            boss: 
-          - map: alborz
-            boss: 
-          - map: alborz_eyrie
-            boss: 
+        include: ${{ fromJSON(needs.validate-coverage-manifest.outputs.region_matrix) }}
     env:
       DIVSLAYER_AGENT_CLASS: ${{ matrix.hero_class }}
       DIVSLAYER_AGENT_STAGE: region
@@ -295,6 +263,7 @@ jobs:
 
   all-bosses:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    needs: validate-coverage-manifest
     name: Boss ${{ matrix.boss }} / ${{ matrix.hero_class }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -302,34 +271,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        hero_class: ${{ fromJSON(inputs.hero_class == 'all' && '["warrior","mage","rogue","paladin"]' || format('["{0}"]', inputs.hero_class || 'warrior')) }}
-        include:
-          - map: camp
-            boss: captain
-          - map: damavand
-            boss: kondrow
-          - map: dungeon
-            boss: boss
-          - map: emberforge
-            boss: anvilward
-          - map: emberforge
-            boss: ignarok
-          - map: frostvale
-            boss: glaciertitan
-          - map: peaks
-            boss: boss2
-          - map: sanctum
-            boss: arbiter
-          - map: shadowfen
-            boss: toadking
-          - map: shadowfen
-            boss: matriarch
-          - map: wyrmhollow
-            boss: ancientwyrm
-          - map: zahhakcave
-            boss: zahhak
-          - map: alborz_eyrie
-            boss: alborzwarden
+        include: ${{ fromJSON(needs.validate-coverage-manifest.outputs.boss_matrix) }}
     env:
       DIVSLAYER_AGENT_CLASS: ${{ matrix.hero_class }}
       DIVSLAYER_AGENT_STAGE: boss
