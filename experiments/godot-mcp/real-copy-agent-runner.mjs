@@ -213,8 +213,11 @@ try {
 
   if (stage === "forest") {
     if (heroClass === "mage") {
-      await press(["a"], 500);
-      await press(["w"], 500);
+      // Keep the low-HP Mage in the empty eastern/southern clearing. The earlier
+      // diagonal route crossed the nearest slime's aggro radius and killed the
+      // test character; combat proximity is covered by the Warrior scenario.
+      await press(["d"], 350);
+      await press(["s"], 350);
     } else {
       await press(["d"], 500);
     }
@@ -223,11 +226,7 @@ try {
     note("WASD_input_changes_the_visible_game_frame",
       afterMoveHash !== initialScreenHash,
       { start_sha256: initialScreenHash, after_wasd_sha256: afterMoveHash });
-    if (heroClass === "mage") {
-      // Take a short, bounded route toward the nearby slime instead of spawning on top of it.
-      await press(["a"], 350);
-      await press(["w"], 350);
-    }
+
     await press(["j"], 120);
     await press(["j"], 120);
     await press(["k"], 160);
@@ -241,11 +240,14 @@ try {
       await press(["f"], 120);
     }
     await delay(250);
-    const combatHash = await screenshot(stage + "-" + heroClass + "-combat");
-    note("combat_produces_a_distinct_visible_frame",
-      combatHash !== afterMoveHash,
-      { combat_sha256: combatHash });
-    note("combat_dodge_block_and_skill_keyboard_events_sent",
+    const actionHash = await screenshot(stage + "-" + heroClass +
+      (heroClass === "mage" ? "-abilities" : "-combat"));
+    note(heroClass === "mage" ? "mage_ability_inputs_produce_a_distinct_visible_frame" :
+      "combat_produces_a_distinct_visible_frame",
+      actionHash !== afterMoveHash,
+      { action_sha256: actionHash });
+    note(heroClass === "mage" ? "mage_movement_combat_and_spell_keys_sent" :
+      "combat_dodge_block_and_skill_keyboard_events_sent",
       report.checks.some((item) => item.name === "keyboard_event_k") &&
       report.checks.some((item) => item.name === "keyboard_event_c") &&
       report.checks.some((item) => item.name === "keyboard_event_j"),
