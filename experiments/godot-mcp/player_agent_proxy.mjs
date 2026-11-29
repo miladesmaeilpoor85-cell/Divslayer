@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve, join } from "node:path";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -197,6 +197,25 @@ async function initialize() {
     );
   }
 
+  const markerPath = join(actualProjectPath, "player-agent-sandbox.json");
+  if (!existsSync(markerPath)) {
+    fail("Refusing to expose player tools: disposable-copy marker is missing");
+  }
+  let sandboxMarker;
+  try {
+    sandboxMarker = JSON.parse(readFileSync(markerPath, "utf8"));
+  } catch {
+    fail("Refusing to expose player tools: disposable-copy marker is invalid JSON");
+  }
+  if (
+    sandboxMarker?.format_version !== 1 ||
+    sandboxMarker?.purpose !== "disposable-player-agent-test-copy" ||
+    sandboxMarker?.repository !== "miladesmaeilpoor85-cell/Divslayer" ||
+    sandboxMarker?.project_name !== projectName
+  ) {
+    fail("Refusing to expose player tools: disposable-copy marker does not match this project");
+  }
+
   await waitForCompatibleGodot();
 
   // The probe exists only in the disposable MCP sandbox. It is never present in
@@ -233,7 +252,12 @@ async function initialize() {
       switch (name) {
         case "player_controls": {
           assertOnlyKeys(args, new Set(), "player_controls");
-          const payload = { project_name: projectName, project_path: actualProjectPath, allowed_actions: allowedActions };
+          const payload = {
+            project_name: projectName,
+            project_path: actualProjectPath,
+            sandbox_marker_verified: true,
+            allowed_actions: allowedActions,
+          };
           return {
             content: [{ type: "text", text: JSON.stringify(payload) }],
             structuredContent: payload,
