@@ -19,10 +19,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: funplay-mcp-experiment-\${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   editor-smoke:
     runs-on: ubuntu-latest
