@@ -4,7 +4,7 @@
 **Baseline date / تاریخ مبنا:** 27 November 2026  
 **Source commit / commit سورس:** `2ed61c97dc83b91ff5ebb6ae4d96541d33af1864`  
 **Current main HEAD / آخرین main:** [live commit history / تاریخچهٔ زندهٔ main](https://github.com/miladesmaeilpoor85-cell/Divslayer/commits/main/)  
-**Status / وضعیت:** latest installable QA artifact found is from game-code commit `2ed61c...`; current `main` is newer only by documentation commits and has a fresh Godot CI pass, but was not re-exported as an Android APK. Emulator startup is verified; physical-device tester results and title-menu/gameplay checks are still required. This is not a production release.
+**Status / وضعیت:** latest installable QA artifact found is from game-code commit `2ed61c...`; current `main` also contains a later importer/QA-tool update, which does not change gameplay or Android export settings; it has not been re-exported as an Android APK from the current HEAD. Emulator startup is verified; physical-device tester results and title-menu/gameplay checks are still required. This is not a production release.
 
 ## Download / دریافت
 
@@ -115,7 +115,7 @@ Share bug reports through [GitHub Issues](https://github.com/miladesmaeilpoor85-
 ## What the automated run proves / نتیجهٔ تست خودکار
 
 - Godot 4.7.2 CI [run 46312856632](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46312856632) passed all four headless test shards.
-- Android QA [run 46054264277](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277) completed successfully on game-code commit `2ed61c97dc83b91ff5ebb6ae4d96541d33af1864`; later changes through the current `main` HEAD are documentation-only.
+- Android QA [run 46054264277](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277) completed successfully on game-code commit `2ed61c97dc83b91ff5ebb6ae4d96541d33af1864`; later changes through the current `main` include documentation and a non-gameplay importer/QA-tool update, not gameplay or Android export changes.
 - The workflow exported and package/signature-checked the APK, installed/launched it in the Android emulator, detected `OnGodotSetupCompleted`, confirmed the game Activity remained in the foreground, checked captured logs for fatal native signals and Godot script/parse errors, and uploaded the installable artifact.
 - The captured emulator screenshot shows the **Godot splash screen**, not the title menu or gameplay. A tester must confirm those screens on a physical device.
 - This does not establish compatibility with every Android device, completion of the gameplay checklist, production signing, Google Play approval, or commercial asset clearance.
