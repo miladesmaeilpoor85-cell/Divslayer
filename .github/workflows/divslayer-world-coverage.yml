@@ -235,7 +235,7 @@ jobs:
           set -euo pipefail
           server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
           cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
-          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class }}" \
+          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}" \
           GODOT_MCP_SERVER_DIR="$server" \
           GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
           GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
@@ -314,7 +314,7 @@ jobs:
           - map: alborz_eyrie
             boss: alborzwarden
     env:
-      DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class }}
+      DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class || 'warrior' }}
       DIVSLAYER_AGENT_STAGE: boss
       DIVSLAYER_AGENT_MAP: ${{ matrix.map }}
       DIVSLAYER_AGENT_BOSS: ${{ matrix.boss }}
@@ -446,7 +446,7 @@ jobs:
           set -euo pipefail
           server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
           cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
-          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class }}" \
+          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}" \
           GODOT_MCP_SERVER_DIR="$server" \
           GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
           GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
@@ -479,7 +479,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Divslayer-${{ matrix.map }}-${{ inputs.hero_class }}-coverage
+          name: Divslayer-${{ matrix.map }}-${{ inputs.hero_class || 'warrior' }}-coverage
           path: |
             world-coverage-artifacts/
             ${{ runner.temp }}/world-coverage-import.log
