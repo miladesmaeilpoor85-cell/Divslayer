@@ -197,10 +197,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/.limboai-android-qa"
-          cp "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk" "$GITHUB_WORKSPACE/.limboai-android-qa/LimboAI-QA.apk"
-          test -s "$GITHUB_WORKSPACE/.limboai-android-qa/LimboAI-QA.apk"
-          stat --printf='STAGED_APK_BYTES=%s\\n' "$GITHUB_WORKSPACE/.limboai-android-qa/LimboAI-QA.apk"
+          mkdir -p "$GITHUB_WORKSPACE/.limboai-android-qa/build/android"
+          cp "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk" "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
+          test -s "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
+          stat --printf='STAGED_APK_BYTES=%s\\n' "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
 
       - name: Enable KVM for Android emulator
         shell: bash
@@ -223,8 +223,9 @@ jobs:
           disable-animations: true
           script: |
             set -eu
-            apk="${{ github.workspace }}/.limboai-android-qa/LimboAI-QA.apk"
+            apk="${{ github.workspace }}/.limboai-android-qa/build/android/LimboAI-QA.apk"
             project="${{ github.workspace }}/.limboai-android-qa"
+            mkdir -p "$project/build/android"
             ls -l "$apk"
             test -s "$apk"
             mkdir -p "$project/build/android"
@@ -271,6 +272,7 @@ jobs:
             [ ! -f "$f" ] || cp "$f" experiments/limboai/artifacts/
           done
           [ ! -d "$RUNNER_TEMP/limboai-prototype/build/android" ] || cp -a "$RUNNER_TEMP/limboai-prototype/build/android/." experiments/limboai/artifacts/
+          [ ! -d "$GITHUB_WORKSPACE/.limboai-android-qa/build/android" ] || cp -a "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/." experiments/limboai/artifacts/
           [ ! -d "$GITHUB_WORKSPACE/.limboai-android-qa/build/android" ] || cp -a "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/." experiments/limboai/artifacts/
 
       - name: Upload prototype report and installable APK
