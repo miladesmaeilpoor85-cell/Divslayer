@@ -42,8 +42,6 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
           chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
           "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --version
-      - name: Import Divslayer before enabling the MCP experiment
-        run: "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --headless --editor --path . --quit
       - name: Stage plugin only inside the CI checkout
         shell: bash
         run: |
