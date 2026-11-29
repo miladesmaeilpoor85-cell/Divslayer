@@ -7,7 +7,7 @@ This folder is a disposable, standalone test project. It is not a production dep
 - The official LimboAI 1.8.1 GDExtension package and BTPlayer node.
 - A minimal Behavior Tree built from BTRepeat and BTCallMethod that finds the player group and approaches it through a method on the agent.
 - A headless runtime assertion that the enemy closes the distance.
-- An Android APK export and an Android emulator smoke test using the official Godot 4.7.2 native libraries.
+- An Android debug APK export and an Android emulator smoke test using the official Godot 4.7.2 native libraries. The test maps the debug selector to LimboAI's official Android `template_release` binaries because the pinned package does not ship a distinct Android template-debug library.
 
 The prototype deliberately uses no demo art or demo-project scenes. It contains only original test shapes and one small Node2D agent method invoked by LimboAI's built-in BTCallMethod task.
 
@@ -21,7 +21,7 @@ The prototype deliberately uses no demo art or demo-project scenes. It contains 
 - GDExtension asset SHA-256: 0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e
 - Godot runtime and Android export templates remain pinned to official Godot 4.7.2 downloads.
 
-The workflow downloads the official GDExtension package into a temporary runner directory; no GDExtension binary is committed to this repository. The 4.7.2 editor and Android template archives are Godot-engine module builds and are intentionally not used for the GDExtension integration.
+The workflow downloads the official GDExtension package into a temporary runner directory; no GDExtension binary is committed to this repository. Before Android export, it validates that the APK includes the `template_release` LimboAI libraries for both x86_64 and arm64, not the editor-only binaries. The 4.7.2 editor and Android template archives are Godot-engine module builds and are intentionally not used for the GDExtension integration.
 
 ## Acceptance boundary
 
