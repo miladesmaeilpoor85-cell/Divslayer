@@ -77,7 +77,7 @@ func _run() -> void:
 	_check("ledger_choice_starts_disabled", options.size() == 3 and not bool(options[1].get("ok", true)))
 	_check(
 		"disabled_choice_has_player_facing_note",
-		options.size() == 3 and str(options[1].get("note", "")).find("دفتر حساب") >= 0
+		options.size() == 3 and str(options[1].get("note", "")).find("ledger") >= 0
 	)
 
 	Game.lang = "fa"
@@ -88,6 +88,10 @@ func _run() -> void:
 	_check("speaker_name_uses_game_t_for_persian", Adapter.localized_character("Sindokht") == "سیندخت")
 	var fa_options: Array = Adapter.response_options(intro)
 	_check("choice_label_uses_game_t_for_persian", str(fa_options[0].get("label", "")) == "صندوقچه‌ات را پس می‌گیرم.")
+	_check(
+		"disabled_choice_note_uses_game_t_for_persian",
+		fa_options.size() == 3 and str(fa_options[1].get("note", "")).find("دفتر حساب") >= 0
+	)
 
 	Game.lang = "en"
 	var detail_response: DialogueResponse = intro.responses[2]
