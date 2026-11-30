@@ -28,7 +28,7 @@ class OfflinePolicyTests(unittest.TestCase):
     def test_dodges_away_from_active_boss_telegraph(self):
         obs = observation(enemies=[{
             "id": "boss", "x": 20, "y": 0, "targetable": True,
-            "telegraph": {"active": True, "x": 0, "y": 0, "radius": 40},
+            "telegraph": {"active": True, "x": -10, "y": 0, "radius": 40},
         }])
         action = decide(obs)
         self.assertEqual(action["type"], "dodge")
