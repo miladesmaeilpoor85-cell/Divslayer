@@ -68,6 +68,8 @@ func observe() -> Dictionary:
 	var ppos: Vector2 = player.global_position
 	var enemies: Array = []
 	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(enemy) and enemy.is_in_group("bosses") and enemy.world == player.world:
+			_boss_seen = true
 		if not is_instance_valid(enemy) or enemy.world != player.world or enemy.dead:
 			continue
 		var targetable := enemy.targetable() if enemy.has_method("targetable") else true
