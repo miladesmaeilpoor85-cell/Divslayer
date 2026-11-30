@@ -123,12 +123,16 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         if e.get("targetable", True) and not e.get("dead", False)
     ]
     if targets:
+        hero_class = observation.get("class")
         target = min(targets, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
+        if hero_class == "rogue":
+            # Keep the boss as the movement objective while the signature arrow
+            # continues to auto-aim at the nearest foe, including summoned adds.
+            target = next((enemy for enemy in targets if enemy.get("boss", False)), target)
         dx, dy = float(target["x"]) - px, float(target["y"]) - py
         distance = math.hypot(dx, dy)
         if player.get("ult_ready", False):
             return {"type": "ultimate", "reason": "class_ultimate_ready"}
-        hero_class = observation.get("class")
         if hero_class == "rogue" and player.get("signature_ready", False):
             if not player.get("sneaking", False):
                 return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
