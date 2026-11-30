@@ -10,7 +10,7 @@ import math
 from typing import Any
 
 SCHEMA_VERSION = 1
-DEFAULT_HEAL_THRESHOLD = 0.35
+DEFAULT_HEAL_THRESHOLD = 0.55
 ATTACK_RANGE = 64.0
 INTERACT_RANGE = 72.0
 DODGE_MARGIN = 28.0
@@ -51,10 +51,13 @@ def _valid_observation(obs: Any) -> bool:
         if telegraph is not None:
             if not isinstance(telegraph, dict) or not isinstance(telegraph.get("active"), bool):
                 return False
-            if telegraph["active"] and not all(_number(telegraph.get(k)) for k in ("x", "y", "radius")):
-                return False
-            if telegraph.get("active") and float(telegraph["radius"]) < 0:
-                return False
+            if telegraph["active"]:
+                if not all(_number(telegraph.get(k)) for k in ("x", "y", "radius", "escape_x", "escape_y", "remaining")):
+                    return False
+                if float(telegraph["radius"]) < 0 or float(telegraph["remaining"]) < 0:
+                    return False
+                if math.hypot(float(telegraph["escape_x"]), float(telegraph["escape_y"])) < 0.5:
+                    return False
     for item in interactables:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str):
             return False
@@ -93,11 +96,10 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         dy = py - float(telegraph["y"])
         distance = math.hypot(dx, dy)
         if distance <= float(telegraph["radius"]) + DODGE_MARGIN:
+            vx, vy = _unit_vector(float(telegraph["escape_x"]), float(telegraph["escape_y"]))
             if player["dodge_ready"]:
-                vx, vy = _unit_vector(dx, dy)
                 return {"type": "dodge", "x": vx, "y": vy, "reason": "leave_boss_telegraph"}
-            if player["block_ready"]:
-                return {"type": "block", "reason": "telegraph_active_no_dodge"}
+            return {"type": "move", "x": vx, "y": vy, "reason": "escape_telegraph_without_dodge"}
 
     if hp_ratio <= float(heal_threshold) and player["potions"] > 0:
         return {"type": "heal", "reason": "low_health"}
@@ -110,8 +112,10 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         target = min(targets, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
         dx, dy = float(target["x"]) - px, float(target["y"]) - py
         distance = math.hypot(dx, dy)
-        if distance <= ATTACK_RANGE and player["attack_ready"]:
-            return {"type": "attack", "target_id": target["id"], "reason": "nearest_target_in_range"}
+        if distance <= ATTACK_RANGE:
+            if player["attack_ready"]:
+                return {"type": "attack", "target_id": target["id"], "reason": "nearest_target_in_range"}
+            return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
         vx, vy = _unit_vector(dx, dy)
         return {"type": "move", "x": vx, "y": vy, "reason": "approach_nearest_target"}
 
