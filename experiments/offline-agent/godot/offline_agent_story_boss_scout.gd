@@ -112,7 +112,7 @@ func run(main: Node) -> void:
 
 	# Prevent the normal death dialog from pausing the diagnostic sequence.
 	# Dead runs are recorded and the next boss starts with a fresh hero profile.
-	var reconnect_death := main.player.died.is_connected(main._on_died)
+	var reconnect_death: bool = main.player.died.is_connected(main._on_died)
 	if reconnect_death:
 		main.player.died.disconnect(main._on_died)
 
