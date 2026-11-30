@@ -178,9 +178,11 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 	if float(p.max_hp) <= 0.0 or float(p.hp) < 0.0:
 		return false
-	for key in ["dead", "attack_ready", "dodge_ready", "block_ready", "ult_ready"]:
+	for key in ["dead", "attack_ready", "dodge_ready", "block_ready"]:
 		if typeof(p.get(key)) != TYPE_BOOL:
 			return false
+	if p.has("ult_ready") and typeof(p.get("ult_ready")) != TYPE_BOOL:
+		return false
 	if typeof(p.get("potions")) != TYPE_INT or int(p.potions) < 0:
 		return false
 	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
