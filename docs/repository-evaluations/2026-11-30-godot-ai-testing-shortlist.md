@@ -165,3 +165,28 @@ This pass compared three additional candidates against the already-tested Vollko
 5. Keep **Godot MCP Native** and **Godot MCP Enhanced** out of the production project for now: the former has not shown recent maintenance in this snapshot; the latter has unresolved third-party license provenance despite the repository's MIT declaration.
 
 No production game scripts, assets, project settings, autoloads, Android export settings or gameplay balance were changed by this follow-up. This section records an evaluation and does not approve any new runtime dependency.
+
+
+## Source-level review: TomasLucasUTN/godot-mcp-bridge v1.3.0
+
+Pinned release source reviewed on 2026-11-30: `TomasLucasUTN/godot-mcp-bridge@dcaed680bc3bb696fd423ad7a1ddadc94d4e019c`. GitHub snapshot: MIT, 17 stars, 3 forks, 1 open issue; latest push and v1.3.0 release were 2026-11-01.
+
+### Compatibility and operating model
+- Node.js >=18; the server talks to a **running Godot editor** through a local WebSocket addon (port 6505 by default). This is not a headless Godot MCP runner.
+- README says Godot 4.5+ and claims CI coverage on Godot 4.5 and 4.7. Divslayer uses Godot 4.7.2, so the declared engine range is compatible, but that is not yet a Divslayer integration result.
+- MIT license is present. Package dependencies include MCP SDK 1.30 and ws 8.18; dependency audit and a Divslayer live-editor test have not yet been run.
+
+### Security finding that blocks unattended use
+The source review of `mcp-server/src/index.ts` and `mcp-server/src/tools/index.ts` found that toolsets are **visibility groups, not an execution authorization boundary**:
+- `GODOT_MCP_TOOLSETS` controls the names shown by `tools/list`.
+- The source comment explicitly states that `executeToolCall` still executes any known tool regardless of whether its toolset is enabled.
+- The default `core` set already includes mutating operations such as `create_scene`, `add_node`, `remove_node`, `set_node_properties`, `attach_script`, `edit_script`, `delete_file`, `run_scene` and `restart_editor`.
+- The `runtime` set includes `game_eval`, `call_method_runtime` and `set_runtime_property`, in addition to input and observation tools. `game_eval` executes a GDScript snippet inside the running game.
+- The project SECURITY.md says a process that completes the localhost WebSocket handshake can issue tool calls that write into the project and evaluate GDScript. An optional shared secret/project binding is available, but this does not convert toolset visibility into a per-tool authorization policy.
+
+**Decision:** do not connect this server directly to an unattended agent or to a trusted production project. It is suitable for a developer-supervised local editor workflow, but not approved as the autonomous Divslayer QA runtime in its present form. A future disposable CI experiment would need a separate MCP proxy that enforces a positive per-tool allowlist at the actual `tools/call` boundary (not just `tools/list`), binds the addon to a disposable copy, uses a dedicated shared secret, and proves that a direct call to a hidden write/eval tool is rejected before reaching the editor. Do not copy the addon into Divslayer's production project for this test.
+
+### Updated external-tool selection
+- Keep the already-tested Vollkorn POC isolated: it enforces a narrow visible registry in the experiment, but its source-level dependency audit still has 41 advisories and its read-only metadata is not a filesystem sandbox.
+- Do not use Godot MCP Bridge as a security substitute; its toolset groups are not ACLs.
+- Keep the API-free offline player agent as the current no-cost QA path, and extend its real-gameplay matrix before adopting another privileged editor bridge.
