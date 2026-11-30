@@ -126,3 +126,20 @@ The four-class Godot 4.7.2 runtime matrix then passed on commit `ebb879e3121e401
 The run's `OFFLINE_AGENT_CLASS_MATRIX` reported `all_defeated: true`; each class finished with `boss_defeated` and the player alive. This validates the controlled Anvil-Warden Trial encounter only, not the campaign or screenshot-based perception.
 CI evidence: https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46353459681
 
+## Final offline-agent and teardown verification
+
+The latest verbose runtime run on commit `9a15e54334c49c8b67af3882db34a452adbdb75b` passed the full four-class Anvil-Warden matrix again:
+
+| Class | Outcome | Time | HP remaining | Dodges |
+| --- | --- | ---: | ---: | ---: |
+| Warrior | Boss defeated | 15.42 s | 64 / 64 | 3 |
+| Mage | Boss defeated | 11.33 s | 48 / 48 | 4 |
+| Rogue | Boss defeated | 20.72 s | 54 / 54 | 6 |
+| Paladin | Boss defeated | 15.46 s | 60 / 60 | 4 |
+
+Rogue's final policy keeps the boss as its movement objective, attacks summoned adds only when they enter melee range, and uses its stealth arrow and available Bolt/Nova spells between safe spacing adjustments. It finished with zero damage taken in this run. The matrix reported `all_defeated: true`.
+
+The playtest teardown now stops and releases SFX/Music autoload players and cached streams after removing the final boss/adds. The verbose Godot log from this run contained no ObjectDB leak or resource-still-in-use warnings (the earlier run had 34 leaked ObjectDB instances and 14 retained audio resources).
+
+Final runtime evidence: https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46355527271
+
