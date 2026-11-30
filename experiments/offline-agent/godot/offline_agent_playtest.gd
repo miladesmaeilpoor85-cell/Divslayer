@@ -21,6 +21,9 @@ func _release_qa_audio_resources() -> void:
 	# Sfx and Music autoloads cache every recorded/synthesised stream and keep
 	# pooled AudioStreamPlayers alive. This QA process exits immediately after
 	# the matrix, so explicitly stop and release those references first.
+	# Stop the autoload callback before clearing its pooled decks; otherwise
+	# _process() can index the emptied array during the final teardown frames.
+	Music.set_process(false)
 	Music._exit_tree()
 	for player in Sfx.players:
 		if is_instance_valid(player):
