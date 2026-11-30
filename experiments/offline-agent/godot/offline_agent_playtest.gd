@@ -69,6 +69,7 @@ func _run_class(main: Node, hero_class: String) -> Dictionary:
 
 func run(main: Node) -> void:
 	await get_tree().process_frame
+	Game.new_game("warrior")
 	Game.testing = true
 	main.start_world()
 	await _frames(4)
