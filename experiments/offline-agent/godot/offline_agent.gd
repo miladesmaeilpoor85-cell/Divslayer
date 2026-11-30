@@ -109,11 +109,23 @@ func observe() -> Dictionary:
 			"potions": int(Game.state.get("potions", 0)) + int(Game.state.get("greater", 0)),
 			"attack_ready": bool(player.atk_cd <= 0.0 and player._pending_attack.is_empty() and not player.blocking and not caster_busy),
 			"dodge_ready": bool(player.dodge_cd <= 0.0 and player.stamina >= 30.0 and not caster_busy),
-			"block_ready": bool(player.guard_broken <= 0.0 and player.stamina >= 8.0 and not caster_busy)
+			"block_ready": bool(player.guard_broken <= 0.0 and player.stamina >= 8.0 and not caster_busy),
+			"ult_ready": bool(player.caster.ult_ready()) if player.get("caster") != null else false,
+			"spell_slots": _observe_spell_slots()
 		},
+		"class": str(Game.cls),
 		"enemies": enemies,
 		"interactables": interactables
 	}
+
+func _observe_spell_slots() -> Array:
+	var slots: Array = []
+	if player.get("caster") == null:
+		return slots
+	for spell_id in Game.slots():
+		var id := str(spell_id)
+		slots.append({"id": id, "ready": player.caster.block(id) == ""})
+	return slots
 
 func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 	if not is_instance_valid(player.world.bossfx):
@@ -166,13 +178,16 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 	if float(p.max_hp) <= 0.0 or float(p.hp) < 0.0:
 		return false
-	for key in ["dead", "attack_ready", "dodge_ready", "block_ready"]:
+	for key in ["dead", "attack_ready", "dodge_ready", "block_ready", "ult_ready"]:
 		if typeof(p.get(key)) != TYPE_BOOL:
 			return false
 	if typeof(p.get("potions")) != TYPE_INT or int(p.potions) < 0:
 		return false
-	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array:
+	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
 		return false
+	for slot in obs.get("player", {}).get("spell_slots", []):
+		if not slot is Dictionary or typeof(slot.get("id")) != TYPE_STRING or typeof(slot.get("ready")) != TYPE_BOOL:
+			return false
 	for enemy in obs.get("enemies", []):
 		if not enemy is Dictionary or typeof(enemy.get("id")) != TYPE_STRING:
 			return false
@@ -243,6 +258,15 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				best_distance = distance
 				target = candidate
 		var delta := Vector2(float(target.x) - px, float(target.y) - py)
+		if str(observation.get("class", "")) == "mage":
+			if bool(p.get("ult_ready", false)):
+				return {"type": "ultimate", "reason": "mage_arcane_tempest"}
+			var slots: Array = p.get("spell_slots", [])
+			# Nova is strongest at point-blank range; Bolt safely auto-aims across the arena.
+			if slots.size() > 1 and bool(slots[1].get("ready", false)) and delta.length() <= 76.0:
+				return {"type": "cast", "slot": 1, "reason": "mage_nova_in_range"}
+			if slots.size() > 0 and bool(slots[0].get("ready", false)) and delta.length() <= 330.0:
+				return {"type": "cast", "slot": 0, "reason": "mage_bolt_ranged"}
 		if delta.length() <= ATTACK_RANGE:
 			if p.attack_ready:
 				return {"type": "attack", "target_id": target.id, "reason": "nearest_target_in_range"}
@@ -293,6 +317,21 @@ func _apply(action: Dictionary, observation: Dictionary) -> void:
 				player.block_end()
 			player.joy = Vector2.ZERO
 			player.drink()
+		"cast":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			var slot_index := int(action.get("slot", -1))
+			if slot_index >= 0 and slot_index < Game.slots().size() and player.get("caster") != null:
+				player.caster.cast_slot(slot_index)
+		"ultimate":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			if player.get("caster") != null and player.caster.ult_ready():
+				player.caster.ultimate()
 		"attack":
 			player.hold_block = false
 			if player.blocking:
