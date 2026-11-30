@@ -1,0 +1,157 @@
+extends Node
+## Bounded first-campaign playtest using the actual quest target, compass exits,
+## NPC interaction handlers, and dialogue flow. Navigation is opt-in and does
+## not alter production combat, quest state, or character progression rules.
+
+const Agent = preload("res://experiments/offline-agent/godot/offline_agent.gd")
+const HERO_CLASS := "warrior"
+const CAMPAIGN_LIMIT_SECONDS := 240.0
+
+func _frames(count: int) -> void:
+	for _i in range(count):
+		await get_tree().process_frame
+
+func _sorted_keys(value: Variant) -> Array:
+	if not value is Dictionary:
+		return []
+	var keys: Array = value.keys()
+	keys.sort()
+	return keys
+
+func _release_qa_audio_resources() -> void:
+	# Stop callbacks before clearing pooled arrays; mirrors the proven Trial QA teardown.
+	Music.set_process(false)
+	Music._exit_tree()
+	for audio_player in Sfx.players:
+		if is_instance_valid(audio_player):
+			audio_player.stop()
+			audio_player.stream = null
+			Sfx.remove_child(audio_player)
+			audio_player.queue_free()
+	Sfx.players.clear()
+	if is_instance_valid(Sfx.step_player):
+		Sfx.step_player.stop()
+		Sfx.step_player.stream = null
+		Sfx.remove_child(Sfx.step_player)
+		Sfx.step_player.queue_free()
+	Sfx.step_player = null
+	Sfx.files.clear()
+	Sfx.streams.clear()
+	for audio_player in Music.voices + Music.decks:
+		if is_instance_valid(audio_player):
+			audio_player.stop()
+			audio_player.stream = null
+			Music.remove_child(audio_player)
+			audio_player.queue_free()
+	for audio_player in Music.amb.values():
+		if is_instance_valid(audio_player):
+			audio_player.stop()
+			audio_player.stream = null
+			Music.remove_child(audio_player)
+			audio_player.queue_free()
+	Music.voices.clear()
+	Music.decks.clear()
+	Music.amb.clear()
+	Music.notes.clear()
+	Music.loops.clear()
+	Music._tracks.clear()
+	Music.amb_file.clear()
+
+func run(main: Node) -> void:
+	await get_tree().process_frame
+	Game.new_game(HERO_CLASS)
+	Game.testing = true
+	Game.test_hp = -1.0
+	Game.test_atk = -1.0
+	main.start_world()
+	await _frames(6)
+
+	var hero: Node = main.player
+	var reconnect_death: bool = hero.died.is_connected(main._on_died)
+	if reconnect_death:
+		hero.died.disconnect(main._on_died)
+
+	var agent: Node = Agent.new()
+	agent.name = "OfflineCampaignPlayerAgent"
+	hero.add_child(agent)
+	agent.start(hero, CAMPAIGN_LIMIT_SECONDS, "campaign-chapter1", true)
+	while agent.active:
+		await get_tree().process_frame
+
+	if reconnect_death and is_instance_valid(hero) and not hero.died.is_connected(main._on_died):
+		hero.died.connect(main._on_died)
+	var state: Dictionary = Game.state
+	var target: Dictionary = Game.quest_target()
+	var target_report := {}
+	if not target.is_empty():
+		var target_pos: Vector2 = target.get("pos", Vector2.ZERO)
+		target_report = {
+			"map": str(target.get("map", "")),
+			"kind": str(target.get("kind", "")),
+			"x": target_pos.x,
+			"y": target_pos.y
+		}
+	var report := {
+		"schema_version": 1,
+		"mode": "bounded_quest_aware_campaign_playtest",
+		"class": HERO_CLASS,
+		"engine": Engine.get_version_info(),
+		"finish_reason": agent.finish_reason,
+		"elapsed_seconds": agent.elapsed,
+		"player_dead": bool(hero.dead),
+		"player_hp": float(Game.hp),
+		"player_max_hp": float(Game.max_hp()),
+		"level": Game.lvl(),
+		"weapon_tier": int(state.get("weapon", 0)),
+		"armor_tier": int(state.get("armor", 0)),
+		"gold": int(state.get("gold", 0)),
+		"potions": int(state.get("potions", 0)),
+		"visited_maps": _sorted_keys(state.get("visited", {})),
+		"defeated_bosses": _sorted_keys(state.get("defeated", {})),
+		"q1_state": Game.q(1),
+		"q1_step": Game.quest_step("q1"),
+		"q2_state": Game.q(2),
+		"q2_step": Game.quest_step("q2"),
+		"q3_state": Game.q(3),
+		"q3_step": Game.quest_step("q3"),
+		"tutorial_step": Game.Tut.step(),
+		"tutorial_active": Game.Tut.active(),
+		"chapter2_step": Game.Ch2.step(),
+		"chapter3_step": Game.Ch3.step(),
+		"chapter4_step": Game.Ch4.step(),
+		"objective": Game.objective(),
+		"next_target": target_report,
+		"agent_summary": agent.last_summary.duplicate(true),
+		"limitations": [
+			"Bounded 240 seconds of active game time; this is not full-campaign completion.",
+			"Uses structured Godot runtime state, not screenshot-based visual perception.",
+			"Compass-directed movement is not full obstacle-aware pathfinding.",
+			"One Warrior run only; other classes and optional content need separate journeys."
+		]
+	}
+	var workspace := OS.get_environment("GITHUB_WORKSPACE")
+	if workspace != "":
+		var output_dir := workspace.path_join("artifacts/offline-agent/campaign")
+		DirAccess.make_dir_recursive_absolute(output_dir)
+		var output := FileAccess.open(output_dir.path_join("campaign-summary.json"), FileAccess.WRITE)
+		if output != null:
+			output.store_string(JSON.stringify(report, "\t"))
+			output.close()
+	print("OFFLINE_AGENT_CAMPAIGN_RESULT " + JSON.stringify(report))
+
+	Game.testing = false
+	get_tree().paused = false
+	if is_instance_valid(main.world):
+		main.world.queue_free()
+		main.world = null
+	if is_instance_valid(main.hud):
+		main.hud.queue_free()
+		main.hud = null
+	if is_instance_valid(hero):
+		hero.queue_free()
+	main.player = null
+	agent.queue_free()
+	await _frames(3)
+	_release_qa_audio_resources()
+	await _frames(3)
+	get_tree().quit(0)
