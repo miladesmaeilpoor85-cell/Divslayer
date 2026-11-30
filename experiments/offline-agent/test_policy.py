@@ -126,6 +126,21 @@ class OfflinePolicyTests(unittest.TestCase):
         player["sneaking"] = True
         self.assertEqual(decide(obs)["type"], "signature")
 
+    def test_rogue_keeps_boss_at_ranged_arrow_distance(self):
+        player = observation()["player"]
+        player["signature_ready"] = False
+        close = observation(player=player, **{"class": "rogue"}, enemies=[{"id": "boss", "x": 140, "y": 0, "boss": True}])
+        middle = observation(player=player, **{"class": "rogue"}, enemies=[{"id": "boss", "x": 230, "y": 0, "boss": True}])
+        far = observation(player=player, **{"class": "rogue"}, enemies=[{"id": "boss", "x": 300, "y": 0, "boss": True}])
+        close_action = decide(close)
+        self.assertEqual(close_action["type"], "move")
+        self.assertEqual(close_action["reason"], "rogue_keep_boss_at_range")
+        self.assertLess(close_action["x"], 0.0)
+        self.assertEqual(decide(middle)["reason"], "rogue_hold_arrow_range")
+        far_action = decide(far)
+        self.assertEqual(far_action["reason"], "rogue_approach_arrow_range")
+        self.assertGreater(far_action["x"], 0.0)
+
     def test_paladin_uses_fire_walk_only_in_range(self):
         player = observation()["player"]
         player["signature_ready"] = True
