@@ -48,6 +48,68 @@ class OfflinePolicyTests(unittest.TestCase):
         self.assertEqual(action["type"], "move")
         self.assertEqual(action["y"], -1.0)
 
+    def test_rolls_through_expanding_wave_at_contact_frame(self):
+        obs = observation(enemies=[{
+            "id": "akvan", "x": -50.0, "y": 0.0, "boss": True,
+            "telegraph": {
+                "active": True, "kind": "wave", "x": -50.0, "y": 0.0,
+                "radius": 45.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.12,
+            },
+        }])
+        action = decide(obs)
+        self.assertEqual(action["type"], "dodge")
+        self.assertEqual(action["reason"], "perfect_dodge_expanding_wave")
+
+    def test_moves_when_expanding_wave_arrives_during_dodge_cooldown(self):
+        player = observation()["player"]
+        player["dodge_ready"] = False
+        obs = observation(player=player, enemies=[{
+            "id": "akvan", "x": -50.0, "y": 0.0, "boss": True,
+            "telegraph": {
+                "active": True, "kind": "wave", "x": -50.0, "y": 0.0,
+                "radius": 45.0, "escape_x": 0.0, "escape_y": 1.0, "remaining": 0.16,
+            },
+        }])
+        action = decide(obs)
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["reason"], "escape_expanding_wave_without_dodge")
+        self.assertEqual(action["y"], 1.0)
+
+    def test_leaves_falling_boulder_landing_zone_before_impact(self):
+        obs = observation(enemies=[{
+            "id": "akvan", "x": 40.0, "y": 0.0, "boss": True,
+            "telegraph": {
+                "active": True, "kind": "lob", "x": 10.0, "y": 0.0,
+                "radius": 34.0, "escape_x": -1.0, "escape_y": 0.0, "remaining": 0.42,
+            },
+        }])
+        action = decide(obs)
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["reason"], "leave_falling_boulder_zone")
+        self.assertLess(action["x"], 0.0)
+
+    def test_dodges_falling_boulder_at_imminent_impact(self):
+        obs = observation(enemies=[{
+            "id": "akvan", "x": 40.0, "y": 0.0, "boss": True,
+            "telegraph": {
+                "active": True, "kind": "lob", "x": 10.0, "y": 0.0,
+                "radius": 34.0, "escape_x": -1.0, "escape_y": 0.0, "remaining": 0.10,
+            },
+        }])
+        action = decide(obs)
+        self.assertEqual(action["type"], "dodge")
+        self.assertEqual(action["reason"], "dodge_falling_boulder")
+
+    def test_rejects_non_string_hazard_kind(self):
+        obs = observation(enemies=[{
+            "id": "akvan", "x": 40.0, "y": 0.0,
+            "telegraph": {
+                "active": True, "kind": 7, "x": 10.0, "y": 0.0,
+                "radius": 34.0, "escape_x": -1.0, "escape_y": 0.0, "remaining": 0.10,
+            },
+        }])
+        self.assertEqual(decide(obs)["reason"], "invalid_observation")
+
     def test_holds_attack_range_during_cooldown(self):
         player = observation()["player"]
         player["attack_ready"] = False
