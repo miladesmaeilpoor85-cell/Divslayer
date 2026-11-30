@@ -7,6 +7,9 @@ on:
       - "experiments/offline-agent/**"
       - "tests/offlineagenttest.gd"
       - "tools/run_all_tests.sh"
+      - "tools/qa_evidence_contract.py"
+      - "tools/test_qa_evidence_contract.py"
+      - "docs/QA_AUTOMATION_ARCHITECTURE.md"
       - "visual3d/addition.gd"
       - ".github/workflows/divslayer-offline-agent.yml"
   workflow_dispatch:
@@ -26,6 +29,10 @@ jobs:
           python-version: "3.12"
       - name: Run policy safety tests
         run: python -m unittest discover -s experiments/offline-agent -p 'test_*.py' -v
+      - name: Test shared QA evidence contract
+        run: |
+          python -m py_compile tools/qa_evidence_contract.py tools/test_qa_evidence_contract.py
+          python -m unittest discover -s tools -p 'test_qa_evidence_contract.py' -v
       - name: Run sample observation smoke test
         run: |
           python - <<'PY'
@@ -77,6 +84,54 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GODOT_SILENCE_ROOT_WARNING: "1"
         run: xvfb-run -a godot --verbose --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --path . -- --test res://experiments/offline-agent/godot/offline_agent_story_boss_scout.gd
+      - name: Normalize native QA evidence
+        if: always()
+        shell: bash
+        env:
+          QA_RUN_ID: ${{ github.run_id }}
+          QA_COMMIT_SHA: ${{ github.sha }}
+          QA_WORKFLOW_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+
+          root = Path("artifacts/offline-agent")
+          normalized = root / "normalized"
+          normalized.mkdir(parents=True, exist_ok=True)
+          args = [
+              "--run-id", os.environ["QA_RUN_ID"],
+              "--commit-sha", os.environ["QA_COMMIT_SHA"],
+              "--workflow-url", os.environ["QA_WORKFLOW_URL"],
+          ]
+          count = 0
+          if root.exists():
+              for source in sorted(root.glob("*/summary.json")):
+                  if normalized in source.parents:
+                      continue
+                  destination = normalized / (source.parent.name + ".qa-run.json")
+                  subprocess.run([
+                      "python3", "tools/qa_evidence_contract.py",
+                      "--kind", "offline_session", "--input", str(source),
+                      "--output", str(destination), *args,
+                  ], check=True)
+                  count += 1
+              scout = root / "story-boss-scout.json"
+              if scout.is_file():
+                  destination = normalized / "story-boss-scout.qa-run.json"
+                  subprocess.run([
+                      "python3", "tools/qa_evidence_contract.py",
+                      "--kind", "offline_story_scout", "--input", str(scout),
+                      "--output", str(destination), *args,
+                  ], check=True)
+                  count += 1
+          print(f"QA_EVIDENCE_NORMALIZATION_COMPLETE records={count}")
+          if count == 0:
+              print("::warning::No native offline-agent JSON summaries were found to normalize in this run.")
+          PY
+
       - name: Upload agent decisions, summary and screenshot
         if: always()
         uses: actions/upload-artifact@v4
