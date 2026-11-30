@@ -194,6 +194,8 @@ jobs:
             ${{ runner.temp }}/mcp-project-info.json
             ${{ runner.temp }}/mcp-project-import.log
             ${{ runner.temp }}/mcp-bounded-visual-session.json
+            ${{ runner.temp }}/divslayer-mcp-gameplay-title.png
+            ${{ runner.temp }}/divslayer-mcp-gameplay-classes.png
             ${{ runner.temp }}/divslayer-mcp-gameplay.png
           if-no-files-found: warn
           retention-days: 14
