@@ -7,7 +7,7 @@ const DECISION_INTERVAL := 0.10
 const ATTACK_RANGE := 64.0
 const INTERACT_RANGE := 72.0
 const DODGE_MARGIN := 28.0
-const DEFAULT_HEAL_THRESHOLD := 0.55
+const DEFAULT_HEAL_THRESHOLD := 0.70
 
 var player: Node
 var active := false
@@ -111,6 +111,8 @@ func observe() -> Dictionary:
 			"dodge_ready": bool(player.dodge_cd <= 0.0 and player.stamina >= 30.0 and not caster_busy),
 			"block_ready": bool(player.guard_broken <= 0.0 and player.stamina >= 8.0 and not caster_busy),
 			"ult_ready": bool(player.caster.ult_ready()) if player.get("caster") != null else false,
+			"signature_ready": bool(player.shove_cd <= 0.0 and player.stamina >= float(Game.Skills.sig().get("sta", 999.0)) and not caster_busy and not player.caster.ult_active()) if player.get("caster") != null else false,
+			"sneaking": bool(player.sneaking),
 			"spell_slots": _observe_spell_slots()
 		},
 		"class": str(Game.cls),
@@ -183,6 +185,9 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 	if p.has("ult_ready") and typeof(p.get("ult_ready")) != TYPE_BOOL:
 		return false
+	for key in ["signature_ready", "sneaking"]:
+		if p.has(key) and typeof(p.get(key)) != TYPE_BOOL:
+			return false
 	if typeof(p.get("potions")) != TYPE_INT or int(p.potions) < 0:
 		return false
 	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
@@ -244,7 +249,8 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			# A premature held block rarely parries and drains stamina.
 			return {"type": "move", "x": away.x, "y": away.y, "reason": "escape_telegraph_without_dodge"}
 
-	if float(p.hp) / float(p.max_hp) <= float(heal_threshold) and int(p.potions) > 0:
+	var class_heal_threshold := 0.78 if str(observation.get("class", "")) == "rogue" else float(heal_threshold)
+	if float(p.hp) / float(p.max_hp) <= class_heal_threshold and int(p.potions) > 0:
 		return {"type": "heal", "reason": "low_health"}
 
 	var targets: Array = []
@@ -260,9 +266,18 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				best_distance = distance
 				target = candidate
 		var delta := Vector2(float(target.x) - px, float(target.y) - py)
-		if str(observation.get("class", "")) == "mage":
-			if bool(p.get("ult_ready", false)):
-				return {"type": "ultimate", "reason": "mage_arcane_tempest"}
+		if bool(p.get("ult_ready", false)):
+			return {"type": "ultimate", "reason": "class_ultimate_ready"}
+		var hero_class := str(observation.get("class", ""))
+		if hero_class == "rogue" and bool(p.get("signature_ready", false)):
+			if not bool(p.get("sneaking", false)):
+				return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
+			return {"type": "signature", "reason": "rogue_hidden_khadang_arrow"}
+		if hero_class == "paladin" and bool(p.get("signature_ready", false)) and delta.length() <= 92.0:
+			return {"type": "signature", "reason": "paladin_fire_walk_in_range"}
+		if hero_class == "warrior" and bool(p.get("signature_ready", false)) and delta.length() <= 230.0:
+			return {"type": "signature", "reason": "warrior_lasso_boss_stagger"}
+		if hero_class == "mage":
 			var slots: Array = p.get("spell_slots", [])
 			# Nova is strongest at point-blank range; Bolt safely auto-aims across the arena.
 			if slots.size() > 1 and bool(slots[1].get("ready", false)) and delta.length() <= 76.0:
@@ -327,6 +342,19 @@ func _apply(action: Dictionary, observation: Dictionary) -> void:
 			var slot_index := int(action.get("slot", -1))
 			if slot_index >= 0 and slot_index < Game.slots().size() and player.get("caster") != null:
 				player.caster.cast_slot(slot_index)
+		"sneak":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			if not player.sneaking:
+				player.toggle_sneak()
+		"signature":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			player.signature()
 		"ultimate":
 			player.hold_block = false
 			if player.blocking:
