@@ -45,15 +45,12 @@ func _start_combat_scene() -> void:
 	if player_node == null or not is_instance_valid(player_node):
 		push_error("MCP_COMBAT_SCENE_FAILED: live player did not start")
 		return
-	# Start from a fresh hero baseline and give the unmodified boss visible approach space.
-	Game.hp = Game.max_hp()
-	Game.mp = Game.max_mp()
 	var boss: Node2D = world.call("spawn_enemy", "anvilward", Vector2(610.0, 520.0)) as Node2D
 	if boss == null or not is_instance_valid(boss):
 		push_error("MCP_COMBAT_SCENE_FAILED: Anvilward did not spawn")
 		return
 	boss.name = "QA_Anvilward"
-	boss.set("engaged", true)
+	boss.set("engaged", false)
 	main.call("_on_engage", boss)
 	print("MCP_COMBAT_SCENE_READY " + JSON.stringify({
 		"map": world.get("key"),
