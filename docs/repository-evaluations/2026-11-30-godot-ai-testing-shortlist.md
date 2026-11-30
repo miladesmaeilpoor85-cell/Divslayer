@@ -85,3 +85,28 @@ The new workflow `.github/workflows/godot-mcp-restricted-poc.yml` builds the pin
 - Arbitrary GDScript execution is disabled or made unreachable; only explicitly approved input, screenshot and read-only observation operations are allowed.
 - Every candidate is pinned to an immutable release/tag or commit before execution.
 - A README claim, star count or green badge is not treated as proof; the candidate must pass a reproducible Divslayer-specific test.
+
+## Restricted Godot MCP POC — final runtime result (2026-11-30)
+
+The disposable CI proof of concept completed successfully on Divslayer commit `89b3b56ecaefa5f0e05d682530f17182e8c2a53b`, using the pinned upstream Godot MCP commit `632530638448ea3e79394fbf74e9a5c92c4b67e5` and Godot `4.7.2`.
+
+- Upstream test suite: passed (184 automated tests, 21 test files).
+- Live MCP registry: exactly 23 exposed tools; no unexpected, missing, or forbidden tools.
+- Harmless inspection calls: Godot version and Divslayer project metadata returned successfully.
+- Disposable project: imported with Godot before launch; interactive launch succeeded after passing the Xvfb display variables through the bounded child-process environment.
+- Input: the harness sent and released the `right` key.
+- Observation: live game state returned; screenshot was a valid 854x400 PNG. The captured frame is the Divslayer main menu, not a combat encounter. This proves tool transport/input/screenshot plumbing, not player navigation or combat competence.
+- Runtime errors: zero entries reported by `get_runtime_errors`.
+- Cleanup: `project.godot` restored byte-for-byte; temporary `.mcp_input_receiver.gd` removed; original repository checkout unchanged.
+- Evidence artifact: [Divslayer restricted Godot MCP POC](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46352918740/artifacts/15347117285).
+
+### Security gate — do not adopt upstream dependency yet
+
+The pinned upstream production dependency audit completed, but it reported 41 advisories across 27 production dependencies: 17 high, 23 moderate, and 1 low; zero critical. The report lists findings in `axios` (34 advisories), `@modelcontextprotocol/server` (4), `form-data` (1), `zod` (1), and `follow-redirects` (1). The audit is an automated advisory snapshot, not proof of exploitability in this exact workflow; nevertheless, the count and severity are material.
+
+**Decision:** keep this as an isolated, no-secrets CI POC only. Do not install it as a trusted developer service, connect it to credentials, or enable unattended production use until the upstream dependencies are updated and re-audited, and the relevant code paths receive a fresh review. The strict allowlist and disposable-project boundary remain mandatory even after that gate is met.
+
+### Next validation boundary
+
+The next visual-testing phase must explicitly navigate from the main menu into a controlled gameplay scene, then prove player movement, enemy/boss recognition, telegraph response, and screenshot/state correlation. The current POC must not be described as having passed gameplay or combat tests.
+
