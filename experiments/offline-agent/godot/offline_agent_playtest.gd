@@ -1,21 +1,14 @@
 extends Node
-## Real Godot runtime smoke playtest. Uses the real player and an unmodified Anvil Warden.
+## Four-class runtime matrix against the unmodified Anvil Warden in Trial.
 
 const Agent = preload("res://experiments/offline-agent/godot/offline_agent.gd")
+const CLASSES := ["warrior", "mage", "rogue", "paladin"]
 
 func _frames(count: int) -> void:
 	for i in count:
 		await get_tree().physics_frame
 
-func run(main: Node) -> void:
-	await get_tree().process_frame
-	Game.new_game("warrior")
-	Game.testing = true
-	main.start_world()
-	await _frames(4)
-	main.goto_map("trial", Vector2(420.0, 520.0))
-	await _frames(4)
-
+func _clear_trial_enemies(main: Node) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(enemy) and enemy.world == main.world:
 			enemy.remove_from_group("enemies")
@@ -24,12 +17,40 @@ func run(main: Node) -> void:
 			enemy.queue_free()
 	await _frames(2)
 
+func _run_class(main: Node, class_name: String) -> Dictionary:
+	Game.new_game(class_name)
+	Game.testing = true
+	main.player.revive()
+	main.player.refresh_look()
+	main.goto_map("trial", Vector2(420.0, 520.0))
+	await _frames(4)
+	await _clear_trial_enemies(main)
+
 	var boss: Node = main.world.spawn_enemy("anvilward", Vector2(560.0, 520.0))
 	boss.engaged = true
+
+	# Reset only QA telemetry/cooldowns between independent class attempts.
+	var hero: Node = main.player
+	hero.dead = false
+	hero.atk_cd = 0.0
+	hero.dodge_cd = 0.0
+	hero.invuln = 0.0
+	hero.dodge_iframes = 0.0
+	hero.joy = Vector2.ZERO
+	hero.hold_block = false
+	hero.block_end()
+	hero.stamina = Game.max_stamina()
+	hero.damage_taken = 0.0
+	hero.swings = 0
+	hero.hits_landed = 0
+	hero.rolls_n = 0
+	hero.blocks = 0
+	hero.parries = 0
+
 	var agent: Node = Agent.new()
 	agent.name = "OfflinePlayerAgent"
-	main.player.add_child(agent)
-	agent.start(main.player, 25.0)
+	hero.add_child(agent)
+	agent.start(hero, 25.0, class_name)
 	var watchdog := get_tree().create_timer(35.0, true, false, true)
 	watchdog.timeout.connect(func():
 		if agent.active:
@@ -39,5 +60,26 @@ func run(main: Node) -> void:
 	while agent.active:
 		await get_tree().process_frame
 
-	print("OFFLINE_AGENT_PLAYTEST_FINISHED " + agent.finish_reason)
-	get_tree().quit(0 if agent.finish_reason == "boss_defeated" else 1)
+	var result: Dictionary = agent.last_summary.duplicate(true)
+	result["finish_reason"] = agent.finish_reason
+	print("OFFLINE_AGENT_CLASS_RESULT " + JSON.stringify(result))
+	agent.queue_free()
+	await get_tree().process_frame
+	return result
+
+func run(main: Node) -> void:
+	await get_tree().process_frame
+	Game.testing = true
+	main.start_world()
+	await _frames(4)
+
+	var results: Array = []
+	var all_defeated := true
+	for class_name in CLASSES:
+		var result: Dictionary = await _run_class(main, class_name)
+		results.append(result)
+		if str(result.get("finish_reason", "")) != "boss_defeated":
+			all_defeated = false
+
+	print("OFFLINE_AGENT_CLASS_MATRIX " + JSON.stringify({"classes": results, "all_defeated": all_defeated}))
+	get_tree().quit(0 if all_defeated else 1)
