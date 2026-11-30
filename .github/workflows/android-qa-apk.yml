@@ -179,6 +179,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Upload installable QA APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Android-QA-APK
+          path: |
+            build/android/Divslayer-QA.apk
+            build/android/Divslayer-QA.apk.sha256
+            build/android/apk-badging.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -218,16 +230,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Upload installable QA APK
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Divslayer-Android-QA-APK
-          path: |
-            build/android/Divslayer-QA.apk
-            build/android/Divslayer-QA.apk.sha256
-            build/android/apk-badging.txt
-            build/android/emulator-logcat.txt
-            build/android/emulator-launch.png
-          if-no-files-found: warn
-          retention-days: 14
