@@ -164,18 +164,49 @@ try {
   }, 30000);
   started = true;
   stopped = false;
-  await delay(4000);
-  const combatBossDiscovery = await callTool("find_nodes", { pattern: "QA_Anvilward" }, 10000);
-  const combatPlayerDiscovery = await callTool("find_nodes", { pattern: "Player" }, 10000);
-  const combatBossText = JSON.stringify(combatBossDiscovery.content ?? combatBossDiscovery);
-  if (!combatBossText.includes("QA_Anvilward")) {
+
+  const responsePayload = (result, label) => {
+    const raw = (result.content ?? []).find((part) => part.type === "text")?.text;
+    if (!raw) throw new Error(`${label} returned no text payload`);
+    try { return JSON.parse(raw); } catch (error) {
+      throw new Error(`${label} returned invalid JSON: ${error.message}`);
+    }
+  };
+  let combatBossDiscovery;
+  let combatPlayerDiscovery;
+  let bossNode = null;
+  let playerNode = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await delay(350);
+    combatBossDiscovery = await callTool("find_nodes", {
+      pattern: "QA_Anvilward",
+      typeFilter: "Node2D",
+    }, 10000);
+    combatPlayerDiscovery = await callTool("find_nodes", {
+      pattern: "Player",
+      typeFilter: "CharacterBody2D",
+    }, 10000);
+    const bossPayload = responsePayload(combatBossDiscovery, "Boss discovery");
+    const playerPayload = responsePayload(combatPlayerDiscovery, "Player discovery");
+    bossNode = (bossPayload.nodes ?? []).find((node) => node.name === "QA_Anvilward");
+    playerNode = (playerPayload.nodes ?? []).find((node) =>
+      node.name === "Player" && (node.groups ?? []).includes("player"));
+    if (bossNode && playerNode) break;
+  }
+  if (!bossNode || !playerNode) {
     const debug = await callTool("get_debug_output", { tail: 100 }, 10000);
-    throw new Error("The disposable combat scene did not expose QA_Anvilward. " +
-      JSON.stringify(debug.content ?? debug).slice(0, 4000));
+    throw new Error("Combat scene did not expose the expected live Player and Anvilward nodes. " +
+      JSON.stringify({
+        boss: combatBossDiscovery?.content ?? null,
+        player: combatPlayerDiscovery?.content ?? null,
+        debug: debug.content ?? debug,
+      }).slice(0, 5000));
   }
   const combatInitialState = await callTool("game_state", {}, 10000);
   const combatEntryScreenshot = await capturePng(screenshotPath.replace(/\.png$/i, "-combat-entry.png"));
-  await delay(1600);
+  // Observe promptly: the QA hero is deliberately left at its normal full-health
+  // starting baseline, and the unmodified boss has 190 px of approach space.
+  await delay(450);
   const combatTelegraphScreenshot = await capturePng(screenshotPath.replace(/\.png$/i, "-combat-observe.png"));
 
   // Bounded smoke inputs: approach, one normal attack press, then one dodge press.
@@ -186,11 +217,10 @@ try {
   await callTool("send_key", { key: "j", pressed: true });
   await delay(140);
   await callTool("send_key", { key: "j", pressed: false });
-  await delay(500);
   await callTool("send_key", { key: "k", pressed: true });
   await delay(140);
   await callTool("send_key", { key: "k", pressed: false });
-  await delay(500);
+  await delay(250);
   const combatActionScreenshot = await capturePng(screenshotPath.replace(/\.png$/i, "-combat-inputs.png"));
   const combatFinalState = await callTool("game_state", {}, 10000);
   const combatRuntimeErrors = await callTool("get_runtime_errors", { clear: false });
