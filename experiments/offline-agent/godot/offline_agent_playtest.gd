@@ -40,4 +40,4 @@ func run(main: Node) -> void:
 		await get_tree().process_frame
 
 	print("OFFLINE_AGENT_PLAYTEST_FINISHED " + agent.finish_reason)
-	get_tree().quit(0 if agent.finish_reason in ["boss_defeated", "player_dead", "time_limit", "runner_watchdog"] else 1)
+	get_tree().quit(0 if agent.finish_reason == "boss_defeated" else 1)
