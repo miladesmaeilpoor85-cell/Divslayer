@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
+
+const [serverPath, projectPath, godotPath, screenshotPath] = process.argv.slice(2);
+if (![serverPath, projectPath, godotPath, screenshotPath].every(Boolean)) {
+  throw new Error("Usage: node run_bounded_visual_session.mjs <server> <project> <godot> <screenshot>");
+}
+const projectFile = `${projectPath}/project.godot`;
+const receiverFile = `${projectPath}/.mcp_input_receiver.gd`;
+const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
+const originalProjectHash = sha256(projectFile);
+const child = spawn(process.execPath, [serverPath], {
+  env: {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    GODOT_PATH: godotPath,
+    MCP_TOOLSETS: "process,project,interactive,analysis,screenshot",
+    MCP_EXCLUDE_TOOLS: "launch_editor,run_project,call_method,evaluate_expression,execute_script,set_property,reset_scene,pause_game,subscribe_signals,get_signal_events,capture_screenshot,run_and_capture",
+  },
+  stdio: ["pipe", "pipe", "pipe"],
+});
+let nextId = 1;
+let stdoutBuffer = "";
+let stderr = "";
+const pending = new Map();
+const stdout = createInterface({ input: child.stdout });
+stdout.on("line", (line) => {
+  let message;
+  try { message = JSON.parse(line); } catch { return; }
+  if (message.id !== undefined && pending.has(message.id)) {
+    const { resolve, reject, timer } = pending.get(message.id);
+    clearTimeout(timer);
+    pending.delete(message.id);
+    if (message.error) reject(new Error(JSON.stringify(message.error)));
+    else resolve(message.result);
+  }
+});
+child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
+child.on("exit", (code) => {
+  for (const { reject, timer } of pending.values()) {
+    clearTimeout(timer);
+    reject(new Error(`MCP server exited (${code}): ${stderr.slice(-4000)}`));
+  }
+  pending.clear();
+});
+function request(method, params = {}, timeoutMs = 15000) {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`Timed out waiting for ${method}`));
+    }, timeoutMs);
+    pending.set(id, { resolve, reject, timer });
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+  });
+}
+function notify(method, params = {}) {
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n");
+}
+async function callTool(name, args = {}, timeoutMs = 20000) {
+  const result = await request("tools/call", { name, arguments: args }, timeoutMs);
+  if (result?.isError) throw new Error(`Tool ${name} returned error: ${JSON.stringify(result.content)}`);
+  return result;
+}
+let started = false;
+let stopped = false;
+try {
+  const init = await request("initialize", {
+    protocolVersion: "2025-03-26",
+    capabilities: {},
+    clientInfo: { name: "divslayer-bounded-visual-poc", version: "1.0.0" },
+  });
+  if (!init?.serverInfo?.name) throw new Error("MCP initialize response missing serverInfo");
+  notify("notifications/initialized");
+  const registry = await request("tools/list");
+  const names = new Set((registry.tools ?? []).map((tool) => tool.name));
+  for (const required of ["run_interactive", "send_key", "game_state", "game_screenshot", "get_runtime_errors", "stop_project"]) {
+    if (!names.has(required)) throw new Error(`Required tool missing from live registry: ${required}`);
+  }
+  await callTool("run_interactive", { projectPath }, 30000);
+  started = true;
+  await delay(1200);
+  const initialState = await callTool("game_state");
+  await callTool("send_key", { key: "right", pressed: true });
+  await delay(250);
+  await callTool("send_key", { key: "right", pressed: false });
+  await delay(700);
+  const screenshot = await callTool("game_screenshot", { outputPath: screenshotPath }, 20000);
+  if (!existsSync(screenshotPath) || statSync(screenshotPath).size < 1024) {
+    throw new Error("Screenshot output missing or unexpectedly small");
+  }
+  const png = readFileSync(screenshotPath);
+  if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
+    throw new Error("Screenshot output is not a valid PNG");
+  }
+  const finalState = await callTool("game_state");
+  const runtimeErrors = await callTool("get_runtime_errors", { clear: false });
+  const stop = await callTool("stop_project", {}, 20000);
+  stopped = true;
+  await delay(500);
+  if (sha256(projectFile) !== originalProjectHash) {
+    throw new Error("project.godot was not restored byte-for-byte after stop_project");
+  }
+  if (existsSync(receiverFile)) {
+    throw new Error("Temporary .mcp_input_receiver.gd was not removed after stop_project");
+  }
+  console.log(JSON.stringify({
+    server: init.serverInfo,
+    toolRegistryCount: names.size,
+    project: projectPath,
+    input: "right key pressed and released",
+    initialState: initialState.content,
+    finalState: finalState.content,
+    screenshot: { path: screenshotPath, bytes: statSync(screenshotPath).size, pngSignatureValid: true, response: screenshot.content },
+    runtimeErrors: runtimeErrors.content,
+    stop: stop.content,
+    cleanup: { projectGodotRestored: true, temporaryReceiverRemoved: true },
+  }, null, 2));
+} finally {
+  if (started && !stopped && child.exitCode === null) {
+    try { await callTool("stop_project", {}, 10000); } catch (error) {
+      console.error("Cleanup stop_project failed:", error.message);
+    }
+  }
+  child.stdin.end();
+  if (child.exitCode === null) {
+    child.kill("SIGTERM");
+    await Promise.race([new Promise((resolve) => child.once("exit", resolve)), delay(3000)]);
+    if (child.exitCode === null) child.kill("SIGKILL");
+  }
+}
