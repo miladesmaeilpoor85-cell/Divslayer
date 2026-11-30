@@ -115,7 +115,17 @@ try {
   const titleScreenshotPath = screenshotPath.replace(/\.png$/i, "-title.png");
   const classScreenshotPath = screenshotPath.replace(/\.png$/i, "-classes.png");
   const capturePng = async (outputPath) => {
-    const response = await callTool("game_screenshot", { outputPath }, 20000);
+    let response;
+    try {
+      response = await callTool("game_screenshot", { outputPath }, 20000);
+    } catch (error) {
+      let diagnostics = { debug: null, runtimeErrors: null };
+      try { diagnostics.debug = (await callTool("get_debug_output", { tail: 100 }, 10000)).content; }
+      catch (debugError) { diagnostics.debug = { error: debugError.message }; }
+      try { diagnostics.runtimeErrors = (await callTool("get_runtime_errors", { clear: false }, 10000)).content; }
+      catch (runtimeError) { diagnostics.runtimeErrors = { error: runtimeError.message }; }
+      throw new Error(`Screenshot failed at ${outputPath}: ${error.message}; diagnostics=${JSON.stringify(diagnostics).slice(0, 6000)}`);
+    }
     if (!existsSync(outputPath) || statSync(outputPath).size < 1024) {
       throw new Error(`Screenshot output missing or unexpectedly small: ${outputPath}`);
     }
@@ -217,17 +227,21 @@ try {
   await callTool("send_key", { key: "j", pressed: true });
   await delay(140);
   await callTool("send_key", { key: "j", pressed: false });
+  await callTool("send_key", { key: "left", pressed: true });
+  await delay(100);
   await callTool("send_key", { key: "k", pressed: true });
   await delay(140);
   await callTool("send_key", { key: "k", pressed: false });
+  await callTool("send_key", { key: "left", pressed: false });
   await delay(250);
   const combatActionScreenshot = await capturePng(screenshotPath.replace(/\.png$/i, "-combat-inputs.png"));
   const combatFinalState = await callTool("game_state", {}, 10000);
   const combatRuntimeErrors = await callTool("get_runtime_errors", { clear: false });
   const combatDebugOutput = await callTool("get_debug_output", { tail: 100 }, 10000);
   const combatDebugText = JSON.stringify(combatDebugOutput.content ?? combatDebugOutput);
-  if (!combatDebugText.includes("MCP_COMBAT_SCENE_READY")) {
-    throw new Error("Combat test bootstrap did not report its setup marker: " + combatDebugText.slice(-4000));
+  if (!combatDebugText.includes("MCP_COMBAT_SCENE_READY") ||
+      !combatDebugText.includes("MCP_COMBAT_SCENE_ENGAGED")) {
+    throw new Error("Combat test bootstrap did not report its ready and engagement markers: " + combatDebugText.slice(-4000));
   }
   const combatStop = await callTool("stop_project", {}, 20000);
   stopped = true;
