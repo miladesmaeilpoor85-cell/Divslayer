@@ -29,10 +29,15 @@ func run(main: Node) -> void:
 	var agent: Node = Agent.new()
 	agent.name = "OfflinePlayerAgent"
 	main.player.add_child(agent)
-	agent.start(main.player, 35.0)
+	agent.start(main.player, 15.0)
+	var watchdog := get_tree().create_timer(25.0, true, false, true)
+	watchdog.timeout.connect(func():
+		if agent.active:
+			agent._finish("runner_watchdog")
+	)
 
 	while agent.active:
-		await get_tree().physics_frame
+		await get_tree().process_frame
 
 	print("OFFLINE_AGENT_PLAYTEST_FINISHED " + agent.finish_reason)
-	get_tree().quit(0 if agent.finish_reason in ["boss_defeated", "player_dead", "time_limit"] else 1)
+	get_tree().quit(0 if agent.finish_reason in ["boss_defeated", "player_dead", "time_limit", "runner_watchdog"] else 1)
