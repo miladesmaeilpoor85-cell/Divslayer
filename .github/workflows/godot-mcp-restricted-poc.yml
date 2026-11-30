@@ -75,7 +75,7 @@ jobs:
           pnpm run build
 
       - name: Run upstream MCP server tests
-        working-directory: upstream/godot-mcp
+        working-directory: ${{ runner.temp }}/godot-mcp
         shell: bash
         run: |
           set -euo pipefail
