@@ -19,9 +19,12 @@ var log_file: FileAccess
 var last_action: Dictionary = {"type": "none", "reason": "not_started"}
 var finish_reason := ""
 var last_summary: Dictionary = {}
+var navigation_enabled := false
 
-func start(hero: Node, max_seconds := 35.0, run_id := "") -> void:
+func start(hero: Node, max_seconds := 35.0, run_id := "", enable_navigation := false) -> void:
 	player = hero
+	navigation_enabled = enable_navigation
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
 	var root_dir := workspace.path_join("artifacts/offline-agent") if workspace != "" else "user://offline-agent"
 	session_dir = root_dir.path_join(run_id) if run_id != "" else root_dir
