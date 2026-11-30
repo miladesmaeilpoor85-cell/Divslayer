@@ -9,7 +9,8 @@ def observation(**overrides):
         "player": {
             "x": 0.0, "y": 0.0, "hp": 100.0, "max_hp": 100.0,
             "dead": False, "potions": 2, "attack_ready": True,
-            "dodge_ready": True, "block_ready": True, "ult_ready": False, "spell_slots": [],
+            "dodge_ready": True, "block_ready": True, "ult_ready": False,
+            "signature_ready": False, "sneaking": False, "spell_slots": [],
         },
         "enemies": [],
         "interactables": [],
@@ -116,6 +117,35 @@ class OfflinePolicyTests(unittest.TestCase):
         player.update(ult_ready=True, spell_slots=[{"id": "bolt", "ready": True}])
         obs = observation(player=player, **{"class": "mage"}, enemies=[{"id": "boss", "x": 180, "y": 0}])
         self.assertEqual(decide(obs)["type"], "ultimate")
+
+    def test_rogue_prepares_stealth_before_signature_arrow(self):
+        player = observation()["player"]
+        player["signature_ready"] = True
+        obs = observation(player=player, **{"class": "rogue"}, enemies=[{"id": "boss", "x": 180, "y": 0}])
+        self.assertEqual(decide(obs)["type"], "sneak")
+        player["sneaking"] = True
+        self.assertEqual(decide(obs)["type"], "signature")
+
+    def test_paladin_uses_fire_walk_only_in_range(self):
+        player = observation()["player"]
+        player["signature_ready"] = True
+        close = observation(player=player, **{"class": "paladin"}, enemies=[{"id": "boss", "x": 80, "y": 0}])
+        far = observation(player=player, **{"class": "paladin"}, enemies=[{"id": "boss", "x": 180, "y": 0}])
+        self.assertEqual(decide(close)["type"], "signature")
+        self.assertEqual(decide(far)["type"], "move")
+
+    def test_every_class_uses_ready_ultimate(self):
+        for hero_class in ("warrior", "mage", "rogue", "paladin"):
+            player = observation()["player"]
+            player["ult_ready"] = True
+            obs = observation(player=player, **{"class": hero_class}, enemies=[{"id": "boss", "x": 180, "y": 0}])
+            self.assertEqual(decide(obs)["type"], "ultimate")
+
+    def test_rogue_uses_earlier_healing_threshold(self):
+        player = observation()["player"]
+        player.update(hp=29, max_hp=38, potions=1)
+        obs = observation(player=player, **{"class": "rogue"})
+        self.assertEqual(decide(obs)["type"], "heal")
 
     def test_rejects_malformed_spell_slot(self):
         player = observation()["player"]
