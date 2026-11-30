@@ -7,6 +7,8 @@ on:
       - ".github/workflows/godot-mcp-restricted-poc.yml"
       - "experiments/godot-mcp/check_restricted_registry.mjs"
       - "experiments/godot-mcp/run_bounded_visual_session.mjs"
+      - "experiments/godot-mcp/mcp_combat_visual_scene.gd"
+      - "experiments/godot-mcp/mcp_combat_visual_scene.tscn"
   workflow_dispatch:
 
 permissions:
@@ -197,5 +199,8 @@ jobs:
             ${{ runner.temp }}/divslayer-mcp-gameplay-title.png
             ${{ runner.temp }}/divslayer-mcp-gameplay-classes.png
             ${{ runner.temp }}/divslayer-mcp-gameplay.png
+            ${{ runner.temp }}/divslayer-mcp-gameplay-combat-entry.png
+            ${{ runner.temp }}/divslayer-mcp-gameplay-combat-observe.png
+            ${{ runner.temp }}/divslayer-mcp-gameplay-combat-inputs.png
           if-no-files-found: warn
           retention-days: 14
