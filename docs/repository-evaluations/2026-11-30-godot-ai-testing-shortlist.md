@@ -110,3 +110,19 @@ The pinned upstream production dependency audit completed, but it reported 41 ad
 
 The next visual-testing phase must explicitly navigate from the main menu into a controlled gameplay scene, then prove player movement, enemy/boss recognition, telegraph response, and screenshot/state correlation. The current POC must not be described as having passed gameplay or combat tests.
 
+## Offline player-agent Rogue correction — four-class runtime matrix (2026-11-30)
+
+A later live runtime run exposed that the Rogue policy was walking into melee despite having a 460 px Khadang Arrow. The observation contract now identifies bosses explicitly; against bosses, Rogue uses its stealth arrow and maintains a ranged spacing band (retreat below 205 px, approach above 265 px, hold between). The Python policy core mirrors the runtime rule and includes a regression test. No boss/player balance values were changed.
+
+The four-class Godot 4.7.2 runtime matrix then passed on commit `ebb879e3121e40178fcdbfb35a2f3dc4904c0c63`:
+
+| Class | Outcome | Time | HP remaining | Dodges |
+| --- | --- | ---: | ---: | ---: |
+| Warrior | Boss defeated | 15.22 s | 64 / 64 | 3 |
+| Mage | Boss defeated | 8.73 s | 48 / 48 | 2 |
+| Rogue | Boss defeated | 33.45 s | 62 / 62 | 10 |
+| Paladin | Boss defeated | 19.93 s | 68 / 68 | 6 |
+
+The run's `OFFLINE_AGENT_CLASS_MATRIX` reported `all_defeated: true`; each class finished with `boss_defeated` and the player alive. This validates the controlled Anvil-Warden Trial encounter only, not the campaign or screenshot-based perception.
+CI evidence: https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46353459681
+
