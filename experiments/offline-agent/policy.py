@@ -1,0 +1,126 @@
+"""Deterministic, API-free policy core for Divslayer QA.
+
+This module consumes a deliberately small JSON observation contract. It does not
+read game files, execute scripts, or issue input itself; a Godot-side adapter must
+supply observations and enforce the returned allowlisted action.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+SCHEMA_VERSION = 1
+DEFAULT_HEAL_THRESHOLD = 0.35
+ATTACK_RANGE = 64.0
+INTERACT_RANGE = 72.0
+DODGE_MARGIN = 28.0
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _valid_observation(obs: Any) -> bool:
+    if not isinstance(obs, dict) or obs.get("schema_version") != SCHEMA_VERSION:
+        return False
+    player = obs.get("player")
+    if not isinstance(player, dict):
+        return False
+    required_numbers = ("x", "y", "hp", "max_hp")
+    if not all(_number(player.get(key)) for key in required_numbers):
+        return False
+    if float(player["max_hp"]) <= 0 or float(player["hp"]) < 0:
+        return False
+    for key in ("dead", "attack_ready", "dodge_ready", "block_ready"):
+        if not isinstance(player.get(key), bool):
+            return False
+    if not isinstance(player.get("potions"), int) or isinstance(player.get("potions"), bool) or player["potions"] < 0:
+        return False
+    enemies = obs.get("enemies", [])
+    interactables = obs.get("interactables", [])
+    if not isinstance(enemies, list) or not isinstance(interactables, list):
+        return False
+    for enemy in enemies:
+        if not isinstance(enemy, dict) or not isinstance(enemy.get("id"), str):
+            return False
+        if not _number(enemy.get("x")) or not _number(enemy.get("y")):
+            return False
+        if not isinstance(enemy.get("targetable", True), bool):
+            return False
+        telegraph = enemy.get("telegraph")
+        if telegraph is not None:
+            if not isinstance(telegraph, dict) or not isinstance(telegraph.get("active"), bool):
+                return False
+            if telegraph["active"] and not all(_number(telegraph.get(k)) for k in ("x", "y", "radius")):
+                return False
+            if telegraph.get("active") and float(telegraph["radius"]) < 0:
+                return False
+    for item in interactables:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            return False
+        if not _number(item.get("x")) or not _number(item.get("y")):
+            return False
+    return True
+
+
+def _unit_vector(dx: float, dy: float) -> tuple[float, float]:
+    length = math.hypot(dx, dy)
+    if length < 1e-9:
+        return (0.0, -1.0)
+    return (max(-1.0, min(1.0, dx / length)), max(-1.0, min(1.0, dy / length)))
+
+
+def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> dict[str, Any]:
+    """Return one bounded action. Invalid observations always produce 'none'."""
+    if not _valid_observation(observation):
+        return {"type": "none", "reason": "invalid_observation"}
+    if not _number(heal_threshold) or not 0.0 <= float(heal_threshold) <= 1.0:
+        return {"type": "none", "reason": "invalid_policy_config"}
+
+    player = observation["player"]
+    if player["dead"] or float(player["hp"]) <= 0:
+        return {"type": "none", "reason": "player_dead"}
+
+    px, py = float(player["x"]), float(player["y"])
+    hp_ratio = float(player["hp"]) / float(player["max_hp"])
+
+    # Survival decisions outrank healing, targeting, and interaction.
+    for enemy in observation.get("enemies", []):
+        telegraph = enemy.get("telegraph")
+        if not enemy.get("targetable", True) or not telegraph or not telegraph.get("active"):
+            continue
+        dx = px - float(telegraph["x"])
+        dy = py - float(telegraph["y"])
+        distance = math.hypot(dx, dy)
+        if distance <= float(telegraph["radius"]) + DODGE_MARGIN:
+            if player["dodge_ready"]:
+                vx, vy = _unit_vector(dx, dy)
+                return {"type": "dodge", "x": vx, "y": vy, "reason": "leave_boss_telegraph"}
+            if player["block_ready"]:
+                return {"type": "block", "reason": "telegraph_active_no_dodge"}
+
+    if hp_ratio <= float(heal_threshold) and player["potions"] > 0:
+        return {"type": "heal", "reason": "low_health"}
+
+    targets = [
+        e for e in observation.get("enemies", [])
+        if e.get("targetable", True) and not e.get("dead", False)
+    ]
+    if targets:
+        target = min(targets, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
+        dx, dy = float(target["x"]) - px, float(target["y"]) - py
+        distance = math.hypot(dx, dy)
+        if distance <= ATTACK_RANGE and player["attack_ready"]:
+            return {"type": "attack", "target_id": target["id"], "reason": "nearest_target_in_range"}
+        vx, vy = _unit_vector(dx, dy)
+        return {"type": "move", "x": vx, "y": vy, "reason": "approach_nearest_target"}
+
+    nearby = [
+        item for item in observation.get("interactables", [])
+        if math.hypot(float(item["x"]) - px, float(item["y"]) - py) <= INTERACT_RANGE
+    ]
+    if nearby:
+        item = min(nearby, key=lambda obj: math.hypot(float(obj["x"]) - px, float(obj["y"]) - py))
+        return {"type": "interact", "target_id": item["id"], "reason": "nearest_interactable"}
+
+    return {"type": "none", "reason": "no_current_objective"}
