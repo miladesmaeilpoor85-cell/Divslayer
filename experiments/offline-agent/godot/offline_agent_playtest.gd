@@ -17,8 +17,8 @@ func _clear_trial_enemies(main: Node) -> void:
 			enemy.queue_free()
 	await _frames(2)
 
-func _run_class(main: Node, class_name: String) -> Dictionary:
-	Game.new_game(class_name)
+func _run_class(main: Node, hero_class: String) -> Dictionary:
+	Game.new_game(hero_class)
 	Game.testing = true
 	main.player.revive()
 	main.player.refresh_look()
@@ -50,7 +50,7 @@ func _run_class(main: Node, class_name: String) -> Dictionary:
 	var agent: Node = Agent.new()
 	agent.name = "OfflinePlayerAgent"
 	hero.add_child(agent)
-	agent.start(hero, 25.0, class_name)
+	agent.start(hero, 25.0, hero_class)
 	var watchdog := get_tree().create_timer(35.0, true, false, true)
 	watchdog.timeout.connect(func():
 		if agent.active:
@@ -75,8 +75,8 @@ func run(main: Node) -> void:
 
 	var results: Array = []
 	var all_defeated := true
-	for class_name in CLASSES:
-		var result: Dictionary = await _run_class(main, class_name)
+	for hero_class in CLASSES:
+		var result: Dictionary = await _run_class(main, hero_class)
 		results.append(result)
 		if str(result.get("finish_reason", "")) != "boss_defeated":
 			all_defeated = false
