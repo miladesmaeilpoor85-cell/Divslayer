@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm audit --prod --json > "$GITHUB_WORKSPACE/mcp-dependency-audit.json" || true
+          pnpm audit --prod --json > "$RUNNER_TEMP/mcp-dependency-audit.json" || true
           test -s "$GITHUB_WORKSPACE/mcp-dependency-audit.json"
 
       - name: Create disposable project copy
@@ -100,7 +100,7 @@ jobs:
           mkdir -p "$copy"
           tar -C "$GITHUB_WORKSPACE" \
             --exclude=.git --exclude=.godot --exclude=upstream \
-            --exclude=artifacts --exclude=mcp-dependency-audit.json \
+            --exclude=artifacts \
             -cf - . | tar -C "$copy" -xf -
           test -s "$copy/project.godot"
           echo "DIVSLAYER_MCP_COPY=$copy" >> "$GITHUB_ENV"
@@ -121,7 +121,7 @@ jobs:
               node "$server" --method tools/list --format json \
               > "$RUNNER_TEMP/mcp-tools-list.json"
           node experiments/godot-mcp/check_restricted_registry.mjs "$RUNNER_TEMP/mcp-tools-list.json" \
-            | tee "$GITHUB_WORKSPACE/mcp-restricted-registry.json"
+            | tee "$RUNNER_TEMP/mcp-restricted-registry.json"
 
       - name: Call only harmless inspection tools
         shell: bash
@@ -154,8 +154,8 @@ jobs:
         with:
           name: Divslayer-restricted-godot-mcp-poc
           path: |
-            mcp-restricted-registry.json
-            mcp-dependency-audit.json
+            ${{ runner.temp }}/mcp-restricted-registry.json
+            ${{ runner.temp }}/mcp-dependency-audit.json
             ${{ runner.temp }}/mcp-tools-list.json
             ${{ runner.temp }}/mcp-godot-version.json
             ${{ runner.temp }}/mcp-project-info.json
