@@ -219,6 +219,7 @@ jobs:
           retention-days: 7
 
       - name: Upload installable QA APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Divslayer-Android-QA-APK
