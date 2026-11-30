@@ -141,7 +141,7 @@ class OfflinePolicyTests(unittest.TestCase):
         self.assertEqual(far_action["reason"], "rogue_approach_arrow_range")
         self.assertGreater(far_action["x"], 0.0)
 
-    def test_rogue_prioritizes_boss_over_nearer_summoned_adds(self):
+    def test_rogue_attacks_summoned_add_in_melee_range(self):
         player = observation()["player"]
         player["signature_ready"] = False
         obs = observation(
@@ -153,8 +153,17 @@ class OfflinePolicyTests(unittest.TestCase):
             ],
         )
         action = decide(obs)
-        self.assertEqual(action["type"], "none")
-        self.assertEqual(action["reason"], "rogue_hold_arrow_range")
+        self.assertEqual(action["type"], "attack")
+        self.assertEqual(action["target_id"], "add")
+
+    def test_rogue_casts_bolt_at_ranged_boss(self):
+        player = observation()["player"]
+        player.update(signature_ready=False, spell_slots=[{"id": "bolt", "ready": True}, {"id": "nova", "ready": False}])
+        obs = observation(player=player, **{"class": "rogue"}, enemies=[{"id": "boss", "x": 230, "y": 0, "boss": True}])
+        action = decide(obs)
+        self.assertEqual(action["type"], "cast")
+        self.assertEqual(action["slot"], 0)
+        self.assertEqual(action["reason"], "rogue_bolt_ranged")
 
     def test_paladin_uses_fire_walk_only_in_range(self):
         player = observation()["player"]
