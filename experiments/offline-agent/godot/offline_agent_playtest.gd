@@ -29,8 +29,8 @@ func run(main: Node) -> void:
 	var agent: Node = Agent.new()
 	agent.name = "OfflinePlayerAgent"
 	main.player.add_child(agent)
-	agent.start(main.player, 15.0)
-	var watchdog := get_tree().create_timer(25.0, true, false, true)
+	agent.start(main.player, 25.0)
+	var watchdog := get_tree().create_timer(35.0, true, false, true)
 	watchdog.timeout.connect(func():
 		if agent.active:
 			agent._finish("runner_watchdog")
