@@ -38,6 +38,9 @@ func start(hero: Node, max_seconds := 35.0, run_id := "") -> void:
 func _physics_process(dt: float) -> void:
 	if not active:
 		return
+	if get_tree().paused:
+		_advance_dialogue()
+		return
 	elapsed += dt
 	if not is_instance_valid(player) or player.dead:
 		_finish("player_dead")
@@ -96,10 +99,16 @@ func observe() -> Dictionary:
 			continue
 		var d: float = npc.global_position.distance_to(ppos)
 		if d <= INTERACT_RANGE:
-			interactables.append({"id": str(npc.get_instance_id()), "x": npc.global_position.x, "y": npc.global_position.y})
+			interactables.append({
+				"id": str(npc.get_instance_id()),
+				"x": npc.global_position.x,
+				"y": npc.global_position.y,
+				"npc_id": str(npc.get_meta("id", "")),
+				"point_id": str(npc.get_meta("point_id", ""))
+			})
 
 	var caster_busy: bool = player.caster.busy() if player.get("caster") != null else false
-	return {
+	var result := {
 		"schema_version": SCHEMA_VERSION,
 		"player": {
 			"x": ppos.x,
@@ -120,6 +129,84 @@ func observe() -> Dictionary:
 		"enemies": enemies,
 		"interactables": interactables
 	}
+	if navigation_enabled:
+		result["navigation"] = _observe_navigation(ppos)
+	return result
+
+func _observe_navigation(ppos: Vector2) -> Dictionary:
+	var current_map := str(player.world.key)
+	var target: Dictionary = Game.quest_target()
+	var compass: Dictionary = Game.compass_point(current_map)
+	var navigation := {
+		"enabled": true,
+		"current_map": current_map,
+		"target_map": "",
+		"target_kind": "",
+		"has_target": false,
+		"target_x": 0.0,
+		"target_y": 0.0,
+		"has_waypoint": false,
+		"waypoint_x": 0.0,
+		"waypoint_y": 0.0,
+		"waypoint_kind": "",
+		"next_map": "",
+		"objective": Game.objective(),
+		"tutorial_step": "",
+		"training_live": false,
+		"training_post_x": 0.0,
+		"training_post_y": 0.0,
+		"player_x": ppos.x,
+		"player_y": ppos.y
+	}
+	if not target.is_empty() and target.has("map") and target.has("pos"):
+		var target_pos: Vector2 = target["pos"]
+		navigation["target_map"] = str(target["map"])
+		navigation["target_kind"] = str(target.get("kind", ""))
+		navigation["has_target"] = true
+		navigation["target_x"] = target_pos.x
+		navigation["target_y"] = target_pos.y
+	if compass.has("pos"):
+		var waypoint: Vector2 = compass["pos"]
+		navigation["has_waypoint"] = true
+		navigation["waypoint_x"] = waypoint.x
+		navigation["waypoint_y"] = waypoint.y
+		navigation["waypoint_kind"] = str(compass.get("kind", ""))
+		navigation["next_map"] = str(compass.get("to", current_map))
+	if Game.Tut.drilling() and player.world.training != null and is_instance_valid(player.world.training.post):
+		var training_post: Vector2 = player.world.training.post.global_position
+		navigation["target_map"] = current_map
+		navigation["target_kind"] = "training"
+		navigation["has_target"] = true
+		navigation["target_x"] = training_post.x
+		navigation["target_y"] = training_post.y
+		navigation["has_waypoint"] = false
+		navigation["tutorial_step"] = Game.Tut.step()
+		navigation["training_live"] = bool(player.world.training._live)
+		navigation["training_post_x"] = training_post.x
+		navigation["training_post_y"] = training_post.y
+	return navigation
+
+func _advance_dialogue() -> void:
+	if not is_instance_valid(player) or player.world == null:
+		return
+	var main_node: Node = player.world.get_parent()
+	if main_node == null:
+		return
+	var hud: Variant = main_node.get("hud")
+	if hud == null:
+		return
+	var dialogue: Variant = hud.get("dialogue")
+	if dialogue == null or not bool(dialogue.get("visible")):
+		return
+	if dialogue.choosing():
+		var choices: Variant = dialogue.get("_choice_box")
+		if choices is VBoxContainer:
+			for child in choices.get_children():
+				if child is Button and not child.disabled:
+					_write_event({"event": "dialogue_choice", "label": child.text})
+					child.emit_signal("pressed")
+					return
+	dialogue.advance()
 
 func _observe_spell_slots() -> Array:
 	var slots: Array = []
@@ -405,6 +492,12 @@ func _apply(action: Dictionary, observation: Dictionary) -> void:
 				player.block_end()
 			player.joy = Vector2.ZERO
 			player.attack()
+		"heavy":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			player.attack(true)
 		"interact":
 			player.hold_block = false
 			if player.blocking:
