@@ -22,7 +22,10 @@
         "active": true,
         "x": 100.0,
         "y": 100.0,
-        "radius": 52.0
+        "radius": 52.0,
+        "escape_x": 0.0,
+        "escape_y": -1.0,
+        "remaining": 0.45
       }
     }
   ],
