@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "player": {
+    "x": 100.0,
+    "y": 100.0,
+    "hp": 72.0,
+    "max_hp": 100.0,
+    "dead": false,
+    "potions": 2,
+    "attack_ready": true,
+    "dodge_ready": true,
+    "block_ready": true
+  },
+  "enemies": [
+    {
+      "id": "sample_boss",
+      "x": 160.0,
+      "y": 100.0,
+      "targetable": true,
+      "dead": false,
+      "telegraph": {
+        "active": true,
+        "x": 100.0,
+        "y": 100.0,
+        "radius": 52.0
+      }
+    }
+  ],
+  "interactables": []
+}
