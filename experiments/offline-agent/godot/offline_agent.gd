@@ -269,13 +269,24 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			if distance < best_distance:
 				best_distance = distance
 				target = candidate
-		# During a boss encounter, Rogue's movement objective remains the boss even
-		# when summoned adds are closer; its arrow still auto-aims at the nearest foe.
+		# Rogue keeps the boss as its movement objective, but clears an add that
+		# reaches melee range so it can gain normal combat XP and avoid being surrounded.
 		if hero_class == "rogue":
+			var boss_target: Dictionary = {}
+			var close_add: Dictionary = {}
+			var close_add_distance := INF
 			for candidate in targets:
 				if bool(candidate.get("boss", false)):
-					target = candidate
-					break
+					boss_target = candidate
+				elif not candidate.get("boss", false):
+					var add_distance := Vector2(float(candidate.x) - px, float(candidate.y) - py).length()
+					if add_distance <= ATTACK_RANGE and add_distance < close_add_distance:
+						close_add_distance = add_distance
+						close_add = candidate
+			if not close_add.is_empty():
+				target = close_add
+			elif not boss_target.is_empty():
+				target = boss_target
 		var delta := Vector2(float(target.x) - px, float(target.y) - py)
 		if bool(p.get("ult_ready", false)):
 			return {"type": "ultimate", "reason": "class_ultimate_ready"}
@@ -284,8 +295,14 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
 			return {"type": "signature", "reason": "rogue_hidden_khadang_arrow"}
 		if hero_class == "rogue" and bool(target.get("boss", false)):
-			# Khadang Arrow reaches 460 px; keep the fragile Rogue outside Anvil-Warden's
-			# close-range pressure instead of feeding it repeated melee trades.
+			var slots: Array = p.get("spell_slots", [])
+			# Use the shared ranged Bolt while the hidden arrow is cooling down.
+			if slots.size() > 1 and bool(slots[1].get("ready", false)) and delta.length() <= 84.0:
+				return {"type": "cast", "slot": 1, "reason": "rogue_nova_on_close_boss"}
+			if slots.size() > 0 and str(slots[0].get("id", "")) == "bolt" and bool(slots[0].get("ready", false)) and delta.length() <= 330.0:
+				return {"type": "cast", "slot": 0, "reason": "rogue_bolt_ranged"}
+			# Khadang Arrow reaches 460 px. Keep safe spacing between shots; nearby
+			# adds are still attacked normally by the close-add target rule above.
 			if delta.length() < 205.0:
 				var retreat := _unit(-delta.x, -delta.y)
 				return {"type": "move", "x": retreat.x, "y": retreat.y, "reason": "rogue_keep_boss_at_range"}
