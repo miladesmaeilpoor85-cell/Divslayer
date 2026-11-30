@@ -54,6 +54,8 @@ def _valid_observation(obs: Any) -> bool:
     for enemy in enemies:
         if not isinstance(enemy, dict) or not isinstance(enemy.get("id"), str):
             return False
+        if "boss" in enemy and not isinstance(enemy["boss"], bool):
+            return False
         if not _number(enemy.get("x")) or not _number(enemy.get("y")):
             return False
         if not isinstance(enemy.get("targetable", True), bool):
@@ -131,6 +133,15 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
             if not player.get("sneaking", False):
                 return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
             return {"type": "signature", "reason": "rogue_hidden_khadang_arrow"}
+        if hero_class == "rogue" and target.get("boss", False):
+            # Khadang Arrow reaches 460 px; keep the fragile Rogue outside close-range pressure.
+            if distance < 205.0:
+                vx, vy = _unit_vector(-dx, -dy)
+                return {"type": "move", "x": vx, "y": vy, "reason": "rogue_keep_boss_at_range"}
+            if distance > 265.0:
+                vx, vy = _unit_vector(dx, dy)
+                return {"type": "move", "x": vx, "y": vy, "reason": "rogue_approach_arrow_range"}
+            return {"type": "none", "reason": "rogue_hold_arrow_range"}
         if hero_class == "paladin" and player.get("signature_ready", False) and distance <= 92.0:
             return {"type": "signature", "reason": "paladin_fire_walk_in_range"}
         if hero_class == "warrior" and player.get("signature_ready", False) and distance <= 230.0:
