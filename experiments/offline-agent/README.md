@@ -91,3 +91,23 @@ This is still an experimental bounded player, not a human-equivalent agent:
   claim full-game completion or prove optional quests / endings.
 - Navigation remains disabled by default. Existing boss-matrix tests continue
   to use the previous combat-only contract unless a runner explicitly opts in.
+
+
+## Akvan shockwave and falling-ice defense (experimental)
+
+The runtime observer now samples the live `BossFx.waves` and `BossFx.lobs`
+queues in addition to the ordinary circle/lane/cone telegraphs:
+- Expanding waves expose the actual ring center, radius, speed-derived time
+  until contact, and a radial escape direction. The policy attempts a timed
+  dodge in the final contact window, matching the game's roll-through mechanic.
+- Falling rocks expose their actual landing point, blast radius, and remaining
+  flight time. The policy leaves the landing area early and reserves dodge for
+  the final impact window.
+- Both observations are read-only snapshots of effects already created by the
+  boss. The agent does not change boss attack timing, damage, radius, or stats.
+
+Python and Godot regression tests cover timed wave dodges, wave behavior when
+dodge is cooling down, early movement from an ice-boulder landing zone, and
+last-moment boulder dodge. A successful policy test does not itself prove a
+boss kill; the seven-story-boss runtime matrix must be rerun and checked
+against the actual encounter results.
