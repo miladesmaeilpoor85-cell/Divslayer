@@ -64,6 +64,8 @@ def _valid_observation(obs: Any) -> bool:
         if telegraph is not None:
             if not isinstance(telegraph, dict) or not isinstance(telegraph.get("active"), bool):
                 return False
+            if "kind" in telegraph and not isinstance(telegraph["kind"], str):
+                return False
             if telegraph["active"]:
                 if not all(_number(telegraph.get(k)) for k in ("x", "y", "radius", "escape_x", "escape_y", "remaining")):
                     return False
@@ -130,6 +132,24 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         dx = px - float(telegraph["x"])
         dy = py - float(telegraph["y"])
         distance = math.hypot(dx, dy)
+        hazard_kind = telegraph.get("kind", "shape")
+        remaining = float(telegraph["remaining"])
+        vx, vy = _unit_vector(float(telegraph["escape_x"]), float(telegraph["escape_y"]))
+        if hazard_kind == "wave":
+            # The bossfx engine registers damage only at the expanding ring's
+            # contact frame. Roll through it on that frame to earn a perfect dodge.
+            if remaining <= 0.22:
+                if player["dodge_ready"]:
+                    return {"type": "dodge", "x": vx, "y": vy, "reason": "perfect_dodge_expanding_wave"}
+                return {"type": "move", "x": vx, "y": vy, "reason": "escape_expanding_wave_without_dodge"}
+            continue
+        if hazard_kind == "lob":
+            # A falling boulder has a fixed landing point and a countdown.
+            if remaining <= 0.72:
+                if remaining <= 0.18 and player["dodge_ready"]:
+                    return {"type": "dodge", "x": vx, "y": vy, "reason": "dodge_falling_boulder"}
+                return {"type": "move", "x": vx, "y": vy, "reason": "leave_falling_boulder_zone"}
+            continue
         if distance <= float(telegraph["radius"]) + DODGE_MARGIN:
             vx, vy = _unit_vector(float(telegraph["escape_x"]), float(telegraph["escape_y"]))
             if player["dodge_ready"]:
