@@ -18,6 +18,10 @@ const child = spawn(process.execPath, [serverPath], {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
     GODOT_PATH: godotPath,
+    // Preserve the virtual X11 display created by xvfb-run for the Godot child.
+    ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}),
+    ...(process.env.XAUTHORITY ? { XAUTHORITY: process.env.XAUTHORITY } : {}),
+    ...(process.env.XDG_RUNTIME_DIR ? { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR } : {}),
     MCP_TOOLSETS: "process,project,interactive,analysis,screenshot",
     MCP_EXCLUDE_TOOLS: "launch_editor,run_project,call_method,evaluate_expression,execute_script,set_property,reset_scene,pause_game,subscribe_signals,get_signal_events,capture_screenshot,run_and_capture",
   },
