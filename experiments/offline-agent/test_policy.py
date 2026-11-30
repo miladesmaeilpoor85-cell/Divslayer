@@ -1,0 +1,91 @@
+import unittest
+
+from policy import decide
+
+
+def observation(**overrides):
+    value = {
+        "schema_version": 1,
+        "player": {
+            "x": 0.0, "y": 0.0, "hp": 100.0, "max_hp": 100.0,
+            "dead": False, "potions": 2, "attack_ready": True,
+            "dodge_ready": True, "block_ready": True,
+        },
+        "enemies": [],
+        "interactables": [],
+    }
+    value.update(overrides)
+    return value
+
+
+class OfflinePolicyTests(unittest.TestCase):
+    def test_invalid_or_missing_observation_never_emits_input(self):
+        self.assertEqual(decide(None), {"type": "none", "reason": "invalid_observation"})
+        bad = observation()
+        bad["player"]["x"] = float("nan")
+        self.assertEqual(decide(bad)["type"], "none")
+
+    def test_dodges_away_from_active_boss_telegraph(self):
+        obs = observation(enemies=[{
+            "id": "boss", "x": 20, "y": 0, "targetable": True,
+            "telegraph": {"active": True, "x": 0, "y": 0, "radius": 40},
+        }])
+        action = decide(obs)
+        self.assertEqual(action["type"], "dodge")
+        self.assertLessEqual(abs(action["x"]), 1.0)
+        self.assertLessEqual(abs(action["y"]), 1.0)
+        self.assertGreater(action["x"], 0.0)
+
+    def test_blocks_when_telegraph_is_active_and_dodge_unavailable(self):
+        player = observation()["player"]
+        player["dodge_ready"] = False
+        obs = observation(player=player, enemies=[{
+            "id": "boss", "x": 10, "y": 0, "targetable": True,
+            "telegraph": {"active": True, "x": 0, "y": 0, "radius": 50},
+        }])
+        self.assertEqual(decide(obs)["type"], "block")
+
+    def test_heals_below_threshold_when_potion_available(self):
+        player = observation()["player"]
+        player.update(hp=30, potions=1)
+        self.assertEqual(decide(observation(player=player))["type"], "heal")
+
+    def test_does_not_heal_without_potion(self):
+        player = observation()["player"]
+        player.update(hp=10, potions=0)
+        self.assertNotEqual(decide(observation(player=player))["type"], "heal")
+
+    def test_attacks_nearest_target_in_range(self):
+        obs = observation(enemies=[
+            {"id": "far", "x": 100, "y": 0},
+            {"id": "near", "x": 20, "y": 0},
+        ])
+        action = decide(obs)
+        self.assertEqual(action["type"], "attack")
+        self.assertEqual(action["target_id"], "near")
+
+    def test_moves_toward_target_when_out_of_range(self):
+        action = decide(observation(enemies=[{"id": "far", "x": 200, "y": 0}]))
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["x"], 1.0)
+        self.assertEqual(action["y"], 0.0)
+
+    def test_ignores_untargetable_enemy_and_interacts(self):
+        obs = observation(
+            enemies=[{"id": "hidden", "x": 1, "y": 0, "targetable": False}],
+            interactables=[{"id": "chest", "x": 10, "y": 0}],
+        )
+        self.assertEqual(decide(obs)["target_id"], "chest")
+        self.assertEqual(decide(obs)["type"], "interact")
+
+    def test_actionless_when_player_dead(self):
+        player = observation()["player"]
+        player["dead"] = True
+        self.assertEqual(decide(observation(player=player))["reason"], "player_dead")
+
+    def test_rejects_out_of_range_policy_configuration(self):
+        self.assertEqual(decide(observation(), heal_threshold=2)["type"], "none")
+
+
+if __name__ == "__main__":
+    unittest.main()
