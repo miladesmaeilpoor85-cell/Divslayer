@@ -141,6 +141,21 @@ class OfflinePolicyTests(unittest.TestCase):
         self.assertEqual(far_action["reason"], "rogue_approach_arrow_range")
         self.assertGreater(far_action["x"], 0.0)
 
+    def test_rogue_prioritizes_boss_over_nearer_summoned_adds(self):
+        player = observation()["player"]
+        player["signature_ready"] = False
+        obs = observation(
+            player=player,
+            **{"class": "rogue"},
+            enemies=[
+                {"id": "add", "x": 30, "y": 0, "boss": False},
+                {"id": "boss", "x": 230, "y": 0, "boss": True},
+            ],
+        )
+        action = decide(obs)
+        self.assertEqual(action["type"], "none")
+        self.assertEqual(action["reason"], "rogue_hold_arrow_range")
+
     def test_paladin_uses_fire_walk_only_in_range(self):
         player = observation()["player"]
         player["signature_ready"] = True
