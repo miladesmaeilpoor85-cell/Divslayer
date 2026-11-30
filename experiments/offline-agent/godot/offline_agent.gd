@@ -310,6 +310,31 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 		if not _finite_number(item.get("x")) or not _finite_number(item.get("y")):
 			return false
+		for key in ["npc_id", "point_id"]:
+			if item.has(key) and typeof(item.get(key)) != TYPE_STRING:
+				return false
+	var navigation: Variant = obs.get("navigation")
+	if navigation != null:
+		if not navigation is Dictionary:
+			return false
+		for key in ["enabled", "has_target", "has_waypoint", "training_live"]:
+			if navigation.has(key) and typeof(navigation.get(key)) != TYPE_BOOL:
+				return false
+		for key in ["current_map", "target_map", "target_kind", "waypoint_kind", "next_map", "tutorial_step", "objective"]:
+			if navigation.has(key) and typeof(navigation.get(key)) != TYPE_STRING:
+				return false
+		if bool(navigation.get("enabled", false)):
+			if not _finite_number(navigation.get("player_x")) or not _finite_number(navigation.get("player_y")):
+				return false
+			if bool(navigation.get("has_target", false)):
+				if not _finite_number(navigation.get("target_x")) or not _finite_number(navigation.get("target_y")):
+					return false
+			if bool(navigation.get("has_waypoint", false)):
+				if not _finite_number(navigation.get("waypoint_x")) or not _finite_number(navigation.get("waypoint_y")):
+					return false
+			if str(navigation.get("tutorial_step", "")) != "":
+				if not _finite_number(navigation.get("training_post_x")) or not _finite_number(navigation.get("training_post_y")):
+					return false
 	return true
 
 static func _unit(dx: float, dy: float) -> Vector2:
@@ -346,10 +371,58 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 	if float(p.hp) / float(p.max_hp) <= class_heal_threshold and int(p.potions) > 0:
 		return {"type": "heal", "reason": "low_health"}
 
+	var navigation: Dictionary = observation.get("navigation", {})
+	var navigation_active := bool(navigation.get("enabled", false))
+	if navigation_active:
+		var tutorial_step := str(navigation.get("tutorial_step", ""))
+		if tutorial_step != "":
+			var post := Vector2(float(navigation.get("training_post_x", px)), float(navigation.get("training_post_y", py)))
+			var to_post := post - Vector2(px, py)
+			var post_distance := to_post.length()
+			if tutorial_step in ["strike", "heavy"]:
+				if post_distance <= 72.0:
+					return {"type": "attack" if tutorial_step == "strike" else "heavy", "reason": "tutorial_" + tutorial_step}
+				var toward_post := _unit(to_post.x, to_post.y)
+				return {"type": "move", "x": toward_post.x, "y": toward_post.y, "reason": "reach_training_post"}
+			if tutorial_step == "roll":
+				if not bool(navigation.get("training_live", false)):
+					return {"type": "none", "reason": "wait_for_training_roll_mark"}
+				var away_post := _unit(px - post.x, py - post.y)
+				if Vector2(px - post.x, py - post.y).length() < 0.5:
+					away_post = Vector2.RIGHT
+				if p.dodge_ready:
+					return {"type": "dodge", "x": away_post.x, "y": away_post.y, "reason": "complete_training_roll"}
+				return {"type": "move", "x": away_post.x, "y": away_post.y, "reason": "leave_training_roll_mark"}
+			if tutorial_step == "block":
+				return {"type": "block", "reason": "complete_training_block"} if bool(navigation.get("training_live", false)) and p.block_ready else {"type": "none", "reason": "wait_for_training_block_mark"}
+			if tutorial_step == "spell":
+				var training_slots: Array = p.get("spell_slots", [])
+				for i in training_slots.size():
+					if bool(training_slots[i].get("ready", false)):
+						return {"type": "cast", "slot": i, "reason": "complete_training_spell"}
+				return {"type": "none", "reason": "training_spell_not_ready"}
+			if tutorial_step == "sig":
+				return {"type": "signature", "reason": "complete_training_signature"} if bool(p.get("signature_ready", false)) else {"type": "none", "reason": "training_signature_not_ready"}
+			return {"type": "none", "reason": "unknown_training_step"}
+
 	var targets: Array = []
 	for enemy in observation.enemies:
 		if enemy.get("targetable", true) and not enemy.get("dead", false):
 			targets.append(enemy)
+	if navigation_active:
+		var current_map := str(navigation.get("current_map", ""))
+		var target_map := str(navigation.get("target_map", ""))
+		var target_kind := str(navigation.get("target_kind", ""))
+		var boss_objective := bool(navigation.get("has_target", false)) and target_map == current_map and target_kind == "boss"
+		var local_targets: Array = []
+		for enemy in targets:
+			var distance := Vector2(float(enemy.x) - px, float(enemy.y) - py).length()
+			if bool(enemy.get("boss", false)):
+				if boss_objective or distance <= 150.0:
+					local_targets.append(enemy)
+			elif distance <= 185.0:
+				local_targets.append(enemy)
+		targets = local_targets
 	if not targets.is_empty():
 		var hero_class := str(observation.get("class", ""))
 		var target: Dictionary = targets[0]
@@ -418,6 +491,39 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
 		var direction := _unit(delta.x, delta.y)
 		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
+
+	if navigation_active:
+		var current_map := str(navigation.get("current_map", ""))
+		var target_map := str(navigation.get("target_map", ""))
+		var target_kind := str(navigation.get("target_kind", ""))
+		var destination := Vector2.ZERO
+		var has_destination := false
+		var destination_reason := ""
+		if bool(navigation.get("has_target", false)) and target_map == current_map:
+			destination = Vector2(float(navigation.target_x), float(navigation.target_y))
+			has_destination = true
+			destination_reason = "navigate_to_objective"
+		elif bool(navigation.get("has_waypoint", false)):
+			destination = Vector2(float(navigation.waypoint_x), float(navigation.waypoint_y))
+			has_destination = true
+			destination_reason = "navigate_to_map_exit"
+		if not has_destination:
+			return {"type": "none", "reason": "navigation_target_unavailable"}
+		var to_destination := destination - Vector2(px, py)
+		if target_map == current_map and target_kind in ["npc", "quest_point"] and to_destination.length() <= INTERACT_RANGE:
+			var best: Dictionary = {}
+			var best_distance := INF
+			for item in observation.interactables:
+				var distance := Vector2(float(item.x) - destination.x, float(item.y) - destination.y).length()
+				if distance <= 96.0 and distance < best_distance:
+					best = item
+					best_distance = distance
+			if not best.is_empty():
+				return {"type": "interact", "target_id": str(best.id), "reason": "interact_with_quest_objective"}
+		if to_destination.length() > 18.0:
+			var toward := _unit(to_destination.x, to_destination.y)
+			return {"type": "move", "x": toward.x, "y": toward.y, "reason": destination_reason}
+		return {"type": "none", "reason": "waiting_for_objective_state_change"}
 
 	var nearby: Array = []
 	for item in observation.interactables:
