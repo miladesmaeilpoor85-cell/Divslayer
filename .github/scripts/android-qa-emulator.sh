@@ -5,14 +5,18 @@ mkdir -p build/android
 trap 'timeout 20s adb logcat -d -v time > build/android/emulator-logcat.txt 2>&1 || true; timeout 20s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true' EXIT
 
 wait_for_adb() {
-  local attempt
-  for attempt in 1 2 3 4 5 6 7 8 9 10; do
-    if adb get-state >/dev/null 2>&1 && [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-      return 0
+  local attempt boot_completed
+  for attempt in $(seq 1 45); do
+    if adb get-state >/dev/null 2>&1; then
+      boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+      if [[ "$boot_completed" == "1" ]]; then
+        return 0
+      fi
     fi
     sleep 2
   done
-  echo "::error::Android emulator ADB did not become ready."
+  echo "::error::Android emulator ADB did not become ready within 90 seconds."
+  adb devices -l || true
   return 1
 }
 
@@ -40,7 +44,7 @@ grep -F 'OnGodotSetupCompleted' build/android/emulator-logcat.txt
 
 app_pid=""
 for attempt in 1 2 3 4 5; do
-  if app_pid="$(timeout 20s adb shell pidof com.example.divslayer.qa 2>/dev/null | tr -d '\r')" && [ -n "$app_pid" ]; then
+  if app_pid="$(timeout 20s adb shell pidof com.example.divslayer.qa 2>/dev/null | tr -d '\r')" && [[ -n "$app_pid" ]]; then
     break
   fi
   sleep 2
@@ -50,7 +54,7 @@ echo "Divslayer Android process is alive: $app_pid"
 
 if timeout 30s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1; then
   foreground="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
-  if [ -n "$foreground" ]; then
+  if [[ -n "$foreground" ]]; then
     printf '%s\n' "$foreground"
   else
     echo "::warning::Activity dump did not expose a matching resumed-activity line; live Godot process and setup marker were verified."
