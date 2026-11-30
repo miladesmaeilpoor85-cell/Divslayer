@@ -264,7 +264,7 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 		var wave: Dictionary = raw_wave
 		if wave.get("en") != enemy or bool(wave.get("hit", false)):
 			continue
-		var wave_origin: Vector2 = wave.get("pos", origin)
+		var wave_origin: Vector2 = wave.get("pos", player.global_position)
 		var wave_radius := float(wave.get("r", 0.0))
 		var wave_max := float(wave.get("max", 0.0))
 		var wave_speed := float(wave.get("speed", 0.0))
@@ -292,7 +292,7 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 		var lob_remaining := float(lob.get("t", 0.0))
 		if lob_remaining <= 0.0 or lob_remaining > 0.72:
 			continue
-		var landing: Vector2 = lob.get("to", origin)
+		var landing: Vector2 = lob.get("to", player.global_position)
 		var lob_radius := float(lob.get("r", 0.0))
 		var lob_distance := hero_center.distance_to(landing)
 		if lob_distance > lob_radius + 92.0:
