@@ -36,7 +36,7 @@ func start(hero: Node, max_seconds := 35.0, run_id := "", enable_navigation := f
 		return
 	active = true
 	set_physics_process(true)
-	_write_event({"event": "session_started", "schema_version": SCHEMA_VERSION, "class": str(Game.cls), "map": str(player.world.key), "duration_limit": duration})
+	_write_event({"event": "session_started", "schema_version": SCHEMA_VERSION, "class": str(Game.cls), "map": str(player.world.key), "duration_limit": duration, "navigation_enabled": navigation_enabled})
 
 func _physics_process(dt: float) -> void:
 	if not active:
@@ -493,13 +493,13 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
 
 	if navigation_active:
-		var current_map := str(navigation.get("current_map", ""))
-		var target_map := str(navigation.get("target_map", ""))
-		var target_kind := str(navigation.get("target_kind", ""))
+		var route_current_map := str(navigation.get("current_map", ""))
+		var route_target_map := str(navigation.get("target_map", ""))
+		var route_target_kind := str(navigation.get("target_kind", ""))
 		var destination := Vector2.ZERO
 		var has_destination := false
 		var destination_reason := ""
-		if bool(navigation.get("has_target", false)) and target_map == current_map:
+		if bool(navigation.get("has_target", false)) and route_target_map == route_current_map:
 			destination = Vector2(float(navigation.target_x), float(navigation.target_y))
 			has_destination = true
 			destination_reason = "navigate_to_objective"
@@ -510,7 +510,7 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		if not has_destination:
 			return {"type": "none", "reason": "navigation_target_unavailable"}
 		var to_destination := destination - Vector2(px, py)
-		if target_map == current_map and target_kind in ["npc", "quest_point"] and to_destination.length() <= INTERACT_RANGE:
+		if route_target_map == route_current_map and route_target_kind in ["npc", "quest_point"] and to_destination.length() <= INTERACT_RANGE:
 			var best: Dictionary = {}
 			var best_distance := INF
 			for item in observation.interactables:
