@@ -172,7 +172,7 @@ jobs:
           assert "PLAYER_AGENT_OBJECTIVE_BOSS type=%s defeated=%s" in agent_source, "Dynamic objective boss fights must report observed defeat state"
           assert "static func should_prioritize_focus_add" in agent_source, "Focused Anvilward combat must have a testable close-add priority policy"
           assert "is_alerted: bool" in agent_source and "not is_alerted" in agent_source, "Focused boss fights must not pull passive adds into active combat"
-          assert 'var pressure_radius := 445.5 if focus_type == "anvilward" else radius' in agent_source, "Anvilward add priority must respect normal enemy aggro distance"
+          assert 'if focus_type == "anvilward":' in agent_source and 'pressure_radius = 180.0 if hero_class == "mage" else 445.5' in agent_source, "Anvilward add priority must cap Mage at 180 px and preserve the extended non-Mage squad range"
           assert "static func should_dodge_mage" in agent_source and "PlayerAgent.should_dodge_mage(" in playtest_source, "Mage must preserve stamina by reserving rolls for close or critical threats"
           assert "static func should_evade_boss_telegraph" in agent_source and "PlayerAgent.should_evade_boss_telegraph(last_danger_kind)" in playtest_source, "Area slams, forge lanes and projectiles must force evasive movement rather than shield tanking"
           assert "static func boss_dodge_window" in agent_source and "PlayerAgent.boss_dodge_window(str(Game.cls))" in playtest_source, "Boss rolls must be timed to each class's actual invulnerability frames"
