@@ -261,6 +261,7 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		if enemy.get("targetable", true) and not enemy.get("dead", false):
 			targets.append(enemy)
 	if not targets.is_empty():
+		var hero_class := str(observation.get("class", ""))
 		var target: Dictionary = targets[0]
 		var best_distance := INF
 		for candidate in targets:
@@ -268,10 +269,16 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			if distance < best_distance:
 				best_distance = distance
 				target = candidate
+		# During a boss encounter, Rogue's movement objective remains the boss even
+		# when summoned adds are closer; its arrow still auto-aims at the nearest foe.
+		if hero_class == "rogue":
+			for candidate in targets:
+				if bool(candidate.get("boss", false)):
+					target = candidate
+					break
 		var delta := Vector2(float(target.x) - px, float(target.y) - py)
 		if bool(p.get("ult_ready", false)):
 			return {"type": "ultimate", "reason": "class_ultimate_ready"}
-		var hero_class := str(observation.get("class", ""))
 		if hero_class == "rogue" and bool(p.get("signature_ready", false)):
 			if not bool(p.get("sneaking", false)):
 				return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
