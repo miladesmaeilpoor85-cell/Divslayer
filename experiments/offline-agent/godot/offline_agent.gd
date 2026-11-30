@@ -75,7 +75,7 @@ func observe() -> Dictionary:
 			_boss_seen = true
 		if not is_instance_valid(enemy) or enemy.world != player.world or enemy.dead:
 			continue
-		var targetable := enemy.targetable() if enemy.has_method("targetable") else true
+		var targetable: bool = enemy.targetable() if enemy.has_method("targetable") else true
 		var row := {
 			"id": str(enemy.get_instance_id()),
 			"x": enemy.global_position.x,
@@ -96,7 +96,7 @@ func observe() -> Dictionary:
 		if d <= INTERACT_RANGE:
 			interactables.append({"id": str(npc.get_instance_id()), "x": npc.global_position.x, "y": npc.global_position.y})
 
-	var caster_busy := player.caster.busy() if player.get("caster") != null else false
+	var caster_busy: bool = player.caster.busy() if player.get("caster") != null else false
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"player": {
