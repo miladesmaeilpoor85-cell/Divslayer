@@ -1,6 +1,15 @@
 name: Divslayer quest-aware campaign agent
 
 on:
+  push:
+    branches:
+      - "agent/offline-campaign-navigation"
+    paths:
+      - "experiments/offline-agent/**"
+      - "tests/offlineagenttest.gd"
+      - "tools/run_all_tests.sh"
+      - "visual3d/addition.gd"
+      - ".github/workflows/divslayer-offline-campaign-agent.yml"
   pull_request:
     branches: [main]
     paths:
@@ -25,6 +34,12 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+      - name: Run API-free policy unit tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate deterministic navigation policy
+        run: python -m unittest discover -s experiments/offline-agent -p 'test_*.py' -v
       - name: Download and verify Godot 4.7.2
         shell: bash
         run: |
@@ -40,6 +55,8 @@ jobs:
           echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
       - name: Import project resources
         run: godot --headless --editor --path . --quit
+      - name: Run Godot-native offline-agent contract tests
+        run: godot --headless --path . -- --test res://tests/offlineagenttest.gd
       - name: Install virtual display and software OpenGL
         run: |
           sudo apt-get update
