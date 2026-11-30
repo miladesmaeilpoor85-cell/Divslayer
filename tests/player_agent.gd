@@ -40,8 +40,11 @@ static func next_health_potion_time(now: float, cooldown: float = 1.6) -> float:
 ## A Mage should reposition around opaque map geometry when an enemy is inside spell range
 ## but no clear casting lane exists. Do not keep retreating at a safe distance while every
 ## projectile spell is rejected by line-of-sight checks.
-static func should_seek_casting_lane(hero_class: String, target_is_pillar: bool, distance: float, melee_reach: float, has_clear_line: bool) -> bool:
-	return hero_class == "mage" and not target_is_pillar and distance > melee_reach + 8.0 and not has_clear_line
+static func should_seek_casting_lane(hero_class: String, target_is_pillar: bool, distance: float, melee_reach: float, has_clear_line: bool, spell_range: float = 260.0) -> bool:
+	# Only sidestep for a blocked target that is already inside a usable spell's
+	# range. Farther away, close distance normally; lateral shuffling cannot create
+	# a casting lane while the target remains hundreds of pixels out of reach.
+	return hero_class == "mage" and not target_is_pillar and distance > melee_reach + 8.0 and distance <= maxf(melee_reach + 8.0, spell_range) and not has_clear_line
 
 ## Keep the requested boss as the combat objective even when it temporarily hides or
 ## is omitted from the ordinary-enemy scan. The caller must still respect its visible
@@ -112,10 +115,15 @@ static func safe_evasion_direction(body_bounds: Rect2, desired: Vector2, wall_re
 ## Prioritize only enemies that have actually noticed the player and remain inside
 ## their active chase envelope. Emberforge mobs acquire aggro at 270 px; squad calls
 ## extend that envelope to 1.65x (445.5 px). Never pull passive packs into the duel.
-static func should_prioritize_focus_add(focus_type: String, enemy_type: String, is_boss: bool, distance: float, is_alerted: bool, radius: float = 240.0) -> bool:
+static func should_prioritize_focus_add(focus_type: String, enemy_type: String, is_boss: bool, distance: float, is_alerted: bool, radius: float = 240.0, hero_class: String = "") -> bool:
 	if is_boss or distance < 0.0 or not is_alerted:
 		return false
-	var pressure_radius := 445.5 if focus_type == "anvilward" else radius
+	# The extended squad-alert chase envelope works for melee/frontline classes.
+	# Mage has a 230 px retreat threshold and 260 px Chain reach, so chasing
+	# distant adds steals time from the objective boss and often leaves it untouched.
+	var pressure_radius := radius
+	if focus_type == "anvilward":
+		pressure_radius = 180.0 if hero_class == "mage" else 445.5
 	if distance > pressure_radius:
 		return false
 	if focus_type in ["anvilward", "boss"]:
