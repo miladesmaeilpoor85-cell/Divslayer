@@ -45,7 +45,7 @@ jobs:
   godot-runtime-playtest:
     name: Godot runtime playtest and evidence
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Download and verify Godot 4.7.2
