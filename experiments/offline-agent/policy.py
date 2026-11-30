@@ -14,6 +14,8 @@ DEFAULT_HEAL_THRESHOLD = 0.70
 ATTACK_RANGE = 64.0
 INTERACT_RANGE = 72.0
 DODGE_MARGIN = 28.0
+PARRY_WINDOW = 0.20
+ESCAPE_LOOKAHEAD = 96.0
 
 
 def _number(value: Any) -> bool:
@@ -76,6 +78,12 @@ def _valid_observation(obs: Any) -> bool:
             return False
         if not _number(item.get("x")) or not _number(item.get("y")):
             return False
+    bounds = obs.get("bounds")
+    if bounds is not None:
+        if not isinstance(bounds, dict) or not all(_number(bounds.get(key)) for key in ("min_x", "min_y", "max_x", "max_y")):
+            return False
+        if float(bounds["max_x"]) <= float(bounds["min_x"]) or float(bounds["max_y"]) <= float(bounds["min_y"]):
+            return False
     return True
 
 
@@ -84,6 +92,51 @@ def _unit_vector(dx: float, dy: float) -> tuple[float, float]:
     if length < 1e-9:
         return (0.0, -1.0)
     return (max(-1.0, min(1.0, dx / length)), max(-1.0, min(1.0, dy / length)))
+
+
+def _safe_escape_vector(
+    px: float, py: float, telegraph: dict[str, Any], player: dict[str, Any], bounds: Any
+) -> tuple[float, float]:
+    """Keep an escape/dodge direction inside map bounds when the direct path hits an edge."""
+    raw_x, raw_y = _unit_vector(float(telegraph["escape_x"]), float(telegraph["escape_y"]))
+    if not isinstance(bounds, dict):
+        return raw_x, raw_y
+
+    min_x, min_y = float(bounds["min_x"]), float(bounds["min_y"])
+    max_x, max_y = float(bounds["max_x"]), float(bounds["max_y"])
+    lookahead = 95.0 if player["dodge_ready"] else min(
+        ESCAPE_LOOKAHEAD, max(24.0, float(telegraph["remaining"]) * 180.0)
+    )
+    intended_x, intended_y = px + raw_x * lookahead, py + raw_y * lookahead
+    direct_x = max(min_x, min(max_x, intended_x))
+    direct_y = max(min_y, min(max_y, intended_y))
+    if math.hypot(direct_x - intended_x, direct_y - intended_y) <= 0.5:
+        return raw_x, raw_y
+
+    origin_x, origin_y = float(telegraph["x"]), float(telegraph["y"])
+    current_distance = math.hypot(px - origin_x, py - origin_y)
+    best = (raw_x, raw_y)
+    best_score = -math.inf
+    # Search the full circle: at a corner, a viable escape can require moving
+    # partly sideways or inward rather than continuing into a blocked edge.
+    for degrees in range(-180, 181, 15):
+        angle = math.radians(degrees)
+        vx = raw_x * math.cos(angle) - raw_y * math.sin(angle)
+        vy = raw_x * math.sin(angle) + raw_y * math.cos(angle)
+        end_x = max(min_x, min(max_x, px + vx * lookahead))
+        end_y = max(min_y, min(max_y, py + vy * lookahead))
+        move_x, move_y = end_x - px, end_y - py
+        moved = math.hypot(move_x, move_y)
+        if moved < 1.0:
+            continue
+        progress = move_x * raw_x + move_y * raw_y
+        clearance = math.hypot(end_x - origin_x, end_y - origin_y) - current_distance
+        alignment = vx * raw_x + vy * raw_y
+        score = progress + moved * 0.35 + clearance * 0.10 + alignment * 0.01
+        if score > best_score:
+            best_score = score
+            best = (vx, vy)
+    return best
 
 
 def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> dict[str, Any]:
@@ -109,9 +162,11 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         dy = py - float(telegraph["y"])
         distance = math.hypot(dx, dy)
         if distance <= float(telegraph["radius"]) + DODGE_MARGIN:
-            vx, vy = _unit_vector(float(telegraph["escape_x"]), float(telegraph["escape_y"]))
+            vx, vy = _safe_escape_vector(px, py, telegraph, player, observation.get("bounds"))
             if player["dodge_ready"]:
                 return {"type": "dodge", "x": vx, "y": vy, "reason": "leave_boss_telegraph"}
+            if player["block_ready"] and float(telegraph["remaining"]) <= PARRY_WINDOW:
+                return {"type": "block", "reason": "perfect_parry_window"}
             return {"type": "move", "x": vx, "y": vy, "reason": "escape_telegraph_without_dodge"}
 
     class_heal_threshold = 0.78 if observation.get("class") == "rogue" else float(heal_threshold)

@@ -41,6 +41,28 @@ func run(_main: Node) -> void:
 	check("escapes_telegraph_when_dodge_is_unavailable", action.type == "move" and float(action.x) > 0.0, action)
 
 	obs = base_observation()
+	obs.player.dodge_ready = false
+	obs.enemies = [{
+		"id": "boss", "x": 20.0, "y": 0.0, "targetable": true,
+		"telegraph": {"active": true, "x": 0.0, "y": 0.0, "radius": 50.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.10}
+	}]
+	action = Agent.decide(obs)
+	check("uses_perfect_parry_window_when_dodge_is_unavailable", action.type == "block" and action.reason == "perfect_parry_window", action)
+	obs.player.block_ready = false
+	action = Agent.decide(obs)
+	check("does_not_block_without_guard", action.type == "move", action)
+
+	obs = base_observation()
+	obs.player.x = 1125.0
+	obs.bounds = {"min_x": 13.0, "min_y": 34.0, "max_x": 1132.0, "max_y": 800.0}
+	obs.enemies = [{
+		"id": "boss", "x": 1050.0, "y": 400.0, "targetable": true,
+		"telegraph": {"active": true, "x": 1050.0, "y": 400.0, "radius": 100.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.5}
+	}]
+	action = Agent.decide(obs)
+	check("redirects_escape_away_from_map_boundary", action.type == "dodge" and float(action.x) > 0.0 and abs(float(action.y)) > 0.1, action)
+
+	obs = base_observation()
 	obs.enemies = [{"id": "near", "x": 20.0, "y": 0.0}]
 	obs.player.attack_ready = false
 	action = Agent.decide(obs)

@@ -7,6 +7,8 @@ const DECISION_INTERVAL := 0.10
 const ATTACK_RANGE := 64.0
 const INTERACT_RANGE := 72.0
 const DODGE_MARGIN := 28.0
+const PARRY_WINDOW := 0.20
+const ESCAPE_LOOKAHEAD := 96.0
 const DEFAULT_HEAL_THRESHOLD := 0.70
 
 var player: Node
@@ -117,6 +119,12 @@ func observe() -> Dictionary:
 			"spell_slots": _observe_spell_slots()
 		},
 		"class": str(Game.cls),
+		"bounds": {
+			"min_x": 13.0,
+			"min_y": 34.0,
+			"max_x": float(player.world.size.x) - 13.0,
+			"max_y": float(player.world.size.y)
+		},
 		"enemies": enemies,
 		"interactables": interactables
 	}
@@ -220,11 +228,57 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 		if not _finite_number(item.get("x")) or not _finite_number(item.get("y")):
 			return false
+	var bounds: Variant = obs.get("bounds")
+	if bounds != null:
+		if not bounds is Dictionary:
+			return false
+		for key in ["min_x", "min_y", "max_x", "max_y"]:
+			if not _finite_number(bounds.get(key)):
+				return false
+		if float(bounds.max_x) <= float(bounds.min_x) or float(bounds.max_y) <= float(bounds.min_y):
+			return false
 	return true
 
 static func _unit(dx: float, dy: float) -> Vector2:
 	var v := Vector2(dx, dy)
 	return v.normalized() if v.length_squared() > 0.000001 else Vector2.UP
+
+static func _safe_escape_vector(px: float, py: float, tele: Dictionary, p: Dictionary, bounds: Dictionary) -> Vector2:
+	var raw := _unit(float(tele.escape_x), float(tele.escape_y))
+	if bounds.is_empty():
+		return raw
+	var min_x := float(bounds.min_x)
+	var min_y := float(bounds.min_y)
+	var max_x := float(bounds.max_x)
+	var max_y := float(bounds.max_y)
+	var lookahead := 95.0 if bool(p.dodge_ready) else minf(ESCAPE_LOOKAHEAD, maxf(24.0, float(tele.remaining) * 180.0))
+	var intended := Vector2(px, py) + raw * lookahead
+	var direct := Vector2(clampf(intended.x, min_x, max_x), clampf(intended.y, min_y, max_y))
+	if direct.distance_to(intended) <= 0.5:
+		return raw
+
+	var origin := Vector2(float(tele.x), float(tele.y))
+	var current_distance := Vector2(px, py).distance_to(origin)
+	var best := raw
+	var best_score := -INF
+	# Search the full circle: at a corner, a viable escape can require moving
+	# partly sideways or inward rather than continuing into a blocked edge.
+	for degrees in range(-180, 181, 15):
+		var candidate := raw.rotated(deg_to_rad(float(degrees)))
+		var intended_end := Vector2(px, py) + candidate * lookahead
+		var end := Vector2(clampf(intended_end.x, min_x, max_x), clampf(intended_end.y, min_y, max_y))
+		var movement := end - Vector2(px, py)
+		var moved := movement.length()
+		if moved < 1.0:
+			continue
+		var progress := movement.dot(raw)
+		var clearance := end.distance_to(origin) - current_distance
+		var alignment := candidate.dot(raw)
+		var score := progress + moved * 0.35 + clearance * 0.10 + alignment * 0.01
+		if score > best_score:
+			best_score = score
+			best = candidate
+	return best
 
 static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOLD) -> Dictionary:
 	if not _valid_observation(observation):
@@ -245,11 +299,13 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		var dx := px - float(tele.x)
 		var dy := py - float(tele.y)
 		if Vector2(dx, dy).length() <= float(tele.radius) + DODGE_MARGIN:
-			var away := _unit(float(tele.escape_x), float(tele.escape_y))
+			var away := _safe_escape_vector(px, py, tele, p, observation.get("bounds", {}))
 			if p.dodge_ready:
 				return {"type": "dodge", "x": away.x, "y": away.y, "reason": "leave_boss_telegraph"}
-			# Keep moving out of danger while dodge is cooling down.
-			# A premature held block rarely parries and drains stamina.
+			if p.block_ready and float(tele.remaining) <= PARRY_WINDOW:
+				return {"type": "block", "reason": "perfect_parry_window"}
+			# Keep moving out of danger while dodge is cooling down; raise the shield
+			# only inside its documented perfect-parry window just before impact.
 			return {"type": "move", "x": away.x, "y": away.y, "reason": "escape_telegraph_without_dodge"}
 
 	var class_heal_threshold := 0.78 if str(observation.get("class", "")) == "rogue" else float(heal_threshold)

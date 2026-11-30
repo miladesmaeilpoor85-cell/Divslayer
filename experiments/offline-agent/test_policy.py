@@ -48,6 +48,50 @@ class OfflinePolicyTests(unittest.TestCase):
         self.assertEqual(action["type"], "move")
         self.assertEqual(action["y"], -1.0)
 
+    def test_uses_perfect_parry_window_when_dodge_is_unavailable(self):
+        player = observation()["player"]
+        player["dodge_ready"] = False
+        player["block_ready"] = True
+        obs = observation(player=player, enemies=[{
+            "id": "boss", "x": 20, "y": 0, "targetable": True,
+            "telegraph": {"active": True, "x": 0, "y": 0, "radius": 50, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.10},
+        }])
+        self.assertEqual(decide(obs)["type"], "block")
+        self.assertEqual(decide(obs)["reason"], "perfect_parry_window")
+
+    def test_does_not_parry_early_or_without_guard(self):
+        player = observation()["player"]
+        player["dodge_ready"] = False
+        player["block_ready"] = False
+        obs = observation(player=player, enemies=[{
+            "id": "boss", "x": 20, "y": 0, "targetable": True,
+            "telegraph": {"active": True, "x": 0, "y": 0, "radius": 50, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.10},
+        }])
+        self.assertEqual(decide(obs)["type"], "move")
+        player["block_ready"] = True
+        obs["enemies"][0]["telegraph"]["remaining"] = 0.35
+        self.assertEqual(decide(obs)["type"], "move")
+
+    def test_redirects_escape_when_direct_path_hits_map_boundary(self):
+        player = observation()["player"]
+        player["x"] = 1125.0
+        obs = observation(
+            player=player,
+            bounds={"min_x": 13.0, "min_y": 34.0, "max_x": 1132.0, "max_y": 800.0},
+            enemies=[{
+                "id": "boss", "x": 1050.0, "y": 400.0, "targetable": True,
+                "telegraph": {"active": True, "x": 1050.0, "y": 400.0, "radius": 100.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.5},
+            }],
+        )
+        action = decide(obs)
+        self.assertEqual(action["type"], "dodge")
+        self.assertGreater(action["x"], 0.0)
+        self.assertGreater(abs(action["y"]), 0.1)
+
+    def test_rejects_invalid_map_bounds(self):
+        obs = observation(bounds={"min_x": 10.0, "min_y": 10.0, "max_x": 5.0, "max_y": 100.0})
+        self.assertEqual(decide(obs)["reason"], "invalid_observation")
+
     def test_holds_attack_range_during_cooldown(self):
         player = observation()["player"]
         player["attack_ready"] = False
