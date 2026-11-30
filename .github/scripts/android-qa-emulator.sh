@@ -5,17 +5,25 @@ mkdir -p build/android
 trap 'timeout 20s adb logcat -d -v time > build/android/emulator-logcat.txt 2>&1 || true; timeout 20s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true' EXIT
 
 wait_for_adb() {
-  local attempt boot_completed
-  for attempt in $(seq 1 45); do
-    if adb get-state >/dev/null 2>&1; then
-      boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+  local attempt state boot_completed
+  for attempt in $(seq 1 90); do
+    # Fresh API-35 emulators can briefly remain in ADB's offline state while
+    # Android is still booting. Reconnect offline transports periodically and
+    # allow up to 180 seconds here; the runner's outer boot timeout is 600s.
+    if (( attempt == 1 || attempt % 15 == 0 )); then
+      adb start-server >/dev/null 2>&1 || true
+      adb reconnect offline >/dev/null 2>&1 || true
+    fi
+    state="$(timeout 10s adb get-state 2>/dev/null | tr -d '\r' || true)"
+    if [[ "$state" == "device" ]]; then
+      boot_completed="$(timeout 15s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
       if [[ "$boot_completed" == "1" ]]; then
         return 0
       fi
     fi
     sleep 2
   done
-  echo "::error::Android emulator ADB did not become ready within 90 seconds."
+  echo "::error::Android emulator ADB did not become ready within 180 seconds."
   adb devices -l || true
   return 1
 }
