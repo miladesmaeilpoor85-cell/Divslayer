@@ -31,10 +31,16 @@ def _valid_observation(obs: Any) -> bool:
         return False
     if float(player["max_hp"]) <= 0 or float(player["hp"]) < 0:
         return False
-    for key in ("dead", "attack_ready", "dodge_ready", "block_ready"):
+    for key in ("dead", "attack_ready", "dodge_ready", "block_ready", "ult_ready"):
         if not isinstance(player.get(key), bool):
             return False
     if not isinstance(player.get("potions"), int) or isinstance(player.get("potions"), bool) or player["potions"] < 0:
+        return False
+    slots = player.get("spell_slots", [])
+    if not isinstance(slots, list) or any(
+        not isinstance(slot, dict) or not isinstance(slot.get("id"), str)
+        or not isinstance(slot.get("ready"), bool) for slot in slots
+    ):
         return False
     enemies = obs.get("enemies", [])
     interactables = obs.get("interactables", [])
@@ -112,6 +118,14 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         target = min(targets, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
         dx, dy = float(target["x"]) - px, float(target["y"]) - py
         distance = math.hypot(dx, dy)
+        if observation.get("class") == "mage":
+            if player.get("ult_ready", False):
+                return {"type": "ultimate", "reason": "mage_arcane_tempest"}
+            slots = player.get("spell_slots", [])
+            if len(slots) > 1 and slots[1]["ready"] and distance <= 76.0:
+                return {"type": "cast", "slot": 1, "reason": "mage_nova_in_range"}
+            if slots and slots[0]["ready"] and distance <= 330.0:
+                return {"type": "cast", "slot": 0, "reason": "mage_bolt_ranged"}
         if distance <= ATTACK_RANGE:
             if player["attack_ready"]:
                 return {"type": "attack", "target_id": target["id"], "reason": "nearest_target_in_range"}
