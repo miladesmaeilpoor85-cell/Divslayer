@@ -31,9 +31,11 @@ def _valid_observation(obs: Any) -> bool:
         return False
     if float(player["max_hp"]) <= 0 or float(player["hp"]) < 0:
         return False
-    for key in ("dead", "attack_ready", "dodge_ready", "block_ready", "ult_ready"):
+    for key in ("dead", "attack_ready", "dodge_ready", "block_ready"):
         if not isinstance(player.get(key), bool):
             return False
+    if not isinstance(player.get("ult_ready", False), bool):
+        return False
     if not isinstance(player.get("potions"), int) or isinstance(player.get("potions"), bool) or player["potions"] < 0:
         return False
     slots = player.get("spell_slots", [])
