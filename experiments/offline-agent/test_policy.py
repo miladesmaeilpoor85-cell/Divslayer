@@ -180,6 +180,117 @@ class OfflinePolicyTests(unittest.TestCase):
             obs = observation(player=player, **{"class": hero_class}, enemies=[{"id": "boss", "x": 180, "y": 0}])
             self.assertEqual(decide(obs)["type"], "ultimate")
 
+    def test_campaign_navigation_uses_map_exit_waypoint(self):
+        nav = {
+            "enabled": True, "current_map": "village", "target_map": "forest",
+            "target_kind": "quest_point", "has_target": True, "target_x": 400.0, "target_y": 250.0,
+            "has_waypoint": True, "waypoint_x": 880.0, "waypoint_y": 320.0,
+            "waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": False,
+            "player_x": 0.0, "player_y": 0.0,
+        }
+        action = decide(observation(navigation=nav))
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["reason"], "navigate_to_map_exit")
+        self.assertGreater(action["x"], 0.0)
+        self.assertGreater(action["y"], 0.0)
+
+    def test_campaign_navigation_moves_to_current_map_objective(self):
+        nav = {
+            "enabled": True, "current_map": "village", "target_map": "village",
+            "target_kind": "npc", "has_target": True, "target_x": 200.0, "target_y": 0.0,
+            "has_waypoint": True, "waypoint_x": 200.0, "waypoint_y": 0.0,
+            "waypoint_kind": "npc", "next_map": "village", "tutorial_step": "", "training_live": False,
+            "player_x": 0.0, "player_y": 0.0,
+        }
+        action = decide(observation(navigation=nav))
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["reason"], "navigate_to_objective")
+        self.assertEqual(action["x"], 1.0)
+
+    def test_campaign_navigation_interacts_with_objective_not_nearest_unrelated_npc(self):
+        nav = {
+            "enabled": True, "current_map": "village", "target_map": "village",
+            "target_kind": "npc", "has_target": True, "target_x": 150.0, "target_y": 0.0,
+            "has_waypoint": True, "waypoint_x": 150.0, "waypoint_y": 0.0,
+            "waypoint_kind": "npc", "next_map": "village", "tutorial_step": "", "training_live": False,
+            "player_x": 100.0, "player_y": 0.0,
+        }
+        player = observation()["player"]
+        player.update(x=100.0, y=0.0)
+        obs = observation(
+            player=player,
+            navigation=nav,
+            interactables=[
+                {"id": "merchant-instance", "x": 110.0, "y": 0.0, "npc_id": "merchant"},
+                {"id": "elder-instance", "x": 147.0, "y": 2.0, "npc_id": "elder"},
+            ],
+        )
+        action = decide(obs)
+        self.assertEqual(action["type"], "interact")
+        self.assertEqual(action["target_id"], "elder-instance")
+        self.assertEqual(action["reason"], "interact_with_quest_objective")
+
+    def test_campaign_navigation_does_not_chase_remote_non_objective_boss(self):
+        nav = {
+            "enabled": True, "current_map": "village", "target_map": "village",
+            "target_kind": "npc", "has_target": True, "target_x": 300.0, "target_y": 0.0,
+            "has_waypoint": True, "waypoint_x": 300.0, "waypoint_y": 0.0,
+            "waypoint_kind": "npc", "next_map": "village", "tutorial_step": "", "training_live": False,
+            "player_x": 0.0, "player_y": 0.0,
+        }
+        action = decide(observation(navigation=nav, enemies=[{"id": "remote-boss", "x": 900.0, "y": 0.0, "boss": True}]))
+        self.assertEqual(action["reason"], "navigate_to_objective")
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["x"], 1.0)
+
+    def test_tutorial_drill_actions_follow_rostams_sequence(self):
+        nav = {
+            "enabled": True, "current_map": "village", "target_map": "village",
+            "target_kind": "training", "has_target": True, "target_x": 100.0, "target_y": 0.0,
+            "has_waypoint": False, "waypoint_x": 0.0, "waypoint_y": 0.0,
+            "waypoint_kind": "", "next_map": "village", "tutorial_step": "strike", "training_live": False,
+            "training_post_x": 100.0, "training_post_y": 0.0, "player_x": 0.0, "player_y": 0.0,
+        }
+        action = decide(observation(navigation=nav))
+        self.assertEqual(action["reason"], "reach_training_post")
+        self.assertEqual(action["type"], "move")
+
+        nav.update(player_x=60.0, tutorial_step="strike")
+        player = observation()["player"]
+        player.update(x=60.0, y=0.0)
+        self.assertEqual(decide(observation(player=player, navigation=nav))["type"], "attack")
+
+        nav["tutorial_step"] = "heavy"
+        self.assertEqual(decide(observation(player=player, navigation=nav))["type"], "heavy")
+
+        nav.update(tutorial_step="roll", training_live=True)
+        action = decide(observation(player=player, navigation=nav))
+        self.assertEqual(action["type"], "dodge")
+        self.assertEqual(action["reason"], "complete_training_roll")
+
+        nav["tutorial_step"] = "block"
+        self.assertEqual(decide(observation(player=player, navigation=nav))["type"], "block")
+
+        nav["tutorial_step"] = "spell"
+        player["spell_slots"] = [{"id": "bolt", "ready": True}]
+        action = decide(observation(player=player, navigation=nav))
+        self.assertEqual(action["type"], "cast")
+        self.assertEqual(action["slot"], 0)
+
+        nav["tutorial_step"] = "sig"
+        player["signature_ready"] = True
+        self.assertEqual(decide(observation(player=player, navigation=nav))["type"], "signature")
+
+    def test_navigation_contract_rejects_non_finite_waypoints(self):
+        nav = {
+            "enabled": True, "current_map": "village", "target_map": "forest",
+            "target_kind": "exit", "has_target": True, "target_x": 100.0, "target_y": 100.0,
+            "has_waypoint": True, "waypoint_x": float("nan"), "waypoint_y": 320.0,
+            "waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": False,
+            "player_x": 0.0, "player_y": 0.0,
+        }
+        self.assertEqual(decide(observation(navigation=nav))["reason"], "invalid_observation")
+
     def test_rogue_uses_earlier_healing_threshold(self):
         player = observation()["player"]
         player.update(hp=29, max_hp=38, potions=1)
