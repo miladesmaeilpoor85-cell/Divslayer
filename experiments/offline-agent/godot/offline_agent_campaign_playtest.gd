@@ -18,6 +18,18 @@ func _sorted_keys(value: Variant) -> Array:
 	keys.sort()
 	return keys
 
+func _clear_world_enemies(main: Node) -> void:
+	if main == null or main.world == null:
+		return
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(enemy) or enemy.world != main.world:
+			continue
+		enemy.remove_from_group("enemies")
+		if enemy.is_in_group("bosses"):
+			enemy.remove_from_group("bosses")
+		enemy.queue_free()
+	await _frames(3)
+
 func _release_qa_audio_resources() -> void:
 	# Stop callbacks before clearing pooled arrays; mirrors the proven Trial QA teardown.
 	Music.set_process(false)
@@ -182,7 +194,11 @@ func run(main: Node) -> void:
 
 	Game.testing = false
 	get_tree().paused = false
+	await _clear_world_enemies(main)
+	if is_instance_valid(agent):
+		agent.queue_free()
 	if is_instance_valid(main.world):
+		main.world.exits_armed = false
 		main.world.queue_free()
 		main.world = null
 	if is_instance_valid(main.hud):
@@ -191,7 +207,6 @@ func run(main: Node) -> void:
 	if is_instance_valid(hero):
 		hero.queue_free()
 	main.player = null
-	agent.queue_free()
 	await _frames(3)
 	_release_qa_audio_resources()
 	await _frames(3)
