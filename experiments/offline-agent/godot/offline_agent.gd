@@ -363,11 +363,20 @@ func _finish(reason: String) -> void:
 	_write_event({"event": "session_finished", "summary": summary})
 	if log_file != null:
 		log_file.close()
-	var image := get_viewport().get_texture().get_image()
-	image.save_png(session_dir.path_join("final.png"))
 	var summary_file := FileAccess.open(session_dir.path_join("summary.json"), FileAccess.WRITE)
 	if summary_file != null:
 		summary_file.store_string(JSON.stringify(summary, "\t"))
 		summary_file.close()
+	else:
+		push_error("Offline agent could not write summary.json.")
+	var viewport_texture: ViewportTexture = get_viewport().get_texture()
+	if viewport_texture != null:
+		var image: Image = viewport_texture.get_image()
+		if image != null and image.get_width() > 0 and image.get_height() > 0:
+			image.save_png(session_dir.path_join("final.png"))
+		else:
+			push_warning("Offline agent screenshot was unavailable in this renderer.")
+	else:
+		push_warning("Offline agent viewport texture was unavailable.")
 	set_physics_process(false)
 	print("OFFLINE_AGENT_RESULT " + JSON.stringify(summary))
