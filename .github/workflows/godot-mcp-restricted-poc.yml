@@ -1,0 +1,158 @@
+name: Restricted Godot MCP registry security POC
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-mcp-restricted-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-restricted-registry:
+    name: Verify pinned MCP server and strict tool allowlist
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GODOT_VERSION: "4.7.2"
+      GODOT_SHA256: "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+      MCP_UPSTREAM_SHA: "632530638448ea3e79394fbf74e9a5c92c4b67e5"
+      MCP_TOOLSETS: "process,project,interactive,analysis,screenshot"
+      MCP_EXCLUDE_TOOLS: "launch_editor,run_project,call_method,evaluate_expression,execute_script,set_property,reset_scene,pause_game,subscribe_signals,get_signal_events,capture_screenshot,run_and_capture"
+    steps:
+      - name: Check out Divslayer without persisting credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned upstream MCP source
+        uses: actions/checkout@v4
+        with:
+          repository: Vollkorn-Games/godot-mcp
+          ref: ${{ env.MCP_UPSTREAM_SHA }}
+          path: upstream/godot-mcp
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up pinned pnpm
+        shell: bash
+        run: |
+          set -euo pipefail
+          corepack enable
+          corepack prepare pnpm@10.28.2 --activate
+          node --version
+          pnpm --version
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "${GODOT_SHA256}  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          echo "GODOT_PATH=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" --version
+
+      - name: Install and build the pinned upstream server
+        working-directory: upstream/godot-mcp
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+
+      - name: Run upstream MCP server tests
+        working-directory: upstream/godot-mcp
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+          xvfb-run -a pnpm test
+
+      - name: Record production dependency audit (non-blocking evidence)
+        working-directory: upstream/godot-mcp
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm audit --prod --json > "$GITHUB_WORKSPACE/mcp-dependency-audit.json" || true
+          test -s "$GITHUB_WORKSPACE/mcp-dependency-audit.json"
+
+      - name: Create disposable project copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/divslayer-mcp-copy"
+          mkdir -p "$copy"
+          tar -C "$GITHUB_WORKSPACE" \
+            --exclude=.git --exclude=.godot --exclude=upstream \
+            --exclude=artifacts --exclude=mcp-dependency-audit.json \
+            -cf - . | tar -C "$copy" -xf -
+          test -s "$copy/project.godot"
+          echo "DIVSLAYER_MCP_COPY=$copy" >> "$GITHUB_ENV"
+
+      - name: Verify MCP tool registry through the official Inspector CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$GITHUB_WORKSPACE/upstream/godot-mcp/build/index.js"
+          env -i \
+            PATH="$PATH" HOME="$HOME" \
+            GODOT_PATH="$GODOT_PATH" \
+            MCP_TOOLSETS="$MCP_TOOLSETS" \
+            MCP_EXCLUDE_TOOLS="$MCP_EXCLUDE_TOOLS" \
+            pnpm dlx @modelcontextprotocol/inspector@2.17.0 --cli \
+              env -i PATH="$PATH" HOME="$HOME" GODOT_PATH="$GODOT_PATH" \
+              MCP_TOOLSETS="$MCP_TOOLSETS" MCP_EXCLUDE_TOOLS="$MCP_EXCLUDE_TOOLS" \
+              node "$server" --method tools/list --format json \
+              > "$RUNNER_TEMP/mcp-tools-list.json"
+          node experiments/godot-mcp/check_restricted_registry.mjs "$RUNNER_TEMP/mcp-tools-list.json" \
+            | tee "$GITHUB_WORKSPACE/mcp-restricted-registry.json"
+
+      - name: Call only harmless inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$GITHUB_WORKSPACE/upstream/godot-mcp/build/index.js"
+          common=(env -i "PATH=$PATH" "HOME=$HOME" "GODOT_PATH=$GODOT_PATH" \
+            "MCP_TOOLSETS=$MCP_TOOLSETS" "MCP_EXCLUDE_TOOLS=$MCP_EXCLUDE_TOOLS" node "$server")
+          pnpm dlx @modelcontextprotocol/inspector@2.17.0 --cli "${common[@]}" \
+            --method tools/call --tool-name get_godot_version --format json \
+            > "$RUNNER_TEMP/mcp-godot-version.json"
+          pnpm dlx @modelcontextprotocol/inspector@2.17.0 --cli "${common[@]}" \
+            --method tools/call --tool-name get_project_info \
+            --tool-arg "projectPath=$DIVSLAYER_MCP_COPY" --format json \
+            > "$RUNNER_TEMP/mcp-project-info.json"
+          cat "$RUNNER_TEMP/mcp-godot-version.json"
+          cat "$RUNNER_TEMP/mcp-project-info.json"
+
+      - name: Verify original checkout stayed unchanged
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git status --short
+          test -z "$(git status --porcelain)"
+
+      - name: Upload restricted MCP POC evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-restricted-godot-mcp-poc
+          path: |
+            mcp-restricted-registry.json
+            mcp-dependency-audit.json
+            ${{ runner.temp }}/mcp-tools-list.json
+            ${{ runner.temp }}/mcp-godot-version.json
+            ${{ runner.temp }}/mcp-project-info.json
+          if-no-files-found: warn
+          retention-days: 14
