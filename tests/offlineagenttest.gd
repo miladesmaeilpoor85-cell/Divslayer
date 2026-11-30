@@ -1,0 +1,68 @@
+extends Node
+## Unit tests for the Godot-native offline policy contract.
+
+const Agent = preload("res://experiments/offline-agent/godot/offline_agent.gd")
+var fails: Array = []
+
+func check(label: String, ok: bool, info = null) -> void:
+	if not ok:
+		fails.append(label)
+	printerr(("PASS " if ok else "FAIL ") + label + ("" if info == null else "  " + str(info)))
+
+func base_observation() -> Dictionary:
+	return {
+		"schema_version": 1,
+		"player": {
+			"x": 0.0, "y": 0.0, "hp": 100.0, "max_hp": 100.0,
+			"dead": false, "potions": 2, "attack_ready": true,
+			"dodge_ready": true, "block_ready": true
+		},
+		"enemies": [],
+		"interactables": []
+	}
+
+func run(_main: Node) -> void:
+	var obs := base_observation()
+	check("invalid_observation_is_inert", Agent.decide(null).type == "none")
+	obs.player.x = NAN
+	check("non_finite_coordinates_are_rejected", Agent.decide(obs).reason == "invalid_observation")
+
+	obs = base_observation()
+	obs.enemies = [{
+		"id": "boss",
+		"x": 30.0, "y": 0.0, "targetable": true,
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0}
+	}]
+	var action := Agent.decide(obs)
+	check("active_telegraph_prioritizes_dodge", action.type == "dodge" and float(action.x) > 0.0, action)
+
+	obs.player.dodge_ready = false
+	check("blocks_when_dodge_is_unavailable", Agent.decide(obs).type == "block")
+
+	obs = base_observation()
+	obs.player.hp = 30.0
+	check("heals_at_low_health", Agent.decide(obs).type == "heal")
+	obs.player.potions = 0
+	check("does_not_heal_without_potion", Agent.decide(obs).type != "heal")
+
+	obs = base_observation()
+	obs.enemies = [{"id": "far", "x": 180.0, "y": 0.0}, {"id": "near", "x": 20.0, "y": 0.0}]
+	action = Agent.decide(obs)
+	check("attacks_nearest_target_in_range", action.type == "attack" and action.target_id == "near", action)
+	obs.enemies = [{"id": "far", "x": 180.0, "y": 0.0}]
+	action = Agent.decide(obs)
+	check("moves_toward_distant_target", action.type == "move" and is_equal_approx(float(action.x), 1.0), action)
+
+	obs = base_observation()
+	obs.enemies = [{"id": "hidden", "x": 2.0, "y": 0.0, "targetable": false}]
+	obs.interactables = [{"id": "villager", "x": 12.0, "y": 0.0}]
+	action = Agent.decide(obs)
+	check("interacts_when_no_targetable_enemies", action.type == "interact" and action.target_id == "villager", action)
+
+	obs = base_observation()
+	obs.player.dead = true
+	check("dead_player_emits_no_action", Agent.decide(obs).reason == "player_dead")
+	check("invalid_threshold_emits_no_action", Agent.decide(base_observation(), 2.0).type == "none")
+
+	print("OFFLINE_AGENT_POLICY_TEST_JSON " + JSON.stringify({"fails": fails}))
+	get_tree().quit(1 if not fails.is_empty() else 0)
