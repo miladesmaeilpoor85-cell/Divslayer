@@ -76,6 +76,28 @@ def _valid_observation(obs: Any) -> bool:
             return False
         if not _number(item.get("x")) or not _number(item.get("y")):
             return False
+        for key in ("npc_id", "point_id"):
+            if key in item and not isinstance(item[key], str):
+                return False
+    navigation = obs.get("navigation")
+    if navigation is not None:
+        if not isinstance(navigation, dict):
+            return False
+        for key in ("enabled", "has_target", "has_waypoint", "training_live"):
+            if key in navigation and not isinstance(navigation[key], bool):
+                return False
+        for key in ("current_map", "target_map", "target_kind", "waypoint_kind", "next_map", "tutorial_step", "objective"):
+            if key in navigation and not isinstance(navigation[key], str):
+                return False
+        if navigation.get("enabled", False):
+            if not all(_number(navigation.get(k)) for k in ("player_x", "player_y")):
+                return False
+            if navigation.get("has_target", False) and not all(_number(navigation.get(k)) for k in ("target_x", "target_y")):
+                return False
+            if navigation.get("has_waypoint", False) and not all(_number(navigation.get(k)) for k in ("waypoint_x", "waypoint_y")):
+                return False
+            if navigation.get("tutorial_step", "") and not all(_number(navigation.get(k)) for k in ("training_post_x", "training_post_y")):
+                return False
     return True
 
 
@@ -118,10 +140,63 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
     if hp_ratio <= class_heal_threshold and player["potions"] > 0:
         return {"type": "heal", "reason": "low_health"}
 
+    navigation = observation.get("navigation", {})
+    navigation_enabled = bool(navigation.get("enabled", False))
+
+    # Complete Rostam's real tutorial in order before attempting the story route.
+    # Training marks are separate from boss telegraphs, so the runtime adapter
+    # supplies the current drill step and whether its harmless mark is live.
+    if navigation_enabled:
+        tutorial_step = str(navigation.get("tutorial_step", ""))
+        if tutorial_step:
+            tx = float(navigation.get("training_post_x", px))
+            ty = float(navigation.get("training_post_y", py))
+            training_delta = (tx - px, ty - py)
+            training_distance = math.hypot(*training_delta)
+            if tutorial_step in ("strike", "heavy"):
+                if training_distance <= 72.0:
+                    return {"type": "attack" if tutorial_step == "strike" else "heavy", "reason": f"tutorial_{tutorial_step}"}
+                vx, vy = _unit_vector(*training_delta)
+                return {"type": "move", "x": vx, "y": vy, "reason": "reach_training_post"}
+            if tutorial_step == "roll":
+                if not navigation.get("training_live", False):
+                    return {"type": "none", "reason": "wait_for_training_roll_mark"}
+                vx, vy = _unit_vector(px - tx, py - ty)
+                if math.hypot(vx, vy) < 0.1:
+                    vx, vy = (1.0, 0.0)
+                if player["dodge_ready"]:
+                    return {"type": "dodge", "x": vx, "y": vy, "reason": "complete_training_roll"}
+                return {"type": "move", "x": vx, "y": vy, "reason": "leave_training_roll_mark"}
+            if tutorial_step == "block":
+                return {"type": "block", "reason": "complete_training_block"} if navigation.get("training_live", False) else {"type": "none", "reason": "wait_for_training_block_mark"}
+            if tutorial_step == "spell":
+                slots = player.get("spell_slots", [])
+                for index, slot in enumerate(slots):
+                    if slot.get("ready", False):
+                        return {"type": "cast", "slot": index, "reason": "complete_training_spell"}
+                return {"type": "none", "reason": "training_spell_not_ready"}
+            if tutorial_step == "sig":
+                return {"type": "signature", "reason": "complete_training_signature"} if player.get("signature_ready", False) else {"type": "none", "reason": "training_signature_not_ready"}
+            return {"type": "none", "reason": "unknown_training_step"}
+
     targets = [
         e for e in observation.get("enemies", [])
         if e.get("targetable", True) and not e.get("dead", False)
     ]
+    if navigation_enabled:
+        current_map = str(navigation.get("current_map", ""))
+        target_map = str(navigation.get("target_map", ""))
+        target_kind = str(navigation.get("target_kind", ""))
+        boss_objective = navigation.get("has_target", False) and target_map == current_map and target_kind == "boss"
+        local_targets = []
+        for enemy in targets:
+            distance = math.hypot(float(enemy["x"]) - px, float(enemy["y"]) - py)
+            if enemy.get("boss", False):
+                if boss_objective or distance <= 150.0:
+                    local_targets.append(enemy)
+            elif distance <= 185.0:
+                local_targets.append(enemy)
+        targets = local_targets
     if targets:
         hero_class = observation.get("class")
         target = min(targets, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
@@ -175,6 +250,36 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
             return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
         vx, vy = _unit_vector(dx, dy)
         return {"type": "move", "x": vx, "y": vy, "reason": "approach_nearest_target"}
+
+    if navigation_enabled:
+        current_map = str(navigation.get("current_map", ""))
+        target_map = str(navigation.get("target_map", ""))
+        target_kind = str(navigation.get("target_kind", ""))
+        destination = None
+        destination_reason = ""
+        if navigation.get("has_target", False) and target_map == current_map:
+            destination = (float(navigation["target_x"]), float(navigation["target_y"]))
+            destination_reason = "navigate_to_objective"
+        elif navigation.get("has_waypoint", False):
+            destination = (float(navigation["waypoint_x"]), float(navigation["waypoint_y"]))
+            destination_reason = "navigate_to_map_exit"
+
+        if destination is not None:
+            dx = destination[0] - px
+            dy = destination[1] - py
+            distance = math.hypot(dx, dy)
+            if target_map == current_map and target_kind in ("npc", "quest_point") and distance <= INTERACT_RANGE:
+                candidates = [
+                    item for item in observation.get("interactables", [])
+                    if math.hypot(float(item["x"]) - destination[0], float(item["y"]) - destination[1]) <= 96.0
+                ]
+                if candidates:
+                    target = min(candidates, key=lambda item: math.hypot(float(item["x"]) - destination[0], float(item["y"]) - destination[1]))
+                    return {"type": "interact", "target_id": target["id"], "reason": "interact_with_quest_objective"}
+            if distance > 18.0:
+                vx, vy = _unit_vector(dx, dy)
+                return {"type": "move", "x": vx, "y": vy, "reason": destination_reason}
+        return {"type": "none", "reason": "navigation_target_unavailable"}
 
     nearby = [
         item for item in observation.get("interactables", [])
