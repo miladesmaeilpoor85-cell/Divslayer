@@ -1,0 +1,40 @@
+name: Divslayer offline player-agent policy
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/offline-agent/**"
+      - ".github/workflows/divslayer-offline-agent.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    name: API-free deterministic policy tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run policy safety tests
+        run: python -m unittest discover -s experiments/offline-agent -p 'test_*.py' -v
+      - name: Run sample observation smoke test
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "experiments/offline-agent")
+          from policy import decide
+          observation = json.loads(Path("experiments/offline-agent/sample-observation.json").read_text())
+          action = decide(observation)
+          assert action["type"] == "dodge", action
+          assert -1.0 <= action["x"] <= 1.0
+          assert -1.0 <= action["y"] <= 1.0
+          print(json.dumps({"observation_schema": 1, "action": action}, indent=2))
+          PY
