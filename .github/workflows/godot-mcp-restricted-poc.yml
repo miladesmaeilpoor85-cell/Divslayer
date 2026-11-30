@@ -139,6 +139,17 @@ jobs:
           cat "$RUNNER_TEMP/mcp-godot-version.json"
           cat "$RUNNER_TEMP/mcp-project-info.json"
 
+      - name: Run bounded input and screenshot session on disposable project
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a node experiments/godot-mcp/run_bounded_visual_session.mjs \
+            "$RUNNER_TEMP/godot-mcp/build/index.js" \
+            "$DIVSLAYER_MCP_COPY" \
+            "$GODOT_PATH" \
+            "$RUNNER_TEMP/divslayer-mcp-gameplay.png" \
+            | tee "$RUNNER_TEMP/mcp-bounded-visual-session.json"
+
       - name: Verify original checkout stayed unchanged
         if: always()
         shell: bash
@@ -158,5 +169,7 @@ jobs:
             ${{ runner.temp }}/mcp-tools-list.json
             ${{ runner.temp }}/mcp-godot-version.json
             ${{ runner.temp }}/mcp-project-info.json
+            ${{ runner.temp }}/mcp-bounded-visual-session.json
+            ${{ runner.temp }}/divslayer-mcp-gameplay.png
           if-no-files-found: warn
           retention-days: 14
