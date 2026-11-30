@@ -84,7 +84,7 @@ jobs:
           xvfb-run -a pnpm test
 
       - name: Record production dependency audit (non-blocking evidence)
-        working-directory: upstream/godot-mcp
+        working-directory: ${{ runner.temp }}/godot-mcp
         shell: bash
         run: |
           set -euo pipefail
@@ -126,7 +126,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          server="$GITHUB_WORKSPACE/upstream/godot-mcp/build/index.js"
+          server="$RUNNER_TEMP/godot-mcp/build/index.js"
           common=(env -i "PATH=$PATH" "HOME=$HOME" "GODOT_PATH=$GODOT_PATH" \
             "MCP_TOOLSETS=$MCP_TOOLSETS" "MCP_EXCLUDE_TOOLS=$MCP_EXCLUDE_TOOLS" node "$server")
           pnpm dlx @modelcontextprotocol/inspector@2.17.0 --cli "${common[@]}" \
