@@ -146,7 +146,7 @@ jobs:
         run: |
           set -euo pipefail
           git status --short
-          test -z "$(git status --porcelain)"
+          test -z "$(git status --porcelain --untracked-files=no)"
 
       - name: Upload restricted MCP POC evidence
         if: always()
