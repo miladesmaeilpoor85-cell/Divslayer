@@ -40,7 +40,11 @@ if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERRO
   echo "::error::Android runtime reported a fatal or Godot script error."
   exit 1
 fi
-grep -F 'OnGodotSetupCompleted' build/android/emulator-logcat.txt
+# Godot 4.7.2 no longer emits the legacy OnGodotSetupCompleted marker in
+# logcat on this Android template. Verify the engine banner and renderer it
+# actually reports instead of treating the missing legacy marker as a crash.
+grep -F 'Godot Engine v4.7.2.stable.official' build/android/emulator-logcat.txt
+grep -F 'OpenGL API OpenGL ES' build/android/emulator-logcat.txt
 
 app_pid=""
 for attempt in 1 2 3 4 5; do
@@ -66,7 +70,7 @@ fi
 if timeout 30s adb shell screencap -p /sdcard/divslayer-qa-launch.png && timeout 30s adb pull /sdcard/divslayer-qa-launch.png build/android/emulator-launch.png && test -s build/android/emulator-launch.png; then
   echo "Captured Android QA launch screenshot."
 else
-  echo "::warning::Screenshot capture unavailable; app process and Godot setup were verified."
+  echo "::warning::Screenshot capture unavailable; app process and Godot renderer were verified."
 fi
 
-echo 'Divslayer Godot setup completed and the QA app process remained alive.'
+echo 'Divslayer Godot engine and renderer initialized; the QA app process remained alive.'
