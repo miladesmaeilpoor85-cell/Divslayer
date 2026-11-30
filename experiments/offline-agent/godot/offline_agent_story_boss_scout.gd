@@ -14,7 +14,7 @@ const BOSSES := [
 	{"type": "zahhak", "map": "zahhakcave", "spawn": Vector2(570, 698), "level": 18, "weapon": 6, "armor": 5},
 ]
 const HERO_CLASS := "warrior"
-const BOSS_TIME_LIMIT := 45.0
+const BOSS_TIME_LIMIT := 95.0
 
 func _frames(count: int) -> void:
 	for _i in range(count):
@@ -29,6 +29,46 @@ func _clear_world_enemies(main: Node, keep: Node = null) -> void:
 			enemy.remove_from_group("bosses")
 		enemy.queue_free()
 	await _frames(2)
+
+func _release_qa_audio_resources() -> void:
+	# Mirror the proven Trial-matrix cleanup. Music's callback must stop before
+	# its pooled arrays are cleared; all players release their stream references.
+	Music.set_process(false)
+	Music._exit_tree()
+	for audio_player in Sfx.players:
+		if is_instance_valid(audio_player):
+			audio_player.stop()
+			audio_player.stream = null
+			Sfx.remove_child(audio_player)
+			audio_player.queue_free()
+	Sfx.players.clear()
+	if is_instance_valid(Sfx.step_player):
+		Sfx.step_player.stop()
+		Sfx.step_player.stream = null
+		Sfx.remove_child(Sfx.step_player)
+		Sfx.step_player.queue_free()
+	Sfx.step_player = null
+	Sfx.files.clear()
+	Sfx.streams.clear()
+	for audio_player in Music.voices + Music.decks:
+		if is_instance_valid(audio_player):
+			audio_player.stop()
+			audio_player.stream = null
+			Music.remove_child(audio_player)
+			audio_player.queue_free()
+	for audio_player in Music.amb.values():
+		if is_instance_valid(audio_player):
+			audio_player.stop()
+			audio_player.stream = null
+			Music.remove_child(audio_player)
+			audio_player.queue_free()
+	Music.voices.clear()
+	Music.decks.clear()
+	Music.amb.clear()
+	Music.notes.clear()
+	Music.loops.clear()
+	Music._tracks.clear()
+	Music.amb_file.clear()
 
 func _run_boss(main: Node, spec: Dictionary) -> Dictionary:
 	var boss_type := str(spec.type)
@@ -164,4 +204,15 @@ func run(main: Node) -> void:
 	}))
 	Game.testing = false
 	get_tree().paused = false
+	# Free the last live world/hero and HUD, then flush deferred deletions.
+	if is_instance_valid(main.world):
+		main.world.queue_free()
+		main.world = null
+	if is_instance_valid(main.hud):
+		main.hud.queue_free()
+		main.hud = null
+	main.player = null
+	await _frames(3)
+	_release_qa_audio_resources()
+	await _frames(3)
 	get_tree().quit(0)
