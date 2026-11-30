@@ -9,7 +9,7 @@ def observation(**overrides):
         "player": {
             "x": 0.0, "y": 0.0, "hp": 100.0, "max_hp": 100.0,
             "dead": False, "potions": 2, "attack_ready": True,
-            "dodge_ready": True, "block_ready": True,
+            "dodge_ready": True, "block_ready": True, "ult_ready": False, "spell_slots": [],
         },
         "enemies": [],
         "interactables": [],
@@ -94,6 +94,33 @@ class OfflinePolicyTests(unittest.TestCase):
 
     def test_rejects_out_of_range_policy_configuration(self):
         self.assertEqual(decide(observation(), heal_threshold=2)["type"], "none")
+
+    def test_mage_casts_ranged_bolt_instead_of_melee(self):
+        player = observation()["player"]
+        player["spell_slots"] = [{"id": "bolt", "ready": True}, {"id": "nova", "ready": True}]
+        obs = observation(player=player, **{"class": "mage"}, enemies=[{"id": "boss", "x": 180, "y": 0}])
+        action = decide(obs)
+        self.assertEqual(action["type"], "cast")
+        self.assertEqual(action["slot"], 0)
+
+    def test_mage_uses_nova_only_at_close_range(self):
+        player = observation()["player"]
+        player["spell_slots"] = [{"id": "bolt", "ready": True}, {"id": "nova", "ready": True}]
+        obs = observation(player=player, **{"class": "mage"}, enemies=[{"id": "boss", "x": 50, "y": 0}])
+        action = decide(obs)
+        self.assertEqual(action["type"], "cast")
+        self.assertEqual(action["slot"], 1)
+
+    def test_mage_uses_ultimate_when_ready(self):
+        player = observation()["player"]
+        player.update(ult_ready=True, spell_slots=[{"id": "bolt", "ready": True}])
+        obs = observation(player=player, **{"class": "mage"}, enemies=[{"id": "boss", "x": 180, "y": 0}])
+        self.assertEqual(decide(obs)["type"], "ultimate")
+
+    def test_rejects_malformed_spell_slot(self):
+        player = observation()["player"]
+        player["spell_slots"] = [{"id": "bolt", "ready": "yes"}]
+        self.assertEqual(decide(observation(player=player))["reason"], "invalid_observation")
 
 
 if __name__ == "__main__":
