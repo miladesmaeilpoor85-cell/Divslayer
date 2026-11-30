@@ -18,12 +18,13 @@ var session_dir := "user://offline-agent"
 var log_file: FileAccess
 var last_action: Dictionary = {"type": "none", "reason": "not_started"}
 var finish_reason := ""
+var last_summary: Dictionary = {}
 
-func start(hero: Node, max_seconds := 35.0) -> void:
+func start(hero: Node, max_seconds := 35.0, run_id := "") -> void:
 	player = hero
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
-	if workspace != "":
-		session_dir = workspace.path_join("artifacts/offline-agent")
+	var root_dir := workspace.path_join("artifacts/offline-agent") if workspace != "" else "user://offline-agent"
+	session_dir = root_dir.path_join(run_id) if run_id != "" else root_dir
 	duration = maxf(1.0, max_seconds)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(session_dir))
 	log_file = FileAccess.open(session_dir.path_join("events.jsonl"), FileAccess.WRITE)
@@ -373,6 +374,7 @@ func _finish(reason: String) -> void:
 		"boss_hp": boss_hp,
 		"boss_max_hp": boss_max_hp
 	}
+	last_summary = summary.duplicate(true)
 	_write_event({"event": "session_finished", "summary": summary})
 	if log_file != null:
 		log_file.close()
