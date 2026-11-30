@@ -31,13 +31,25 @@ func run(_main: Node) -> void:
 	obs.enemies = [{
 		"id": "boss",
 		"x": 30.0, "y": 0.0, "targetable": true,
-		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0}
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.4}
 	}]
 	var action := Agent.decide(obs)
 	check("active_telegraph_prioritizes_dodge", action.type == "dodge" and float(action.x) > 0.0, action)
 
 	obs.player.dodge_ready = false
-	check("blocks_when_dodge_is_unavailable", Agent.decide(obs).type == "block")
+	action = Agent.decide(obs)
+	check("escapes_telegraph_when_dodge_is_unavailable", action.type == "move" and float(action.x) > 0.0, action)
+
+	obs = base_observation()
+	obs.enemies = [{"id": "near", "x": 20.0, "y": 0.0}]
+	obs.player.attack_ready = false
+	action = Agent.decide(obs)
+	check("holds_attack_range_during_cooldown", action.type == "none" and action.reason == "hold_attack_range_during_cooldown", action)
+
+	obs = base_observation()
+	obs.player.hp = 24.0
+	action = Agent.decide(obs)
+	check("heals_before_critical_health", action.type == "heal", action)
 
 	obs = base_observation()
 	obs.player.hp = 30.0
