@@ -112,8 +112,8 @@ try {
       `Godot output: ${JSON.stringify(startupDiagnostics?.content ?? startupDiagnostics)}`
     );
   }
-  const titleScreenshotPath = screenshotPath.replace(/\\.png$/i, "-title.png");
-  const classScreenshotPath = screenshotPath.replace(/\\.png$/i, "-classes.png");
+  const titleScreenshotPath = screenshotPath.replace(/\.png$/i, "-title.png");
+  const classScreenshotPath = screenshotPath.replace(/\.png$/i, "-classes.png");
   const capturePng = async (outputPath) => {
     const response = await callTool("game_screenshot", { outputPath }, 20000);
     if (!existsSync(outputPath) || statSync(outputPath).size < 1024) {
