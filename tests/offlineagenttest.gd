@@ -41,6 +41,29 @@ func run(_main: Node) -> void:
 	check("escapes_telegraph_when_dodge_is_unavailable", action.type == "move" and float(action.x) > 0.0, action)
 
 	obs = base_observation()
+	obs.enemies = [{
+		"id": "akvan", "x": -50.0, "y": 0.0, "boss": true,
+		"telegraph": {"active": true, "kind": "wave", "x": -50.0, "y": 0.0, "radius": 45.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.12}
+	}]
+	action = Agent.decide(obs)
+	check("rolls_through_expanding_wave_at_contact_frame", action.type == "dodge" and action.reason == "perfect_dodge_expanding_wave", action)
+
+	obs.player.dodge_ready = false
+	action = Agent.decide(obs)
+	check("moves_when_expanding_wave_arrives_during_dodge_cooldown", action.type == "move" and action.reason == "escape_expanding_wave_without_dodge", action)
+
+	obs = base_observation()
+	obs.enemies = [{
+		"id": "akvan", "x": 40.0, "y": 0.0, "boss": true,
+		"telegraph": {"active": true, "kind": "lob", "x": 10.0, "y": 0.0, "radius": 34.0, "escape_x": -1.0, "escape_y": 0.0, "remaining": 0.42}
+	}]
+	action = Agent.decide(obs)
+	check("leaves_falling_boulder_landing_zone_before_impact", action.type == "move" and action.reason == "leave_falling_boulder_zone" and float(action.x) < 0.0, action)
+	obs.enemies[0].telegraph.remaining = 0.10
+	action = Agent.decide(obs)
+	check("dodges_falling_boulder_at_imminent_impact", action.type == "dodge" and action.reason == "dodge_falling_boulder", action)
+
+	obs = base_observation()
 	obs.enemies = [{"id": "near", "x": 20.0, "y": 0.0}]
 	obs.player.attack_ready = false
 	action = Agent.decide(obs)
