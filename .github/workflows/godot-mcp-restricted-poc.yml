@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/godot-mcp-restricted-poc.yml"
       - "experiments/godot-mcp/check_restricted_registry.mjs"
+      - "experiments/godot-mcp/run_bounded_visual_session.mjs"
   workflow_dispatch:
 
 permissions:
