@@ -3,11 +3,11 @@ extends Node
 ## Attach only in an explicit QA run; never changes production combat or game scripts.
 
 const SCHEMA_VERSION := 1
-const DECISION_INTERVAL := 0.15
+const DECISION_INTERVAL := 0.10
 const ATTACK_RANGE := 64.0
 const INTERACT_RANGE := 72.0
 const DODGE_MARGIN := 28.0
-const DEFAULT_HEAL_THRESHOLD := 0.35
+const DEFAULT_HEAL_THRESHOLD := 0.55
 
 var player: Node
 var active := false
@@ -128,7 +128,8 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 		if kind == "circle":
 			var radius := float(mark.get("r", 0.0))
 			if hero_center.distance_to(origin) <= radius + 8.0:
-				return {"active": true, "x": origin.x, "y": origin.y, "radius": radius}
+				var escape := _unit(hero_center.x - origin.x, hero_center.y - origin.y)
+				return {"active": true, "x": origin.x, "y": origin.y, "radius": radius, "escape_x": escape.x, "escape_y": escape.y, "remaining": float(mark.get("t", 0.0))}
 		elif kind == "lane":
 			var end: Vector2 = mark.get("b", origin)
 			var segment := end - origin
@@ -137,7 +138,8 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 			var nearest := origin + segment * t
 			var radius := float(mark.get("w", 0.0)) * 0.5 + 8.0
 			if hero_center.distance_to(nearest) <= radius:
-				return {"active": true, "x": nearest.x, "y": nearest.y, "radius": radius}
+				var escape := _unit(hero_center.x - nearest.x, hero_center.y - nearest.y)
+				return {"active": true, "x": nearest.x, "y": nearest.y, "radius": radius, "escape_x": escape.x, "escape_y": escape.y, "remaining": float(mark.get("t", 0.0))}
 		elif kind == "cone":
 			var distance := hero_center.distance_to(origin)
 			var radius := float(mark.get("r", 0.0))
@@ -145,7 +147,8 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 			var half := float(mark.get("half", 0.0))
 			var inside_angle := absf(angle_difference((hero_center - origin).angle(), angle)) < half
 			if distance <= radius + 8.0 and (inside_angle or distance < 26.0):
-				return {"active": true, "x": origin.x, "y": origin.y, "radius": distance}
+				var escape := _unit(hero_center.x - origin.x, hero_center.y - origin.y)
+				return {"active": true, "x": origin.x, "y": origin.y, "radius": distance, "escape_x": escape.x, "escape_y": escape.y, "remaining": float(mark.get("t", 0.0))}
 	return {}
 
 static func _finite_number(value: Variant) -> bool:
@@ -178,8 +181,14 @@ static func _valid_observation(obs: Variant) -> bool:
 			var tele: Variant = enemy.telegraph
 			if not tele is Dictionary or typeof(tele.get("active")) != TYPE_BOOL:
 				return false
-			if tele.active and (not _finite_number(tele.get("x")) or not _finite_number(tele.get("y")) or not _finite_number(tele.get("radius")) or float(tele.radius) < 0.0):
-				return false
+			if tele.active:
+				for key in ["x", "y", "radius", "escape_x", "escape_y", "remaining"]:
+					if not _finite_number(tele.get(key)):
+						return false
+				if float(tele.radius) < 0.0 or float(tele.remaining) < 0.0:
+					return false
+				if Vector2(float(tele.escape_x), float(tele.escape_y)).length() < 0.5:
+					return false
 	for item in obs.get("interactables", []):
 		if not item is Dictionary or typeof(item.get("id")) != TYPE_STRING:
 			return false
@@ -210,11 +219,12 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		var dx := px - float(tele.x)
 		var dy := py - float(tele.y)
 		if Vector2(dx, dy).length() <= float(tele.radius) + DODGE_MARGIN:
+			var away := _unit(float(tele.escape_x), float(tele.escape_y))
 			if p.dodge_ready:
-				var away := _unit(dx, dy)
 				return {"type": "dodge", "x": away.x, "y": away.y, "reason": "leave_boss_telegraph"}
-			if p.block_ready:
-				return {"type": "block", "reason": "telegraph_active_no_dodge"}
+			# Keep moving out of danger while dodge is cooling down.
+			# A premature held block rarely parries and drains stamina.
+			return {"type": "move", "x": away.x, "y": away.y, "reason": "escape_telegraph_without_dodge"}
 
 	if float(p.hp) / float(p.max_hp) <= float(heal_threshold) and int(p.potions) > 0:
 		return {"type": "heal", "reason": "low_health"}
@@ -232,8 +242,11 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				best_distance = distance
 				target = candidate
 		var delta := Vector2(float(target.x) - px, float(target.y) - py)
-		if delta.length() <= ATTACK_RANGE and p.attack_ready:
-			return {"type": "attack", "target_id": target.id, "reason": "nearest_target_in_range"}
+		if delta.length() <= ATTACK_RANGE:
+			if p.attack_ready:
+				return {"type": "attack", "target_id": target.id, "reason": "nearest_target_in_range"}
+			# Do not walk away and re-approach on every attack cooldown tick.
+			return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
 		var direction := _unit(delta.x, delta.y)
 		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
 
