@@ -1,0 +1,368 @@
+extends Node
+## Opt-in Godot runtime adapter for the API-free offline player agent.
+## Attach only in an explicit QA run; never changes production combat or game scripts.
+
+const SCHEMA_VERSION := 1
+const DECISION_INTERVAL := 0.15
+const ATTACK_RANGE := 64.0
+const INTERACT_RANGE := 72.0
+const DODGE_MARGIN := 28.0
+const DEFAULT_HEAL_THRESHOLD := 0.35
+
+var player: Node
+var active := false
+var elapsed := 0.0
+var duration := 35.0
+var next_decision := 0.0
+var session_dir := "user://offline-agent"
+var log_file: FileAccess
+var last_action: Dictionary = {"type": "none", "reason": "not_started"}
+var finish_reason := ""
+
+func start(hero: Node, max_seconds := 35.0) -> void:
+	player = hero
+	duration = maxf(1.0, max_seconds)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(session_dir))
+	log_file = FileAccess.open(session_dir.path_join("events.jsonl"), FileAccess.WRITE)
+	if log_file == null:
+		push_error("Offline agent could not open its event log.")
+		return
+	active = true
+	set_physics_process(true)
+	_write_event({"event": "session_started", "schema_version": SCHEMA_VERSION, "class": str(Game.cls), "map": str(player.world.key), "duration_limit": duration})
+
+func _physics_process(dt: float) -> void:
+	if not active:
+		return
+	elapsed += dt
+	if not is_instance_valid(player) or player.dead:
+		_finish("player_dead")
+		return
+	if elapsed >= duration:
+		_finish("time_limit")
+		return
+	if player.world == null or not is_instance_valid(player.world):
+		_finish("world_unavailable")
+		return
+	if elapsed >= next_decision:
+		next_decision = elapsed + DECISION_INTERVAL
+		var observation := observe()
+		last_action = decide(observation)
+		_apply(last_action, observation)
+		_write_event({
+			"event": "decision",
+			"t": elapsed,
+			"observation": observation,
+			"action": last_action,
+			"result": {
+				"hp": Game.hp,
+				"max_hp": Game.max_hp(),
+				"player_position": [player.global_position.x, player.global_position.y],
+				"bosses_alive": _bosses_alive()
+			}
+		})
+	if _bosses_alive() == 0 and _boss_was_present():
+		_finish("boss_defeated")
+
+func observe() -> Dictionary:
+	var ppos: Vector2 = player.global_position
+	var enemies: Array = []
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(enemy) or enemy.world != player.world or enemy.dead:
+			continue
+		var targetable := enemy.targetable() if enemy.has_method("targetable") else true
+		var row := {
+			"id": str(enemy.get_instance_id()),
+			"x": enemy.global_position.x,
+			"y": enemy.global_position.y,
+			"targetable": bool(targetable),
+			"dead": bool(enemy.dead)
+		}
+		var telegraph := _active_telegraph(enemy, player.pc())
+		if not telegraph.is_empty():
+			row["telegraph"] = telegraph
+		enemies.append(row)
+
+	var interactables: Array = []
+	for npc in get_tree().get_nodes_in_group("npcs"):
+		if not is_instance_valid(npc) or not npc.is_inside_tree():
+			continue
+		var d: float = npc.global_position.distance_to(ppos)
+		if d <= INTERACT_RANGE:
+			interactables.append({"id": str(npc.get_instance_id()), "x": npc.global_position.x, "y": npc.global_position.y})
+
+	var caster_busy := player.caster.busy() if player.get("caster") != null else false
+	return {
+		"schema_version": SCHEMA_VERSION,
+		"player": {
+			"x": ppos.x,
+			"y": ppos.y,
+			"hp": float(Game.hp),
+			"max_hp": float(Game.max_hp()),
+			"dead": bool(player.dead),
+			"potions": int(Game.state.get("potions", 0)) + int(Game.state.get("greater", 0)),
+			"attack_ready": bool(player.atk_cd <= 0.0 and player._pending_attack.is_empty() and not player.blocking and not caster_busy),
+			"dodge_ready": bool(player.dodge_cd <= 0.0 and player.stamina >= 30.0 and not caster_busy),
+			"block_ready": bool(player.guard_broken <= 0.0 and player.stamina >= 8.0 and not caster_busy)
+		},
+		"enemies": enemies,
+		"interactables": interactables
+	}
+
+func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
+	if not is_instance_valid(player.world.bossfx):
+		return {}
+	for raw in player.world.bossfx.tele:
+		if not raw is Dictionary:
+			continue
+		var mark: Dictionary = raw
+		if mark.get("en") != enemy or bool(mark.get("done", false)) or float(mark.get("t", 0.0)) <= 0.0:
+			continue
+		var kind := str(mark.get("kind", ""))
+		var origin: Vector2 = mark.get("pos", enemy.global_position)
+		if kind == "circle":
+			var radius := float(mark.get("r", 0.0))
+			if hero_center.distance_to(origin) <= radius + 8.0:
+				return {"active": true, "x": origin.x, "y": origin.y, "radius": radius}
+		elif kind == "lane":
+			var end: Vector2 = mark.get("b", origin)
+			var segment := end - origin
+			var denom := maxf(1.0, segment.length_squared())
+			var t := clampf((hero_center - origin).dot(segment) / denom, 0.0, 1.0)
+			var nearest := origin + segment * t
+			var radius := float(mark.get("w", 0.0)) * 0.5 + 8.0
+			if hero_center.distance_to(nearest) <= radius:
+				return {"active": true, "x": nearest.x, "y": nearest.y, "radius": radius}
+		elif kind == "cone":
+			var distance := hero_center.distance_to(origin)
+			var radius := float(mark.get("r", 0.0))
+			var angle := float(mark.get("a", 0.0))
+			var half := float(mark.get("half", 0.0))
+			var inside_angle := absf(angle_difference((hero_center - origin).angle(), angle)) < half
+			if distance <= radius + 8.0 and (inside_angle or distance < 26.0):
+				return {"active": true, "x": origin.x, "y": origin.y, "radius": distance}
+	return {}
+
+static func _finite_number(value: Variant) -> bool:
+	return (typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT) and is_finite(float(value))
+
+static func _valid_observation(obs: Variant) -> bool:
+	if not obs is Dictionary or int(obs.get("schema_version", -1)) != SCHEMA_VERSION:
+		return false
+	var p: Variant = obs.get("player")
+	if not p is Dictionary:
+		return false
+	for key in ["x", "y", "hp", "max_hp"]:
+		if not _finite_number(p.get(key)):
+			return false
+	if float(p.max_hp) <= 0.0 or float(p.hp) < 0.0:
+		return false
+	for key in ["dead", "attack_ready", "dodge_ready", "block_ready"]:
+		if typeof(p.get(key)) != TYPE_BOOL:
+			return false
+	if typeof(p.get("potions")) != TYPE_INT or int(p.potions) < 0:
+		return false
+	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array:
+		return false
+	for enemy in obs.get("enemies", []):
+		if not enemy is Dictionary or typeof(enemy.get("id")) != TYPE_STRING:
+			return false
+		if not _finite_number(enemy.get("x")) or not _finite_number(enemy.get("y")):
+			return false
+		if enemy.has("telegraph"):
+			var tele: Variant = enemy.telegraph
+			if not tele is Dictionary or typeof(tele.get("active")) != TYPE_BOOL:
+				return false
+			if tele.active and (not _finite_number(tele.get("x")) or not _finite_number(tele.get("y")) or not _finite_number(tele.get("radius")) or float(tele.radius) < 0.0):
+				return false
+	for item in obs.get("interactables", []):
+		if not item is Dictionary or typeof(item.get("id")) != TYPE_STRING:
+			return false
+		if not _finite_number(item.get("x")) or not _finite_number(item.get("y")):
+			return false
+	return true
+
+static func _unit(dx: float, dy: float) -> Vector2:
+	var v := Vector2(dx, dy)
+	return v.normalized() if v.length_squared() > 0.000001 else Vector2.UP
+
+static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOLD) -> Dictionary:
+	if not _valid_observation(observation):
+		return {"type": "none", "reason": "invalid_observation"}
+	if not _finite_number(heal_threshold) or float(heal_threshold) < 0.0 or float(heal_threshold) > 1.0:
+		return {"type": "none", "reason": "invalid_policy_config"}
+	var p: Dictionary = observation.player
+	if p.dead or float(p.hp) <= 0.0:
+		return {"type": "none", "reason": "player_dead"}
+	var px := float(p.x)
+	var py := float(p.y)
+
+	# Survival first: only active telegraphs whose exact shape currently covers the hero are exposed here.
+	for enemy in observation.enemies:
+		var tele: Dictionary = enemy.get("telegraph", {})
+		if not enemy.get("targetable", true) or not tele.get("active", false):
+			continue
+		var dx := px - float(tele.x)
+		var dy := py - float(tele.y)
+		if Vector2(dx, dy).length() <= float(tele.radius) + DODGE_MARGIN:
+			if p.dodge_ready:
+				var away := _unit(dx, dy)
+				return {"type": "dodge", "x": away.x, "y": away.y, "reason": "leave_boss_telegraph"}
+			if p.block_ready:
+				return {"type": "block", "reason": "telegraph_active_no_dodge"}
+
+	if float(p.hp) / float(p.max_hp) <= float(heal_threshold) and int(p.potions) > 0:
+		return {"type": "heal", "reason": "low_health"}
+
+	var targets: Array = []
+	for enemy in observation.enemies:
+		if enemy.get("targetable", true) and not enemy.get("dead", false):
+			targets.append(enemy)
+	if not targets.is_empty():
+		var target: Dictionary = targets[0]
+		var best_distance := INF
+		for candidate in targets:
+			var distance := Vector2(float(candidate.x) - px, float(candidate.y) - py).length()
+			if distance < best_distance:
+				best_distance = distance
+				target = candidate
+		var delta := Vector2(float(target.x) - px, float(target.y) - py)
+		if delta.length() <= ATTACK_RANGE and p.attack_ready:
+			return {"type": "attack", "target_id": target.id, "reason": "nearest_target_in_range"}
+		var direction := _unit(delta.x, delta.y)
+		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
+
+	var nearby: Array = []
+	for item in observation.interactables:
+		if Vector2(float(item.x) - px, float(item.y) - py).length() <= INTERACT_RANGE:
+			nearby.append(item)
+	if not nearby.is_empty():
+		var target: Dictionary = nearby[0]
+		var best_distance := INF
+		for candidate in nearby:
+			var distance := Vector2(float(candidate.x) - px, float(candidate.y) - py).length()
+			if distance < best_distance:
+				best_distance = distance
+				target = candidate
+		return {"type": "interact", "target_id": target.id, "reason": "nearest_interactable"}
+	return {"type": "none", "reason": "no_current_objective"}
+
+func _apply(action: Dictionary, observation: Dictionary) -> void:
+	if not is_instance_valid(player):
+		return
+	var kind := str(action.get("type", "none"))
+	match kind:
+		"move":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2(float(action.x), float(action.y)).limit_length(1.0)
+		"dodge":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2(float(action.x), float(action.y)).limit_length(1.0)
+			player.dodge()
+		"block":
+			player.joy = Vector2.ZERO
+			player.hold_block = true
+			if not player.blocking:
+				player.block_start()
+		"heal":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			player.drink()
+		"attack":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			player.attack()
+		"interact":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			var wanted := str(action.get("target_id", ""))
+			for npc in get_tree().get_nodes_in_group("npcs"):
+				if is_instance_valid(npc) and str(npc.get_instance_id()) == wanted and npc.global_position.distance_to(player.global_position) <= INTERACT_RANGE:
+					player.interact.emit(npc)
+					break
+		_:
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+
+func _bosses_alive() -> int:
+	if not is_instance_valid(player) or player.world == null:
+		return 0
+	var count := 0
+	for enemy in get_tree().get_nodes_in_group("bosses"):
+		if is_instance_valid(enemy) and enemy.world == player.world and not enemy.dead:
+			count += 1
+	return count
+
+func _boss_was_present() -> bool:
+	return _boss_seen
+
+var _boss_seen := false
+
+func _write_event(event: Dictionary) -> void:
+	if log_file != null:
+		log_file.store_line(JSON.stringify(event))
+		log_file.flush()
+
+func _finish(reason: String) -> void:
+	if not active:
+		return
+	active = false
+	finish_reason = reason
+	if is_instance_valid(player):
+		player.joy = Vector2.ZERO
+		player.hold_block = false
+		if player.blocking:
+			player.block_end()
+	var boss_hp := -1.0
+	var boss_max_hp := -1.0
+	var boss_name := ""
+	if is_instance_valid(player) and player.world != null:
+		for boss in get_tree().get_nodes_in_group("bosses"):
+			if is_instance_valid(boss) and boss.world == player.world:
+				_boss_seen = true
+				boss_hp = float(boss.hp)
+				boss_max_hp = float(boss.max_hp)
+				boss_name = str(boss.type)
+				break
+	var summary := {
+		"schema_version": SCHEMA_VERSION,
+		"finish_reason": reason,
+		"elapsed_seconds": elapsed,
+		"class": str(Game.cls),
+		"map": str(player.world.key) if is_instance_valid(player) and player.world != null else "",
+		"player_dead": bool(player.dead) if is_instance_valid(player) else true,
+		"player_hp": float(Game.hp),
+		"player_max_hp": float(Game.max_hp()),
+		"damage_taken": float(player.damage_taken) if is_instance_valid(player) else 0.0,
+		"swings": int(player.swings) if is_instance_valid(player) else 0,
+		"hits_landed": int(player.hits_landed) if is_instance_valid(player) else 0,
+		"dodges": int(player.rolls_n) if is_instance_valid(player) else 0,
+		"blocks": int(player.blocks) if is_instance_valid(player) else 0,
+		"parries": int(player.parries) if is_instance_valid(player) else 0,
+		"boss_type": boss_name,
+		"boss_hp": boss_hp,
+		"boss_max_hp": boss_max_hp
+	}
+	_write_event({"event": "session_finished", "summary": summary})
+	if log_file != null:
+		log_file.close()
+	var image := get_viewport().get_texture().get_image()
+	image.save_png(session_dir.path_join("final.png"))
+	var summary_file := FileAccess.open(session_dir.path_join("summary.json"), FileAccess.WRITE)
+	if summary_file != null:
+		summary_file.store_string(JSON.stringify(summary, "\t"))
+		summary_file.close()
+	set_physics_process(false)
+	print("OFFLINE_AGENT_RESULT " + JSON.stringify(summary))
