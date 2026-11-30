@@ -19,23 +19,28 @@ opt-in and must never be added to the production autoload list.
 
 ## Verified runtime baseline
 
-A real Godot 4.7.2 runtime matrix on the unmodified Anvil-Warden in the Trial
-map passed for all four classes on commit
-`ebb879e3121e40178fcdbfb35a2f3dc4904c0c63`:
+A repeatable Godot 4.7.2 runtime matrix on the unmodified Anvil-Warden in the
+Trial map passed for all four classes on commit
+`9a15e54334c49c8b67af3882db34a452adbdb75b`:
 
 | Class | Result | Time | HP remaining | Dodges |
 | --- | --- | ---: | ---: | ---: |
-| Warrior | Boss defeated | 15.22 s | 64 / 64 | 3 |
-| Mage | Boss defeated | 8.73 s | 48 / 48 | 2 |
-| Rogue | Boss defeated | 33.45 s | 62 / 62 | 10 |
-| Paladin | Boss defeated | 19.93 s | 68 / 68 | 6 |
+| Warrior | Boss defeated | 15.42 s | 64 / 64 | 3 |
+| Mage | Boss defeated | 11.33 s | 48 / 48 | 4 |
+| Rogue | Boss defeated | 20.72 s | 54 / 54 | 6 |
+| Paladin | Boss defeated | 15.46 s | 60 / 60 | 4 |
 
-The Rogue correction uses its 460 px Khadang Arrow range and keeps it roughly
-205–265 px from the boss instead of repeatedly entering melee range. The
-four-class result is from the actual Godot runtime adapter, not only a Python
-policy simulation.
+Rogue's policy keeps the boss as its movement objective, attacks an add only
+when it reaches melee range, and uses stealth Khadang Arrow plus available
+Bolt/Nova spells between safe spacing adjustments. It finished without taking
+damage or making a melee swing in this run. The matrix is from the actual Godot
+runtime adapter, not only a Python policy simulation.
 
-CI run: https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46353459681
+The verbose teardown now explicitly stops and releases SFX/Music autoload
+streams and pooled players; the latest run emitted no ObjectDB/resource leak
+warnings.
+
+CI run: https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46355527271
 
 ## Contract and safety
 
