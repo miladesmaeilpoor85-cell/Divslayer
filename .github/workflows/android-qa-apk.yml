@@ -216,7 +216,7 @@ jobs:
           disable-spellchecker: true
           disable-linux-hw-accel: false
           script: |
-            set -euo pipefail
+            bash -euo pipefail <<'DIVSLAYER_ANDROID_QA'
             mkdir -p build/android
             trap 'timeout 20s adb logcat -d -v time > build/android/emulator-logcat.txt 2>&1 || true; timeout 20s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true' EXIT
 
@@ -281,6 +281,7 @@ jobs:
               echo "::warning::Screenshot capture unavailable; app process and Godot setup were verified."
             fi
             echo 'Divslayer Godot setup completed and the QA app process remained alive.'
+            DIVSLAYER_ANDROID_QA
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
