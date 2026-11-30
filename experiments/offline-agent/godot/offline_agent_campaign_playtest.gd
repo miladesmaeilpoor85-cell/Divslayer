@@ -74,13 +74,48 @@ func run(main: Node) -> void:
 	var agent: Node = Agent.new()
 	agent.name = "OfflineCampaignPlayerAgent"
 	hero.add_child(agent)
-	agent.start(hero, CAMPAIGN_LIMIT_SECONDS, "campaign-chapter1", true)
+	agent.start(hero, CAMPAIGN_LIMIT_SECONDS, "campaign/campaign-chapter1", true)
 	while agent.active:
 		await get_tree().process_frame
 
 	if reconnect_death and is_instance_valid(hero) and not hero.died.is_connected(main._on_died):
 		hero.died.connect(main._on_died)
 	var state: Dictionary = Game.state
+	var trace_path := str(agent.session_dir).path_join("events.jsonl")
+	var action_counts: Dictionary = {}
+	var reason_counts: Dictionary = {}
+	var map_sequence: Array = []
+	var last_decisions: Array = []
+	var decision_count := 0
+	if FileAccess.file_exists(trace_path):
+		for line in FileAccess.get_file_as_string(trace_path).split("\n", false):
+			var event: Variant = JSON.parse_string(line)
+			if not event is Dictionary or str(event.get("event", "")) != "decision":
+				continue
+			decision_count += 1
+			var action: Dictionary = event.get("action", {})
+			var action_type := str(action.get("type", "none"))
+			var reason := str(action.get("reason", ""))
+			action_counts[action_type] = int(action_counts.get(action_type, 0)) + 1
+			reason_counts[reason] = int(reason_counts.get(reason, 0)) + 1
+			var observation: Dictionary = event.get("observation", {})
+			var nav: Dictionary = observation.get("navigation", {})
+			var map_name := str(nav.get("current_map", ""))
+			if map_name != "" and (map_sequence.is_empty() or map_sequence[-1] != map_name):
+				map_sequence.append(map_name)
+			last_decisions.append({
+				"t": float(event.get("t", 0.0)),
+				"map": map_name,
+				"player": event.get("result", {}).get("player_position", []),
+				"target_map": str(nav.get("target_map", "")),
+				"target_kind": str(nav.get("target_kind", "")),
+				"target": [float(nav.get("target_x", 0.0)), float(nav.get("target_y", 0.0))],
+				"waypoint": [float(nav.get("waypoint_x", 0.0)), float(nav.get("waypoint_y", 0.0))],
+				"action": action_type,
+				"reason": reason
+			})
+			if last_decisions.size() > 30:
+				last_decisions.pop_front()
 	var target: Dictionary = Game.quest_target()
 	var target_report := {}
 	if not target.is_empty():
@@ -122,6 +157,12 @@ func run(main: Node) -> void:
 		"objective": Game.objective(),
 		"next_target": target_report,
 		"agent_summary": agent.last_summary.duplicate(true),
+		"decision_count": decision_count,
+		"action_counts": action_counts,
+		"reason_counts": reason_counts,
+		"map_sequence": map_sequence,
+		"last_decisions": last_decisions,
+		"trace_path": trace_path,
 		"limitations": [
 			"Bounded 240 seconds of active game time; this is not full-campaign completion.",
 			"Uses structured Godot runtime state, not screenshot-based visual perception.",
