@@ -78,4 +78,9 @@ func run(main: Node) -> void:
 			all_defeated = false
 
 	print("OFFLINE_AGENT_CLASS_MATRIX " + JSON.stringify({"classes": results, "all_defeated": all_defeated}))
+	# Release the final boss and its spawned adds before quitting so the runtime
+	# teardown can flush queued nodes and expose any remaining resource leaks.
+	await _clear_trial_enemies(main)
+	Game.testing = false
+	await _frames(3)
 	get_tree().quit(0 if all_defeated else 1)
