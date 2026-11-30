@@ -82,7 +82,7 @@ try {
   notify("notifications/initialized");
   const registry = await request("tools/list");
   const names = new Set((registry.tools ?? []).map((tool) => tool.name));
-  for (const required of ["run_interactive", "send_key", "game_state", "game_screenshot", "get_runtime_errors", "stop_project"]) {
+  for (const required of ["run_interactive", "send_key", "send_mouse_click", "find_nodes", "game_state", "game_screenshot", "get_runtime_errors", "stop_project"]) {
     if (!names.has(required)) throw new Error(`Required tool missing from live registry: ${required}`);
   }
   await callTool("run_interactive", { projectPath }, 30000);
@@ -112,18 +112,38 @@ try {
       `Godot output: ${JSON.stringify(startupDiagnostics?.content ?? startupDiagnostics)}`
     );
   }
+  const titleScreenshotPath = screenshotPath.replace(/\\.png$/i, "-title.png");
+  const classScreenshotPath = screenshotPath.replace(/\\.png$/i, "-classes.png");
+  const capturePng = async (outputPath) => {
+    const response = await callTool("game_screenshot", { outputPath }, 20000);
+    if (!existsSync(outputPath) || statSync(outputPath).size < 1024) {
+      throw new Error(`Screenshot output missing or unexpectedly small: ${outputPath}`);
+    }
+    const bytes = readFileSync(outputPath);
+    if (bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
+      throw new Error(`Screenshot output is not a valid PNG: ${outputPath}`);
+    }
+    return { path: outputPath, bytes: statSync(outputPath).size, pngSignatureValid: true, response: response.content };
+  };
+
+  const titleScreenshot = await capturePng(titleScreenshotPath);
+  // On the 854x400 title layout, the primary "New Game" button is centered at (640, 270).
+  await callTool("send_mouse_click", { x: 640, y: 270, button: "left" });
+  await delay(700);
+  const classScreenshot = await capturePng(classScreenshotPath);
+  // The RTL class-selection footer places the "Begin" button to the left of "Back".
+  await callTool("send_mouse_click", { x: 350, y: 365, button: "left" });
+  await delay(1800);
+  const playerDiscovery = await callTool("find_nodes", { pattern: "*Player*" }, 10000);
+  const playerDiscoveryText = JSON.stringify(playerDiscovery.content ?? playerDiscovery);
+  if (!playerDiscoveryText.toLowerCase().includes("player")) {
+    throw new Error(`New Game click did not expose a live Player node: ${playerDiscoveryText.slice(0, 2000)}`);
+  }
   await callTool("send_key", { key: "right", pressed: true });
   await delay(250);
   await callTool("send_key", { key: "right", pressed: false });
   await delay(700);
-  const screenshot = await callTool("game_screenshot", { outputPath: screenshotPath }, 20000);
-  if (!existsSync(screenshotPath) || statSync(screenshotPath).size < 1024) {
-    throw new Error("Screenshot output missing or unexpectedly small");
-  }
-  const png = readFileSync(screenshotPath);
-  if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
-    throw new Error("Screenshot output is not a valid PNG");
-  }
+  const gameplayScreenshot = await capturePng(screenshotPath);
   const finalState = await callTool("game_state");
   const runtimeErrors = await callTool("get_runtime_errors", { clear: false });
   const stop = await callTool("stop_project", {}, 20000);
@@ -139,11 +159,20 @@ try {
     server: init.serverInfo,
     toolRegistryCount: names.size,
     project: projectPath,
-    input: "right key pressed and released",
+    input: [
+      "left-click New Game on the title screen at (640,270)",
+      "left-click Begin on the RTL class-selection screen at (350,365)",
+      "right key pressed and released in the live world",
+    ],
     initialState: initialState.content,
     startupDiagnostics: startupDiagnostics?.content ?? null,
+    playerDiscovery: playerDiscovery.content,
     finalState: finalState.content,
-    screenshot: { path: screenshotPath, bytes: statSync(screenshotPath).size, pngSignatureValid: true, response: screenshot.content },
+    screenshots: {
+      title: titleScreenshot,
+      classSelection: classScreenshot,
+      gameplay: gameplayScreenshot,
+    },
     runtimeErrors: runtimeErrors.content,
     stop: stop.content,
     cleanup: { projectGodotRestored: true, temporaryReceiverRemoved: true },
