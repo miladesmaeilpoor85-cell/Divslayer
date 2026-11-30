@@ -32,13 +32,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out pinned upstream MCP source
-        uses: actions/checkout@v4
-        with:
-          repository: Vollkorn-Games/godot-mcp
-          ref: 632530638448ea3e79394fbf74e9a5c92c4b67e5
-          path: upstream/godot-mcp
-          persist-credentials: false
+      - name: Clone pinned upstream MCP source outside the project checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/Vollkorn-Games/godot-mcp.git "$RUNNER_TEMP/godot-mcp"
+          git -C "$RUNNER_TEMP/godot-mcp" checkout --detach 632530638448ea3e79394fbf74e9a5c92c4b67e5
 
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
@@ -69,7 +68,7 @@ jobs:
           "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" --version
 
       - name: Install and build the pinned upstream server
-        working-directory: upstream/godot-mcp
+        working-directory: ${{ runner.temp }}/godot-mcp
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --ignore-scripts
@@ -90,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm audit --prod --json > "$RUNNER_TEMP/mcp-dependency-audit.json" || true
-          test -s "$GITHUB_WORKSPACE/mcp-dependency-audit.json"
+          test -s "$RUNNER_TEMP/mcp-dependency-audit.json"
 
       - name: Create disposable project copy
         shell: bash
@@ -99,7 +98,7 @@ jobs:
           copy="$RUNNER_TEMP/divslayer-mcp-copy"
           mkdir -p "$copy"
           tar -C "$GITHUB_WORKSPACE" \
-            --exclude=.git --exclude=.godot --exclude=upstream \
+            --exclude=.git --exclude=.godot \
             --exclude=artifacts \
             -cf - . | tar -C "$copy" -xf -
           test -s "$copy/project.godot"
@@ -109,7 +108,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          server="$GITHUB_WORKSPACE/upstream/godot-mcp/build/index.js"
+          server="$RUNNER_TEMP/godot-mcp/build/index.js"
           env -i \
             PATH="$PATH" HOME="$HOME" \
             GODOT_PATH="$GODOT_PATH" \
