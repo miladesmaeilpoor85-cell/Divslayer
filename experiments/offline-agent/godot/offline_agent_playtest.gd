@@ -17,6 +17,46 @@ func _clear_trial_enemies(main: Node) -> void:
 			enemy.queue_free()
 	await _frames(2)
 
+func _release_qa_audio_resources() -> void:
+	# Sfx and Music autoloads cache every recorded/synthesised stream and keep
+	# pooled AudioStreamPlayers alive. This QA process exits immediately after
+	# the matrix, so explicitly stop and release those references first.
+	Music._exit_tree()
+	for player in Sfx.players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+			Sfx.remove_child(player)
+			player.queue_free()
+	Sfx.players.clear()
+	if is_instance_valid(Sfx.step_player):
+		Sfx.step_player.stop()
+		Sfx.step_player.stream = null
+		Sfx.remove_child(Sfx.step_player)
+		Sfx.step_player.queue_free()
+	Sfx.step_player = null
+	Sfx.files.clear()
+	Sfx.streams.clear()
+	for player in Music.voices + Music.decks:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+			Music.remove_child(player)
+			player.queue_free()
+	for player in Music.amb.values():
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+			Music.remove_child(player)
+			player.queue_free()
+	Music.voices.clear()
+	Music.decks.clear()
+	Music.amb.clear()
+	Music.notes.clear()
+	Music.loops.clear()
+	Music._tracks.clear()
+	Music.amb_file.clear()
+
 func _run_class(main: Node, hero_class: String) -> Dictionary:
 	Game.new_game(hero_class)
 	Game.testing = true
@@ -82,5 +122,6 @@ func run(main: Node) -> void:
 	# teardown can flush queued nodes and expose any remaining resource leaks.
 	await _clear_trial_enemies(main)
 	Game.testing = false
+	_release_qa_audio_resources()
 	await _frames(3)
 	get_tree().quit(0 if all_defeated else 1)
