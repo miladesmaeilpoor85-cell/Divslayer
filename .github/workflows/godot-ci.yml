@@ -62,6 +62,10 @@ jobs:
           assert all(item.get("license", "").startswith("Suno") for item in data["music"])
           PY
 
+      - name: Run offline player-agent policy safety tests
+        if: matrix.shard == 0
+        run: python3 -m unittest discover -s experiments/offline-agent -p 'test_*.py' -v
+
       - name: Run animation-atlas importer unit tests
         if: matrix.shard == 0
         shell: bash
