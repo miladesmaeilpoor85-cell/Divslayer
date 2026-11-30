@@ -28,7 +28,7 @@ class OfflinePolicyTests(unittest.TestCase):
     def test_dodges_away_from_active_boss_telegraph(self):
         obs = observation(enemies=[{
             "id": "boss", "x": 20, "y": 0, "targetable": True,
-            "telegraph": {"active": True, "x": -10, "y": 0, "radius": 40},
+            "telegraph": {"active": True, "x": -10, "y": 0, "radius": 40, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.4},
         }])
         action = decide(obs)
         self.assertEqual(action["type"], "dodge")
@@ -36,14 +36,23 @@ class OfflinePolicyTests(unittest.TestCase):
         self.assertLessEqual(abs(action["y"]), 1.0)
         self.assertGreater(action["x"], 0.0)
 
-    def test_blocks_when_telegraph_is_active_and_dodge_unavailable(self):
+    def test_moves_out_of_telegraph_when_dodge_is_unavailable(self):
         player = observation()["player"]
         player["dodge_ready"] = False
         obs = observation(player=player, enemies=[{
             "id": "boss", "x": 10, "y": 0, "targetable": True,
-            "telegraph": {"active": True, "x": 0, "y": 0, "radius": 50},
+            "telegraph": {"active": True, "x": 0, "y": 0, "radius": 50, "escape_x": 0.0, "escape_y": -1.0, "remaining": 0.4},
         }])
-        self.assertEqual(decide(obs)["type"], "block")
+        action = decide(obs)
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["y"], -1.0)
+
+    def test_holds_attack_range_during_cooldown(self):
+        player = observation()["player"]
+        player["attack_ready"] = False
+        action = decide(observation(player=player, enemies=[{"id": "near", "x": 20, "y": 0}]))
+        self.assertEqual(action["type"], "none")
+        self.assertEqual(action["reason"], "hold_attack_range_during_cooldown")
 
     def test_heals_below_threshold_when_potion_available(self):
         player = observation()["player"]
