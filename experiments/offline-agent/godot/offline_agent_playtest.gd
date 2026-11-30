@@ -51,11 +51,6 @@ func _run_class(main: Node, hero_class: String) -> Dictionary:
 	agent.name = "OfflinePlayerAgent"
 	hero.add_child(agent)
 	agent.start(hero, 25.0, hero_class)
-	var watchdog := get_tree().create_timer(35.0, true, false, true)
-	watchdog.timeout.connect(func():
-		if agent.active:
-			agent._finish("runner_watchdog")
-	)
 
 	while agent.active:
 		await get_tree().process_frame
