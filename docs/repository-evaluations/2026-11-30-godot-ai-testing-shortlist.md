@@ -37,3 +37,31 @@ Counts and timestamps are a GitHub API snapshot taken 2026-11-30. Stars/forks ar
 - GUT releases: https://github.com/bitwes/Gut/releases
 - GdUnit4 README and compatibility table: https://github.com/godot-gdunit-labs/gdUnit4
 - GdUnit4 releases: https://github.com/godot-gdunit-labs/gdUnit4/releases
+
+
+## Second-pass: visual automation, MCP runtime and screenshot tools
+
+| Repository | Evidence snapshot | Useful capability | Risks / fit | Decision |
+|---|---|---|---|---|
+| [Erodenn/godot-mcp-runtime](https://github.com/Erodenn/godot-mcp-runtime) | 103 stars, 22 forks, MIT, 0 open issues; pushed 2026-11-13; TypeScript | Runtime screenshots, input simulation, UI discovery, profiling and live scene inspection; no project addon required. | README explicitly exposes arbitrary live GDScript with full SceneTree access and uses a localhost TCP bridge. This is too much authority for an unattended agent unless isolated and wrapped with a strict tool allowlist. It is also an MCP server, not a standalone autonomous game-playing policy. | **Best candidate for a disposable CI visual-control experiment**, only inside a throwaway runner with no secrets and no production credentials; do not install into the game. |
+| [Vollkorn-Games/godot-mcp](https://github.com/Vollkorn-Games/godot-mcp) | 8 stars, 3 forks, MIT, 0 open issues; pushed 2026-08-09; TypeScript | README claims 75 tools, interactive playtesting, screenshots, state queries and 184 automated tests against a real headless Godot engine. | Very small adoption footprint; requires Node.js 20+, pnpm and an MCP-compatible client. It is a useful comparison/backup, but adds a second MCP stack alongside the current workflow. | **Benchmark against Erodenn**, do not add both. |
+| [caiizilaz/godot-agent-harness](https://github.com/caiizilaz/godot-agent-harness) | 10 stars, 1 fork, 0 open issues; pushed 2026-11-14; Python; GitHub reports license as NOASSERTION | Multi-agent worktree orchestration, bounded process/log handling, pinned Godot checks, headless tests and screenshot evidence. | README states parts of the overhaul still need remote CI verification. No recognized license was declared in repository metadata, so code reuse is not approved. | **Study workflow ideas only**; do not copy code until licensing is clarified and CI evidence is independently reproduced. |
+| [Nokorpo/GDSnap](https://github.com/Nokorpo/GDSnap) | 18 stars, 2 forks, MIT, 2 open issues; last push 2025-05-14 | Screenshot baseline/diff testing with CLI support; could catch visual regressions in stable scenes. | Repository is comparatively quiet and visual diffs can be noisy across renderer/driver changes. | **Optional later experiment** for fixed UI/menu scenes, not combat perception. |
+| [matt-s-clark/godot-gdextension-opencv](https://github.com/matt-s-clark/godot-gdextension-opencv) | 51 stars, 8 forks, MIT, 6 open issues; last push 2025-01-15 | Native OpenCV GDExtension starting point. | README calls it early-stage, targets Godot 4.2.2/OpenCV 4.9.0 and explicitly flags possible OpenCV patent/licensing considerations. Native Android builds and ABI packaging would add substantial complexity. | **Reject for current phase**; use pure-Python OpenCV in CI first if image matching becomes necessary. |
+
+## Revised implementation order
+
+1. Keep the existing deterministic offline agent as the no-cost baseline.
+2. Run a no-secrets, disposable CI proof-of-concept for `Erodenn/godot-mcp-runtime`: screenshot capture, a small allowlisted input sequence, UI/state inspection and clean shutdown. Do not expose its arbitrary-script tool to the agent; if the server cannot be safely constrained, stop the experiment.
+3. In parallel, benchmark the smaller `Vollkorn-Games/godot-mcp` toolset only if the first candidate cannot satisfy the security or CI requirements.
+4. Use GUT 9.7.1 only as a CI pilot on a single existing logic case; keep Divslayer's current custom suite authoritative.
+5. Prototype Beehave in a disposable copy only if a concrete enemy/boss behavior refactor is scheduled. Do not migrate current boss logic as a speculative cleanup.
+6. Defer OpenCV native integration. First test image matching with Python/OpenCV on GitHub-hosted Linux runners, producing evidence artifacts without shipping native libraries in the Android APK.
+
+## Safety and evidence gates
+
+- No third-party agent receives GitHub write credentials, repository secrets, API keys or production signing material.
+- Any runtime control experiment runs against a disposable checkout/copy and is destroyed after the job.
+- Arbitrary GDScript execution is disabled or made unreachable; only explicitly approved input, screenshot and read-only observation operations are allowed.
+- Every candidate is pinned to an immutable release/tag or commit before execution.
+- A README claim, star count or green badge is not treated as proof; the candidate must pass a reproducible Divslayer-specific test.
