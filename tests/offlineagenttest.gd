@@ -128,6 +128,62 @@ func run(_main: Node) -> void:
 	check("navigation_rejects_non_finite_waypoint", Agent.decide(obs).reason == "invalid_observation")
 
 	obs = base_observation()
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "forest",
+		"target_kind": "quest_point", "has_target": true, "target_x": 400.0, "target_y": 250.0,
+		"has_waypoint": true, "waypoint_x": 880.0, "waypoint_y": 320.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 0.0, "player_y": 0.0
+	}
+	action = Agent.decide(obs)
+	check("campaign_navigation_uses_map_exit_waypoint", action.type == "move" and action.reason == "navigate_to_map_exit" and float(action.x) > 0.0, action)
+
+	obs = base_observation()
+	obs.player.x = 100.0
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "village",
+		"target_kind": "npc", "has_target": true, "target_x": 150.0, "target_y": 0.0,
+		"has_waypoint": true, "waypoint_x": 150.0, "waypoint_y": 0.0,
+		"waypoint_kind": "npc", "next_map": "village", "tutorial_step": "", "training_live": false,
+		"player_x": 100.0, "player_y": 0.0
+	}
+	obs.interactables = [
+		{"id": "merchant-instance", "x": 110.0, "y": 0.0, "npc_id": "merchant"},
+		{"id": "elder-instance", "x": 147.0, "y": 2.0, "npc_id": "elder"}
+	]
+	action = Agent.decide(obs)
+	check("campaign_navigation_interacts_with_quest_target", action.type == "interact" and action.target_id == "elder-instance", action)
+
+	obs = base_observation()
+	obs.player.x = 60.0
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "village",
+		"target_kind": "training", "has_target": true, "target_x": 100.0, "target_y": 0.0,
+		"has_waypoint": false, "waypoint_x": 0.0, "waypoint_y": 0.0,
+		"waypoint_kind": "", "next_map": "village", "tutorial_step": "heavy", "training_live": false,
+		"training_post_x": 100.0, "training_post_y": 0.0, "player_x": 60.0, "player_y": 0.0
+	}
+	action = Agent.decide(obs)
+	check("tutorial_heavy_step_uses_heavy_attack", action.type == "heavy", action)
+	obs.navigation.tutorial_step = "roll"
+	obs.navigation.training_live = true
+	action = Agent.decide(obs)
+	check("tutorial_roll_step_uses_dodge", action.type == "dodge", action)
+	obs.navigation.tutorial_step = "block"
+	action = Agent.decide(obs)
+	check("tutorial_block_step_uses_guard", action.type == "block", action)
+
+	obs = base_observation()
+	obs.navigation = {
+		"enabled": true, "current_map": "village", "target_map": "forest",
+		"target_kind": "exit", "has_target": true, "target_x": 100.0, "target_y": 100.0,
+		"has_waypoint": true, "waypoint_x": NAN, "waypoint_y": 320.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 0.0, "player_y": 0.0
+	}
+	check("navigation_rejects_non_finite_waypoint", Agent.decide(obs).reason == "invalid_observation")
+
+	obs = base_observation()
 	obs.player.dead = true
 	check("dead_player_emits_no_action", Agent.decide(obs).reason == "player_dead")
 	check("invalid_threshold_emits_no_action", Agent.decide(base_observation(), 2.0).type == "none")
