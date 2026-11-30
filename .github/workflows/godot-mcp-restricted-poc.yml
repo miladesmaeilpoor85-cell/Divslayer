@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Vollkorn-Games/godot-mcp
-          ref: ${{ env.MCP_UPSTREAM_SHA }}
+          ref: 632530638448ea3e79394fbf74e9a5c92c4b67e5
           path: upstream/godot-mcp
           persist-credentials: false
 
