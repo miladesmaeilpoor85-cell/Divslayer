@@ -126,9 +126,17 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         hero_class = observation.get("class")
         target = min(targets, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
         if hero_class == "rogue":
-            # Keep the boss as the movement objective while the signature arrow
-            # continues to auto-aim at the nearest foe, including summoned adds.
-            target = next((enemy for enemy in targets if enemy.get("boss", False)), target)
+            # Keep the boss as movement objective, but attack an add that reaches melee range.
+            boss_target = next((enemy for enemy in targets if enemy.get("boss", False)), None)
+            close_adds = [
+                enemy for enemy in targets
+                if not enemy.get("boss", False)
+                and math.hypot(float(enemy["x"]) - px, float(enemy["y"]) - py) <= ATTACK_RANGE
+            ]
+            if close_adds:
+                target = min(close_adds, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
+            elif boss_target is not None:
+                target = boss_target
         dx, dy = float(target["x"]) - px, float(target["y"]) - py
         distance = math.hypot(dx, dy)
         if player.get("ult_ready", False):
@@ -138,7 +146,12 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
                 return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
             return {"type": "signature", "reason": "rogue_hidden_khadang_arrow"}
         if hero_class == "rogue" and target.get("boss", False):
-            # Khadang Arrow reaches 460 px; keep the fragile Rogue outside close-range pressure.
+            slots = player.get("spell_slots", [])
+            if len(slots) > 1 and slots[1]["ready"] and distance <= 84.0:
+                return {"type": "cast", "slot": 1, "reason": "rogue_nova_on_close_boss"}
+            if slots and slots[0]["id"] == "bolt" and slots[0]["ready"] and distance <= 330.0:
+                return {"type": "cast", "slot": 0, "reason": "rogue_bolt_ranged"}
+            # Khadang Arrow reaches 460 px; nearby adds are still attacked in melee.
             if distance < 205.0:
                 vx, vy = _unit_vector(-dx, -dy)
                 return {"type": "move", "x": vx, "y": vy, "reason": "rogue_keep_boss_at_range"}
