@@ -24,7 +24,7 @@ if (!tools) {
 }
 const actual = new Set(tools.map((tool) => tool.name));
 const expected = new Set([
-  "get_debug_output", "stop_project", "get_godot_version", "get_project_info",
+  "get_debug_output", "stop_project", "get_godot_version", "list_projects", "get_project_info",
   "run_interactive", "send_input", "game_state", "find_nodes", "game_screenshot",
   "send_key", "send_mouse_click", "send_mouse_motion", "send_mouse_drag",
   "wait_for_signal", "wait_for_node", "get_performance_metrics", "get_runtime_errors",
