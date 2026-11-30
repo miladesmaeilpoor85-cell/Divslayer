@@ -54,6 +54,7 @@ func run(_main: Node) -> void:
 
 	obs = base_observation()
 	obs.player.x = 1125.0
+	obs.player.y = 400.0
 	obs.bounds = {"min_x": 13.0, "min_y": 34.0, "max_x": 1132.0, "max_y": 800.0}
 	obs.enemies = [{
 		"id": "boss", "x": 1050.0, "y": 400.0, "targetable": true,

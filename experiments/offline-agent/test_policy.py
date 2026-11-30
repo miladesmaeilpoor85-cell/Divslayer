@@ -75,6 +75,7 @@ class OfflinePolicyTests(unittest.TestCase):
     def test_redirects_escape_when_direct_path_hits_map_boundary(self):
         player = observation()["player"]
         player["x"] = 1125.0
+        player["y"] = 400.0
         obs = observation(
             player=player,
             bounds={"min_x": 13.0, "min_y": 34.0, "max_x": 1132.0, "max_y": 800.0},
