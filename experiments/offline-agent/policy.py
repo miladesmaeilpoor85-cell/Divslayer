@@ -10,7 +10,7 @@ import math
 from typing import Any
 
 SCHEMA_VERSION = 1
-DEFAULT_HEAL_THRESHOLD = 0.55
+DEFAULT_HEAL_THRESHOLD = 0.70
 ATTACK_RANGE = 64.0
 INTERACT_RANGE = 72.0
 DODGE_MARGIN = 28.0
@@ -36,6 +36,9 @@ def _valid_observation(obs: Any) -> bool:
             return False
     if not isinstance(player.get("ult_ready", False), bool):
         return False
+    for key in ("signature_ready", "sneaking"):
+        if key in player and not isinstance(player[key], bool):
+            return False
     if not isinstance(player.get("potions"), int) or isinstance(player.get("potions"), bool) or player["potions"] < 0:
         return False
     slots = player.get("spell_slots", [])
@@ -109,7 +112,8 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
                 return {"type": "dodge", "x": vx, "y": vy, "reason": "leave_boss_telegraph"}
             return {"type": "move", "x": vx, "y": vy, "reason": "escape_telegraph_without_dodge"}
 
-    if hp_ratio <= float(heal_threshold) and player["potions"] > 0:
+    class_heal_threshold = 0.78 if observation.get("class") == "rogue" else float(heal_threshold)
+    if hp_ratio <= class_heal_threshold and player["potions"] > 0:
         return {"type": "heal", "reason": "low_health"}
 
     targets = [
@@ -120,9 +124,18 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         target = min(targets, key=lambda e: math.hypot(float(e["x"]) - px, float(e["y"]) - py))
         dx, dy = float(target["x"]) - px, float(target["y"]) - py
         distance = math.hypot(dx, dy)
-        if observation.get("class") == "mage":
-            if player.get("ult_ready", False):
-                return {"type": "ultimate", "reason": "mage_arcane_tempest"}
+        if player.get("ult_ready", False):
+            return {"type": "ultimate", "reason": "class_ultimate_ready"}
+        hero_class = observation.get("class")
+        if hero_class == "rogue" and player.get("signature_ready", False):
+            if not player.get("sneaking", False):
+                return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
+            return {"type": "signature", "reason": "rogue_hidden_khadang_arrow"}
+        if hero_class == "paladin" and player.get("signature_ready", False) and distance <= 92.0:
+            return {"type": "signature", "reason": "paladin_fire_walk_in_range"}
+        if hero_class == "warrior" and player.get("signature_ready", False) and distance <= 230.0:
+            return {"type": "signature", "reason": "warrior_lasso_boss_stagger"}
+        if hero_class == "mage":
             slots = player.get("spell_slots", [])
             if len(slots) > 1 and slots[1]["ready"] and distance <= 76.0:
                 return {"type": "cast", "slot": 1, "reason": "mage_nova_in_range"}
