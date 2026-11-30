@@ -105,6 +105,13 @@ jobs:
           test -s "$copy/project.godot"
           echo "DIVSLAYER_MCP_COPY=$copy" >> "$GITHUB_ENV"
 
+      - name: Import disposable project resources before interactive launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_PATH" --headless --editor --path "$DIVSLAYER_MCP_COPY" --quit
+          test -d "$DIVSLAYER_MCP_COPY/.godot/imported"
+
       - name: Verify MCP tool registry through the official Inspector CLI
         shell: bash
         run: |
