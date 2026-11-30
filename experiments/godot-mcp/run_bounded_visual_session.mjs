@@ -84,7 +84,30 @@ try {
   await callTool("run_interactive", { projectPath }, 30000);
   started = true;
   await delay(1200);
-  const initialState = await callTool("game_state");
+  let initialState;
+  let startupDiagnostics = null;
+  let lastStateError = null;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      initialState = await callTool("game_state", {}, 5000);
+      break;
+    } catch (error) {
+      lastStateError = error;
+      await delay(1000);
+    }
+  }
+  if (!initialState) {
+    try {
+      startupDiagnostics = await callTool("get_debug_output", { tail: 120 }, 5000);
+    } catch (error) {
+      startupDiagnostics = { error: error.message };
+    }
+    throw new Error(
+      `Interactive game did not expose its TCP receiver after 5 attempts. ` +
+      `Last state error: ${lastStateError?.message ?? "unknown"}. ` +
+      `Godot output: ${JSON.stringify(startupDiagnostics?.content ?? startupDiagnostics)}`
+    );
+  }
   await callTool("send_key", { key: "right", pressed: true });
   await delay(250);
   await callTool("send_key", { key: "right", pressed: false });
@@ -114,6 +137,7 @@ try {
     project: projectPath,
     input: "right key pressed and released",
     initialState: initialState.content,
+    startupDiagnostics: startupDiagnostics?.content ?? null,
     finalState: finalState.content,
     screenshot: { path: screenshotPath, bytes: statSync(screenshotPath).size, pngSignatureValid: true, response: screenshot.content },
     runtimeErrors: runtimeErrors.content,
