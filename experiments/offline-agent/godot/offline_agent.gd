@@ -254,7 +254,55 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 			var inside_angle := absf(angle_difference((hero_center - origin).angle(), angle)) < half
 			if distance <= radius + 8.0 and (inside_angle or distance < 26.0):
 				var escape := _unit(hero_center.x - origin.x, hero_center.y - origin.y)
-				return {"active": true, "x": origin.x, "y": origin.y, "radius": distance, "escape_x": escape.x, "escape_y": escape.y, "remaining": float(mark.get("t", 0.0))}
+				return {"active": true, "kind": "cone", "x": origin.x, "y": origin.y, "radius": distance, "escape_x": escape.x, "escape_y": escape.y, "remaining": float(mark.get("t", 0.0))}
+
+	# Expanding shockwaves are not ordinary circles: they cross the hero once
+	# and are intended to be rolled through at the contact frame.
+	for raw_wave in player.world.bossfx.waves:
+		if not raw_wave is Dictionary:
+			continue
+		var wave: Dictionary = raw_wave
+		if wave.get("en") != enemy or bool(wave.get("hit", false)):
+			continue
+		var wave_origin: Vector2 = wave.get("pos", origin)
+		var wave_radius := float(wave.get("r", 0.0))
+		var wave_max := float(wave.get("max", 0.0))
+		var wave_speed := float(wave.get("speed", 0.0))
+		if wave_speed <= 0.0:
+			continue
+		var wave_distance := hero_center.distance_to(wave_origin)
+		var wave_gap := wave_distance - wave_radius
+		if wave_gap < -16.0 or wave_gap > wave_speed * 0.38 or wave_distance > wave_max + 8.0:
+			continue
+		var wave_escape := _unit(hero_center.x - wave_origin.x, hero_center.y - wave_origin.y)
+		return {
+			"active": true, "kind": "wave", "x": wave_origin.x, "y": wave_origin.y,
+			"radius": wave_radius, "escape_x": wave_escape.x, "escape_y": wave_escape.y,
+			"remaining": maxf(0.0, wave_gap / wave_speed)
+		}
+
+	# Falling boulders expose their real impact point and countdown. Leave the
+	# landing radius before impact; dodge only in the final window when ready.
+	for raw_lob in player.world.bossfx.lobs:
+		if not raw_lob is Dictionary:
+			continue
+		var lob: Dictionary = raw_lob
+		if lob.get("en") != enemy or bool(lob.get("done", false)):
+			continue
+		var lob_remaining := float(lob.get("t", 0.0))
+		if lob_remaining <= 0.0 or lob_remaining > 0.72:
+			continue
+		var landing: Vector2 = lob.get("to", origin)
+		var lob_radius := float(lob.get("r", 0.0))
+		var lob_distance := hero_center.distance_to(landing)
+		if lob_distance > lob_radius + 92.0:
+			continue
+		var lob_escape := _unit(hero_center.x - landing.x, hero_center.y - landing.y)
+		return {
+			"active": true, "kind": "lob", "x": landing.x, "y": landing.y,
+			"radius": lob_radius, "escape_x": lob_escape.x, "escape_y": lob_escape.y,
+			"remaining": lob_remaining
+		}
 	return {}
 
 static func _finite_number(value: Variant) -> bool:
@@ -296,6 +344,8 @@ static func _valid_observation(obs: Variant) -> bool:
 		if enemy.has("telegraph"):
 			var tele: Variant = enemy.telegraph
 			if not tele is Dictionary or typeof(tele.get("active")) != TYPE_BOOL:
+				return false
+			if tele.has("kind") and typeof(tele.get("kind")) != TYPE_STRING:
 				return false
 			if tele.active:
 				for key in ["x", "y", "radius", "escape_x", "escape_y", "remaining"]:
@@ -357,10 +407,24 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		var tele: Dictionary = enemy.get("telegraph", {})
 		if not enemy.get("targetable", true) or not tele.get("active", false):
 			continue
+		var hazard_kind := str(tele.get("kind", "shape"))
+		var remaining := float(tele.get("remaining", 0.0))
 		var dx := px - float(tele.x)
 		var dy := py - float(tele.y)
+		var away := _unit(float(tele.escape_x), float(tele.escape_y))
+		if hazard_kind == "wave":
+			if remaining <= 0.22:
+				if p.dodge_ready:
+					return {"type": "dodge", "x": away.x, "y": away.y, "reason": "perfect_dodge_expanding_wave"}
+				return {"type": "move", "x": away.x, "y": away.y, "reason": "escape_expanding_wave_without_dodge"}
+			continue
+		if hazard_kind == "lob":
+			if remaining <= 0.72:
+				if remaining <= 0.18 and p.dodge_ready:
+					return {"type": "dodge", "x": away.x, "y": away.y, "reason": "dodge_falling_boulder"}
+				return {"type": "move", "x": away.x, "y": away.y, "reason": "leave_falling_boulder_zone"}
+			continue
 		if Vector2(dx, dy).length() <= float(tele.radius) + DODGE_MARGIN:
-			var away := _unit(float(tele.escape_x), float(tele.escape_y))
 			if p.dodge_ready:
 				return {"type": "dodge", "x": away.x, "y": away.y, "reason": "leave_boss_telegraph"}
 			# Keep moving out of danger while dodge is cooling down.
