@@ -49,6 +49,26 @@ Counts and timestamps are a GitHub API snapshot taken 2026-11-30. Stars/forks ar
 | [Nokorpo/GDSnap](https://github.com/Nokorpo/GDSnap) | 18 stars, 2 forks, MIT, 2 open issues; last push 2025-05-14 | Screenshot baseline/diff testing with CLI support; could catch visual regressions in stable scenes. | Repository is comparatively quiet and visual diffs can be noisy across renderer/driver changes. | **Optional later experiment** for fixed UI/menu scenes, not combat perception. |
 | [matt-s-clark/godot-gdextension-opencv](https://github.com/matt-s-clark/godot-gdextension-opencv) | 51 stars, 8 forks, MIT, 6 open issues; last push 2025-01-15 | Native OpenCV GDExtension starting point. | README calls it early-stage, targets Godot 4.2.2/OpenCV 4.9.0 and explicitly flags possible OpenCV patent/licensing considerations. Native Android builds and ABI packaging would add substantial complexity. | **Reject for current phase**; use pure-Python OpenCV in CI first if image matching becomes necessary. |
 
+## Source-level security review of the Godot MCP candidate
+
+Pinned upstream source reviewed on 2026-11-30: `Vollkorn-Games/godot-mcp@632530638448ea3e79394fbf74e9a5c92c4b67e5`.
+
+The source confirms 75 tool definitions and three filters in `src/tool-router.ts`: category allowlisting (`MCP_TOOLSETS`), exact-name exclusion (`MCP_EXCLUDE_TOOLS`), and the `readOnly` metadata flag (`MCP_READ_ONLY`). The upstream `test/integration/filtering.test.ts` exercises those filters, but it does not prove that our own runtime configuration is correct; our POC therefore checks the actual `tools/list` response against a strict expected set.
+
+Important caveat: `run_and_capture` is declared `readOnly: true`, yet its handler writes temporary scripts/config and edits `project.godot` before restoring it. Consequently, the metadata-only read-only filter is not a sufficient source-immutability guarantee. Both disk screenshot tools (`capture_screenshot` and `run_and_capture`) are excluded from the initial allowlist. The runtime-control tool `run_interactive` itself injects a temporary receiver and modifies the disposable project's autoload configuration, so it must only ever receive a throwaway copy.
+
+The first allowlist is restricted to:
+- process cleanup and log inspection (`stop_project`, `get_debug_output`)
+- Godot/project identification (`get_godot_version`, `get_project_info`)
+- bounded runtime input and observation (`run_interactive`, input/key/mouse/gamepad tools, state, runtime-error, signal-wait and performance inspection)
+- static scene/script analysis (`get_scene_insights`, `get_node_insights`)
+
+Explicitly excluded: arbitrary method calls, expression/script execution, property mutation, scene reset/pause, signal subscription, editor/project execution paths, disk screenshot tools, and all project-editing/export/asset-installation categories. The allowlist is a capability filter, not an operating-system sandbox; the MCP server still runs with the workflow user's filesystem/process permissions. The POC therefore uses a disposable GitHub-hosted runner, a disposable project copy, read-only GitHub permissions, no secrets, and a pinned upstream commit.
+
+An external third-party scanner currently reports a caution-grade assessment and dependency advisories for this candidate. This is a lead for our own pinned-lockfile audit, not a substitute for validating the advisories or their production/dev dependency scope. The POC records `pnpm audit --prod` output for review.
+
+The new workflow `.github/workflows/godot-mcp-restricted-poc.yml` builds the pinned source, runs its upstream test suite, records a production dependency audit, asks the official MCP Inspector CLI for the actual exposed tool registry, checks the registry against `experiments/godot-mcp/check_restricted_registry.mjs`, and calls only harmless version/project-inspection tools. This stage verifies server build, upstream tests, registry filtering and basic protocol calls; it does **not** yet claim a visual gameplay session or successful player input. A later stage must test bounded input, screenshot capture, cleanup and an unchanged disposable source tree before the candidate can be approved for visual QA.
+
 ## Revised implementation order
 
 1. Keep the existing deterministic offline agent as the no-cost baseline.
