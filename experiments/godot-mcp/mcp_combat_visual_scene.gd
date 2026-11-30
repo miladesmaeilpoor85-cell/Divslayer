@@ -41,17 +41,18 @@ func _start_combat_scene() -> void:
 			enemy.queue_free()
 	await _frames(2)
 
-	var boss: Node = world.call("spawn_enemy", "anvilward", Vector2(535.0, 520.0))
+	var boss: Node2D = world.call("spawn_enemy", "anvilward", Vector2(535.0, 520.0)) as Node2D
 	if boss == null or not is_instance_valid(boss):
 		push_error("MCP_COMBAT_SCENE_FAILED: Anvilward did not spawn")
 		return
 	boss.name = "QA_Anvilward"
 	boss.set("engaged", true)
 	main.call("_on_engage", boss)
+	var player_node: Node2D = main.get("player") as Node2D
 	print("MCP_COMBAT_SCENE_READY " + JSON.stringify({
 		"map": world.get("key"),
 		"player_class": Game.cls,
-		"player_position": [main.get("player").global_position.x, main.get("player").global_position.y],
+		"player_position": [player_node.global_position.x, player_node.global_position.y],
 		"boss": boss.get("type"),
 		"boss_position": [boss.global_position.x, boss.global_position.y],
 		"boss_hp": boss.get("hp"),
