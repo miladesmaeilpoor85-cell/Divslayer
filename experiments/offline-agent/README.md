@@ -65,3 +65,29 @@ python3 -m unittest discover -s experiments/offline-agent -p 'test_*.py' -v
 - Future visual/combat tests must preserve real boss mechanics and stats, and
   must save observations, actions, outcomes, screenshots, and termination
   reasons as evidence.
+
+
+## Quest-aware campaign navigation (experimental)
+
+The runtime adapter now has an opt-in navigation mode. When enabled by a QA runner,
+it reads the game's existing `Game.quest_target()`, `Game.compass_point()`,
+`Game.next_hop()`, and `Game.objective()` outputs rather than maintaining a
+parallel hand-written story route. It moves to the correct exit between maps,
+approaches the active NPC / quest point / boss objective, and only interacts
+with an interactable that is spatially associated with the current objective.
+Unrelated distant bosses are not selected while travelling.
+
+Navigation mode also reads Rostam's live tutorial state. It can reach the
+training post and execute the real strike, heavy strike, dodge, block, spell,
+and class-signature steps. When dialogue pauses the scene tree, the adapter
+switches to an always-processing mode and advances the current dialogue using
+the first enabled response; it does not skip the tutorial or mutate quest flags.
+
+This is still an experimental bounded player, not a human-equivalent agent:
+- Movement currently steers toward the game's compass waypoint; it does not
+  yet use full tile/obstacle pathfinding or recover every possible stuck state.
+- It uses structured engine state, not screenshot-based visual perception.
+- The first campaign validation is a bounded Chapter I journey; it does not
+  claim full-game completion or prove optional quests / endings.
+- Navigation remains disabled by default. Existing boss-matrix tests continue
+  to use the previous combat-only contract unless a runner explicitly opts in.
