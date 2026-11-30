@@ -64,3 +64,8 @@ func _start_combat_scene() -> void:
 		"boss_hp": boss.get("hp"),
 		"boss_max_hp": boss.get("max_hp")
 	}))
+	# Give the bounded input smoke test a brief readable opening; no combat values change.
+	await get_tree().create_timer(1.0).timeout
+	if is_instance_valid(boss):
+		boss.set("engaged", true)
+		print("MCP_COMBAT_SCENE_ENGAGED Anvilward")
