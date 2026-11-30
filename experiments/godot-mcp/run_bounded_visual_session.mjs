@@ -146,15 +146,69 @@ try {
   const gameplayScreenshot = await capturePng(screenshotPath);
   const finalState = await callTool("game_state");
   const runtimeErrors = await callTool("get_runtime_errors", { clear: false });
-  const stop = await callTool("stop_project", {}, 20000);
+  const menuStop = await callTool("stop_project", {}, 20000);
   stopped = true;
   await delay(500);
   if (sha256(projectFile) !== originalProjectHash) {
-    throw new Error("project.godot was not restored byte-for-byte after stop_project");
+    throw new Error("project.godot was not restored byte-for-byte after menu session");
   }
   if (existsSync(receiverFile)) {
-    throw new Error("Temporary .mcp_input_receiver.gd was not removed after stop_project");
+    throw new Error("Temporary .mcp_input_receiver.gd remained after menu session");
   }
+
+  // Start a second disposable session directly in a QA-only scene with the real,
+  // unmodified Anvilward. This isolates combat visibility from menu navigation.
+  await callTool("run_interactive", {
+    projectPath,
+    scene: "res://experiments/godot-mcp/mcp_combat_visual_scene.tscn",
+  }, 30000);
+  started = true;
+  stopped = false;
+  await delay(4000);
+  const combatBossDiscovery = await callTool("find_nodes", { pattern: "QA_Anvilward" }, 10000);
+  const combatPlayerDiscovery = await callTool("find_nodes", { pattern: "Player" }, 10000);
+  const combatBossText = JSON.stringify(combatBossDiscovery.content ?? combatBossDiscovery);
+  if (!combatBossText.includes("QA_Anvilward")) {
+    const debug = await callTool("get_debug_output", { tail: 100 }, 10000);
+    throw new Error("The disposable combat scene did not expose QA_Anvilward. " +
+      JSON.stringify(debug.content ?? debug).slice(0, 4000));
+  }
+  const combatInitialState = await callTool("game_state", {}, 10000);
+  const combatEntryScreenshot = await capturePng(screenshotPath.replace(/\.png$/i, "-combat-entry.png"));
+  await delay(1600);
+  const combatTelegraphScreenshot = await capturePng(screenshotPath.replace(/\.png$/i, "-combat-observe.png"));
+
+  // Bounded smoke inputs: approach, one normal attack press, then one dodge press.
+  // This is an input-transport check, not an autonomous victory claim.
+  await callTool("send_key", { key: "right", pressed: true });
+  await delay(250);
+  await callTool("send_key", { key: "right", pressed: false });
+  await callTool("send_key", { key: "j", pressed: true });
+  await delay(140);
+  await callTool("send_key", { key: "j", pressed: false });
+  await delay(500);
+  await callTool("send_key", { key: "k", pressed: true });
+  await delay(140);
+  await callTool("send_key", { key: "k", pressed: false });
+  await delay(500);
+  const combatActionScreenshot = await capturePng(screenshotPath.replace(/\.png$/i, "-combat-inputs.png"));
+  const combatFinalState = await callTool("game_state", {}, 10000);
+  const combatRuntimeErrors = await callTool("get_runtime_errors", { clear: false });
+  const combatDebugOutput = await callTool("get_debug_output", { tail: 100 }, 10000);
+  const combatDebugText = JSON.stringify(combatDebugOutput.content ?? combatDebugOutput);
+  if (!combatDebugText.includes("MCP_COMBAT_SCENE_READY")) {
+    throw new Error("Combat test bootstrap did not report its setup marker: " + combatDebugText.slice(-4000));
+  }
+  const combatStop = await callTool("stop_project", {}, 20000);
+  stopped = true;
+  await delay(500);
+  if (sha256(projectFile) !== originalProjectHash) {
+    throw new Error("project.godot was not restored byte-for-byte after combat session");
+  }
+  if (existsSync(receiverFile)) {
+    throw new Error("Temporary .mcp_input_receiver.gd remained after combat session");
+  }
+
   console.log(JSON.stringify({
     server: init.serverInfo,
     toolRegistryCount: names.size,
@@ -174,7 +228,22 @@ try {
       gameplay: gameplayScreenshot,
     },
     runtimeErrors: runtimeErrors.content,
-    stop: stop.content,
+    menuStop: menuStop.content,
+    combat: {
+      bossDiscovery: combatBossDiscovery.content,
+      playerDiscovery: combatPlayerDiscovery.content,
+      initialState: combatInitialState.content,
+      finalState: combatFinalState.content,
+      debugOutput: combatDebugOutput.content,
+      runtimeErrors: combatRuntimeErrors.content,
+      screenshots: {
+        entry: combatEntryScreenshot,
+        observe: combatTelegraphScreenshot,
+        afterInputs: combatActionScreenshot,
+      },
+      inputs: ["right 250ms", "attack key j 140ms", "dodge key k 140ms"],
+      stop: combatStop.content,
+    },
     cleanup: { projectGodotRestored: true, temporaryReceiverRemoved: true },
   }, null, 2));
 } finally {
