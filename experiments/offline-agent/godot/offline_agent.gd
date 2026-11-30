@@ -82,7 +82,8 @@ func observe() -> Dictionary:
 			"x": enemy.global_position.x,
 			"y": enemy.global_position.y,
 			"targetable": bool(targetable),
-			"dead": bool(enemy.dead)
+			"dead": bool(enemy.dead),
+			"boss": bool(enemy.is_in_group("bosses"))
 		}
 		var telegraph := _active_telegraph(enemy, player.pc())
 		if not telegraph.is_empty():
@@ -198,6 +199,8 @@ static func _valid_observation(obs: Variant) -> bool:
 	for enemy in obs.get("enemies", []):
 		if not enemy is Dictionary or typeof(enemy.get("id")) != TYPE_STRING:
 			return false
+		if enemy.has("boss") and typeof(enemy.get("boss")) != TYPE_BOOL:
+			return false
 		if not _finite_number(enemy.get("x")) or not _finite_number(enemy.get("y")):
 			return false
 		if enemy.has("telegraph"):
@@ -273,6 +276,16 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			if not bool(p.get("sneaking", false)):
 				return {"type": "sneak", "reason": "prepare_rogue_hidden_arrow"}
 			return {"type": "signature", "reason": "rogue_hidden_khadang_arrow"}
+		if hero_class == "rogue" and bool(target.get("boss", false)):
+			# Khadang Arrow reaches 460 px; keep the fragile Rogue outside Anvil-Warden's
+			# close-range pressure instead of feeding it repeated melee trades.
+			if delta.length() < 205.0:
+				var retreat := _unit(-delta.x, -delta.y)
+				return {"type": "move", "x": retreat.x, "y": retreat.y, "reason": "rogue_keep_boss_at_range"}
+			if delta.length() > 265.0:
+				var approach := _unit(delta.x, delta.y)
+				return {"type": "move", "x": approach.x, "y": approach.y, "reason": "rogue_approach_arrow_range"}
+			return {"type": "none", "reason": "rogue_hold_arrow_range"}
 		if hero_class == "paladin" and bool(p.get("signature_ready", false)) and delta.length() <= 92.0:
 			return {"type": "signature", "reason": "paladin_fire_walk_in_range"}
 		if hero_class == "warrior" and bool(p.get("signature_ready", false)) and delta.length() <= 230.0:
