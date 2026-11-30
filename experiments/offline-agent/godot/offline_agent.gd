@@ -21,6 +21,9 @@ var finish_reason := ""
 
 func start(hero: Node, max_seconds := 35.0) -> void:
 	player = hero
+	var workspace := OS.get_environment("GITHUB_WORKSPACE")
+	if workspace != "":
+		session_dir = workspace.path_join("artifacts/offline-agent")
 	duration = maxf(1.0, max_seconds)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(session_dir))
 	log_file = FileAccess.open(session_dir.path_join("events.jsonl"), FileAccess.WRITE)
