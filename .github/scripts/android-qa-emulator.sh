@@ -75,30 +75,24 @@ foreground="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulato
 test -n "$foreground"
 printf '%s\n' "$foreground"
 
-# A launcher ANR dialog can remain layered above a healthy Godot activity after
-# first boot. The resumed-activity check alone does not detect that overlay.
-# Verify actual window focus before accepting the screenshot.
-window_dump="$(timeout 30s adb shell dumpsys window 2>&1)"
-if [[ -z "$window_dump" ]]; then
-  echo "::error::Android window diagnostics returned no output; refusing a false-positive launch screenshot."
-  exit 1
-fi
-focus_line="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
-if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]] && printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding: com.google.android.apps.nexuslauncher'; then
-  echo "::warning::Dismissing stale Pixel Launcher ANR dialog before screenshot validation."
-  adb shell input keyevent KEYCODE_BACK || true
-  sleep 3
-  window_dump="$(timeout 30s adb shell dumpsys window 2>&1)"
-  if [[ -z "$window_dump" ]]; then
-    echo "::error::Android window diagnostics returned no output after dismissing the launcher dialog."
-    exit 1
+# Use the complete window dump: `dumpsys window windows` omits the global
+# mCurrentFocus/mFocusedApp summary on some Android API 35 emulator images.
+window_dump="$(timeout 30s adb shell dumpsys window)"
+focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
+if ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
+  if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' \
+     && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
+    echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
+    adb shell input keyevent KEYCODE_BACK || true
+    sleep 3
+    window_dump="$(timeout 30s adb shell dumpsys window)"
+    focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
   fi
-  focus_line="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
 fi
-printf '%s\n' "$focus_line"
-if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]]; then
+printf '%s\n' "$focus_lines"
+if ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
   echo "::error::Android window focus is not Divslayer; refusing a false-positive launch screenshot."
-  printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp|Application Not Responding' || true
+  printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
   exit 1
 fi
 printf '%s\n' "$window_dump" > build/android/emulator-window.txt
