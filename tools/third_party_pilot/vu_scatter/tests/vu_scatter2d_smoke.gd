@@ -89,10 +89,18 @@ func _run() -> void:
 
     # A narrowly allowlisted, decoration-only export maps a known source to a
     # current Divslayer-style map-object record. No gameplay/physics fields pass through.
+    var object_metadata: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/map_object_sprites.json"))
+    if not object_metadata is Dictionary or not object_metadata.has("g_oak"):
+        _fail("real Divslayer map_object_sprites.json does not expose g_oak")
+        return
+    var oak_meta: Dictionary = object_metadata["g_oak"]
+    if not oak_meta.has("w") or not oak_meta.has("h") or not oak_meta.has("logicalW") or not oak_meta.has("logicalH") or not oak_meta.has("pivot"):
+        _fail("g_oak metadata does not match the real world.gd object requirements")
+        return
     var asset_map := {
         "res://tests/fixture.svg": {"sprite": "g_oak", "kind": "tree"}
     }
-    var export_result: Dictionary = Exporter.export_layer(layer, asset_map, Vector2(900.0, 650.0))
+    var export_result: Dictionary = Exporter.export_layer(layer, asset_map, object_metadata, Vector2(900.0, 650.0))
     if not export_result.get("ok", false):
         _fail("valid decoration layer was rejected by the JSON exporter: " + str(export_result.get("errors", [])))
         return
@@ -116,10 +124,19 @@ func _run() -> void:
         _fail("decoration exporter emitted non-decoration gameplay state")
         return
 
+    # Unknown sprite IDs must be rejected against the real project metadata.
+    var unknown_map := {
+        "res://tests/fixture.svg": {"sprite": "g_not_in_project", "kind": "tree"}
+    }
+    var unknown_rejected: Dictionary = Exporter.export_layer(layer, unknown_map, object_metadata, Vector2(900.0, 650.0))
+    if unknown_rejected.get("ok", true):
+        _fail("exporter accepted a sprite ID absent from Divslayer metadata")
+        return
+
     # A transform the existing JSON schema cannot represent must be rejected,
     # never silently approximated.
     placed.scale = Vector2(1.2, 1.2)
-    var rejected: Dictionary = Exporter.export_layer(layer, asset_map, Vector2(900.0, 650.0))
+    var rejected: Dictionary = Exporter.export_layer(layer, asset_map, object_metadata, Vector2(900.0, 650.0))
     if rejected.get("ok", true):
         _fail("exporter accepted a scaled prop that the current map schema cannot represent")
         return
