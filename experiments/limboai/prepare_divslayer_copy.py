@@ -75,7 +75,7 @@ func _limboai_trial_maybe_setup(area: String, feet: Vector2) -> void:
 \t\t\tpush_error("DIVSLAYER_LIMBOAI_CLASS_MISSING " + native_class)
 \t\t\treturn
 
-\tvar tree: Resource = ResourceLoader.load("res://experiments/limboai/divslayer_enemy_tree.tres")
+\tvar tree: Resource = ResourceLoader.load("res://ci/limboai_trial/divslayer_enemy_tree.tres")
 \tif tree == null:
 \t\tpush_error("DIVSLAYER_LIMBOAI_TREE_LOAD_FAILED")
 \t\treturn
@@ -185,14 +185,40 @@ def patch_enemy(project: Path) -> None:
 def configure_project(project: Path, mode: str, addon_source: Path | None) -> None:
     project_file = project / "project.godot"
     config = project_file.read_text(encoding="utf-8")
+
+    # experiments/limboai is itself a nested Godot project. Godot deliberately
+    # excludes nested projects from the parent project's resource scan/export.
+    # Stage only the three CI trial resources under a root-level QA folder so
+    # both the desktop runner and Android PCK package can load them.
+    trial_source = project / "experiments" / "limboai"
+    trial_target = project / "ci" / "limboai_trial"
+    trial_target.mkdir(parents=True, exist_ok=True)
+    for filename in (
+        "divslayer_enemy_trial_main.gd",
+        "divslayer_enemy_trial_main.tscn",
+        "divslayer_enemy_tree.tres",
+    ):
+        source_file = trial_source / filename
+        if not source_file.is_file():
+            raise SystemExit(f"Required LimboAI trial resource is missing: {source_file}")
+        shutil.copy2(source_file, trial_target / filename)
+
+    scene_file = trial_target / "divslayer_enemy_trial_main.tscn"
+    scene_text = scene_file.read_text(encoding="utf-8")
+    scene_text = scene_text.replace(
+        'res://experiments/limboai/divslayer_enemy_trial_main.gd',
+        'res://ci/limboai_trial/divslayer_enemy_trial_main.gd',
+    )
+    scene_file.write_text(scene_text, encoding="utf-8")
+
     old_scene = 'run/main_scene="res://scenes/main.tscn"'
-    new_scene = 'run/main_scene="res://experiments/limboai/divslayer_enemy_trial_main.tscn"'
+    new_scene = 'run/main_scene="res://ci/limboai_trial/divslayer_enemy_trial_main.tscn"'
     if old_scene not in config:
         raise SystemExit("Could not locate the normal Divslayer main scene setting")
     project_file.write_text(config.replace(old_scene, new_scene, 1), encoding="utf-8")
 
     addon_target = project / "addons" / "limboai"
-    trial_tree = project / "experiments" / "limboai" / "divslayer_enemy_tree.tres"
+    trial_tree = project / "ci" / "limboai_trial" / "divslayer_enemy_tree.tres"
     if addon_target.exists():
         shutil.rmtree(addon_target)
     if mode == "baseline" and trial_tree.exists():
@@ -241,7 +267,7 @@ def configure_project(project: Path, mode: str, addon_source: Path | None) -> No
 
     print(
         f"DIVSLAYER_LIMBOAI_COPY_READY mode={mode} path={project} "
-        f"trial_scene=experiments/limboai/divslayer_enemy_trial_main.tscn"
+        f"trial_scene=ci/limboai_trial/divslayer_enemy_trial_main.tscn"
     )
 
 
