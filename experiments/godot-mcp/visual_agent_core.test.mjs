@@ -182,3 +182,28 @@ test("caps the default goal to the strict schema limit", () => {
   const normalized = normalizeVisionDecision(JSON.stringify({ actions: [] }), longGoal);
   assert.equal(normalized.decision.goal.length, 240);
 });
+
+test("wraps a single bounded top-level keys/duration action without changing its values", () => {
+  const normalized = normalizeVisionDecision(JSON.stringify({
+    keys: ["w", "d"],
+    duration_ms: 280,
+  }), "Explore the village");
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["w", "d"], duration_ms: 280 }]);
+  assert.equal(normalized.decision.done, false);
+  assert.ok(normalized.defaults_applied.includes("top_level_action_wrapped"));
+});
+
+test("still rejects unsafe keys and invalid durations in top-level action form", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    keys: ["F12"], duration_ms: 280,
+  })), /allowlist/);
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    keys: ["w"], duration_ms: 5000,
+  })), /between 80 and 1000/);
+});
+
+test("does not silently combine top-level and array action formats", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    actions: [], keys: ["w"], duration_ms: 180,
+  })), /unsupported fields/);
+});
