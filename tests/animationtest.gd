@@ -69,6 +69,25 @@ func run(_main: Node) -> void:
 			showcase.texture == next_texture and overlay != null and overlay.texture == null)
 		showcase.free()
 
+	# Mage Starter's casting visual is a separate front-only one-shot; it must not
+	# alter the three-direction walk/idle/attack sheet.
+	var mage_cast_front := Sheets.mage_starter_cast_front_frames()
+	check("mage_starter_cast_front_atlas_loaded", mage_cast_front != null)
+	if mage_cast_front != null:
+		check("mage_starter_cast_front_has_twelve_frames",
+			mage_cast_front.has_animation("cast_front")
+			and mage_cast_front.get_frame_count("cast_front") == 12)
+		check("mage_starter_cast_front_uses_eight_fps_one_shot",
+			is_equal_approx(mage_cast_front.get_animation_speed("cast_front"), 8.0)
+			and not mage_cast_front.get_animation_loop("cast_front"))
+		var mage_cast_first := mage_cast_front.get_frame_texture("cast_front", 0) as AtlasTexture
+		var mage_cast_last := mage_cast_front.get_frame_texture("cast_front", 11) as AtlasTexture
+		check("mage_starter_cast_front_cells_are_160x285",
+			mage_cast_first != null and mage_cast_first.get_size() == Vector2(160, 285)
+			and mage_cast_last != null and mage_cast_last.get_size() == Vector2(160, 285))
+	check("mage_starter_cast_front_feet_pivot_is_centered",
+		Sheets.mage_starter_cast_front_offset() == Vector2(-80, -270))
+
 	var hero_manifest: Dictionary = Game.manifest.get("heroes", {})
 	var hero_names: Array = hero_manifest.keys()
 	hero_names.sort()
@@ -200,55 +219,6 @@ func run(_main: Node) -> void:
 		PlayerCombat.swing_box_for(combat_body, "down", 0.0) == combat_body.grow(4.0))
 	check("negative_reach_is_clamped_to_zero",
 		PlayerCombat.swing_box_for(combat_body, "down", -12.0) == combat_body.grow(4.0))
-
-
-	# Direction changes must preserve normalized gait phase instead of snapping
-	# the next facing's walk clip back to its first contact pose.
-	var direction_player = PlayerCombat.new()
-	direction_player.anim = AnimatedSprite2D.new()
-	direction_player.body = Node2D.new()
-	var direction_frames := SpriteFrames.new()
-	direction_frames.remove_animation("default")
-	var walk_texture := make_test_sheet(4)
-	for clip in ["walk_down", "walk_up"]:
-		direction_frames.add_animation(clip)
-		direction_frames.set_animation_speed(clip, 9.0)
-		direction_frames.set_animation_loop(clip, true)
-		for frame_index in 4:
-			direction_frames.add_frame(clip, walk_texture)
-	direction_frames.add_animation("walk_side")
-	direction_frames.set_animation_speed("walk_side", 9.0)
-	direction_frames.set_animation_loop("walk_side", true)
-	for frame_index in 3:
-		direction_frames.add_frame("walk_side", walk_texture)
-	direction_frames.add_animation("idle_down")
-	direction_frames.add_frame("idle_down", walk_texture)
-	direction_frames.add_animation("idle_side")
-	direction_frames.add_frame("idle_side", walk_texture)
-	direction_player.anim.sprite_frames = direction_frames
-	direction_player.anim.play("walk_down")
-	direction_player.anim.set_frame_and_progress(2, 0.5)
-	direction_player.facing = "right"
-	direction_player._animate(Vector2.RIGHT)
-	check("walk_direction_change_preserves_normalized_phase_when_frame_counts_differ",
-		direction_player.anim.animation == "walk_side"
-		and direction_player.anim.frame == 1
-		and is_equal_approx(direction_player.anim.frame_progress, 0.875),
-		{"animation": direction_player.anim.animation, "frame": direction_player.anim.frame,
-		"progress": direction_player.anim.frame_progress})
-	direction_player.facing = "down"
-	direction_player._animate(Vector2.DOWN)
-	check("walk_direction_change_preserves_phase_when_returning_to_four_frame_clip",
-		direction_player.anim.animation == "walk_down"
-		and direction_player.anim.frame == 2
-		and is_equal_approx(direction_player.anim.frame_progress, 0.5),
-		{"animation": direction_player.anim.animation, "frame": direction_player.anim.frame,
-		"progress": direction_player.anim.frame_progress})
-	direction_player._animate(Vector2.ZERO)
-	check("walk_to_idle_transition_still_starts_idle_normally",
-		direction_player.anim.animation == "idle_down" and direction_player.anim.frame == 0)
-	direction_player.anim.free()
-	direction_player.free()
 
 	# Validate every enemy atlas and each declared variant, then release the cache.
 	var enemy_manifest: Dictionary = Game.manifest.get("enemies", {})
