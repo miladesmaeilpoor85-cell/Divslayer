@@ -34,7 +34,7 @@ const SYSTEM_PROMPT = [
   "Return exactly one JSON object with fields: goal, rationale, actions, done, completion_evidence.",
   "actions is an array with zero to three items. Each action object must contain exactly two fields: keys (one or two lowercase allowed key names) and duration_ms (80 to 1000). Do not add explanation, confidence, labels, or other fields inside an action object. Allowed key names are w,a,s,d,space,j,k,c,n,e,q,shift,1,l,x,2,i,r,3,u,t,z,ctrl,b,f,h.",
   "When the screen is ambiguous, use a short observation-oriented movement or no action, then inspect the next screenshot. Never emit scripts, tool names, paths, code, or extra fields.",
-  "Set done=true only if the screen explicitly shows the requested goal or a clear quest/game completion state. In that case actions must be empty and completion_evidence must describe visible text or a visible completion panel.",
+  "Set done=true only if the screen explicitly shows the requested goal or a clear quest/game completion state. In that case actions must be empty and completion_evidence must describe visible text or a visible completion panel. When done=false, completion_evidence MUST be the empty string.",
 ].join(" ");
 
 let playerClient = null;
@@ -222,7 +222,24 @@ async function askVisionModel(screenshot, turn) {
       typeof message.reasoning_content === "string" ? message.reasoning_content.length : 0,
     provider_error: data?.error?.message ?? data?.error ?? null,
   }));
-  return parseVisionDecision(text);
+  // Some small local vision models add a sentence to completion_evidence even
+  // when done=false. That field is semantically meaningless in a non-completion
+  // decision, so discard only that stray text. Never infer completion or alter
+  // the model's done flag or actions; the normal strict allowlist validation
+  // still rejects unsafe keys, durations, extra fields and false completion.
+  let normalizedText = text;
+  try {
+    const candidate = JSON.parse(text);
+    if (candidate && typeof candidate === "object" && candidate.done === false &&
+        typeof candidate.completion_evidence === "string" && candidate.completion_evidence.trim().length > 0) {
+      console.log("VISION_NONCOMPLETION_EVIDENCE_IGNORED");
+      candidate.completion_evidence = "";
+      normalizedText = JSON.stringify(candidate);
+    }
+  } catch {
+    // Keep malformed model output unchanged so the strict parser rejects it.
+  }
+  return parseVisionDecision(normalizedText);
 }
 
 async function runAgent() {
