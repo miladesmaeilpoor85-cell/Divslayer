@@ -18,7 +18,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: limboai-real-enemy
+  # Isolate cancellation to this branch so unrelated experimental PR runs
+  # cannot cancel the long Android emulator acceptance test.
+  group: limboai-real-enemy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
