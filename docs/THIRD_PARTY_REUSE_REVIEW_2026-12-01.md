@@ -97,10 +97,39 @@ Stars and forks are adoption signals only. They are not evidence of code correct
 - Penzilla's free Top-down Fantasy RPG hex tiles: https://penzilla.itch.io/top-down-hex-tiles; the listing references a separate Standard License and ties commercial use to purchase. Do not treat the free download as confirmed unrestricted commercial use without reading that license.
 - Third-party indexes that claim CC0 (including FreeGameSprites) are leads only. The original source/license and exact asset must be independently verified before use.
 
+## Current source-rights register snapshot — 2026-12-01
+
+The current `main` branch register at review time contains **403 image records, all 403 set to `UNVERIFIED`**. The blank-field counts are: creator/source 369, tool/provider 369, creation date 376, license/terms 369, private proof reference 392. All rows have a nonblank path and the explicit `UNVERIFIED` status. This confirms that the blocker is missing provenance/evidence rather than an absent status field. Do not convert any row to `VERIFIED` based on this count or on a repository-level license alone.
+
+## Vu Scatter 2D Lite isolated pilot — result
+
+The follow-up pilot is tracked in [PR #96](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/96). It downloads upstream commit `9cce95f74d7b1eee13a6ecf19df7f918c5c90a71` only during CI into a disposable Godot project; the add-on source is not committed to Divslayer's production project.
+
+[Isolated Godot 4.7.2 pilot run #46565382580](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46565382580) passed:
+- Verified the official Godot 4.7.2 binary SHA-512.
+- Opened the disposable project in headless Editor mode with Vu Scatter enabled; no script/import error pattern appeared.
+- Verified `Placer.build()` returns a Sprite2D at the requested position and writes the source-resource metadata.
+- Verified `ScatterLayer2D` lists the placed child.
+- Verified spatial sampler insert/remove, brush-radius bounds and minimum spacing.
+
+The upstream icon was replaced **only inside the temporary pilot** with a local test icon because its embedded C2PA manifest identifies a different AI vendor; this is a provenance precaution, not an allegation about the plug-in's code. The upstream MIT license remains in the temporary add-on copy.
+
+**Interpretation:** the editor plugin's core placement helpers run on Godot 4.7.2. The pilot does not test the visible brush UX, scene editing by a human, Android rendering/performance, sorting in a real Divslayer map, or export to Divslayer's map JSON. The next engineering experiment should be a strict, allowlisted JSON decoration exporter; it must reject collision, exit, NPC, enemy-spawn and interactive-object changes. Do not promote the add-on into the root project yet.
+
+## Creative-tools artifact review — PR67
+
+The PR67 Creative Tools artifact `15445414859` from run [#46563259687](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46563259687) included:
+- Blender 4.0.2: a 512×512 first-pass Flame Seal relic concept and a generated `.blend` scene.
+- Krita 5.2.2: a 512×512 final PNG and two-layer editable OpenRaster source.
+- LMMS 1.2.2: an original eight-bar title-theme draft (20.0 seconds, stereo 44.1 kHz) and a 17.95-second review WAV. The preview file/container was checked with ffprobe, but musical suitability and mastering were not independently heard/approved.
+- Audacity: the workflow only confirmed that the process stayed open for 8 seconds; it did not confirm waveform inspection, playback or mastering.
+
+The relic icon is currently a concept, not a registered inventory asset. Its central flame remains geometric/simple and needs a visual pass at the actual item-slot size. The title-theme sketch is not a shipped soundtrack replacement. None of these files was imported into the game or cleared for commercial use by this review.
+
 ## Current recommended actions
 
 1. Keep PR67's new ground and terrain work as the active visual baseline; it has passed all four CI pipelines and emulator launch on head `6b4ae53d1e1a0584c324482c0d9df47ec09ea28d`. Physical-device review of this exact APK is still needed.
-2. Run a small isolated Vu Scatter 2D Lite pilot only for non-interactive decorative objects. The pilot must prove it can produce a separate sub-scene or export a deterministic list that the JSON map pipeline can consume. If that path is clumsy or harms sorting/performance, reject it.
+2. The Vu Scatter 2D Lite isolated headless pilot passed on Godot 4.7.2. Next, prototype a strict, allowlisted decoration-only JSON exporter in the same disposable project; if sorting, deterministic output, or map-schema compatibility cannot be guaranteed, reject production integration.
 3. Continue searching for individual, license-verified CC0 environment props whose style fits Divslayer. Do not replace the game’s core character/portrait art with generic asset packs.
 4. Do not integrate the ARPG kit or dialogue/quest framework unless a specific missing system is identified and an isolated migration test shows a net improvement.
 5. Keep all imported rights records `UNVERIFIED` until exact creator/provider, source, applicable license/terms and private evidence are checked. A repository's MIT code license does not license its sample art automatically.
