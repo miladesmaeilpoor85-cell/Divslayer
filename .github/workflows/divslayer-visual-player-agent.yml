@@ -328,6 +328,15 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then cat "$log"; echo "::error::Timed out waiting for the local Godot MCP bridge."; exit 1; fi
 
+      - name: Expose pinned MCP SDK to the visual player agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          agent_modules="$GITHUB_WORKSPACE/experiments/godot-mcp/node_modules"
+          test ! -e "$agent_modules"
+          ln -s "$GITHUB_WORKSPACE/upstream/godot-mcp/server/node_modules" "$agent_modules"
+          node --input-type=module -e 'import("./experiments/godot-mcp/visual_player_agent.mjs").then(() => console.log("Visual player agent imports its pinned MCP SDK successfully."))'
+
       - name: Run screenshot-driven visual player
         shell: bash
         env:
