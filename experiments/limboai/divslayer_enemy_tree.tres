@@ -1,0 +1,50 @@
+[gd_resource type="BehaviorTree" load_steps=12 format=3]
+
+[sub_resource type="BBNode" id="BBNode_agent"]
+resource_name = "."
+saved_value = NodePath(".")
+
+[sub_resource type="BBVariant" id="BBVariant_true"]
+resource_name = "true"
+saved_value = true
+type = 1
+
+[sub_resource type="BTCheckAgentProperty" id="BTCheckAgentProperty_chasing"]
+property = &"limboai_trial_chasing"
+value = SubResource("BBVariant_true")
+
+[sub_resource type="BTCheckAgentProperty" id="BTCheckAgentProperty_flanking"]
+property = &"limboai_trial_flanking"
+value = SubResource("BBVariant_true")
+
+[sub_resource type="BTCallMethod" id="BTCallMethod_flank"]
+node = SubResource("BBNode_agent")
+method = &"limboai_trial_apply_flank"
+
+[sub_resource type="BTCallMethod" id="BTCallMethod_chase"]
+node = SubResource("BBNode_agent")
+method = &"limboai_trial_apply_chase"
+
+[sub_resource type="BTCallMethod" id="BTCallMethod_idle"]
+node = SubResource("BBNode_agent")
+method = &"limboai_trial_apply_idle"
+
+[sub_resource type="BTSequence" id="BTSequence_flank"]
+custom_name = "Flank during squad pressure"
+children = [SubResource("BTCheckAgentProperty_chasing"), SubResource("BTCheckAgentProperty_flanking"), SubResource("BTCallMethod_flank")]
+
+[sub_resource type="BTSequence" id="BTSequence_chase"]
+custom_name = "Pursue the visible hero"
+children = [SubResource("BTCheckAgentProperty_chasing"), SubResource("BTCallMethod_chase")]
+
+[sub_resource type="BTSelector" id="BTSelector_decision"]
+custom_name = "Skeleton movement decision"
+children = [SubResource("BTSequence_flank"), SubResource("BTSequence_chase"), SubResource("BTCallMethod_idle")]
+
+[sub_resource type="BTRepeat" id="BTRepeat_loop"]
+children = [SubResource("BTSelector_decision")]
+forever = true
+
+[resource]
+description = "A deliberately narrow LimboAI tree for one ordinary Divslayer skeleton. It delegates the existing chase/flank eligibility flags to BTCheckAgentProperty, then selects the same direct-chase or squad-flank movement that the baseline script uses. Combat, hitboxes, damage, loot, special moves, and all boss logic remain outside this tree."
+root_task = SubResource("BTRepeat_loop")
