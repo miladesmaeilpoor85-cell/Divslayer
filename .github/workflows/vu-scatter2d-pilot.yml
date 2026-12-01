@@ -1,0 +1,98 @@
+name: Vu Scatter 2D Lite — isolated Godot 4.7.2 pilot
+
+on:
+  push:
+    branches:
+      - experiment/vu-scatter2d-lite-editor-pilot
+    paths:
+      - "tools/third_party_pilot/vu_scatter/**"
+      - ".github/workflows/vu-scatter2d-pilot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vu-scatter2d-pilot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editor-and-placement-smoke:
+    name: Godot 4.7.2 isolated editor/plugin smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out Divslayer pilot harness
+        uses: actions/checkout@v4
+
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libx11-6 libxcursor1 libxi6 libxinerama1 libxrandr2 libxrender1 \
+            libgl1 libglx-mesa0 libasound2t64 libpulse0 unzip
+
+      - name: Download and verify official Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot"
+          cd "$RUNNER_TEMP/godot"
+          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
+          release="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+          curl --fail --show-error --location --retry 3 "$release/$archive" -o "$archive"
+          curl --fail --show-error --location --retry 3 "$release/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+          awk -v file="$archive" '$2 == file {print; found=1} END {if (!found) exit 1}' SHA512-SUMS.txt > selected.sha512
+          sha512sum --check selected.sha512
+          unzip -q "$archive"
+          chmod +x "Godot_v4.7.2-stable_linux.x86_64"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Download the exact upstream add-on commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream_sha="9cce95f74d7b1eee13a6ecf19df7f918c5c90a71"
+          mkdir -p "$RUNNER_TEMP/vu-scatter"
+          curl --fail --show-error --location --retry 3 \
+            "https://codeload.github.com/Trixt33r/vu-scatter-2d-lite/zip/$upstream_sha" \
+            -o "$RUNNER_TEMP/vu-scatter/upstream.zip"
+          unzip -q "$RUNNER_TEMP/vu-scatter/upstream.zip" -d "$RUNNER_TEMP/vu-scatter"
+          source_root="$(find "$RUNNER_TEMP/vu-scatter" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          pilot="tools/third_party_pilot/vu_scatter"
+          mkdir -p "$pilot/addons"
+          cp -R "$source_root/addons/vu_scatter_2d" "$pilot/addons/"
+          # Do not use the upstream icon in this test: its embedded C2PA manifest
+          # identifies an unrelated AI vendor. Use the small local pilot icon.
+          cp "$pilot/tests/pilot_scatter_icon.svg" "$pilot/addons/vu_scatter_2d/icons/scatter_layer_2d.svg"
+          test -s "$pilot/addons/vu_scatter_2d/LICENSE.txt"
+
+      - name: Open disposable project with editor plug-in enabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          pilot="tools/third_party_pilot/vu_scatter"
+          "$GODOT" --headless --editor --path "$pilot" --quit 2>&1 | tee "$RUNNER_TEMP/vu-scatter-editor.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" "$RUNNER_TEMP/vu-scatter-editor.log"; then
+            echo "Editor plug-in reported script/import errors"
+            exit 1
+          fi
+
+      - name: Test prop placement and spacing helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          pilot="tools/third_party_pilot/vu_scatter"
+          "$GODOT" --headless --path "$pilot" --script res://tests/vu_scatter2d_smoke.gd 2>&1 | tee "$RUNNER_TEMP/vu-scatter-smoke.log"
+          grep -F "VU_SCATTER_PILOT_PASSED" "$RUNNER_TEMP/vu-scatter-smoke.log"
+
+      - name: Preserve pilot logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vu-scatter2d-godot-4.7.2-pilot-logs
+          path: |
+            ${{ runner.temp }}/vu-scatter-editor.log
+            ${{ runner.temp }}/vu-scatter-smoke.log
+          if-no-files-found: warn
+          retention-days: 14
