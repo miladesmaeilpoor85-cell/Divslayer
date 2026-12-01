@@ -101,8 +101,14 @@ class AnimationQualityAuditTests(unittest.TestCase):
             (root / "assets/art/Enemies/gale_warden.svg").write_text(svg, encoding="utf-8")
             report = audit(root)
 
+            # The lossless runtime atlas is authoritative; a fallback is optional.
+            (root / "assets/art/Enemies/alborzwarden.svg").unlink()
+            no_fallback_report = audit(root)
+
         self.assertFalse(report["errors"], report["errors"])
         self.assertEqual(report["enemy_sprite_sheets"], 3)
+        self.assertFalse(no_fallback_report["errors"], no_fallback_report["errors"])
+        self.assertEqual(no_fallback_report["enemy_sprite_sheets"], 3)
         warden_clips = [
             clip for clip in report["clips"]
             if clip["asset_id"] == "gale_warden"
