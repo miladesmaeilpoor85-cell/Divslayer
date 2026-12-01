@@ -179,8 +179,12 @@ async function askVisionModel(screenshot, turn) {
     },
     body: JSON.stringify({
       model: MODEL,
-      temperature: 0.15,
-      max_tokens: 320,
+      temperature: VISION_CONFIG.provider === "ollama-local" ? 0.1 : 0.15,
+      max_tokens: VISION_CONFIG.provider === "ollama-local" ? 640 : 320,
+      // Ollama's OpenAI-compatible endpoint can route Qwen vision output into
+      // its reasoning field while leaving message.content empty. Request a
+      // final answer directly; never promote hidden reasoning into an action.
+      ...(VISION_CONFIG.provider === "ollama-local" ? { reasoning_effort: "none" } : {}),
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
@@ -203,8 +207,21 @@ async function askVisionModel(screenshot, turn) {
     const detail = typeof data?.error?.message === "string" ? data.error.message : response.statusText;
     throw new Error("Vision API HTTP " + response.status + ": " + detail);
   }
-  const content = data?.choices?.[0]?.message?.content;
+  const choice = data?.choices?.[0];
+  const message = choice?.message ?? {};
+  const content = message.content;
   const text = Array.isArray(content) ? content.map((part) => part.text ?? "").join("\n") : content;
+  console.log("VISION_RESPONSE_META " + JSON.stringify({
+    provider: VISION_CONFIG.provider,
+    model: MODEL,
+    finish_reason: choice?.finish_reason ?? null,
+    usage: data?.usage ?? null,
+    message_fields: Object.keys(message).sort(),
+    content_characters: typeof text === "string" ? text.length : 0,
+    reasoning_characters: typeof message.reasoning === "string" ? message.reasoning.length :
+      typeof message.reasoning_content === "string" ? message.reasoning_content.length : 0,
+    provider_error: data?.error?.message ?? data?.error ?? null,
+  }));
   return parseVisionDecision(text);
 }
 
