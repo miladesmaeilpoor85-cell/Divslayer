@@ -27,4 +27,4 @@ jobs:
       max_turns: 8
     secrets: {}
 
-# Retry after aligning Ollama image-url payload with its current OpenAI-compatible vision contract.
+# Retry after restoring the pinned MCP SDK module path for the real gameplay job.
