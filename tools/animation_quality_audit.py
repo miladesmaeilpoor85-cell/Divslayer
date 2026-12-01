@@ -235,24 +235,32 @@ def audit(root: Path, manifest_file: Path = Path("data/art_manifest.json")) -> d
             try:
                 width = positive_int(meta.get("cellW"), f"{asset_id}.cellW")
                 height = positive_int(meta.get("cellH"), f"{asset_id}.cellH")
-                if not source.is_file():
-                    raise ValueError(f"missing sprite sheet: {source.relative_to(root).as_posix()}")
-                sheet = open_image(source)
-
-                if kind == "enemies" and meta.get("base64Parts"):
-                    fallback_width = positive_int(meta.get("fallbackCellW", width), f"{asset_id}.fallbackCellW")
-                    fallback_height = positive_int(meta.get("fallbackCellH", height), f"{asset_id}.fallbackCellH")
-                    fallback_count = positive_int(meta.get("frames"), f"{asset_id}.frames")
-                    fallback_variants = positive_int(meta.get("variants", 1), f"{asset_id}.variants")
-                    fallback_expected = (fallback_width * fallback_count, fallback_height * fallback_variants)
-                    if sheet.size != fallback_expected:
-                        raise ValueError(
-                            f"{asset_id} SVG fallback is {sheet.size}; expected "
-                            f"{fallback_expected[0]}x{fallback_expected[1]}"
-                        )
+                base64_enemy_parts = meta.get("base64Parts", []) if kind == "enemies" else []
+                if base64_enemy_parts:
+                    if not isinstance(base64_enemy_parts, list) or not base64_enemy_parts:
+                        raise ValueError(f"{asset_id}.base64Parts must be a non-empty list")
+                    # The runtime atlas is authoritative. A legacy SVG/PNG fallback is
+                    # validated when present, but it must not be required for the atlas
+                    # to pass QA or for the game to load the dedicated animation.
+                    if source.is_file():
+                        fallback_sheet = open_image(source)
+                        fallback_width = positive_int(meta.get("fallbackCellW", width), f"{asset_id}.fallbackCellW")
+                        fallback_height = positive_int(meta.get("fallbackCellH", height), f"{asset_id}.fallbackCellH")
+                        fallback_count = positive_int(meta.get("frames"), f"{asset_id}.frames")
+                        fallback_variants = positive_int(meta.get("variants", 1), f"{asset_id}.variants")
+                        fallback_expected = (fallback_width * fallback_count, fallback_height * fallback_variants)
+                        if fallback_sheet.size != fallback_expected:
+                            raise ValueError(
+                                f"{asset_id} fallback is {fallback_sheet.size}; expected "
+                                f"{fallback_expected[0]}x{fallback_expected[1]}"
+                            )
                     sheet = _load_base64_enemy_sheet(
-                        root, root / "assets" / "art" / folder, meta["base64Parts"], asset_id
+                        root, root / "assets" / "art" / folder, base64_enemy_parts, asset_id
                     )
+                else:
+                    if not source.is_file():
+                        raise ValueError(f"missing sprite sheet: {source.relative_to(root).as_posix()}")
+                    sheet = open_image(source)
 
                 if kind == "heroes":
                     rows, columns = meta.get("rows"), meta.get("cols")
