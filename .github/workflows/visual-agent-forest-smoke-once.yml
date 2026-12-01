@@ -1,0 +1,45 @@
+name: Divslayer one-shot Forest vision-agent smoke
+
+on:
+  push:
+    branches:
+      - "experiment/vision-agent-forest-smoke-20261201"
+    paths:
+      - ".github/workflows/visual-agent-forest-smoke-once.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: divslayer-forest-vision-smoke-once
+  cancel-in-progress: false
+
+jobs:
+  verify-secret:
+    name: Verify the owner-configured vision API secret
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm secret exists without printing its value
+        shell: bash
+        env:
+          VISION_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VISION_API_KEY" ]]; then
+            echo "::error::No OPENAI, OPENAI_API_KEY, or AI Actions secret is configured."
+            exit 1
+          fi
+          echo "The configured vision API secret is available."
+
+  forest-vision-play:
+    name: Warrior / Forest — 8 screenshot-driven turns
+    needs: [verify-secret]
+    uses: ./.github/workflows/divslayer-visual-player-agent.yml
+    with:
+      hero_class: warrior
+      stage: forest
+      target_map: forest
+      vision_model: gpt-4o-mini
+      max_turns: 8
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
