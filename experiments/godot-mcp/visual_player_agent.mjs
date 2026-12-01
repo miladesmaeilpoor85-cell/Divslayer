@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { PLAYER_TOOL_NAMES, extractScreenshot, parseVisionDecision, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
+import { PLAYER_TOOL_NAMES, extractScreenshot, normalizeVisionDecision, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
 
 const SERVER_DIR = resolve(process.env.GODOT_MCP_SERVER_DIR ?? process.cwd());
 const SERVER_ENTRY = join(SERVER_DIR, "dist", "cli.js");
@@ -227,45 +227,11 @@ async function askVisionModel(screenshot, turn) {
   // decision, so discard only that stray text. Never infer completion or alter
   // the model's done flag or actions; the normal strict allowlist validation
   // still rejects unsafe keys, durations, extra fields and false completion.
-  // Normalize only explanatory metadata omitted by small local vision
-  // models. Player actions are never invented: the model must explicitly
-  // return an actions array, and the strict parser still validates each key,
-  // duration, exact key set, and the completion invariant.
-  let normalizedText = text;
-  try {
-    const candidate = JSON.parse(text);
-    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
-      const defaultsApplied = [];
-      if (!Object.prototype.hasOwnProperty.call(candidate, "goal")) {
-        candidate.goal = GOAL;
-        defaultsApplied.push("goal");
-      }
-      if (!Object.prototype.hasOwnProperty.call(candidate, "rationale")) {
-        candidate.rationale = "Choose a short, cautious action based only on the visible screenshot.";
-        defaultsApplied.push("rationale");
-      }
-      if (!Object.prototype.hasOwnProperty.call(candidate, "done")) {
-        candidate.done = false;
-        defaultsApplied.push("done=false");
-      }
-      if (!Object.prototype.hasOwnProperty.call(candidate, "completion_evidence")) {
-        candidate.completion_evidence = "";
-        defaultsApplied.push("completion_evidence");
-      }
-      if (candidate.done === false && typeof candidate.completion_evidence === "string" &&
-          candidate.completion_evidence.trim().length > 0) {
-        candidate.completion_evidence = "";
-        defaultsApplied.push("noncompletion_evidence_cleared");
-      }
-      if (defaultsApplied.length > 0) {
-        console.log("VISION_SAFE_METADATA_DEFAULTS " + JSON.stringify(defaultsApplied));
-      }
-      normalizedText = JSON.stringify(candidate);
-    }
-  } catch {
-    // Keep malformed model output unchanged so the strict parser rejects it.
+  const normalized = normalizeVisionDecision(text, GOAL);
+  if (normalized.defaults_applied.length > 0) {
+    console.log("VISION_SAFE_METADATA_DEFAULTS " + JSON.stringify(normalized.defaults_applied));
   }
-  return parseVisionDecision(normalizedText);
+  return normalized.decision;
 }
 
 async function runAgent() {
