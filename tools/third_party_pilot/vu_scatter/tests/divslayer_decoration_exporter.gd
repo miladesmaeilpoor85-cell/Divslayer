@@ -3,7 +3,12 @@ extends RefCounted
 
 const ALLOWED_KINDS := ["tree", "pine", "bush", "rock"]
 
-static func export_layer(layer: Node2D, asset_map: Dictionary, map_size: Vector2) -> Dictionary:
+static func export_layer(
+    layer: Node2D,
+    asset_map: Dictionary,
+    object_metadata: Dictionary,
+    map_size: Vector2
+) -> Dictionary:
     var errors: Array[String] = []
     var objects: Array[Dictionary] = []
 
@@ -27,6 +32,23 @@ static func export_layer(layer: Node2D, asset_map: Dictionary, map_size: Vector2
             continue
         if not ALLOWED_KINDS.has(kind):
             errors.append("kind is not allowed for this decoration exporter: " + kind)
+            continue
+        if not object_metadata.has(sprite_id):
+            errors.append("sprite id is absent from Divslayer map_object_sprites.json: " + sprite_id)
+            continue
+        var meta: Variant = object_metadata[sprite_id]
+        if not meta is Dictionary:
+            errors.append("map-object metadata is not a dictionary: " + sprite_id)
+            continue
+        var pivot: Variant = meta.get("pivot")
+        if not meta.has("w") or not meta.has("h") or not meta.has("logicalW") or not meta.has("logicalH") or not pivot is Array or pivot.size() != 2:
+            errors.append("map-object metadata is missing required dimensions or pivot: " + sprite_id)
+            continue
+        if float(meta["w"]) <= 0.0 or float(meta["h"]) <= 0.0 or float(meta["logicalW"]) <= 0.0 or float(meta["logicalH"]) <= 0.0:
+            errors.append("map-object metadata dimensions must be positive: " + sprite_id)
+            continue
+        if float(pivot[0]) < 0.0 or float(pivot[0]) > 1.0 or float(pivot[1]) < 0.0 or float(pivot[1]) > 1.0:
+            errors.append("map-object pivot must be normalized between zero and one: " + sprite_id)
             continue
         if child.texture == null or child.texture.resource_path != source_path:
             errors.append("Sprite2D texture does not match its stored source path: " + source_path)
