@@ -1,0 +1,30 @@
+name: Divslayer one-shot cloud Ollama Forest smoke
+
+on:
+  push:
+    branches:
+      - "experiment/godot-mcp-live-player-20261129"
+    paths:
+      - ".github/workflows/ollama-cloud-forest-smoke-once.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: divslayer-cloud-ollama-forest-smoke-once
+  cancel-in-progress: false
+
+jobs:
+  forest-vision-play:
+    name: Warrior / Forest — cloud Ollama / 8 turns
+    uses: ./.github/workflows/divslayer-visual-player-agent.yml
+    with:
+      hero_class: warrior
+      stage: forest
+      target_map: forest
+      vision_provider: ollama-local
+      vision_model: auto
+      max_turns: 8
+    secrets: {}
+
+# This file is a one-shot push trigger for the initial hosted Ollama smoke test.
