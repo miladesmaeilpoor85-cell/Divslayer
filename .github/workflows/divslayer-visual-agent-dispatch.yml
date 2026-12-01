@@ -27,7 +27,7 @@ jobs:
       - name: Fail before building the disposable game if the key is missing
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.AI }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
         run: |
           set -euo pipefail
           if [[ -z "$OPENAI_API_KEY" ]]; then
@@ -47,4 +47,4 @@ jobs:
       vision_model: gpt-4o-mini
       max_turns: ${{ fromJSON(inputs.max_turns) }}
     secrets:
-      OPENAI_API_KEY: ${{ secrets.AI }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
