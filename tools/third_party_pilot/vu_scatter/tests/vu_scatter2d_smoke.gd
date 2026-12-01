@@ -1,5 +1,5 @@
 extends SceneTree
-## Isolated smoke test for the pinned Vu Scatter 2D Lite add-on.
+## Isolated smoke test for the pinned Vu Scatter 2D Lite add-on and strict map-object export prototype.
 ## This does not open a Divslayer map or modify production files.
 
 const LayerScript = preload("res://addons/vu_scatter_2d/nodes/scatter_layer_2d.gd")
@@ -7,6 +7,7 @@ const ItemScript = preload("res://addons/vu_scatter_2d/resources/scatter_item.gd
 const PaletteScript = preload("res://addons/vu_scatter_2d/resources/scatter_palette.gd")
 const Placer = preload("res://addons/vu_scatter_2d/core/placer.gd")
 const Sampler = preload("res://addons/vu_scatter_2d/core/sampler.gd")
+const Exporter = preload("res://tests/divslayer_decoration_exporter.gd")
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -86,5 +87,43 @@ func _run() -> void:
                 _fail("sampler violated minimum spacing between returned points")
                 return
 
-    print("VU_SCATTER_PILOT_PASSED: editor classes, Placer output, source metadata, layer enumeration and spatial sampler")
+    # A narrowly allowlisted, decoration-only export maps a known source to a
+    # current Divslayer-style map-object record. No gameplay/physics fields pass through.
+    var asset_map := {
+        "res://tests/fixture.svg": {"sprite": "g_oak", "kind": "tree"}
+    }
+    var export_result: Dictionary = Exporter.export_layer(layer, asset_map, Vector2(900.0, 650.0))
+    if not export_result.get("ok", false):
+        _fail("valid decoration layer was rejected by the JSON exporter: " + str(export_result.get("errors", [])))
+        return
+    var payload: Dictionary = export_result["payload"]
+    var json_round_trip: Variant = JSON.parse_string(JSON.stringify(payload))
+    if not json_round_trip is Dictionary or not json_round_trip.has("objects") or json_round_trip["objects"].size() != 1:
+        _fail("exported decoration payload did not survive a JSON round trip")
+        return
+    var record: Dictionary = json_round_trip["objects"][0]
+    var expected_keys := ["animated", "isWall", "kind", "smoke", "sort", "sprite", "x", "y"]
+    var actual_keys: Array = record.keys()
+    expected_keys.sort()
+    actual_keys.sort()
+    if actual_keys != expected_keys:
+        _fail("exporter emitted unexpected fields: " + str(actual_keys))
+        return
+    if record["sprite"] != "g_oak" or record["kind"] != "tree" or record["x"] != 120.0 or record["y"] != 80.0 or record["sort"] != 80.0:
+        _fail("exported sprite identity or position is incorrect: " + str(record))
+        return
+    if record["isWall"] != false or record["animated"] != false or record["smoke"] != null:
+        _fail("decoration exporter emitted non-decoration gameplay state")
+        return
+
+    # A transform the existing JSON schema cannot represent must be rejected,
+    # never silently approximated.
+    placed.scale = Vector2(1.2, 1.2)
+    var rejected: Dictionary = Exporter.export_layer(layer, asset_map, Vector2(900.0, 650.0))
+    if rejected.get("ok", true):
+        _fail("exporter accepted a scaled prop that the current map schema cannot represent")
+        return
+    placed.scale = Vector2.ONE
+
+    print("VU_SCATTER_PILOT_PASSED: editor classes, Placer, metadata, layer, sampler and strict JSON decoration export")
     quit(0)
