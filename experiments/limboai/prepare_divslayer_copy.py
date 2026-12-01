@@ -137,6 +137,37 @@ def copy_project(source: Path, destination: Path) -> None:
     shutil.copytree(source, destination, ignore=ignored)
 
 
+def exclude_stale_policy_test(project: Path) -> None:
+    """Keep an obsolete test fixture with removed preloads out of this disposable runtime copy.
+
+    The repository's main Godot CI owns the active test suite. This legacy test file
+    is not part of the production scene graph and references four scripts that are
+    no longer present. Removing only this fixture from the temporary integration
+    copy prevents its unrelated parse errors from masking the LimboAI enemy trial.
+    The tracked repository files are never modified.
+    """
+    test_file = project / "tests" / "playeragentpolicytest.gd"
+    if not test_file.is_file():
+        return
+    content = test_file.read_text(encoding="utf-8")
+    stale_preloads = (
+        "res://tests/player_agent.gd",
+        "res://tests/player_brain.gd",
+        "res://tests/player_observation.gd",
+        "res://tests/player_visual_perception.gd",
+    )
+    missing = [item for item in stale_preloads if item in content and not (project / item.removeprefix("res://")).is_file()]
+    if missing:
+        test_file.unlink()
+        uid_file = test_file.with_suffix(test_file.suffix + ".uid")
+        if uid_file.exists():
+            uid_file.unlink()
+        print(
+            "DIVSLAYER_LIMBOAI_TRIAL_EXCLUDED_STALE_TEST "
+            "file=tests/playeragentpolicytest.gd missing_preloads=" + ",".join(missing)
+        )
+
+
 def patch_enemy(project: Path) -> None:
     path = project / "scripts" / "enemy.gd"
     content = path.read_text(encoding="utf-8")
@@ -281,6 +312,7 @@ def main() -> None:
     source = args.source.resolve()
     destination = args.destination.resolve()
     copy_project(source, destination)
+    exclude_stale_policy_test(destination)
     patch_enemy(destination)
     configure_project(destination, args.mode, args.addon_source)
     print("DIVSLAYER_LIMBOAI_COPY_PREPARE_PASS")
