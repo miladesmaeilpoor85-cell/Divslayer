@@ -81,7 +81,7 @@ test("resolves local Ollama without a paid API key", () => {
   const config = resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "ollama-local" });
   assert.equal(config.provider, "ollama-local");
   assert.equal(config.apiBase, "http://127.0.0.1:11434/v1");
-  assert.equal(config.model, "qwen3-vl:4b");
+  assert.equal(config.model, "qwen3-vl:2b");
   assert.equal(config.apiKey, "ollama");
 });
 
