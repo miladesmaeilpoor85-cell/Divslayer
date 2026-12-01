@@ -400,5 +400,7 @@ jobs:
             visual-agent-artifacts/
             ${{ runner.temp }}/visual-agent-import.log
             ${{ runner.temp }}/visual-agent-editor.log
+            ${{ runner.temp }}/ollama.log
+            ${{ runner.temp }}/ollama-tags.json
           if-no-files-found: warn
           retention-days: 14
