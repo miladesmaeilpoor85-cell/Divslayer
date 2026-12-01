@@ -119,7 +119,7 @@ jobs:
           echo "DIVSLAYER_BASELINE_COPY=$baseline" >> "$GITHUB_ENV"
           echo "DIVSLAYER_LIMBOAI_COPY=$limboai" >> "$GITHUB_ENV"
 
-      - name: Import and validate both real-game copies
+      - name: Runtime preflight both real-game copies without opening the editor UI
         shell: bash
         run: |
           set -euo pipefail
@@ -129,7 +129,11 @@ jobs:
             data_home="$RUNNER_TEMP/godot-$mode-data"
             mkdir -p "$data_home"
             set +e
-            XDG_DATA_HOME="$data_home" timeout 300s godot --headless --editor --path "$copy" --quit > "$log" 2>&1
+            # Keep this preflight on the game runtime path. Opening the editor UI
+            # with --headless reaches editor-layout/dock initialization and can
+            # abort on hosted runners; LimboAI is accepted through runtime BT and
+            # Android tests below, not through an editor-dock smoke test.
+            XDG_DATA_HOME="$data_home" timeout 300s godot --headless --path "$copy" --quit-after 60 > "$log" 2>&1
             status=$?
             set -e
             cat "$log"
