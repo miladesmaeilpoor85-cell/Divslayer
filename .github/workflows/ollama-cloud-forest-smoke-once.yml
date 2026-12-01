@@ -27,4 +27,4 @@ jobs:
       max_turns: 8
     secrets: {}
 
-# Retry after restoring the pinned MCP SDK module path for the real gameplay job.
+# Retry after safely discarding non-operational model metadata from player actions.
