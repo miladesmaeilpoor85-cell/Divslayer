@@ -1,11 +1,11 @@
 # Asset-rights evidence requirements
 
-**Status checked: 2 December 2026 (PR #100 integration head `f28577cd68ae7f6f10569d57e3046033fd70da1b`).** This is an evidence checklist, not a legal opinion or a declaration that the listed assets are cleared.
+**Status checked: 2 December 2026.** This is an evidence checklist, not a legal opinion or a declaration that the listed assets are cleared. The prior exact-head inventory snapshot cited below predates removal of five unused Alborz Scout portrait files; the updated-head CI audit is authoritative.
 
 ## Current recorded status
 
-- The current release-evidence audit covers **558 distinct distributable repository paths**: 424 artwork files, 129 audio files (30 soundtrack files, 6 ambience files, and 93 sound effects), and 5 font binaries. The per-path CSV register has 558 data rows; the 30 soundtrack tracks also have separate generation/download evidence records in `data/audio_credits.json`.
-- The exact-head audit reports **588 evidence blockers**: 424 artwork, 129 audio, 30 per-track music evidence records, and 5 font records. Every record still needs `VERIFIED` status and a private evidence reference. The audit reports zero structural errors, but `release_ready=false`.
+- The prior exact-head audit covered **558 distinct distributable repository paths**: 424 artwork files, 129 audio files (30 soundtrack files, 6 ambience files, and 93 sound effects), and 5 font binaries. The Scout cleanup removes five unused portrait paths; the expected updated inventory is **553 paths** (419 artwork, 129 audio and 5 font binaries), with 553 data rows in the per-path CSV register. The updated-head CI audit must confirm these counts. The 30 soundtrack tracks also have separate generation/download evidence records in `data/audio_credits.json`.
+- The prior audit reported **588 evidence blockers**: 424 artwork, 129 audio, 30 per-track music evidence records, and 5 font records. Removing the five unused portrait paths is expected to reduce the inventory-based blocker count to **583** (419 artwork, 129 audio, 30 per-track music evidence records and 5 font records). Every remaining record still needs `VERIFIED` status and a private evidence reference. The updated-head audit must confirm the new total; commercial release remains blocked until then and until the evidence is reviewed.
 - The 30 music tracks have project-level notes about the Suno V6 / Hoosha route, but no per-track generation/task ID, account-plan evidence, dated terms snapshot, or permitted export/download proof is linked to the exact track record. Registration is only inventory coverage; it is not rights clearance.
 - The repository contains five Kenney CC0 notices, but the source-pack mapping for the 6 ambience files and 93 sound effects has not been established per file. Do not treat the mere presence of those notices as proof that every audio file is from one of those packs.
 - A tool-generated asset, a paid subscription, or the presence of a file or license notice in this repository is not by itself proof that the owner has all required commercial rights.
@@ -81,7 +81,7 @@ Before accepting public contributions or commercial distribution, obtain qualifi
 - [ ] All 6 ambience and 93 sound-effect rows are matched to the exact original pack, license and source notice; unproven Kenney mappings remain UNVERIFIED.
 - [ ] All 5 font binaries are matched to their exact upstream releases and OFL notices; reserved-name and redistribution conditions are checked.
 - [ ] Icon-license notices remain present and are matched to the exact icon bundle and any Feather-derived components.
-- [ ] The rights register covers every distributable audio, font, icon, illustration and source-derived asset in the release build.
+- [ ] The rights register covers every distributable audio, font, icon, illustration and source-derived asset in the release build (updated-head expected inventory: 553 paths; confirm with CI).
 - [ ] Legal counsel has reviewed the provisional licence, CLA, privacy and distribution terms.
 - [ ] An independent final audit finds no unexplained asset, missing notice or false positive `VERIFIED` status.
 

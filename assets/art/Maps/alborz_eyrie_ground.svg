@@ -53,6 +53,31 @@
  <circle cx="868" cy="608" r="2.4"/><circle cx="490" cy="158" r="1.8"/><circle cx="628" cy="660" r="2.2"/>
 </g>
 <g fill="none" stroke="#dbe7e3" stroke-width="2" opacity=".15"><path d="M64 182l44-10m-24 27 31-8M925 181l-44-11m22 28-32-8M57 680l48-12m-23 29 32-9M940 680l-46-11m21 28-31-8"/></g>
+<!-- Peripheral rock strata and wind-scoured scree. The central boss arena and entry lane stay clear. -->
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M18 236C60 211 96 221 126 198S169 195 194 208M18 255C62 231 98 240 129 217S171 214 195 226" stroke="#0e2431" stroke-width="15" opacity=".42"/>
+ <path d="M20 229C64 205 99 214 131 191S172 188 196 201" stroke="#b8c8c9" stroke-width="4" opacity=".32"/>
+ <path d="M804 203C842 181 884 194 916 171S965 176 993 188M805 222C846 200 885 212 920 190S970 194 995 207" stroke="#0e2431" stroke-width="15" opacity=".4"/>
+ <path d="M807 197C847 175 887 188 921 165S970 170 995 182" stroke="#b8c8c9" stroke-width="4" opacity=".32"/>
+ <path d="M18 704C62 681 98 691 130 668S170 668 200 682M18 724C65 700 100 711 134 688S174 687 203 702" stroke="#102633" stroke-width="15" opacity=".38"/>
+ <path d="M20 697C64 674 100 684 133 661S174 661 202 675" stroke="#b8c8c9" stroke-width="4" opacity=".3"/>
+ <path d="M802 700C844 674 883 690 918 666S970 670 998 681M804 721C849 695 887 711 922 687S973 691 999 702" stroke="#102633" stroke-width="15" opacity=".38"/>
+ <path d="M805 693C847 667 885 683 920 659S971 663 997 674" stroke="#b8c8c9" stroke-width="4" opacity=".3"/>
+ <path d="M275 76l-23 14 7 17-18 16M735 78l22 13-7 18 19 17M265 754l-22 13 6 17-18 15M742 750l24 14-7 17 19 15" stroke="#102431" stroke-width="7" opacity=".42"/>
+ <path d="M275 76l-23 14 7 17-18 16M735 78l22 13-7 18 19 17M265 754l-22 13 6 17-18 15M742 750l24 14-7 17 19 15" stroke="#b7c9c9" stroke-width="2.4" opacity=".34"/>
+</g>
+<g fill="#172f3d" stroke="#849da6" stroke-width="3" opacity=".82">
+ <path d="M42 410l23-16 27 10 10 21-25 17-29-9zM112 468l17-12 22 8 8 17-20 12-24-7z"/>
+ <path d="M884 410l23-16 28 10 10 21-26 17-29-9zM952 470l17-12 22 8 7 17-19 12-24-7z"/>
+ <path d="M64 758l23-15 26 8 12 19-25 18-29-9zM904 760l24-16 27 9 11 19-25 18-29-9z"/>
+</g>
+<g fill="none" stroke="#d6e3df" stroke-width="3" stroke-linecap="round" opacity=".34">
+ <path d="M48 414l22-14 24 9M890 414l22-14 24 9M70 761l19-12 24 7M910 763l22-14 23 8"/>
+</g>
+<g fill="#dbe7e3" opacity=".22">
+ <path d="M286 80q30-18 54-8t37 0q-22 22-51 21t-40-13zM620 81q32-18 56-8t38 0q-22 22-53 21t-41-13z"/>
+ <path d="M220 752q32-21 57-8t35 0q-22 24-53 22t-39-14zM690 750q31-21 59-8t34 0q-23 24-54 22t-39-14z"/>
+</g>
 <rect x="3" y="3" width="994" height="814" fill="none" stroke="#b5c4c6" stroke-opacity=".15" stroke-width="6"/>
 <g fill="none" stroke-linecap="round" opacity=".28">
  <path d="M116 126l32-16 26 7m-12 19 33-10M885 128l-30-16-25 7m12 19-34-9M106 704l40-14 29 9m-13 17 32-9M900 706l-38-15-27 8m13 18-30-8" stroke="#d8e5e3" stroke-width="4"/>

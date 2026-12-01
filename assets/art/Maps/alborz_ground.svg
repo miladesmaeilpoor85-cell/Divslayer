@@ -78,6 +78,33 @@
 <g fill="none" stroke="#e1e9e4" stroke-width="2" opacity=".18">
  <path d="M50 770l55-12m-18 32 33-9M1320 760l-50-10m-12 32-35-8M95 300l38-9m-12 21 29-7M1310 300l-44-8m20 23-30-4"/>
 </g>
+<!-- Additional bedrock strata and scree fans. Decorative only: all walkability remains map-data driven. -->
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M22 292C74 272 105 278 148 255S228 244 286 260M30 310C82 291 116 299 154 276S232 265 270 282" stroke="#142b38" stroke-width="18" opacity=".38"/>
+ <path d="M27 286C79 266 110 272 151 249S230 238 282 254" stroke="#aebfc0" stroke-width="5" opacity=".34"/>
+ <path d="M1084 276C1133 252 1190 266 1230 244S1323 250 1380 226M1090 296C1140 272 1194 287 1238 264S1327 270 1384 247" stroke="#142a37" stroke-width="17" opacity=".35"/>
+ <path d="M1087 270C1140 246 1193 260 1234 238S1326 244 1381 220" stroke="#bcc9c7" stroke-width="5" opacity=".3"/>
+ <path d="M28 862C90 830 141 840 180 816S256 805 318 820M34 883C92 852 144 862 185 838S260 827 312 841" stroke="#142b37" stroke-width="15" opacity=".31"/>
+ <path d="M40 853C101 823 147 832 187 808S260 799 313 813" stroke="#b4c4c4" stroke-width="4" opacity=".3"/>
+ <path d="M1090 900C1145 873 1200 887 1245 860S1332 861 1384 840M1100 921C1155 894 1208 909 1250 884S1336 884 1390 865" stroke="#142a37" stroke-width="16" opacity=".32"/>
+ <path d="M1094 892C1149 865 1202 879 1248 852S1335 853 1386 832" stroke="#b5c5c5" stroke-width="4" opacity=".29"/>
+ <path d="M420 255l-24 24 9 19-30 25M1005 830l-30 23 8 18-26 23M330 900l-22 20 5 17-19 17M1215 415l-26 18 8 17-20 19" stroke="#0f2633" stroke-width="8" opacity=".4"/>
+ <path d="M420 255l-24 24 9 19-30 25M1005 830l-30 23 8 18-26 23M330 900l-22 20 5 17-19 17M1215 415l-26 18 8 17-20 19" stroke="#b8c8c7" stroke-width="2.5" opacity=".38"/>
+</g>
+<g fill="#172f3c" stroke="#718894" stroke-width="3" opacity=".78">
+ <path d="M74 370l25-17 31 10 14 25-28 18-34-9zM180 392l17-14 24 8 8 18-23 13-26-8z"/>
+ <path d="M1190 350l30-16 28 12 9 25-30 15-32-11zM1300 390l18-12 24 8 6 19-22 11-25-8z"/>
+ <path d="M206 942l31-20 35 9 16 24-34 21-39-10zM370 1000l20-14 27 8 8 19-25 12-27-8z"/>
+ <path d="M1114 1012l26-18 30 9 12 22-28 18-34-10zM1270 942l19-14 25 7 10 19-22 13-27-8z"/>
+</g>
+<g fill="none" stroke="#c4d0cb" stroke-width="3" stroke-linecap="round" opacity=".36">
+ <path d="M83 374l18-11 24 8M1198 354l22-12 24 10M216 945l24-15 27 8M1122 1015l21-14 25 8"/>
+ <path d="M87 386l22 4 18-10M1200 369l25 3 18-10M222 960l26 4 21-12M1127 1031l22 4 19-11"/>
+</g>
+<g fill="#dbe7e1" opacity=".24">
+ <path d="M44 750q45-28 83-12t59 0q-37 31-82 29t-60-17zM1214 754q42-29 84-12t60 0q-35 31-83 29t-61-17z"/>
+ <path d="M370 185q35-25 69-10t47 0q-28 27-65 25t-51-15zM963 183q37-25 72-10t44 0q-29 28-67 25t-49-15z"/>
+</g>
 <rect x="3" y="3" width="1394" height="1094" fill="none" stroke="#a7b8b8" stroke-opacity=".16" stroke-width="6"/>
 <g fill="none" stroke-linecap="round" opacity=".22">
  <path d="M75 790l52-18 34 8m-28 19 34-8M1290 792l-50-18-36 9m21 18-35-8M202 85l36-12 24 8m-10 18 28-6M1196 95l-34-12-25 9m8 16-25-7" stroke="#e4eeea" stroke-width="4"/>
