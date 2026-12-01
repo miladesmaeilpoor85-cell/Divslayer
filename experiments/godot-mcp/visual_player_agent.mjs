@@ -180,7 +180,7 @@ async function askVisionModel(screenshot, turn) {
     body: JSON.stringify({
       model: MODEL,
       temperature: 0.15,
-      max_tokens: 500,
+      max_tokens: 320,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
@@ -196,7 +196,7 @@ async function askVisionModel(screenshot, turn) {
         },
       ],
     }),
-    signal: AbortSignal.timeout(VISION_CONFIG.provider === "ollama-local" ? 180000 : 45000),
+    signal: AbortSignal.timeout(VISION_CONFIG.provider === "ollama-local" ? 600000 : 45000),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
