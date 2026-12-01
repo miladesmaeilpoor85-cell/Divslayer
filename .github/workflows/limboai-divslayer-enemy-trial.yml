@@ -109,9 +109,9 @@ jobs:
             --destination "$limboai" \
             --mode limboai \
             --addon-source "$LIMBOAI_ADDON_SOURCE"
-          test -s "$baseline/experiments/limboai/divslayer_enemy_trial_main.tscn"
-          test ! -e "$baseline/experiments/limboai/divslayer_enemy_tree.tres"
-          test -s "$limboai/experiments/limboai/divslayer_enemy_tree.tres"
+          test -s "$baseline/ci/limboai_trial/divslayer_enemy_trial_main.tscn"
+          test ! -e "$baseline/ci/limboai_trial/divslayer_enemy_tree.tres"
+          test -s "$limboai/ci/limboai_trial/divslayer_enemy_tree.tres"
           test ! -e "$baseline/addons/limboai/limboai.gdextension"
           test -s "$limboai/addons/limboai/limboai.gdextension"
           echo "DIVSLAYER_BASELINE_COPY=$baseline" >> "$GITHUB_ENV"
