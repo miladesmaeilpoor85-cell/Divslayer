@@ -9,7 +9,7 @@ mkdir -p build/android
 capture_diagnostics() {
   timeout 20s adb logcat -d -v time > build/android/emulator-logcat.txt 2>&1 || true
   timeout 20s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true
-  timeout 20s adb shell dumpsys window windows > build/android/emulator-window.txt 2>&1 || true
+  timeout 20s adb shell dumpsys window > build/android/emulator-window.txt 2>&1 || true
 }
 trap capture_diagnostics EXIT
 
@@ -78,13 +78,21 @@ printf '%s\n' "$foreground"
 # A launcher ANR dialog can remain layered above a healthy Godot activity after
 # first boot. The resumed-activity check alone does not detect that overlay.
 # Verify actual window focus before accepting the screenshot.
-window_dump="$(timeout 30s adb shell dumpsys window windows)"
+window_dump="$(timeout 30s adb shell dumpsys window 2>&1)"
+if [[ -z "$window_dump" ]]; then
+  echo "::error::Android window diagnostics returned no output; refusing a false-positive launch screenshot."
+  exit 1
+fi
 focus_line="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
 if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]] && printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding: com.google.android.apps.nexuslauncher'; then
   echo "::warning::Dismissing stale Pixel Launcher ANR dialog before screenshot validation."
   adb shell input keyevent KEYCODE_BACK || true
   sleep 3
-  window_dump="$(timeout 30s adb shell dumpsys window windows)"
+  window_dump="$(timeout 30s adb shell dumpsys window 2>&1)"
+  if [[ -z "$window_dump" ]]; then
+    echo "::error::Android window diagnostics returned no output after dismissing the launcher dialog."
+    exit 1
+  fi
   focus_line="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
 fi
 printf '%s\n' "$focus_line"
