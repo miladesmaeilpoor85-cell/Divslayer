@@ -152,7 +152,7 @@ jobs:
       - name: Check out pinned Divslayer experiment source
         uses: actions/checkout@v4
         with:
-ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
