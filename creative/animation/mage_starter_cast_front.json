@@ -1,0 +1,34 @@
+{
+  "asset": "assets/art/Heroes/mage_starter_cast_front.webp",
+  "class": "mage",
+  "tier": "starter",
+  "animation": "cast_front",
+  "scope": "front/down-facing one-shot overlay after successful spell cast while stationary",
+  "sourceVideo": {
+    "resolution": "480x854",
+    "fps": 24,
+    "durationSeconds": 5.056,
+    "frameCount": 121
+  },
+  "selectedSourceFrames": [16, 24, 32, 40, 48, 56, 64, 72, 80, 92, 104, 120],
+  "processing": "edge-connected chroma-green removal; conservative despill; premultiplied-alpha resize",
+  "atlas": {
+    "format": "webp",
+    "width": 640,
+    "height": 855,
+    "columns": 4,
+    "rows": 3,
+    "cellWidth": 160,
+    "cellHeight": 285,
+    "frameCount": 12,
+    "fps": 8,
+    "loop": false
+  },
+  "sha256": "85ca84160b6a8b157023759604e0ffa4e0dd34efdf105fbf964430e566e61f60",
+  "bytes": 546846,
+  "rights": "UNVERIFIED",
+  "notes": [
+    "This is one front-facing spell-casting clip, not a three-direction movement or attack set.",
+    "Commercial rights and provider terms have not yet been verified."
+  ]
+}

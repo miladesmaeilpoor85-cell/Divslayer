@@ -1,0 +1,185 @@
+name: Mage Starter cast-front Android runtime
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/mage-cast-android-runtime.yml"
+      - ".github/scripts/mage-cast-android-emulator.sh"
+      - "assets/art/Heroes/mage_starter_cast_front.webp"
+      - "creative/animation/mage_starter_cast_front.json"
+      - "scripts/player.gd"
+      - "scripts/sheets.gd"
+      - "tests/animationtest.gd"
+      - "tests/mage_cast_runtime_qa.gd"
+      - "tests/mage_cast_runtime_main.gd"
+      - "scenes/dev/mage_cast_runtime_qa.tscn"
+      - "ci/android-qa-export-presets.cfg"
+      - "project.godot"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mage-cast-android-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mage-cast-runtime:
+    name: Godot 4.7.2 Mage cast-front runtime on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GODOT_RELEASE: "https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+      ANDROID_BUILD_TOOLS: "35.0.1"
+      ANDROID_PLATFORM: "35"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-${ANDROID_PLATFORM}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "cmake;3.10.2.4988404" \
+            "ndk;28.1.13356709"
+
+      - name: Download and verify Godot 4.7.2 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error "$GODOT_RELEASE/Godot_v4.7.2-stable_linux.x86_64.zip" --output godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip" | sha256sum --check -
+          curl --fail --location --silent --show-error "$GODOT_RELEASE/Godot_v4.7.2-stable_export_templates.tpz" --output templates.tpz
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          template_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$template_dir" "$RUNNER_TEMP/templates"
+          unzip -q templates.tpz 'templates/*' -d "$RUNNER_TEMP/templates"
+          cp "$RUNNER_TEMP/templates/templates/"* "$template_dir/"
+          echo "4.7.2.stable" > "$template_dir/version.txt"
+          test -s "$template_dir/android_debug.apk"
+          godot --version
+
+      - name: Verify the committed Mage atlas bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(stat -c %s assets/art/Heroes/mage_starter_cast_front.webp)" -eq 546846
+          echo "85ca84160b6a8b157023759604e0ffa4e0dd34efdf105fbf964430e566e61f60  assets/art/Heroes/mage_starter_cast_front.webp" | sha256sum --check -
+
+      - name: Create temporary QA signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/divslayer-mage-cast-debug.keystore" \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Divslayer Mage Cast QA,O=QA,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/divslayer-mage-cast-debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+
+      - name: Prepare isolated Mage cast Android QA export
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp ci/android-qa-export-presets.cfg export_presets.cfg
+          sed -i 's#build/android/Divslayer-QA.apk#build/android/Divslayer-MageCast-QA.apk#' export_presets.cfg
+          sed -i 's#com.example.divslayer.qa#com.example.divslayer.magecast.qa#' export_presets.cfg
+          sed -i 's#Divslayer QA#Divslayer Mage Cast QA#' export_presets.cfg
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project.godot")
+          text = p.read_text(encoding="utf-8")
+          old = 'run/main_scene="res://scenes/main.tscn"'
+          new = 'run/main_scene="res://scenes/dev/mage_cast_runtime_qa.tscn"'
+          assert text.count(old) == 1, "Expected one playable main scene entry"
+          p.write_text(text.replace(old, new), encoding="utf-8")
+          PY
+          grep -F 'run/main_scene="res://scenes/dev/mage_cast_runtime_qa.tscn"' project.godot
+          grep -F 'package/unique_name="com.example.divslayer.magecast.qa"' export_presets.cfg
+          mkdir -p build/android
+
+      - name: Import and export the Mage cast runtime APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/mage-cast-export.log"
+          set +e
+          godot --headless --editor --path . --quit 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then exit 1; fi
+          test "$status" -eq 0
+          godot --headless --path . --export-debug "Android QA" build/android/Divslayer-MageCast-QA.apk
+          test -s build/android/Divslayer-MageCast-QA.apk
+          sha256sum build/android/Divslayer-MageCast-QA.apk | tee build/android/Divslayer-MageCast-QA.apk.sha256
+          "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --verbose build/android/Divslayer-MageCast-QA.apk
+          "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt" dump badging build/android/Divslayer-MageCast-QA.apk | tee build/android/mage-cast-apk-badging.txt
+          grep -F "package: name='com.example.divslayer.magecast.qa'" build/android/mage-cast-apk-badging.txt
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+
+      - name: Install and verify all Mage cast animation frames on Android
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu auto -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          disable-spellchecker: true
+          disable-linux-hw-accel: false
+          script: >-
+            bash .github/scripts/mage-cast-android-emulator.sh
+
+      - name: Upload Mage cast runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Mage-Cast-Android-Runtime
+          path: |
+            build/android/Divslayer-MageCast-QA.apk
+            build/android/Divslayer-MageCast-QA.apk.sha256
+            build/android/mage-cast-apk-badging.txt
+            build/android/mage-cast-logcat.txt
+            build/android/mage-cast-activity.txt
+            build/android/mage-cast-window.txt
+            build/android/mage-cast-front-active.png
+            build/android/mage-cast-front-active.png.sha256
+          if-no-files-found: warn
+          retention-days: 14
