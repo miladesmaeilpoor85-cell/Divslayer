@@ -27,4 +27,4 @@ jobs:
       max_turns: 8
     secrets: {}
 
-# This file is a one-shot push trigger for the initial hosted Ollama smoke test.
+# Bounded retry after enabling the reusable job for push-triggered cloud runs.
