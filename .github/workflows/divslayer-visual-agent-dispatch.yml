@@ -10,6 +10,7 @@ on:
       - ".github/workflows/divslayer-visual-player-agent.yml"
       - "experiments/godot-mcp/visual_player_agent.mjs"
       - "experiments/godot-mcp/visual_agent_core.mjs"
+      - "experiments/godot-mcp/visual_agent_core.test.mjs"
   workflow_dispatch:
     inputs:
       hero_class:
