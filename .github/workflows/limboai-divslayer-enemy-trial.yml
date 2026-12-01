@@ -119,7 +119,10 @@ jobs:
           echo "DIVSLAYER_BASELINE_COPY=$baseline" >> "$GITHUB_ENV"
           echo "DIVSLAYER_LIMBOAI_COPY=$limboai" >> "$GITHUB_ENV"
 
-      - name: Runtime preflight both real-game copies without opening the editor UI
+      - name: Install Xvfb for the Godot editor import
+        run: sudo apt-get update && sudo apt-get install --yes xvfb
+
+      - name: Import and validate both real-game copies under a virtual display
         shell: bash
         run: |
           set -euo pipefail
@@ -129,11 +132,8 @@ jobs:
             data_home="$RUNNER_TEMP/godot-$mode-data"
             mkdir -p "$data_home"
             set +e
-            # Keep this preflight on the game runtime path. Opening the editor UI
-            # with --headless reaches editor-layout/dock initialization and can
-            # abort on hosted runners; LimboAI is accepted through runtime BT and
-            # Android tests below, not through an editor-dock smoke test.
-            XDG_DATA_HOME="$data_home" timeout 300s godot --headless --path "$copy" --quit-after 60 > "$log" 2>&1
+            xvfb-run -a -s "-screen 0 1280x720x24" env XDG_DATA_HOME="$data_home" \
+              timeout 300s godot --editor --path "$copy" --quit > "$log" 2>&1
             status=$?
             set -e
             cat "$log"
