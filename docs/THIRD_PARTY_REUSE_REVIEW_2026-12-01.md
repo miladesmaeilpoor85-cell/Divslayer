@@ -144,3 +144,51 @@ The relic icon is currently a concept, not a registered inventory asset. Its cen
 ## Review limitations
 
 This review is a source/metadata/code-structure inspection. The candidate add-ons were **not** installed into the production project, and no claim is made that their interactive editor UI, full compatibility, or exported output has been tested by Divslayer CI. Metrics above are snapshots from 2026-12-01 and can change. Re-check live licenses and releases at the time of any future import.
+
+
+## Additional AI and camera candidates — verified snapshot 2026-12-01
+
+### 8. LimboAI — first choice for a bounded enemy-AI prototype, not yet a production dependency
+
+- Source: https://github.com/limbonaut/limboai
+- License: MIT (upstream `LICENSE.md`).
+- Snapshot: 3,157 stars, 161 forks, 58 open issues; last push 2026-11-29. Latest stable release: `v1.8.1`, published 2026-08-20.
+- README: behavior trees and hierarchical state machines, visual editor/debugger, blackboard, demo/tutorial; custom tasks and states can be written in GDScript. The version matrix says 1.8.x GDExtension/AssetLib builds target Godot 4.6 or higher and the Godot module targets 4.7. The v1.8.1 release includes Godot 4.7.2 Android build assets.
+- Tests/CI: upstream has a dedicated `test_builds.yml` workflow and a test suite. The latest inspected master test run, [#46261601329](https://github.com/limbonaut/limboai/actions/runs/46261601329) on 2026-11-29, passed. A prior run on the same day failed before the later successful run; retain this context rather than treating a single green run as proof of zero defects.
+- Android packaging risk: the release's `godot-4.7.2.android-lib.zip` asset is about 206.8 MB compressed. This is a build-distribution archive, **not** a measured APK-size increase. Before adoption, identify the exact ARM64/ARMv7 libraries that would ship, verify the GDExtension loads on Android, and measure the final APK/AAB size and runtime stability.
+- Fit: potentially valuable for reusable enemy/boss behavior and state transitions, but Divslayer already has gameplay AI. Replacing the whole system would add migration risk.
+- Decision: **highest-priority AI candidate for a small, isolated prototype** (one ordinary enemy and one boss pattern only). Keep it outside the production project until Godot 4.7.2 editor, headless tests, Android export/load, per-ABI packaging, performance, and APK-size checks all pass. Compare the same behavior against the existing AI before deciding whether any code should be promoted.
+
+### 9. Beehave — lighter GDScript alternative to compare against LimboAI
+
+- Source: https://github.com/bitbrain/beehave
+- License: MIT.
+- Snapshot: 3,337 stars, 176 forks, 28 open issues; last push 2026-09-20. Latest stable release: `v2.9.3`, published 2026-08-18.
+- README: scene-tree behavior nodes, debugger/performance monitors, GDScript add-on installation, and an automated test suite. It explicitly describes tests as part of the project workflow. The `godot-4.x` branch contains a substantial test tree and the `beehave-ci.yml` workflow.
+- Compatibility caveat: the v2.9.3 release notes say it is compatible with latest Godot 4.7, while the README compatibility table says Godot 4.5+ uses 2.10+. The Godot Asset Store currently lists v2.9.3, MIT, minimum Godot 4.2, and marks the selected version as **unstable**. Treat these version signals as ambiguous until the exact tag is opened in Godot 4.7.2.
+- Latest inspected upstream CI run, [#35537492694](https://github.com/bitbrain/beehave/actions/runs/35537492694), passed on 2026-09-20. This is older than the latest Divslayer pilot and must be rechecked when testing.
+- Fit: worth comparing as a potentially simpler script-only behavior-tree option. It may have a smaller distribution burden than a C++ GDExtension, but no Android compatibility or APK-size result has been established for Divslayer.
+- Decision: **keep as the fallback comparison candidate**. Test the exact v2.9.3 tag in a disposable Godot 4.7.2 project before making any architecture choice; do not install both frameworks into the production project.
+
+### 10. Phantom Camera — useful camera candidate, but not yet selected
+
+- Source: https://github.com/ramokz/phantom-camera
+- License: MIT.
+- Snapshot: 3,687 stars, 147 forks, 57 open issues; last push 2026-11-29. Latest stable release: `v0.12`, published 2026-11-17.
+- README: Godot 4.4+, Camera2D/Camera3D behaviors, priorities, follow modes, damping and transitions between camera nodes. The Godot Asset Store listing reports 74 positive reviews, but marks its selected version as **unstable**.
+- Open issues requiring attention include [#697 engine crash](https://github.com/ramokz/phantom-camera/issues/697), [#674 editor performance drop](https://github.com/ramokz/phantom-camera/issues/674), and [#701 camera desync](https://github.com/ramokz/phantom-camera/issues/701). No GitHub Actions workflow or automated test tree was found in the repository tree inspected.
+- Fit: potentially useful for a boss entrance, cutscene, or controlled arena transition. Do not assume it should replace the existing camera arrangement; first inspect the current camera ownership and scene lifecycle.
+- Decision: **defer to a small 2D camera-transition pilot** after the AI comparison. Require editor-open, scene-change, mobile touch, resolution/aspect-ratio and Android export checks before production use.
+
+## Updated Vu Scatter pilot status — 2026-12-01
+
+The newest inspected PR #96 pilot run is [#46567065733](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46567065733). Its Godot 4.7.2 isolated editor/plugin job completed successfully, including checksum verification of the official Godot binary, download of the pinned upstream add-on commit, opening the disposable editor project with the plug-in enabled, and prop-placement/spacing smoke tests. This confirms those headless test paths; it does **not** establish that the interactive brush UX is usable, that sorting/collision/path clearance is correct on a real Divslayer map, or that Android rendering/performance is acceptable.
+
+## Recommended pilot order after this review
+
+1. **LimboAI vs Beehave:** prototype the same bounded enemy behavior in separate disposable projects. Compare complexity, behavior correctness, testability, editor workflow, native dependencies, Android loading and final package size. Do not add two behavior-tree frameworks to production.
+2. **Vu Scatter 2D Lite:** keep the existing isolated pilot; the next gate is a real-editor usability/visual pass and one representative map sorting/collision/path-clearance test.
+3. **Phantom Camera:** test only a targeted 2D boss/story transition after reviewing the current camera code.
+4. **Assets:** continue searching for individually cleared CC0 or commercially licensed props. Do not copy complete packs or use catalogue-level license claims. Every selected asset needs its own source URL, creator, exact license/terms, commercial-use status and evidence before its rights-register row can be marked verified.
+
+No LimboAI, Beehave, Phantom Camera, or third-party art was added to the production project by this update. The existing drafts remain drafts; this document is a research/evaluation update, not approval to ship any third-party material.
