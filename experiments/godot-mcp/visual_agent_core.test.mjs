@@ -121,3 +121,24 @@ test("rejects malformed or unsupported image payloads", () => {
   assert.throws(() => createVisionImagePart({ mime: "image/png", base64: "" }, "ollama-local"), /supported MIME/);
   assert.throws(() => createVisionImagePart({ mime: "image/png", base64: "YWJj" }, "unknown"), /Unsupported vision provider/);
 });
+test("drops non-operational action metadata while preserving bounded controls", () => {
+  const decision = validateVisionDecision({
+    ...valid,
+    actions: [{ keys: ["w"], duration_ms: 240, explanation: "move toward the tree", confidence: 0.91 }],
+  });
+  assert.deepEqual(decision.actions, [{ keys: ["w"], duration_ms: 240 }]);
+  assert.deepEqual(decision.discarded_action_fields, [{ index: 0, fields: ["confidence", "explanation"] }]);
+});
+
+test("still rejects unsafe keys and invalid durations after dropping action metadata", () => {
+  assert.throws(() => validateVisionDecision({
+    ...valid, actions: [{ keys: ["F12"], duration_ms: 240, explanation: "ignored" }],
+  }), /allowlist/);
+  assert.throws(() => validateVisionDecision({
+    ...valid, actions: [{ keys: ["w"], duration_ms: 5000, explanation: "ignored" }],
+  }), /between 80 and 1000/);
+});
+
+test("continues rejecting unknown top-level fields", () => {
+  assert.throws(() => validateVisionDecision({ ...valid, shell: "not allowed" }), /unsupported fields/);
+});
