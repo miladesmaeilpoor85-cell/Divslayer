@@ -201,6 +201,55 @@ func run(_main: Node) -> void:
 	check("negative_reach_is_clamped_to_zero",
 		PlayerCombat.swing_box_for(combat_body, "down", -12.0) == combat_body.grow(4.0))
 
+
+	# Direction changes must preserve normalized gait phase instead of snapping
+	# the next facing's walk clip back to its first contact pose.
+	var direction_player = PlayerCombat.new()
+	direction_player.anim = AnimatedSprite2D.new()
+	direction_player.body = Node2D.new()
+	var direction_frames := SpriteFrames.new()
+	direction_frames.remove_animation("default")
+	var walk_texture := make_test_sheet(4)
+	for clip in ["walk_down", "walk_up"]:
+		direction_frames.add_animation(clip)
+		direction_frames.set_animation_speed(clip, 9.0)
+		direction_frames.set_animation_loop(clip, true)
+		for frame_index in 4:
+			direction_frames.add_frame(clip, walk_texture)
+	direction_frames.add_animation("walk_side")
+	direction_frames.set_animation_speed("walk_side", 9.0)
+	direction_frames.set_animation_loop("walk_side", true)
+	for frame_index in 3:
+		direction_frames.add_frame("walk_side", walk_texture)
+	direction_frames.add_animation("idle_down")
+	direction_frames.add_frame("idle_down", walk_texture)
+	direction_frames.add_animation("idle_side")
+	direction_frames.add_frame("idle_side", walk_texture)
+	direction_player.anim.sprite_frames = direction_frames
+	direction_player.anim.play("walk_down")
+	direction_player.anim.set_frame_and_progress(2, 0.5)
+	direction_player.facing = "right"
+	direction_player._animate(Vector2.RIGHT)
+	check("walk_direction_change_preserves_normalized_phase_when_frame_counts_differ",
+		direction_player.anim.animation == "walk_side"
+		and direction_player.anim.frame == 1
+		and is_equal_approx(direction_player.anim.frame_progress, 0.875),
+		{"animation": direction_player.anim.animation, "frame": direction_player.anim.frame,
+		"progress": direction_player.anim.frame_progress})
+	direction_player.facing = "down"
+	direction_player._animate(Vector2.DOWN)
+	check("walk_direction_change_preserves_phase_when_returning_to_four_frame_clip",
+		direction_player.anim.animation == "walk_down"
+		and direction_player.anim.frame == 2
+		and is_equal_approx(direction_player.anim.frame_progress, 0.5),
+		{"animation": direction_player.anim.animation, "frame": direction_player.anim.frame,
+		"progress": direction_player.anim.frame_progress})
+	direction_player._animate(Vector2.ZERO)
+	check("walk_to_idle_transition_still_starts_idle_normally",
+		direction_player.anim.animation == "idle_down" and direction_player.anim.frame == 0)
+	direction_player.anim.free()
+	direction_player.free()
+
 	# Validate every enemy atlas and each declared variant, then release the cache.
 	var enemy_manifest: Dictionary = Game.manifest.get("enemies", {})
 	var expected_enemy_sheets := 0
