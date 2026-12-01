@@ -70,6 +70,11 @@ jobs:
           # identifies an unrelated AI vendor. Use the small local pilot icon.
           cp "$pilot/tests/pilot_scatter_icon.svg.template" "$pilot/addons/vu_scatter_2d/icons/scatter_layer_2d.svg"
           test -s "$pilot/addons/vu_scatter_2d/LICENSE.txt"
+          # Validate export IDs against the exact Divslayer base-map metadata snapshot.
+          map_schema_sha="ecffceaa2fc41873f127a357e2c1fc60656c8dbd"
+          curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 2 \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$map_schema_sha/data/map_object_sprites.json" \
+            -o "$pilot/tests/map_object_sprites.json"
 
       - name: Open disposable project with editor plug-in enabled
         shell: bash
