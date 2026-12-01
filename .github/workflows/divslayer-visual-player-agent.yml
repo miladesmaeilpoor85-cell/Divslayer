@@ -133,9 +133,9 @@ jobs:
 
   autonomous-visual-play:
     name: Vision-driven ${{ inputs.hero_class }} / ${{ inputs.stage }}
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_call' && inputs.vision_provider != 'ollama-local')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
     needs: [validate-agent-contract]
-    runs-on: ${{ fromJSON(inputs.vision_provider == 'ollama-local' && '["self-hosted","linux","x64","divslayer-vision"]' || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class }}
@@ -166,13 +166,47 @@ jobs:
           ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
           path: upstream/godot-mcp
 
-      - name: Verify local Ollama and requested vision model
+      - name: Install and start Ollama on this GitHub-hosted runner
         if: inputs.vision_provider == 'ollama-local'
         shell: bash
         env:
           MODEL: ${{ env.DIVSLAYER_VISION_MODEL }}
+          OLLAMA_VERSION: 0.40.18
         run: |
           set -euo pipefail
+          echo "Runner resources before model download:"
+          nproc
+          free -h
+          df -h "$RUNNER_TEMP"
+          available_kb="$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { print $4 }')"
+          if [[ "$available_kb" -lt 6000000 ]]; then
+            echo "::error::Less than 6 GB of temporary storage is free; refusing to download the local vision model."
+            exit 1
+          fi
+          curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION="$OLLAMA_VERSION" sh
+          if command -v systemctl >/dev/null 2>&1; then
+            sudo systemctl disable --now ollama 2>/dev/null || true
+          fi
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
+          export OLLAMA_HOST=127.0.0.1:11434
+          export OLLAMA_NUM_PARALLEL=1
+          export OLLAMA_MAX_LOADED_MODELS=1
+          mkdir -p "$OLLAMA_MODELS"
+          nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 < /dev/null &
+          echo $! > "$RUNNER_TEMP/ollama.pid"
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          if [[ "$ready" -ne 1 ]]; then
+            cat "$RUNNER_TEMP/ollama.log" || true
+            echo "::error::Ollama did not start on the GitHub-hosted runner."
+            exit 1
+          fi
+          echo "Downloading local vision model: $MODEL"
+          ollama pull "$MODEL"
+          ollama list
           curl --fail --silent --show-error http://127.0.0.1:11434/api/tags --output "$RUNNER_TEMP/ollama-tags.json"
           python3 - "$MODEL" "$RUNNER_TEMP/ollama-tags.json" <<'PY'
           import json
@@ -182,9 +216,8 @@ jobs:
           payload = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
           available = {str(item.get("name") or item.get("model") or "") for item in payload.get("models", [])}
           if requested not in available:
-              print("Available local Ollama models:", ", ".join(sorted(available)) or "(none)")
-              raise SystemExit(f"Required model {requested!r} is not pulled. Run: ollama pull {requested}")
-          print(f"Local Ollama is ready with {requested}; screenshots stay on this runner.")
+              raise SystemExit(f"Ollama did not report requested model {requested!r}")
+          print(f"OLLAMA_LOCAL_READY model={requested} host=127.0.0.1:11434")
           PY
 
       - name: Install and build pinned MCP server
