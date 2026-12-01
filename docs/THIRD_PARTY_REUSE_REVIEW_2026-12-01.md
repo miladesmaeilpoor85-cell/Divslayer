@@ -150,6 +150,20 @@ This review is a source/metadata/code-structure inspection. The candidate add-on
 
 ### 8. LimboAI — first choice for a bounded enemy-AI prototype, not yet a production dependency
 
+
+#### Existing isolated Godot 4.7.2 + Android pilot — verified result
+
+This prototype has now been run successfully in Divslayer PR #79, rather than remaining only a proposed next experiment:
+- Workflow run: [LimboAI prototype and Android export #46563026382](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46563026382), completed successfully on 2026-12-01.
+- The headless desktop run loaded the pinned LimboAI 1.8.1 GDExtension and ran the BTPlayer/BehaviorTree assertion successfully.
+- The workflow exported and signature-verified a debug APK, confirmed that it contains the LimboAI Android runtime libraries for both `arm64-v8a` and `x86_64`, installed it on an Android 35 x86_64 Pixel 6 emulator, and observed `LIMBOAI_SMOKE_PASS distance=96.0 elapsed=3.2166667` in Android logcat. The emulator app remained in the foreground and a screenshot was captured.
+- Measured standalone prototype APK size: **92,761,610 bytes** (about 88.5 MiB). APK SHA-256: `645f29b86ef2f9b898fb9bccc422ba0df1950b12a7e82c66a77e8c2cf6c0357f`. The GitHub Actions artifact is a ZIP containing the APK and diagnostics, not the APK itself.
+- The downloadable artifact is [Divslayer-LimboAI-Prototype-Android-QA, artifact 15447780034](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46563026382). Its recorded retention expiry is 2026-12-15 02:45:46 UTC; it is a temporary QA artifact, not a release download.
+
+**Limits that remain:** this is a minimal standalone chase demo, not the full Divslayer game and not a test of a production enemy/boss. The x86_64 Android emulator was exercised; the arm64 library was verified inside the APK but was not run on an arm64 device/emulator in this workflow. The APK is debug-signed with a temporary QA key and must not be distributed as a production build. The CI path runs the native runtime/headless behavior test; the upstream LimboAI editor dock was not accepted as visually tested because it crashes the headless editor runner when its layout loads. No paired baseline APK without LimboAI was built, so **92,761,610 bytes is not the measured incremental APK-size cost of LimboAI**.
+
+**Updated decision:** the isolated technical prototype has passed its current desktop and x86_64 Android gates. Do not copy the plugin into the production project yet. The next acceptance gate is to run one ordinary enemy in a disposable copy of the actual Divslayer game, compare it against the current AI, test a representative boss pattern without replacing its bespoke state machine, build a matched no-plugin baseline and plugin APK to measure size delta, and run an arm64 Android runtime test. Keep the existing prototype and all source/binary downloads isolated from `main`.
+
 - Source: https://github.com/limbonaut/limboai
 - License: MIT (upstream `LICENSE.md`).
 - Snapshot: 3,157 stars, 161 forks, 58 open issues; last push 2026-11-29. Latest stable release: `v1.8.1`, published 2026-08-20.
