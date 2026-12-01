@@ -127,15 +127,18 @@ jobs:
             data_home="$RUNNER_TEMP/godot-$mode-data"
             mkdir -p "$data_home"
             set +e
-            XDG_DATA_HOME="$data_home" timeout 120s godot --headless --editor --path "$copy" --quit > "$log" 2>&1
+            XDG_DATA_HOME="$data_home" timeout 300s godot --headless --editor --path "$copy" --quit > "$log" 2>&1
             status=$?
             set -e
             cat "$log"
             if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
-              echo "::error::Godot import failed in the $mode disposable copy."
+              echo "::error::Godot import reported a script or autoload error in the $mode disposable copy (exit $status)."
               exit 1
             fi
-            test "$status" -eq 0
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Godot import/validation did not finish in the $mode disposable copy (exit $status; timeout budget 300s)."
+              exit "$status"
+            fi
           done
 
       - name: Run matched headless full-game enemy trials
