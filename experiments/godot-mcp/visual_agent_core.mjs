@@ -124,7 +124,7 @@ export function resolveVisionConfig(environment = {}) {
     }
   }
   const requestedModel = String(environment.DIVSLAYER_VISION_MODEL ?? "auto").trim();
-  const model = !requestedModel || requestedModel === "auto" ? (isLocal ? "qwen3-vl:4b" : "gpt-4o-mini") : requestedModel;
+  const model = !requestedModel || requestedModel === "auto" ? (isLocal ? "qwen3-vl:2b" : "gpt-4o-mini") : requestedModel;
   const apiKey = isLocal ? "ollama" : String(environment.OPENAI_API_KEY ?? "");
   return { provider, apiBase, apiKey, model };
 }
