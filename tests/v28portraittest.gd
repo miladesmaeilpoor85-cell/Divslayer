@@ -43,7 +43,7 @@ func run(m: Node) -> void:
 	var missing := []
 	var left_out := []
 	var no_mip := []
-	
+
 	var ex := excludes("Android")
 	for k in Portrait.ART:
 		var path: String = Portrait.art_path(k)
