@@ -48,7 +48,10 @@ printf '%s\n' "$launcher"
 printf '%s\n' "$launcher" | grep -F 'com.example.divslayer.qa/'
 
 timeout 60s adb shell monkey -p com.example.divslayer.qa 1
-sleep 20
+# The title scene procedurally builds the village backdrop on first launch.
+# Give that first map build time on the software-rendered CI emulator before
+# validating the visible game frame; 20 seconds can capture only the Godot splash.
+sleep 45
 wait_for_adb
 
 timeout 30s adb logcat -d -v time > build/android/emulator-logcat.txt
