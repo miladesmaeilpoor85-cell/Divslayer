@@ -220,10 +220,19 @@ jobs:
             apk="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-$mode-Enemy-QA.apk"
             log="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-android-export.log"
             data_home="$RUNNER_TEMP/godot-$mode-export-data"
-            mkdir -p "$data_home"
+            mkdir -p "$data_home/godot/export_templates"
+            cp -a "$HOME/.local/share/godot/export_templates/4.7.2.stable" "$data_home/godot/export_templates/"
+            test -s "$data_home/godot/export_templates/4.7.2.stable/android_debug.apk"
+            set +e
             XDG_DATA_HOME="$data_home" godot --headless --path "$copy" \
               --export-debug "Android QA" "$apk" > "$log" 2>&1
+            status=$?
+            set -e
             cat "$log"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Godot Android export failed for $mode (exit $status)."
+              exit "$status"
+            fi
             if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension" "$log"; then
               echo "::error::Android export reported a Godot/GDExtension error for $mode."
               exit 1
