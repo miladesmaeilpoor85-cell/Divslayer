@@ -60,8 +60,11 @@ run_variant() {
     fi
 
     if [ $((attempt % 4)) -eq 1 ]; then
-      if ! timeout 15s adb logcat -d -v time > "$log" 2>"$output_dir/$mode-logcat-stderr.txt"; then
-        echo "ADB logcat snapshot failed at attempt $attempt (exit $?)." \
+      if timeout 15s adb logcat -d -v time > "$log" 2>"$output_dir/$mode-logcat-stderr.txt"; then
+        :
+      else
+        logcat_status=$?
+        echo "ADB logcat snapshot failed at attempt $attempt (exit $logcat_status)." \
           >> "$output_dir/$mode-adb-reconnect.txt"
         adb start-server >/dev/null 2>&1 || true
         adb reconnect offline >/dev/null 2>&1 || true
