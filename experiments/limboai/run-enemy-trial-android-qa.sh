@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-output_dir="$1"
-baseline_apk="$2"
-limboai_apk="$3"
-package="$4"
-if [ -z "$package" ]; then package="com.example.divslayer.limboaitrial"; fi
+output_dir="${DIVSLAYER_ANDROID_QA_OUTPUT_DIR:?Android QA output directory is required}"
+baseline_apk="${DIVSLAYER_ANDROID_QA_BASELINE_APK:?Baseline Android APK path is required}"
+limboai_apk="${DIVSLAYER_ANDROID_QA_LIMBOAI_APK:?LimboAI Android APK path is required}"
+package="${DIVSLAYER_ANDROID_QA_PACKAGE:-com.example.divslayer.limboaitrial}"
 
 : "$output_dir" "$baseline_apk" "$limboai_apk"
 mkdir -p "$output_dir"
