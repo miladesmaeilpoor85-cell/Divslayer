@@ -40,8 +40,8 @@ jobs:
           cd "$RUNNER_TEMP/godot"
           archive="Godot_v4.7.2-stable_linux.x86_64.zip"
           release="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
-          curl --fail --show-error --location --retry 3 "$release/$archive" -o "$archive"
-          curl --fail --show-error --location --retry 3 "$release/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+          curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 2 "$release/$archive" -o "$archive"
+          curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 2 "$release/SHA512-SUMS.txt" -o SHA512-SUMS.txt
           awk -v file="$archive" '$2 == file {print; found=1} END {if (!found) exit 1}' SHA512-SUMS.txt > selected.sha512
           sha512sum --check selected.sha512
           unzip -q "$archive"
@@ -55,7 +55,7 @@ jobs:
           upstream_sha="9cce95f74d7b1eee13a6ecf19df7f918c5c90a71"
           mkdir -p "$RUNNER_TEMP/vu-scatter"
           curl --fail --show-error --location --retry 3 \
-            "https://codeload.github.com/Trixt33r/vu-scatter-2d-lite/zip/$upstream_sha" \
+            "https://codeload.github.com/Trixt33r/vu-scatter-2d-lite/zip/$upstream_sha" --retry 5 --retry-all-errors --retry-delay 2 \
             -o "$RUNNER_TEMP/vu-scatter/upstream.zip"
           unzip -q "$RUNNER_TEMP/vu-scatter/upstream.zip" -d "$RUNNER_TEMP/vu-scatter"
           source_root="$(find "$RUNNER_TEMP/vu-scatter" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
