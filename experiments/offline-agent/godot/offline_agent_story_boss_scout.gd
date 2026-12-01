@@ -191,7 +191,7 @@ func run(main: Node) -> void:
 		"all_defeated": defeated == results.size(),
 		"results": results,
 		"limitations": [
-			"One controlled Warrior attempt per story boss; other classes are not covered by this scout.",
+			"One controlled attempt per story boss for the selected class; the workflow runs separate scouts for Warrior, Mage, Rogue and Paladin.",
 			"Uses structured Godot runtime state, not screenshot-based visual perception.",
 			"Does not test map exploration, quest choices, shops, inventory progression, or full campaign completion."
 		]
