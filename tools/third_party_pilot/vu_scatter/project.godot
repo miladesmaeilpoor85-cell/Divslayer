@@ -1,0 +1,11 @@
+config_version=5
+
+[application]
+config/name="Vu Scatter 2D Lite Disposable Pilot"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/vu_scatter_2d/plugin.cfg")
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
