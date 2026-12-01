@@ -14,13 +14,16 @@ import json
 import re
 import struct
 import sys
+import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
 AUDIO_EXTENSIONS = {".ogg", ".wav", ".mp3", ".flac"}
 AUDIO_ROOT = Path("assets/audio")
+FONT_ROOT = Path("assets/fonts")
+FONT_EXTENSIONS = {".woff", ".woff2", ".ttf", ".otf"}
 REGISTER = Path("docs/ASSET_RIGHTS_REGISTER.csv")
 ATLAS_PAYLOAD_ROOT = Path("assets/art/Heroes/attack_atlas_data")
 LARGE_FILE_BYTES = 8 * 1024 * 1024
@@ -111,6 +114,42 @@ def _webp_dimensions(path: Path) -> tuple[int, int]:
         return width, height
 
 
+def _svg_dimensions(path: Path) -> tuple[int, int]:
+    """Read a passive SVG canvas size; reject active embedded content."""
+    raw = path.read_text(encoding="utf-8")
+    if "<!DOCTYPE" in raw.upper() or "<!ENTITY" in raw.upper():
+        raise ValueError("SVG document types and entities are not allowed")
+    root = ET.fromstring(raw)
+    if root.tag.split("}")[-1] != "svg":
+        raise ValueError("document root is not an SVG element")
+    for node in root.iter():
+        if node.tag.split("}")[-1] in {"script", "foreignObject"}:
+            raise ValueError("active SVG content is not allowed")
+
+    def dimension(value: str | None) -> int | None:
+        if value is None:
+            return None
+        match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)(?:px)?\s*", value)
+        return round(float(match.group(1))) if match else None
+
+    width = dimension(root.get("width"))
+    height = dimension(root.get("height"))
+    if width is None or height is None:
+        view_box = re.split(r"[\s,]+", (root.get("viewBox") or "").strip())
+        if len(view_box) != 4:
+            raise ValueError("SVG needs numeric width/height or a four-value viewBox")
+        try:
+            view_width = round(float(view_box[2]))
+            view_height = round(float(view_box[3]))
+        except ValueError as exc:
+            raise ValueError("SVG viewBox dimensions are invalid") from exc
+        width = width or view_width
+        height = height or view_height
+    if width < 1 or height < 1:
+        raise ValueError("SVG has zero dimensions")
+    return width, height
+
+
 def image_dimensions(path: Path) -> tuple[int, int]:
     suffix = path.suffix.lower()
     if suffix == ".png":
@@ -119,6 +158,8 @@ def image_dimensions(path: Path) -> tuple[int, int]:
         return _jpeg_dimensions(path)
     if suffix == ".webp":
         return _webp_dimensions(path)
+    if suffix == ".svg":
+        return _svg_dimensions(path)
     raise ValueError(f"unsupported image extension: {suffix}")
 
 
@@ -136,6 +177,20 @@ def _check_audio(path: Path) -> None:
         valid = head[:3] == b"ID3" or (len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)
     if not valid:
         raise ValueError(f"invalid {suffix[1:].upper()} file header")
+
+def _check_font(path: Path) -> None:
+    with path.open("rb") as stream:
+        head = stream.read(16)
+    suffix = path.suffix.lower()
+    signatures = {
+        ".woff": b"wOFF",
+        ".woff2": b"wOF2",
+        ".otf": b"OTTO",
+        ".ttf": b"\x00\x01\x00\x00",
+    }
+    expected = signatures.get(suffix)
+    if expected is None or len(head) < 4 or head[:4] != expected:
+        raise ValueError(f"invalid {suffix[1:].upper()} font header")
 
 
 def _sha256(path: Path) -> str:
@@ -202,6 +257,16 @@ def audit_repository(root: Path) -> dict[str, Any]:
     )
     atlas_payload_files, atlas_payloads_checked, atlas_payload_errors = audit_atlas_payloads(root)
     errors.extend(atlas_payload_errors)
+    audio_dir = root / AUDIO_ROOT
+    audio_files = sorted(
+        p for p in audio_dir.rglob("*")
+        if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS
+    ) if audio_dir.is_dir() else []
+    font_dir = root / FONT_ROOT
+    font_files = sorted(
+        p for p in font_dir.rglob("*")
+        if p.is_file() and p.suffix.lower() in FONT_EXTENSIONS
+    ) if font_dir.is_dir() else []
 
     registry_path = root / REGISTER
     rows: dict[str, str] = {}
@@ -242,22 +307,35 @@ def audit_repository(root: Path) -> dict[str, Any]:
 
     image_paths = {p.relative_to(root).as_posix() for p in images}
     payload_paths = {p.relative_to(root).as_posix() for p in atlas_payload_files}
-    actual = image_paths | payload_paths
+    audio_paths = {p.relative_to(root).as_posix() for p in audio_files}
+    font_paths = {p.relative_to(root).as_posix() for p in font_files}
+    actual = image_paths | payload_paths | audio_paths | font_paths
     for rel in sorted(actual - set(rows)):
-        label = "atlas payload part" if rel in payload_paths else "artwork file"
+        if rel in payload_paths:
+            label = "atlas payload part"
+        elif rel in audio_paths:
+            label = "audio file"
+        elif rel in font_paths:
+            label = "font file"
+        else:
+            label = "artwork file"
         errors.append(f"{label} is not registered: {rel}")
     for rel in sorted(set(rows) - actual):
         if rel.startswith(ATLAS_PAYLOAD_ROOT.as_posix() + "/"):
             errors.append(f"registered atlas payload part is missing: {rel}")
+        elif rel.startswith(AUDIO_ROOT.as_posix() + "/"):
+            errors.append(f"registered audio file is missing or unsupported: {rel}")
+        elif rel.startswith(FONT_ROOT.as_posix() + "/"):
+            errors.append(f"registered font file is missing or unsupported: {rel}")
         else:
-            errors.append(f"registered artwork is not a supported image file: {rel}")
+            errors.append(f"registered asset is not a supported image, audio, font, or atlas payload file: {rel}")
 
     unverified = sum(value.upper() == "UNVERIFIED" for value in rows.values())
     blank = rights_counts.get("(blank)", 0)
     if unverified:
-        warnings.append(f"{unverified} artwork rights records remain UNVERIFIED; this is a provenance warning, not an integrity failure")
+        warnings.append(f"{unverified} asset rights records remain UNVERIFIED; this is a provenance warning, not an integrity failure")
     if blank:
-        warnings.append(f"{blank} artwork rights records have a blank commercial_use_status")
+        warnings.append(f"{blank} asset rights records have a blank commercial_use_status")
 
     dimensions: dict[str, list[int]] = {}
     hashes: dict[str, list[str]] = defaultdict(list)
@@ -278,8 +356,6 @@ def audit_repository(root: Path) -> dict[str, Any]:
     for group in duplicate_groups:
         warnings.append("identical artwork files: " + ", ".join(group))
 
-    audio_dir = root / AUDIO_ROOT
-    audio_files = sorted(p for p in audio_dir.rglob("*") if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS) if audio_dir.is_dir() else []
     for path in audio_files:
         rel = path.relative_to(root).as_posix()
         try:
@@ -289,6 +365,15 @@ def audit_repository(root: Path) -> dict[str, Any]:
         except (OSError, ValueError) as exc:
             errors.append(f"invalid audio file {rel}: {exc}")
 
+    for path in font_files:
+        rel = path.relative_to(root).as_posix()
+        try:
+            if path.stat().st_size == 0:
+                raise ValueError("file is empty")
+            _check_font(path)
+        except (OSError, ValueError) as exc:
+            errors.append(f"invalid font file {rel}: {exc}")
+
     return {
         "artwork_files": len(images),
         "registered_artwork_files": len(set(rows) & image_paths),
@@ -297,6 +382,9 @@ def audit_repository(root: Path) -> dict[str, Any]:
         "registered_atlas_payload_parts": len(set(rows) & payload_paths),
         "artwork_rights_status_counts": dict(sorted(rights_counts.items())),
         "audio_files_checked": len(audio_files),
+        "registered_audio_files": len(set(rows) & audio_paths),
+        "font_files_checked": len(font_files),
+        "registered_font_files": len(set(rows) & font_paths),
         "image_dimensions": dimensions,
         "identical_image_groups": duplicate_groups,
         "errors": errors,
@@ -316,7 +404,8 @@ def main() -> int:
         print("Divslayer asset audit")
         print(f"Artwork: {report['artwork_files']} images; {report['registered_artwork_files']} registered")
         print(f"Attack atlas payloads: {report['atlas_payloads_checked']} PNGs from {report['atlas_payload_parts']} parts")
-        print(f"Audio files checked: {report['audio_files_checked']}")
+        print(f"Audio files checked: {report['audio_files_checked']} | {report['registered_audio_files']} registered")
+        print(f"Font files checked: {report['font_files_checked']} | {report['registered_font_files']} registered")
         print("Rights statuses: " + (", ".join(f"{k}={v}" for k, v in report["artwork_rights_status_counts"].items()) or "no records"))
         print(f"Exact-duplicate image groups: {len(report['identical_image_groups'])}")
         for message in report["warnings"]:
