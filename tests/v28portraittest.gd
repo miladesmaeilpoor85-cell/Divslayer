@@ -1,10 +1,11 @@
 extends Node
-## Painted dialogue portrait checks, including the dedicated Alborz Scout portrait: every portrait file exists and ships on Android, each speaker shows his
-## painting (heroes of the tale by their look), a speaker with no painting keeps his sprite face, the painted face turns
+## Painted dialogue portrait checks: every approved portrait file exists and ships on Android, each speaker shows his
+## painting (heroes of the tale by their look), the Alborz Scout intentionally uses his own sprite-face fallback, and the painted face turns
 ## toward the text in both languages, Jamshid's painting is not tinted twice, and the HUD's own hero portrait is untouched.
 ##   godot --headless --fixed-fps 60 --path . -- --test res://tests/v28portraittest.gd
 
 const Portrait = preload("res://scripts/ui/portrait.gd")
+const Sheets = preload("res://scripts/sheets.gd")
 var main: Node
 var results := {}
 var fails: Array = []
@@ -42,7 +43,7 @@ func run(m: Node) -> void:
 	var missing := []
 	var left_out := []
 	var no_mip := []
-	var low_res_vector := []
+	
 	var ex := excludes("Android")
 	for k in Portrait.ART:
 		var path: String = Portrait.art_path(k)
@@ -53,16 +54,13 @@ func run(m: Node) -> void:
 			if path.trim_prefix("res://").match(pat):
 				left_out.append(path)
 		var tx: Texture2D = load(path)
-		if path.get_extension().to_lower() == "svg":
-			if tx == null or tx.get_width() < 768 or tx.get_height() < 768:
-				low_res_vector.append([path, tx.get_width() if tx else 0, tx.get_height() if tx else 0])
-		elif tx == null or not tx.get_image().has_mipmaps():
+		if tx == null or not tx.get_image().has_mipmaps():
 			no_mip.append(path)
-	check("twelve_portraits_including_alborz_scout", Portrait.ART.size() == 12 and Portrait.has_art("alborz_scout"), Portrait.ART.size())
+	check("eleven_approved_painted_portraits", Portrait.ART.size() == 11 and not Portrait.has_art("alborz_scout"), Portrait.ART.size())
 	check("portrait_files_exist", missing.is_empty(), missing)
 	check("portraits_ship_on_android", left_out.is_empty(), left_out)
 	check("raster_portraits_have_mipmaps", no_mip.is_empty(), no_mip)
-	check("scout_vector_portrait_imports_at_high_resolution", low_res_vector.is_empty(), low_res_vector)
+	check("scout_uses_sprite_face_not_mismatched_painted_portrait", not Portrait.has_art("alborz_scout"))
 
 	# ---- (v0.30) the people of the tale walk the world in their own painted sheets
 	var bad_sheets := []
@@ -164,11 +162,17 @@ func run(m: Node) -> void:
 			var spec: Array = Portrait.USER_ART[key]
 			wrong_source = p._tex != Portrait.USER_ART_ATLAS or p._src != Rect2(spec[0], Vector2(192, 192))
 		elif key == "alborz_scout":
+			var scout_ch: Dictionary = Sheets.character("npcs", key)
+			var scout_atlas: AtlasTexture = scout_ch["frames"].get_frame_texture("idle_down", 0)
+			var scout_crop_w := minf(scout_atlas.region.size.x, scout_atlas.region.size.y * 120.0 / 156.0) * 0.8
+			var scout_crop := Rect2(
+				scout_atlas.region.position + Vector2((scout_atlas.region.size.x - scout_crop_w) * 0.5, 0.0),
+				Vector2(scout_crop_w, scout_crop_w)
+			)
 			wrong_source = (
-				p._tex == null
-				or p._tex.get_width() != 256
-				or p._tex.get_height() != 256
-				or p._src != Rect2(Vector2.ZERO, Vector2(256, 256))
+				p._tex != scout_atlas.atlas
+				or p._src != scout_crop
+				or p.art_facing != 0
 			)
 		else:
 			var want: String = Portrait.art_path(key).trim_prefix("res://")
@@ -177,7 +181,7 @@ func run(m: Node) -> void:
 			wrong.append([s, p.art_facing, p._tex.resource_path if p._tex else null, p._src])
 		dl.visible = false
 		get_tree().paused = false
-	check("every_speaker_painted", wrong.is_empty(), wrong)
+	check("every_speaker_has_painted_art_or_matching_sprite_fallback", wrong.is_empty(), wrong)
 
 	# ---- a speaker with no painting (here a hero sheet with no look) keeps his sprite face, not the last painting
 	dl.open("x", ["..."], "elder")
