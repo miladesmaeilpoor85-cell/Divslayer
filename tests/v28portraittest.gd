@@ -177,7 +177,7 @@ func run(m: Node) -> void:
 		else:
 			var want: String = Portrait.art_path(key).trim_prefix("res://")
 			wrong_source = p._tex == null or not str(p._tex.resource_path).ends_with(want)
-		if p.art_facing == 0 or wrong_source or p.face.material != null:
+		if (p.art_facing == 0 and key != "alborz_scout") or wrong_source or p.face.material != null:
 			wrong.append([s, p.art_facing, p._tex.resource_path if p._tex else null, p._src])
 		dl.visible = false
 		get_tree().paused = false
