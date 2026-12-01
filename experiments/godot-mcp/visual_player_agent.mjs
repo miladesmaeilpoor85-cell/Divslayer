@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { PLAYER_TOOL_NAMES, extractScreenshot, parseVisionDecision, resolveVisionConfig } from "./visual_agent_core.mjs";
+import { PLAYER_TOOL_NAMES, extractScreenshot, parseVisionDecision, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
 
 const SERVER_DIR = resolve(process.env.GODOT_MCP_SERVER_DIR ?? process.cwd());
 const SERVER_ENTRY = join(SERVER_DIR, "dist", "cli.js");
@@ -191,10 +191,7 @@ async function askVisionModel(screenshot, turn) {
               "\nRecent visual-action history: " + JSON.stringify(history) +
               "\nCurrent screenshot SHA-256: " + screenshot.sha256 +
               "\nChoose the next bounded player action from what is visible now." },
-            {
-              type: "image_url",
-              image_url: { url: "data:" + screenshot.mime + ";base64," + screenshot.base64 },
-            },
+            createVisionImagePart(screenshot, VISION_CONFIG.provider),
           ],
         },
       ],
