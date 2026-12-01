@@ -61,10 +61,14 @@ jobs:
           source_root="$(find "$RUNNER_TEMP/vu-scatter" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           pilot="tools/third_party_pilot/vu_scatter"
           mkdir -p "$pilot/addons"
+          # Generate local SVG test fixtures only in the disposable CI workspace.
+          # Keeping them as .svg.template in Git prevents the game asset audit
+          # from misclassifying harness fixtures as distributable game art.
+          cp "$pilot/tests/fixture.svg.template" "$pilot/tests/fixture.svg"
           cp -R "$source_root/addons/vu_scatter_2d" "$pilot/addons/"
           # Do not use the upstream icon in this test: its embedded C2PA manifest
           # identifies an unrelated AI vendor. Use the small local pilot icon.
-          cp "$pilot/tests/pilot_scatter_icon.svg" "$pilot/addons/vu_scatter_2d/icons/scatter_layer_2d.svg"
+          cp "$pilot/tests/pilot_scatter_icon.svg.template" "$pilot/addons/vu_scatter_2d/icons/scatter_layer_2d.svg"
           test -s "$pilot/addons/vu_scatter_2d/LICENSE.txt"
 
       - name: Open disposable project with editor plug-in enabled
