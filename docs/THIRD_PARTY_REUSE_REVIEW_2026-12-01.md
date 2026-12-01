@@ -105,16 +105,23 @@ The current `main` branch register at review time contains **403 image records, 
 
 The follow-up pilot is tracked in [PR #96](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/96). It downloads upstream commit `9cce95f74d7b1eee13a6ecf19df7f918c5c90a71` only during CI into a disposable Godot project; the add-on source is not committed to Divslayer's production project.
 
-[Isolated Godot 4.7.2 pilot run #46565382580](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46565382580) passed:
-- Verified the official Godot 4.7.2 binary SHA-512.
-- Opened the disposable project in headless Editor mode with Vu Scatter enabled; no script/import error pattern appeared.
-- Verified `Placer.build()` returns a Sprite2D at the requested position and writes the source-resource metadata.
-- Verified `ScatterLayer2D` lists the placed child.
-- Verified spatial sampler insert/remove, brush-radius bounds and minimum spacing.
+Two successive runs established different things:
+- [Initial isolated Godot 4.7.2 pilot #46565382580](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46565382580) passed the editor startup, Sprite2D placement, source metadata, layer enumeration, and spatial sampler checks.
+- [Expanded isolated pilot #46565957902](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46565957902) passed on the updated head after adding the strict JSON bridge. It verified the official Godot 4.7.2 checksum, opened the headless editor with the plugin enabled, and ran the expanded smoke test.
 
-The upstream icon was replaced **only inside the temporary pilot** with a local test icon because its embedded C2PA manifest identifies a different AI vendor; this is a provenance precaution, not an allegation about the plug-in's code. The upstream MIT license remains in the temporary add-on copy.
+The expanded smoke test verified:
+- `Placer.build()` returns a Sprite2D at the requested position and writes the source-resource metadata.
+- `ScatterLayer2D` lists the placed child.
+- Spatial sampler insert/remove, brush-radius bounds and minimum spacing.
+- A source allowlist can convert a test texture into a JSON `objects` record with a known `g_oak` / `tree` identity.
+- The output survives JSON encode/decode and contains only the expected eight map-object fields.
+- A transformed/scaled prop is rejected rather than silently losing a transform that the current map schema cannot represent.
 
-**Interpretation:** the editor plugin's core placement helpers run on Godot 4.7.2. The pilot does not test the visible brush UX, scene editing by a human, Android rendering/performance, sorting in a real Divslayer map, or export to Divslayer's map JSON. The next engineering experiment should be a strict, allowlisted JSON decoration exporter; it must reject collision, exit, NPC, enemy-spawn and interactive-object changes. Do not promote the add-on into the root project yet.
+The strict export helper is decoration-only: source paths must be allowlisted; sprite IDs must use the `g_` prefix; kinds are restricted to tree/pine/bush/rock; objects are non-wall, non-animated and have no smoke/interactions. It exports an `objects` payload only. It cannot change map walls, exits, NPCs, enemy spawns, pickups or gameplay state. No production map JSON or game script was changed.
+
+The upstream icon was replaced **only inside the temporary pilot** with a local test icon because its embedded C2PA manifest identifies a different AI vendor; this is a provenance precaution, not an allegation about the plug-in's code. The upstream MIT license remains in the temporary add-on copy. SVG fixture/icon sources are stored as `.svg.template` and materialized only in CI so the game's artwork audit does not classify them as game art.
+
+**Interpretation:** the plug-in's core placement helpers and a narrow, allowlisted JSON decoration conversion both work in Godot 4.7.2. The pilot does not test the visible brush UX, human-authored scene quality, sorting in a real Divslayer world, collision/path clearance, Android performance, or commercial-rights clearance. Keep the experiment isolated and Draft. The next gate is a real-editor usability/visual pass and a map-specific sorting/collision test before any production integration.
 
 ## Creative-tools artifact review — PR67
 
