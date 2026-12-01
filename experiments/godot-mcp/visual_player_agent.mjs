@@ -7,16 +7,17 @@ import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { PLAYER_TOOL_NAMES, extractScreenshot, parseVisionDecision } from "./visual_agent_core.mjs";
+import { PLAYER_TOOL_NAMES, extractScreenshot, parseVisionDecision, resolveVisionConfig } from "./visual_agent_core.mjs";
 
 const SERVER_DIR = resolve(process.env.GODOT_MCP_SERVER_DIR ?? process.cwd());
 const SERVER_ENTRY = join(SERVER_DIR, "dist", "cli.js");
 const PROXY_PATH = resolve(process.env.GODOT_MCP_PLAYER_PROXY_PATH ?? "");
 const PROJECT_PATH = resolve(process.env.GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH ?? "");
 const OUTPUT_DIR = resolve(process.env.DIVSLAYER_VISION_OUTPUT_DIR ?? "visual-agent-artifacts");
-const API_KEY = process.env.OPENAI_API_KEY ?? "";
-const API_BASE = (process.env.DIVSLAYER_VISION_API_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-const MODEL = process.env.DIVSLAYER_VISION_MODEL ?? "gpt-4o-mini";
+const VISION_CONFIG = resolveVisionConfig(process.env);
+const API_KEY = VISION_CONFIG.apiKey;
+const API_BASE = VISION_CONFIG.apiBase;
+const MODEL = VISION_CONFIG.model;
 const MAX_TURNS = Number.parseInt(process.env.DIVSLAYER_VISION_MAX_TURNS ?? "60", 10);
 const GOAL = process.env.DIVSLAYER_AGENT_GOAL ??
   "Explore the current area as a human player, follow visible quest objectives, talk to NPCs, fight enemies, collect visible loot, and verify progress from the screen.";
@@ -43,6 +44,7 @@ const report = {
   agent: "screenshot-driven-vision-policy",
   observation_channel: "player_screenshot only",
   control_channel: "player_key_step only",
+  model_provider: VISION_CONFIG.provider,
   model: MODEL,
   goal: GOAL,
   max_turns: MAX_TURNS,
@@ -197,7 +199,7 @@ async function askVisionModel(screenshot, turn) {
         },
       ],
     }),
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(VISION_CONFIG.provider === "ollama-local" ? 180000 : 45000),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -210,7 +212,7 @@ async function askVisionModel(screenshot, turn) {
 }
 
 async function runAgent() {
-  if (!API_KEY) throw new Error("OPENAI_API_KEY is not configured in the workflow environment");
+  if (VISION_CONFIG.provider !== "ollama-local" && !API_KEY) throw new Error("OPENAI_API_KEY is not configured for the selected remote vision provider");
   if (!PROJECT_PATH || PROJECT_PATH === "/") throw new Error("GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH must name the disposable copy");
   if (!PROXY_PATH) throw new Error("GODOT_MCP_PLAYER_PROXY_PATH is required");
   if (!Number.isInteger(MAX_TURNS) || MAX_TURNS < 1 || MAX_TURNS > 200) throw new Error("DIVSLAYER_VISION_MAX_TURNS must be 1..200");
