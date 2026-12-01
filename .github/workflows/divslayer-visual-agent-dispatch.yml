@@ -7,6 +7,9 @@ on:
     branches: [experiment/godot-mcp-live-player-20261129]
     paths:
       - ".github/workflows/divslayer-visual-agent-dispatch.yml"
+      - ".github/workflows/divslayer-visual-player-agent.yml"
+      - "experiments/godot-mcp/visual_player_agent.mjs"
+      - "experiments/godot-mcp/visual_agent_core.mjs"
   workflow_dispatch:
     inputs:
       hero_class:
