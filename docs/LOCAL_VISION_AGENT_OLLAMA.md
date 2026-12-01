@@ -1,49 +1,24 @@
-# Divslayer local screenshot-vision agent with Ollama
+# Divslayer cloud screenshot-vision agent with Ollama
 
-This guide runs the screenshot-driven player policy against a vision model hosted on the same Linux machine as the GitHub Actions runner. Local mode does not call OpenAI and does not require a paid API key. Model download, disk space, RAM/VRAM, and local compute are still required.
+This experiment runs the screenshot-driven player and its vision model entirely on GitHub-hosted Actions runners. The user does not need a computer, private runner, local Ollama installation, or OpenAI API credits.
 
-## Why this requires a self-hosted runner
+## How the cloud setup works
 
-A GitHub-hosted `ubuntu-latest` runner cannot reach an Ollama service on your personal computer at `127.0.0.1`. The `ollama-local` job therefore targets only a self-hosted Linux x64 runner with the custom label `divslayer-vision`. Ollama and the game copy must run on that same machine.
+- GitHub provisions a fresh `ubuntu-latest` runner for the job.
+- The workflow installs a pinned Ollama release, starts the service on `127.0.0.1`, and downloads `qwen3-vl:4b` into the temporary runner workspace.
+- The Godot 4.7.2 project and pinned Godot MCP bridge run on that same temporary VM.
+- The vision agent sends screenshots to Ollama through its local OpenAI-compatible `/v1/chat/completions` endpoint. The runner is deleted after the job; the model is downloaded again on the next run.
+- Local mode does not read or require the repository `OPENAI`, `OPENAI_API_KEY`, or `AI` secrets. It uses Ollama's documented dummy API-key value only for client compatibility.
 
-Use a dedicated runner account or machine. Restrict it to this repository, do not allow untrusted pull-request workflows to execute on it, and stop the runner when it is not needed. Local mode is enabled only for a manual workflow dispatch; local mode is blocked for reusable workflow calls.
+## Cloud runner and model
 
-## 1. Install Ollama and download the vision model
+For public repositories GitHub currently documents the standard `ubuntu-latest` runner as 4 CPU cores, 16 GB RAM, and 14 GB SSD, with standard hosted-runner usage free and unlimited. See https://docs.github.com/en/actions/reference/runners/github-hosted-runners.
 
-Install Ollama using the official instructions: https://ollama.com/download
+The selected `qwen3-vl:4b` vision model is listed at 3.3 GB and accepts text and image input. It requires Ollama 0.12.7 or later; this workflow pins Ollama `0.40.18`. See https://ollama.com/library/qwen3-vl and https://docs.ollama.com/api/openai-compatibility.
 
-Then run on the Linux machine:
+The GitHub-hosted runner has no guaranteed GPU for this job, so Ollama performs CPU inference. Expect slower response times than a GPU-backed machine. The workflow keeps the first run bounded to eight turns and checks available disk space before downloading the model.
 
-```bash
-ollama pull qwen3-vl:4b
-ollama list
-```
-
-`qwen3-vl:4b` is the default local vision model. The workflow accepts another model name, but it must already be pulled on this machine. The preflight step checks the model before starting the game.
-
-Check that the local Ollama service responds:
-
-```bash
-curl http://127.0.0.1:11434/api/tags
-```
-
-Do not expose port `11434` to the public internet. The agent's local provider mode rejects non-loopback hosts and sends screenshots only to `127.0.0.1`.
-
-## 2. Register a repository self-hosted runner
-
-In the Divslayer repository, open **Settings → Actions → Runners → New self-hosted runner**. Choose **Linux** and **x64**, then follow the registration commands GitHub displays.
-
-During runner configuration, add this custom label:
-
-```text
-divslayer-vision
-```
-
-Keep the default labels `self-hosted`, `linux`, and `x64`. The runner must be on the same host as Ollama. It needs Node.js 20, Python 3, Git, curl, tar, unzip, Xvfb, and permission to install the Godot editor binary. The workflow installs Xvfb and downloads a checksum-verified Godot 4.7.2 build.
-
-Do not share the runner registration token. Do not use this runner for untrusted repositories or pull requests.
-
-## 3. Run the bounded Forest test
+## Run the bounded Forest test
 
 Open **Actions → Divslayer screenshot-driven visual player agent → Run workflow** and select branch:
 
@@ -51,7 +26,7 @@ Open **Actions → Divslayer screenshot-driven visual player agent → Run workf
 experiment/godot-mcp-live-player-20261129
 ```
 
-Use these first-run settings:
+Use these settings:
 
 | Setting | Value |
 | --- | --- |
@@ -62,31 +37,28 @@ Use these first-run settings:
 | Target map | `forest` |
 | Maximum turns | `8` |
 
-No `OPENAI`, `OPENAI_API_KEY`, or `AI` repository secret is required for local mode. The report records provider/model and the normal run uploads the screenshot/report artifact.
+No repository API secret is needed for local mode. The normal workflow uploads the screenshot/report artifact. The model weights themselves are kept on the temporary runner and are not uploaded as an artifact.
 
-The remote `openai-compatible` mode remains available as an opt-in alternative; it requires a funded provider key.
+The remote `openai-compatible` option remains available as an opt-in alternative; it requires a funded provider key.
 
 ## Persian instructions
 
-### اجرای عامل بینایی به‌صورت محلی و بدون هزینهٔ API
+### اجرای ابری عامل بینایی، بدون کامپیوتر و بدون شارژ API
 
-در این روش Ollama و مدل بینایی روی همان رایانه‌ای اجرا می‌شوند که GitHub Actions runner روی آن نصب شده است. بنابراین نیازی به شارژ حساب OpenAI نیست؛ اما رایانه باید روشن باشد و منابع پردازشی و فضای ذخیره‌سازی کافی داشته باشد.
+دیگر نیازی به کامپیوتر شخصی یا نصب Ollama روی دستگاه خودت نیست. همهٔ مراحل روی Runner ابری GitHub Actions انجام می‌شود:
 
-۱. Ollama را از https://ollama.com/download نصب کن و در ترمینال اجرا کن:
+۱. GitHub یک ماشین مجازی موقت Ubuntu برای اجرای آزمایش می‌سازد.
 
-```bash
-ollama pull qwen3-vl:4b
-ollama list
-```
+۲. گردش‌کار، Ollama را روی همان ماشین نصب می‌کند و مدل بینایی `qwen3-vl:4b` را دریافت می‌کند.
 
-۲. مطمئن شو سرویس Ollama فعال است و آدرس محلی `http://127.0.0.1:11434/api/tags` پاسخ می‌دهد. پورت `11434` را روی اینترنت عمومی باز نکن.
+۳. بازی Divslayer با Godot 4.7.2 در یک نسخهٔ موقت و جدا از نسخهٔ اصلی اجرا می‌شود.
 
-۳. در مخزن Divslayer به مسیر **Settings → Actions → Runners → New self-hosted runner** برو؛ سیستم‌عامل Linux و معماری x64 را انتخاب کن و دستورهای خود GitHub را اجرا کن. برچسب سفارشی `divslayer-vision` را اضافه کن و برچسب‌های پیش‌فرض `self-hosted`، `linux` و `x64` را حفظ کن.
+۴. عامل، تصویر بازی را از طریق آدرس محلی Ollama تحلیل می‌کند و فقط از پنج ابزار محدود بازیکن برای مشاهده و کنترل استفاده می‌کند.
 
-۴. در بخش **Actions** گردش‌کار **Divslayer screenshot-driven visual player agent** را انتخاب کن. شاخهٔ `experiment/godot-mcp-live-player-20261129` را انتخاب و این مقادیر را وارد کن: ارائه‌دهنده `ollama-local`، مدل `auto`، کلاس `warrior`، مرحله و نقشه `forest` و حداکثر ۸ نوبت.
+۵. بعد از پایان آزمایش، ماشین مجازی حذف می‌شود. در اجرای بعدی مدل دوباره دریافت خواهد شد؛ بنابراین دانلود ۳٫۳ گیگابایتی در اجرای نخست و احتمالاً اجراهای بعدی زمان می‌برد.
 
-۵. در حالت محلی هیچ Secret یا کلید API لازم نیست. گزارش و تصاویر مانند قبل به‌صورت Artifact در GitHub ذخیره می‌شوند.
+برای اولین تست مقادیر زیر انتخاب می‌شوند: کلاس Warrior، نقشه Forest، ارائه‌دهنده `ollama-local`، مدل `auto` و حداکثر ۸ نوبت.
 
-**نکتهٔ امنیتی:** runner را فقط برای مخزن خودت نگه دار و اجازه نده Pull Requestهای ناشناس روی آن اجرا شوند. در حالت محلی، عامل فقط از آدرس loopback استفاده می‌کند و همان پنج ابزار محدود بازیکن حفظ می‌شوند.
+هیچ کلید OpenAI یا Secret جدیدی لازم نیست. مدل روی CPU اجرا می‌شود و ممکن است پاسخ‌گویی آن کندتر از سیستم دارای GPU باشد.
 
-**محدودیت:** این تغییر، پشتیبانی نرم‌افزاری را آماده می‌کند؛ اجرای واقعی مدل تا زمانی که Ollama و runner روی رایانهٔ لینوکسی نصب و فعال نشده باشند، تأییدشده محسوب نمی‌شود.
+**نکته:** رایگان‌بودن Runner استاندارد در این مستندات برای مخزن عمومی GitHub است. زمان اجرا و سرعت مدل به ظرفیت واقعی Runner و محدودیت‌های جاری GitHub بستگی دارد. تست واقعی باید این موضوع را تأیید کند.
