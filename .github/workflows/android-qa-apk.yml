@@ -8,6 +8,7 @@ on:
       - "feat/animation-pipeline-warrior-attack"
     paths:
       - ".github/workflows/android-qa-apk.yml"
+      - ".github/scripts/android-qa-emulator.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -21,6 +22,7 @@ on:
       - "main"
     paths:
       - ".github/workflows/android-qa-apk.yml"
+      - ".github/scripts/android-qa-emulator.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
