@@ -24,18 +24,11 @@ const ART := {
 	"elder": ["zal", 1], "merchant": ["sindokht", 1], "alchemist": ["rudabeh", -1], "brann": ["jamshid", 1],
 	"keeper": ["sorush", 1], "hesk": ["hom", 1], "smith": ["kavian", 1], "qaren": ["qaren", 1],
 	"npc_rostam": ["rostam", 1], "npc_siavash": ["siavash", 1], "npc_gordafarid": ["gordafarid", 1],
-	"alborz_scout": ["alborz_scout", 1]}
-const ART_DIR := "res://assets/art/Portraits/%s.%s"
-const ART_EXT := {"alborz_scout": "svg"}
-const SCOUT_PORTRAIT_PARTS := [
-	"alborz_scout/part_00.b64",
-	"alborz_scout/part_01.b64",
-	"alborz_scout/part_02.b64",
-	"alborz_scout/part_03.b64"
-]
+}
+const ART_DIR := "res://assets/art/Portraits/%s.webp"
 
 static func art_path(key: String) -> String:
-	return ART_DIR % [str(ART[key][0]), str(ART_EXT.get(key, "webp"))]
+	return ART_DIR % str(ART[key][0])
 const USER_ART := {
 	"npc_rostam": [Vector2(0, 0), 1],
 	"npc_siavash": [Vector2(192, 0), 1],
@@ -56,12 +49,6 @@ static func has_art(s: String) -> bool:
 	var key := art_key(s)
 	if USER_ART.has(key):
 		return USER_ART_ATLAS != null and USER_ART_ATLAS.get_width() == 384 and USER_ART_ATLAS.get_height() == 384
-	if key == "alborz_scout":
-		var all_parts_present := true
-		for relative_path in SCOUT_PORTRAIT_PARTS:
-			if not FileAccess.file_exists(Game.ART + "Portraits/" + relative_path):
-				all_parts_present = false
-		return all_parts_present or ResourceLoader.exists(art_path(key))
 	return ART.has(key) and ResourceLoader.exists(art_path(key))
 
 ## Shows the painted portrait for this sheet; false (and nothing changed) if there is none.
@@ -78,12 +65,7 @@ func show_art(s: String) -> bool:
 		art_facing = int(user_spec[1])
 	else:
 		var a: Array = ART[key]
-		if key == "alborz_scout":
-			_tex = Sheets.load_base64_webp_parts("Portraits", SCOUT_PORTRAIT_PARTS)
-			if _tex == null:
-				_tex = load(art_path(key))
-		else:
-			_tex = load(art_path(key))
+		_tex = load(art_path(key))
 		if _tex == null:
 			return false
 		_src = Rect2(Vector2.ZERO, _tex.get_size())
