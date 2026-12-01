@@ -171,7 +171,7 @@ This prototype has now been run successfully in Divslayer PR #79, rather than re
 - Tests/CI: upstream has a dedicated `test_builds.yml` workflow and a test suite. The latest inspected master test run, [#46261601329](https://github.com/limbonaut/limboai/actions/runs/46261601329) on 2026-11-29, passed. A prior run on the same day failed before the later successful run; retain this context rather than treating a single green run as proof of zero defects.
 - Android packaging risk: the release's `godot-4.7.2.android-lib.zip` asset is about 206.8 MB compressed. This is a build-distribution archive, **not** a measured APK-size increase. Before adoption, identify the exact ARM64/ARMv7 libraries that would ship, verify the GDExtension loads on Android, and measure the final APK/AAB size and runtime stability.
 - Fit: potentially valuable for reusable enemy/boss behavior and state transitions, but Divslayer already has gameplay AI. Replacing the whole system would add migration risk.
-- Decision: **highest-priority AI candidate for a small, isolated prototype** (one ordinary enemy and one boss pattern only). Keep it outside the production project until Godot 4.7.2 editor, headless tests, Android export/load, per-ABI packaging, performance, and APK-size checks all pass. Compare the same behavior against the existing AI before deciding whether any code should be promoted.
+- Decision: **the isolated desktop and x86_64 Android prototype has passed** (details in the verified pilot section above), but the native editor workflow and full-game/ARM64 integration remain unproven. Keep the add-on outside the production project until a disposable copy of Divslayer runs one ordinary enemy, the existing AI and LimboAI implementation are compared on the same scenario, a matched no-plugin/plugin APK pair establishes the true package-size delta, ARM64 runtime loading is exercised, and mobile performance is acceptable.
 
 ### 9. Beehave — lighter GDScript alternative to compare against LimboAI
 
@@ -200,9 +200,10 @@ The newest inspected PR #96 pilot run is [#46567065733](https://github.com/milad
 
 ## Recommended pilot order after this review
 
-1. **LimboAI vs Beehave:** prototype the same bounded enemy behavior in separate disposable projects. Compare complexity, behavior correctness, testability, editor workflow, native dependencies, Android loading and final package size. Do not add two behavior-tree frameworks to production.
-2. **Vu Scatter 2D Lite:** keep the existing isolated pilot; the next gate is a real-editor usability/visual pass and one representative map sorting/collision/path-clearance test.
-3. **Phantom Camera:** test only a targeted 2D boss/story transition after reviewing the current camera code.
-4. **Assets:** continue searching for individually cleared CC0 or commercially licensed props. Do not copy complete packs or use catalogue-level license claims. Every selected asset needs its own source URL, creator, exact license/terms, commercial-use status and evidence before its rights-register row can be marked verified.
+1. **LimboAI in a real Divslayer copy:** use the already-passing native prototype as a base, then test one non-boss enemy in a disposable copy without altering the shipped enemy or boss scripts. Compare identical scenarios against the existing AI, build matched baseline/plugin APKs, record the size delta, test ARM64 runtime loading, and capture performance evidence. Keep bespoke boss state machines intact.
+2. **Beehave fallback:** if LimboAI's native/editor/packaging trade-offs are not justified, run the same bounded enemy scenario against exact Beehave v2.9.3 in its own Godot 4.7.2 disposable project. Compare maintenance, compatibility, tests and Android package footprint; never add both frameworks by default.
+3. **Vu Scatter 2D Lite:** keep the existing isolated pilot; the next gate is a real-editor usability/visual pass and one representative map sorting/collision/path-clearance test.
+4. **Phantom Camera:** test only a targeted 2D boss/story transition after reviewing the current camera code.
+5. **Assets:** continue searching for individually cleared CC0 or commercially licensed props. Do not copy complete packs or use catalogue-level license claims. Every selected asset needs its own source URL, creator, exact license/terms, commercial-use status and evidence before its rights-register row can be marked verified.
 
 No LimboAI, Beehave, Phantom Camera, or third-party art was added to the production project by this update. The existing drafts remain drafts; this document is a research/evaluation update, not approval to ship any third-party material.
