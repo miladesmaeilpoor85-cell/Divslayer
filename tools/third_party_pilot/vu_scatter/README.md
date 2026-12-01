@@ -24,13 +24,13 @@ Divslayer creates its maps from JSON at runtime and puts visual objects under it
 A small standalone helper in `tests/divslayer_decoration_exporter.gd` converts painted `Sprite2D` children into a limited `objects` payload compatible with the shape of Divslayer map-object records.
 
 It accepts only:
-- A source path explicitly present in an allowlist that maps to a `g_*` map-object sprite ID and one of `tree`, `pine`, `bush`, or `rock`.
+- A source path explicitly present in an allowlist that maps to a `g_*` map-object sprite ID and one of `tree`, `pine`, `bush`, or `rock`; the sprite ID must also exist in the real Divslayer `map_object_sprites.json` snapshot.
 - A texture-backed `Sprite2D` whose texture resource path matches the recorded `vu_scatter` source metadata.
 - Unit scale, zero rotation, no flips, and coordinates inside the declared map dimensions.
 
 The output includes only decorative object fields: `sprite`, `x`, `y`, `sort`, `kind`, `isWall=false`, `animated=false`, and `smoke=null`. It never writes to the production map files. Unsupported transforms and unlisted source paths are rejected rather than approximated. Walls, exits, NPCs, spawns, pickups, hazards and interactive objects are outside this export surface.
 
-The headless test covers a successful allowlisted record, JSON round-trip, and rejection of a scaled node. This proves the conversion contract on a fixture; it does not yet validate the actual in-editor brush workflow or a real map's collision/path layout.
+The headless test loads the current Divslayer base-map metadata snapshot, verifies that `g_oak` has the dimensions and pivot fields consumed by `world.gd`, checks a successful allowlisted record and JSON round-trip, rejects an unknown sprite ID, and rejects a scaled node. The snapshot is pinned to base commit `ecffceaa2fc41873f127a357e2c1fc60656c8dbd`. This still does not validate the actual in-editor brush workflow or a real map's collision/path layout.
 
 ## Acceptance boundary
 A passing headless test proves that the pinned add-on starts in a Godot 4.7.2 editor process, its placement/sampling helpers behave as expected in the fixture, and the strict decoration-only JSON bridge accepts a simple known prop and rejects an unsupported transform. It does **not** prove interactive brush UX, hand-painted map quality, visual style fit, performance on Android, actual map Y-sort/collision clearance, or whole-map export safety.
