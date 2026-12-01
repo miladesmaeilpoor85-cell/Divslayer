@@ -47,21 +47,53 @@ run_variant() {
   sleep 1
   timeout 45s adb shell am start -W -n "$package/com.godot.game.GodotAppLauncher"
 
-  for attempt in $(seq 1 60); do
-    adb logcat -d -v time > "$log"
-    if grep -Fq "LIMBOAI_ENEMY_TRIAL_PASS mode=$mode" "$log"; then
-      pass=1
-      break
+  # A cold install of the full 170+ MiB Divslayer QA build can take longer
+  # than a small Godot sample. Poll for up to 90 seconds and treat transient
+  # ADB/logcat disconnects as diagnostics, not as an unlabelled shell exit 255.
+  for attempt in $(seq 1 180); do
+    if ! adb get-state >/dev/null 2>&1; then
+      echo "ADB temporarily unavailable while waiting for $mode (attempt $attempt)." \
+        >> "$output_dir/$mode-adb-reconnect.txt"
+      adb start-server >/dev/null 2>&1 || true
+      adb reconnect offline >/dev/null 2>&1 || true
+      timeout 20s adb wait-for-device >/dev/null 2>&1 || true
     fi
-    if grep -E "LIMBOAI_ENEMY_TRIAL_FAIL|FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$log"; then
-      break
+
+    if [ $((attempt % 4)) -eq 1 ]; then
+      if ! timeout 15s adb logcat -d -v time > "$log" 2>"$output_dir/$mode-logcat-stderr.txt"; then
+        echo "ADB logcat snapshot failed at attempt $attempt (exit $?)." \
+          >> "$output_dir/$mode-adb-reconnect.txt"
+        adb start-server >/dev/null 2>&1 || true
+        adb reconnect offline >/dev/null 2>&1 || true
+      fi
+
+      if grep -Fq "LIMBOAI_ENEMY_TRIAL_PASS mode=$mode" "$log"; then
+        pass=1
+        break
+      fi
+      if grep -E "LIMBOAI_ENEMY_TRIAL_FAIL|FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$log"; then
+        break
+      fi
     fi
-    sleep 0.25
+    sleep 0.5
   done
 
   if [ "$pass" -ne 1 ]; then
-    echo "Android $mode real-enemy trial did not pass." >&2
-    adb logcat -d -v time > "$log"
+    echo "Android $mode real-enemy trial did not pass within 90 seconds." >&2
+    adb devices -l > "$output_dir/$mode-adb-devices.txt" 2>&1 || true
+    adb shell pidof "$package" > "$output_dir/$mode-app-pid.txt" 2>&1 || true
+    adb shell dumpsys activity activities \
+      | grep -E "$package|mResumedActivity|topResumedActivity" \
+      > "$output_dir/$mode-activity.txt" 2>&1 || true
+    adb logcat -d -v time > "$log" 2>"$output_dir/$mode-final-logcat-stderr.txt" || true
+    echo "--- $mode ADB devices ---" >&2
+    cat "$output_dir/$mode-adb-devices.txt" >&2 || true
+    echo "--- $mode app PID ---" >&2
+    cat "$output_dir/$mode-app-pid.txt" >&2 || true
+    echo "--- $mode activity ---" >&2
+    cat "$output_dir/$mode-activity.txt" >&2 || true
+    echo "--- $mode Godot/runtime log matches ---" >&2
+    grep -E "LIMBOAI|Godot|FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$log" | tail -100 >&2 || true
     return 1
   fi
 
