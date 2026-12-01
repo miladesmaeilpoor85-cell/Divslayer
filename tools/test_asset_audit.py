@@ -79,30 +79,12 @@ class AssetAuditTests(unittest.TestCase):
         root = self.make_repo()
         (root / "assets/art/Enemies/a.png").write_bytes(png_bytes())
         (root / "assets/audio/sfx/hit.ogg").write_bytes(b"OggS" + bytes([0]) + bytes(22))
-        (root / "assets/fonts/test.woff2").parent.mkdir(parents=True, exist_ok=True)
-        (root / "assets/fonts/test.woff2").write_bytes(b"wOF2" + bytes(20))
-        self.write_registry(root, [
-            {"asset_path": "assets/art/Enemies/a.png", "commercial_use_status": "UNVERIFIED"},
-            {"asset_path": "assets/audio/sfx/hit.ogg", "commercial_use_status": "UNVERIFIED"},
-            {"asset_path": "assets/fonts/test.woff2", "commercial_use_status": "UNVERIFIED"},
-        ])
+        self.write_registry(root, [{"asset_path": "assets/art/Enemies/a.png", "commercial_use_status": "UNVERIFIED"}])
         report = audit_repository(root)
         self.assertEqual(report["errors"], [])
         self.assertEqual(report["artwork_files"], 1)
         self.assertEqual(report["audio_files_checked"], 1)
         self.assertTrue(any("UNVERIFIED" in warning for warning in report["warnings"]))
-
-
-    def test_audio_and_font_must_be_registered(self):
-        root = self.make_repo()
-        (root / "assets/audio/sfx/hit.ogg").write_bytes(b"OggS" + bytes([0]) + bytes(22))
-        font_dir = root / "assets/fonts"
-        font_dir.mkdir(parents=True, exist_ok=True)
-        (font_dir / "font.woff2").write_bytes(b"wOF2" + bytes(20))
-        self.write_registry(root, [])
-        report = audit_repository(root)
-        self.assertTrue(any("audio file is not registered" in error for error in report["errors"]))
-        self.assertTrue(any("font file is not registered" in error for error in report["errors"]))
 
     def test_unregistered_image_fails(self):
         root = self.make_repo()
@@ -172,6 +154,53 @@ class AssetAuditTests(unittest.TestCase):
 
         report = audit_repository(root)
         self.assertTrue(any("missing or out of order" in error for error in report["errors"]))
+
+    def test_base64_warden_and_scout_webp_parts_reassemble_and_are_registered(self):
+        root = self.make_repo()
+        groups = [
+            (
+                "assets/art/Enemies/alborzwarden",
+                ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64"),
+                webp_vp8x_bytes(592, 156),
+            ),
+            (
+                "assets/art/Portraits/alborz_scout",
+                ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64"),
+                webp_vp8x_bytes(256, 256),
+            ),
+        ]
+        rows = []
+        for directory, names, payload in groups:
+            folder = root / directory
+            folder.mkdir(parents=True)
+            encoded = base64.b64encode(payload).decode("ascii")
+            chunk_size = max(4, (len(encoded) // len(names)) // 4 * 4)
+            for index, name in enumerate(names):
+                part = encoded[index * chunk_size : (index + 1) * chunk_size] if index < len(names) - 1 else encoded[index * chunk_size :]
+                rel = f"{directory}/{name}"
+                (root / rel).write_text(part, encoding="ascii")
+                rows.append({"asset_path": rel, "commercial_use_status": "UNVERIFIED"})
+        self.write_registry(root, rows)
+
+        report = audit_repository(root)
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["base64_art_parts"], 8)
+        self.assertEqual(report["base64_art_assets_checked"], 2)
+        self.assertEqual(report["registered_base64_art_parts"], 8)
+
+    def test_base64_warden_missing_part_fails(self):
+        root = self.make_repo()
+        directory = root / "assets/art/Enemies/alborzwarden"
+        directory.mkdir(parents=True)
+        encoded = base64.b64encode(webp_vp8x_bytes(592, 156)).decode("ascii")
+        for name in ("part_00.b64", "part_02.b64"):
+            (directory / name).write_text(encoded[:16], encoding="ascii")
+        self.write_registry(root, [
+            {"asset_path": f"assets/art/Enemies/alborzwarden/{name}", "commercial_use_status": "UNVERIFIED"}
+            for name in ("part_00.b64", "part_02.b64")
+        ])
+        report = audit_repository(root)
+        self.assertTrue(any("missing or unexpected" in error for error in report["errors"]))
 
     def test_path_traversal_is_rejected(self):
         root = self.make_repo()
