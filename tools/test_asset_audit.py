@@ -15,6 +15,10 @@ def png_bytes(width=2, height=3):
     return signature + ihdr + iend
 
 
+def svg_bytes(width=8, height=9):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"></svg>').encode()
+
+
 def jpeg_bytes(width=4, height=5):
     frame = bytes([8]) + height.to_bytes(2, "big") + width.to_bytes(2, "big") + bytes([1, 1, 0x11, 0])
     return b"\xff\xd8\xff\xc0" + (11).to_bytes(2, "big") + frame + b"\xff\xd9"
@@ -51,22 +55,54 @@ class AssetAuditTests(unittest.TestCase):
                 "x.png": (png_bytes(2, 3), (2, 3)),
                 "x.jpg": (jpeg_bytes(4, 5), (4, 5)),
                 "x.webp": (webp_vp8x_bytes(6, 7), (6, 7)),
+                "x.svg": (svg_bytes(8, 9), (8, 9)),
             }
             for name, (payload, expected) in fixtures.items():
                 path = root / name
                 path.write_bytes(payload)
                 self.assertEqual(image_dimensions(path), expected)
 
+    def test_svg_viewbox_can_supply_missing_dimensions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "viewbox.svg"
+            path.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 13"></svg>', encoding="utf-8")
+            self.assertEqual(image_dimensions(path), (11, 13))
+
+    def test_svg_rejects_active_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "unsafe.svg"
+            path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="9"><script>alert(1)</script></svg>', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "active SVG content"):
+                image_dimensions(path)
+
     def test_clean_assets_pass_and_unverified_is_only_a_warning(self):
         root = self.make_repo()
         (root / "assets/art/Enemies/a.png").write_bytes(png_bytes())
         (root / "assets/audio/sfx/hit.ogg").write_bytes(b"OggS" + bytes([0]) + bytes(22))
-        self.write_registry(root, [{"asset_path": "assets/art/Enemies/a.png", "commercial_use_status": "UNVERIFIED"}])
+        (root / "assets/fonts/test.woff2").parent.mkdir(parents=True, exist_ok=True)
+        (root / "assets/fonts/test.woff2").write_bytes(b"wOF2" + bytes(20))
+        self.write_registry(root, [
+            {"asset_path": "assets/art/Enemies/a.png", "commercial_use_status": "UNVERIFIED"},
+            {"asset_path": "assets/audio/sfx/hit.ogg", "commercial_use_status": "UNVERIFIED"},
+            {"asset_path": "assets/fonts/test.woff2", "commercial_use_status": "UNVERIFIED"},
+        ])
         report = audit_repository(root)
         self.assertEqual(report["errors"], [])
         self.assertEqual(report["artwork_files"], 1)
         self.assertEqual(report["audio_files_checked"], 1)
         self.assertTrue(any("UNVERIFIED" in warning for warning in report["warnings"]))
+
+
+    def test_audio_and_font_must_be_registered(self):
+        root = self.make_repo()
+        (root / "assets/audio/sfx/hit.ogg").write_bytes(b"OggS" + bytes([0]) + bytes(22))
+        font_dir = root / "assets/fonts"
+        font_dir.mkdir(parents=True, exist_ok=True)
+        (font_dir / "font.woff2").write_bytes(b"wOF2" + bytes(20))
+        self.write_registry(root, [])
+        report = audit_repository(root)
+        self.assertTrue(any("audio file is not registered" in error for error in report["errors"]))
+        self.assertTrue(any("font file is not registered" in error for error in report["errors"]))
 
     def test_unregistered_image_fails(self):
         root = self.make_repo()
