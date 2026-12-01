@@ -209,3 +209,58 @@ The newest inspected PR #96 pilot run is [#46567065733](https://github.com/milad
 5. **Assets:** continue searching for individually cleared CC0 or commercially licensed props. Do not copy complete packs or use catalogue-level license claims. Every selected asset needs its own source URL, creator, exact license/terms, commercial-use status and evidence before its rights-register row can be marked verified.
 
 No LimboAI, Beehave, Phantom Camera, or third-party art was added to the production project by this update. The existing drafts remain drafts; this document is a research/evaluation update, not approval to ship any third-party material.
+
+
+## Restricted Godot MCP visual-playtest bridge — verified isolated experiment (2026-12-01)
+
+### Exact upstream used
+
+The live experiment in PR #79 uses **[satelliteoflove/godot-mcp](https://github.com/satelliteoflove/godot-mcp)**, not the earlier low-adoption Vollkorn-Games candidate listed in issue #93.
+
+- Pinned source commit: `d25dfbb1684e890c4f24ec8e761126aa1e907c3d`, release `godot-mcp-v4.3.0`.
+- License: MIT; the upstream LICENSE file was inspected. Preserve its notice if source is redistributed.
+- Snapshot checked 2026-12-01: 194 stars, 25 forks, 2 open issues; last push 2026-11-27; v4.3.0 release published 2026-11-16.
+- README: Godot 4.5+, Node.js 20+; 21 upstream tools / 86 actions. The upstream server includes powerful editor and runtime operations, including project/scene editing and `godot_exec` GDScript execution. Its README documents a read-only mode; the addon/server default local bridge binds to loopback.
+- Upstream server build, unit/schema tests, and stdio protocol smoke test passed in Divslayer workflow [#46609013807](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46609013807). The release/server/addon version handshake matched 4.3.0 on Godot 4.7.2.
+- The separate Vollkorn-Games candidate in issue #93 remains a different repository (8 stars / 3 forks, MIT, no releases, last push 2026-08-09 at the snapshot). Do not attribute the current successful experiment to that repository.
+
+### Divslayer security boundary and result
+
+The experiment is tracked in [PR #79](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/79) and ran only in disposable CI copies. The upstream addon was not installed or enabled in the production project.
+
+- The read-only upstream mode passed checks that it hides input injection, editor mutation and in-game code execution while retaining project observation.
+- A separate player gateway exposes **only five tools**: `player_controls`, `player_game_control`, `player_step`, `player_key_step`, and `player_screenshot`. It hides all raw Godot MCP tools and has no project-edit, launch/stop or arbitrary GDScript tool.
+- Input uses a named-action allowlist and fixed keyboard allowlist. Tests rejected raw Godot execution, GDScript/report injection, unlisted actions and unlisted keys. Screenshots are returned as images; runtime telemetry is not exposed through the player gateway.
+- Exact-head workflow [#46609013807](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46609013807) completed successfully: upstream build/tests, read-only/full-mode boundary probes, local handshake, disposable full-game import, and restricted input probe.
+- The real-game probe recorded **8 short sessions** across Warrior, Mage, Rogue and Paladin on Village and Forest, with **28 screenshots**. Every session had a start/final screenshot and a visible-frame change. No project-source mutation or script/parse failure was reported by the workflow.
+- This is a scripted, bounded input/evidence probe. It does **not** prove autonomous vision-based navigation, combat completion, NPC/quest outcome correctness, full-campaign completion, or physical-device touch.
+
+### Important vision-agent distinction
+
+The same-head screenshot-driven agent workflow [#46609013917](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46609013917) passed its JavaScript contract/safety tests and SDK resolution, but the **Vision-driven job was skipped** on the pull-request event. Actual model-driven play is dispatched separately and requires the owner-configured vision API secret. Do not describe the current run as a completed vision-model playthrough. The existing `OPENAI` repository secret must never be copied into source, logs, artifacts or chat; use only the workflow's secret mapping.
+
+### Promotion decision
+
+**Keep the MCP bridge as a CI-only, disposable player-test harness for now. Do not add the upstream addon to production `project.godot`, do not expose raw upstream tools to an unattended agent, and do not give it repository write permissions or signing credentials.** The five-tool proxy and allowlists are mandatory security controls. Before broader use, run the manual vision workflow on a small bounded stage, review its image/action trace and false decisions, and confirm clean shutdown/no source changes. Any expansion of the toolset requires a fresh security review.
+
+The Actions artifact `divslayer-live-player-agent-evidence` (ID 15467353478) contains the 28 screenshots and probe reports; artifact `godot-mcp-isolated-experiment` (ID 15466638890) contains the MCP boundary report. Both are temporary CI artifacts retained until 2026-12-08.
+
+## LimboAI: real Divslayer skeleton comparison and matched Android APKs — 2026-12-01
+
+The earlier standalone LimboAI chase demo is now supplemented by an isolated test against an ordinary skeleton in the actual Divslayer dungeon. This was performed in the disposable baseline/LimboAI project copies from PR #79; no LimboAI addon or binary was added to the production project.
+
+- Upstream remains [limbonaut/limboai](https://github.com/limbonaut/limboai), MIT, pinned to v1.8.1 and its Godot 4.7.2 GDExtension/Android runtime assets.
+- Workflow [#46609013834](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46609013834) completed successfully. Both baseline and LimboAI copies imported; both headless real-game trials passed; both matched Android APKs exported and signature-verified; both APKs installed/launched on an Android 35 x86_64 emulator; each produced the expected logcat pass marker and a screenshot.
+- Test scene: ordinary `skeleton` enemy in `dungeon`; the baseline moved 64.686943 px toward the player; the LimboAI build moved 64.686935 px and its behavior-tree action ticked 48 times. The measured movement difference was approximately **0.000008 px**. This confirms the tree was active and behavior stayed within the parity tolerance; it does **not** show an improvement in combat quality or enemy decision-making over the existing AI.
+- Matched QA package sizes: baseline **179,193,773 bytes (170.892 MiB)**; LimboAI **185,692,662 bytes (177.090 MiB)**; measured incremental cost **6,498,889 bytes (6.198 MiB)**. Both packages contain LimboAI native runtime libraries for ARM64 and x86_64; only the x86_64 emulator runtime was exercised in this workflow. ARM64 runtime loading remains unverified.
+- Android baseline and LimboAI screenshots are included in artifact [15466569907 — Divslayer-LimboAI-Real-Enemy-Matched-Android-QA](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46609013834). These are temporary debug-signed QA APKs, not release packages.
+- The logs contain non-fatal Godot shutdown warnings (12 ObjectDB instances in the baseline process and 8 in the LimboAI process) and a warning that the nested `experiments/limboai/project.godot` is ignored as another project. These did not fail the run, but should be cleaned up or explained before promoting the experiment.
+
+**Decision:** LimboAI now has evidence of Godot 4.7.2 import, a real in-game ordinary-enemy behavior tree tick, x86_64 Android runtime loading, and a measured APK-size delta. However, the current tree simply reproduces the existing approach-player behavior; the movement is effectively identical. Keep LimboAI **out of the production project** until a behavior-tree scenario demonstrates a measurable decision/maintenance benefit over `scripts/enemy.gd`, ARM64 runtime is exercised, shutdown warnings are investigated, and representative combat/performance tests pass. Do not replace bespoke boss phase/state-machine logic.
+
+## Updated current decision
+
+- **MCP:** acceptable for restricted CI play probes only, with the five-tool player gateway and disposable-copy boundary.
+- **LimboAI:** successful focused integration and Android x86_64 pilot, but no demonstrated gameplay advantage yet; keep isolated.
+- **Beehave:** retain as a script-only fallback comparison if LimboAI's native/runtime cost is not justified.
+- **Production:** no third-party dependency or art asset was promoted to the production project by these experiments. PRs remain drafts and unmerged; PR #58 stays open and unmerged.
