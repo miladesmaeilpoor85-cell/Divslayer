@@ -79,14 +79,13 @@ printf '%s\n' "$foreground"
 # first boot. The resumed-activity check alone does not detect that overlay.
 # Verify actual window focus before accepting the screenshot.
 window_dump="$(timeout 30s adb shell dumpsys window windows)"
-focus_line="$(printf '%s\\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
-if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]] \\
-   && printf '%s\\n' "$window_dump" | grep -Fq 'Application Not Responding: com.google.android.apps.nexuslauncher'; then
+focus_line="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
+if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]] && printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding: com.google.android.apps.nexuslauncher'; then
   echo "::warning::Dismissing stale Pixel Launcher ANR dialog before screenshot validation."
   adb shell input keyevent KEYCODE_BACK || true
   sleep 3
   window_dump="$(timeout 30s adb shell dumpsys window windows)"
-  focus_line="$(printf '%s\\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
+  focus_line="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
 fi
 printf '%s\\n' "$focus_line"
 if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]]; then
