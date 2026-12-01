@@ -221,6 +221,48 @@ class AssetAuditTests(unittest.TestCase):
         self.assertTrue(any("missing or unexpected" in error for error in report["errors"]))
 
 
+    def test_scout_portrait_and_webp_parts_coexist_with_audio_and_fonts(self):
+        root = self.make_repo()
+        scout_svg = root / "assets/art/Portraits/alborz_scout.svg"
+        scout_svg.parent.mkdir(parents=True, exist_ok=True)
+        scout_svg.write_bytes(svg_bytes(256, 256))
+
+        rows = [
+            {"asset_path": "assets/art/Portraits/alborz_scout.svg", "commercial_use_status": "UNVERIFIED"},
+        ]
+        payload_groups = [
+            ("assets/art/Enemies/alborzwarden", webp_vp8x_bytes(592, 156)),
+            ("assets/art/Portraits/alborz_scout", webp_vp8x_bytes(256, 256)),
+        ]
+        for directory, payload in payload_groups:
+            folder = root / directory
+            folder.mkdir(parents=True, exist_ok=True)
+            encoded = base64.b64encode(payload).decode("ascii")
+            chunk_size = max(4, (len(encoded) // 4) // 4 * 4)
+            for index in range(4):
+                part = encoded[index * chunk_size : (index + 1) * chunk_size] if index < 3 else encoded[index * chunk_size :]
+                name = f"part_{index:02d}.b64"
+                (folder / name).write_text(part, encoding="ascii")
+                rows.append({"asset_path": f"{directory}/{name}", "commercial_use_status": "UNVERIFIED"})
+
+        audio = root / "assets/audio/sfx/hit.ogg"
+        audio.write_bytes(b"OggS" + bytes([0]) + bytes(22))
+        font_dir = root / "assets/fonts"
+        font_dir.mkdir(parents=True, exist_ok=True)
+        (font_dir / "test.woff2").write_bytes(b"wOF2" + bytes(20))
+        rows.extend([
+            {"asset_path": "assets/audio/sfx/hit.ogg", "commercial_use_status": "UNVERIFIED"},
+            {"asset_path": "assets/fonts/test.woff2", "commercial_use_status": "UNVERIFIED"},
+        ])
+        self.write_registry(root, rows)
+
+        report = audit_repository(root)
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["base64_art_assets_checked"], 2)
+        self.assertEqual(report["registered_base64_art_parts"], 8)
+        self.assertEqual(report["audio_files_checked"], 1)
+        self.assertEqual(report["font_files_checked"], 1)
+
     def test_path_traversal_is_rejected(self):
         root = self.make_repo()
         self.write_registry(root, [{"asset_path": "assets/art/../../outside.png", "commercial_use_status": "UNVERIFIED"}])
