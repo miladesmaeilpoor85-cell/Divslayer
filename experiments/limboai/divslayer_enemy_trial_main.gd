@@ -4,7 +4,7 @@ extends "res://scripts/main.gd"
 
 const TRIAL_MAP := "dungeon"
 const PLAYER_START := Vector2(270.0, 240.0)
-const LIMBOAI_FLAG := "res://experiments/limboai/limboai-enabled.txt"
+const LIMBOAI_EXTENSION_DESCRIPTOR := "res://addons/limboai/limboai.gdextension"
 
 func _ready() -> void:
 	Game.testing = true
@@ -41,7 +41,7 @@ func _run_enemy_trial() -> void:
 		get_tree().quit(1)
 		return
 
-	var expects_limboai := FileAccess.file_exists(LIMBOAI_FLAG)
+	var expects_limboai := FileAccess.file_exists(LIMBOAI_EXTENSION_DESCRIPTOR)
 	var active := bool(target_enemy.get("_limboai_trial_active"))
 	var tree_node := target_enemy.get_node_or_null("LimboAITrialBTPlayer")
 	var ticks := int(target_enemy.get("_limboai_trial_tick_count"))
