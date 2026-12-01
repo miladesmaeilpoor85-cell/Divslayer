@@ -160,8 +160,8 @@ class AssetAuditTests(unittest.TestCase):
         groups = [
             (
                 "assets/art/Enemies/alborzwarden",
-                ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64", "part_04.b64", "part_05a.b64", "part_05b.b64"),
-                webp_vp8x_bytes(544, 156),
+                ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64"),
+                webp_vp8x_bytes(592, 156),
             ),
             (
                 "assets/art/Portraits/alborz_scout",
@@ -184,15 +184,15 @@ class AssetAuditTests(unittest.TestCase):
 
         report = audit_repository(root)
         self.assertEqual(report["errors"], [])
-        self.assertEqual(report["base64_art_parts"], 11)
+        self.assertEqual(report["base64_art_parts"], 8)
         self.assertEqual(report["base64_art_assets_checked"], 2)
-        self.assertEqual(report["registered_base64_art_parts"], 11)
+        self.assertEqual(report["registered_base64_art_parts"], 8)
 
     def test_base64_warden_missing_part_fails(self):
         root = self.make_repo()
         directory = root / "assets/art/Enemies/alborzwarden"
         directory.mkdir(parents=True)
-        encoded = base64.b64encode(webp_vp8x_bytes(544, 156)).decode("ascii")
+        encoded = base64.b64encode(webp_vp8x_bytes(592, 156)).decode("ascii")
         for name in ("part_00.b64", "part_02.b64"):
             (directory / name).write_text(encoded[:16], encoding="ascii")
         self.write_registry(root, [

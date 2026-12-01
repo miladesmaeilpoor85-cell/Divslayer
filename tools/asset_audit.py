@@ -26,8 +26,8 @@ REGISTER = Path("docs/ASSET_RIGHTS_REGISTER.csv")
 ATLAS_PAYLOAD_ROOT = Path("assets/art/Heroes/attack_atlas_data")
 BASE64_ARTWORK_GROUPS = {
     Path("assets/art/Enemies/alborzwarden"): {
-        "parts": ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64", "part_04.b64", "part_05a.b64", "part_05b.b64"),
-        "dimensions": (544, 156),
+        "parts": ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64"),
+        "dimensions": (592, 156),
     },
     Path("assets/art/Portraits/alborz_scout"): {
         "parts": ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64"),
