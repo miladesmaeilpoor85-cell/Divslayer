@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+output_dir="$1"
+baseline_apk="$2"
+limboai_apk="$3"
+package="$4"
+if [ -z "$package" ]; then package="com.example.divslayer.limboaitrial"; fi
+
+: "$output_dir" "$baseline_apk" "$limboai_apk"
+mkdir -p "$output_dir"
+test -s "$baseline_apk"
+test -s "$limboai_apk"
+
+adb start-server
+timeout 120s adb wait-for-device
+
+booted=0
+for attempt in $(seq 1 180); do
+  boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+  if [ "$boot_state" = "1" ]; then
+    booted=1
+    break
+  fi
+  sleep 2
+done
+if [ "$booted" -ne 1 ]; then
+  adb devices -l || true
+  echo "Android emulator did not finish booting." >&2
+  exit 1
+fi
+
+run_variant() {
+  local mode="$1"
+  local apk="$2"
+  local log="$output_dir/$mode-logcat.txt"
+  local screenshot="$output_dir/$mode-screenshot.png"
+  local pass=0
+
+  adb shell am force-stop "$package" >/dev/null 2>&1 || true
+  adb logcat -c
+  timeout 240s adb install -r "$apk"
+  adb shell pm clear "$package" >/dev/null
+  adb shell pm path "$package" | grep -F 'package:'
+  adb shell settings put secure immersive_mode_confirmations confirmed || true
+  adb shell settings put system accelerometer_rotation 0
+  adb shell settings put system user_rotation 1
+  sleep 1
+  timeout 45s adb shell am start -W -n "$package/com.godot.game.GodotAppLauncher"
+
+  for attempt in $(seq 1 60); do
+    adb logcat -d -v time > "$log"
+    if grep -Fq "LIMBOAI_ENEMY_TRIAL_PASS mode=$mode" "$log"; then
+      pass=1
+      break
+    fi
+    if grep -E "LIMBOAI_ENEMY_TRIAL_FAIL|FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$log"; then
+      break
+    fi
+    sleep 0.25
+  done
+
+  if [ "$pass" -ne 1 ]; then
+    echo "Android $mode real-enemy trial did not pass." >&2
+    adb logcat -d -v time > "$log"
+    return 1
+  fi
+
+  # The trial scene stays alive briefly after emitting PASS, allowing capture.
+  timeout 30s adb shell screencap -p "/sdcard/divslayer-limboai-enemy-$mode.png"
+  timeout 30s adb pull "/sdcard/divslayer-limboai-enemy-$mode.png" "$screenshot" >/dev/null
+  test -s "$screenshot"
+  adb logcat -d -v time > "$log"
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_ENEMY_TRIAL_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$log"; then
+    echo "Android $mode emitted a fatal or Godot runtime error." >&2
+    return 1
+  fi
+  grep -F "LIMBOAI_ENEMY_TRIAL_PASS mode=$mode" "$log"
+  echo "ANDROID_REAL_ENEMY_TRIAL_PASS mode=$mode screenshot=$screenshot"
+}
+
+run_variant baseline "$baseline_apk"
+run_variant limboai "$limboai_apk"
+
+echo "ANDROID_BASELINE_AND_LIMBOAI_REAL_ENEMY_COMPARE_PASS"
