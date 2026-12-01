@@ -1,6 +1,12 @@
 name: Divslayer bounded visual-agent smoke dispatcher
 
 on:
+  # One bounded owner-authorized smoke run on the experimental branch. The
+  # path filter limits this automatic dispatch to the single dispatcher edit.
+  push:
+    branches: [experiment/godot-mcp-live-player-20261129]
+    paths:
+      - ".github/workflows/divslayer-visual-agent-dispatch.yml"
   workflow_dispatch:
     inputs:
       hero_class:
@@ -27,7 +33,7 @@ jobs:
       - name: Fail before building the disposable game if the key is missing
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.AI }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
         run: |
           set -euo pipefail
           if [[ -z "$OPENAI_API_KEY" ]]; then
@@ -39,12 +45,13 @@ jobs:
   visual-agent:
     needs: [verify-secret]
     name: Bounded vision-driven village smoke test
-    uses: miladesmaeilpoor85-cell/Divslayer/.github/workflows/divslayer-visual-player-agent.yml@c88839b307355591494be7d6c080285f8b9699af
+    uses: ./.github/workflows/divslayer-visual-player-agent.yml
     with:
-      hero_class: ${{ inputs.hero_class }}
+      hero_class: ${{ inputs.hero_class || 'warrior' }}
       stage: village
       target_map: village
       vision_model: gpt-4o-mini
-      max_turns: ${{ fromJSON(inputs.max_turns) }}
+      vision_provider: openai-compatible
+      max_turns: ${{ fromJSON(inputs.max_turns || '8') }}
     secrets:
-      OPENAI_API_KEY: ${{ secrets.AI }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
