@@ -19,7 +19,20 @@ This is a **disposable evaluation project**, not a game dependency and not part 
 ## Why this is isolated
 Divslayer creates its maps from JSON at runtime and puts visual objects under its own Y-sort layer. Vu Scatter paints ordinary nodes into editor scenes; it does not directly author Divslayer's map JSON. Therefore, its result would need a separate approved decoration scene or a deterministic JSON export bridge before it could be useful to the game.
 
-## Acceptance boundary
-A passing headless test proves only that the pinned add-on starts in a Godot 4.7.2 editor process and that its pure placement/sampling helpers behave as expected in this small fixture. It does **not** prove interactive brush UX, hand-painted map quality, visual style fit, performance on Android, or safe export into Divslayer maps.
+## Strict JSON export prototype
 
-No third-party plug-in code is committed here; CI downloads the pinned source transiently. This folder can be deleted without affecting the game.
+A small standalone helper in `tests/divslayer_decoration_exporter.gd` converts painted `Sprite2D` children into a limited `objects` payload compatible with the shape of Divslayer map-object records.
+
+It accepts only:
+- A source path explicitly present in an allowlist that maps to a `g_*` map-object sprite ID and one of `tree`, `pine`, `bush`, or `rock`.
+- A texture-backed `Sprite2D` whose texture resource path matches the recorded `vu_scatter` source metadata.
+- Unit scale, zero rotation, no flips, and coordinates inside the declared map dimensions.
+
+The output includes only decorative object fields: `sprite`, `x`, `y`, `sort`, `kind`, `isWall=false`, `animated=false`, and `smoke=null`. It never writes to the production map files. Unsupported transforms and unlisted source paths are rejected rather than approximated. Walls, exits, NPCs, spawns, pickups, hazards and interactive objects are outside this export surface.
+
+The headless test covers a successful allowlisted record, JSON round-trip, and rejection of a scaled node. This proves the conversion contract on a fixture; it does not yet validate the actual in-editor brush workflow or a real map's collision/path layout.
+
+## Acceptance boundary
+A passing headless test proves that the pinned add-on starts in a Godot 4.7.2 editor process, its placement/sampling helpers behave as expected in the fixture, and the strict decoration-only JSON bridge accepts a simple known prop and rejects an unsupported transform. It does **not** prove interactive brush UX, hand-painted map quality, visual style fit, performance on Android, actual map Y-sort/collision clearance, or whole-map export safety.
+
+No third-party plug-in code is committed here; CI downloads the pinned source transiently. SVG fixture/icon sources are stored as `.svg.template` and materialized only in the temporary CI workspace so they are not classified as game artwork. This folder can be deleted without affecting the game.
