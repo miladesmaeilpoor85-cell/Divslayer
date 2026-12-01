@@ -166,7 +166,7 @@ test("never treats non-empty completion text as proof when done is omitted", () 
 });
 
 test("rejects missing actions instead of synthesizing controls", () => {
-  assert.throws(() => normalizeVisionDecision(JSON.stringify({ goal: "Explore" })), /actions must contain/);
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({ goal: "Explore" })), /missing fields: actions/);
 });
 
 test("rejects completion without explicit visible evidence", () => {
