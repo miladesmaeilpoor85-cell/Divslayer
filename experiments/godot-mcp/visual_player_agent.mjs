@@ -32,7 +32,7 @@ const SYSTEM_PROMPT = [
   "Pick up loot only when it is visible and reachable. Do not claim that an item, enemy, NPC interaction, or quest succeeded unless the next screenshot confirms it.",
   "The screen is the only source of game state. Never invent health, inventory, enemy positions, quest flags, map coordinates, or hidden objectives.",
   "Return exactly one JSON object with fields: goal, rationale, actions, done, completion_evidence.",
-  "actions is an array with zero to three items. Each item has keys (one or two lowercase allowed key names) and duration_ms (80 to 1000). Allowed key names are w,a,s,d,space,j,k,c,n,e,q,shift,1,l,x,2,i,r,3,u,t,z,ctrl,b,f,h.",
+  "actions is an array with zero to three items. Each action object must contain exactly two fields: keys (one or two lowercase allowed key names) and duration_ms (80 to 1000). Do not add explanation, confidence, labels, or other fields inside an action object. Allowed key names are w,a,s,d,space,j,k,c,n,e,q,shift,1,l,x,2,i,r,3,u,t,z,ctrl,b,f,h.",
   "When the screen is ambiguous, use a short observation-oriented movement or no action, then inspect the next screenshot. Never emit scripts, tool names, paths, code, or extra fields.",
   "Set done=true only if the screen explicitly shows the requested goal or a clear quest/game completion state. In that case actions must be empty and completion_evidence must describe visible text or a visible completion panel.",
 ].join(" ");
