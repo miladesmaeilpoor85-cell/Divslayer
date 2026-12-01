@@ -309,11 +309,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           script: |
-            export DIVSLAYER_ANDROID_QA_OUTPUT_DIR="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/android-emulator"
-            export DIVSLAYER_ANDROID_QA_BASELINE_APK="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-baseline-Enemy-QA.apk"
-            export DIVSLAYER_ANDROID_QA_LIMBOAI_APK="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-limboai-Enemy-QA.apk"
-            export DIVSLAYER_ANDROID_QA_PACKAGE="com.example.divslayer.limboaitrial"
-            bash "$GITHUB_WORKSPACE/experiments/limboai/run-enemy-trial-android-qa.sh"
+            DIVSLAYER_ANDROID_QA_OUTPUT_DIR="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/android-emulator" DIVSLAYER_ANDROID_QA_BASELINE_APK="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-baseline-Enemy-QA.apk" DIVSLAYER_ANDROID_QA_LIMBOAI_APK="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-limboai-Enemy-QA.apk" DIVSLAYER_ANDROID_QA_PACKAGE="com.example.divslayer.limboaitrial" bash "$GITHUB_WORKSPACE/experiments/limboai/run-enemy-trial-android-qa.sh"
 
       - name: Upload desktop reports, matched APKs, logs, and Android screenshots
         if: always()
