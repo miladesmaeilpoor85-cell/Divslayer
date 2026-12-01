@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVisionDecision, validateVisionDecision, extractScreenshot, resolveVisionConfig } from "./visual_agent_core.mjs";
+import { parseVisionDecision, validateVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
 
 const valid = {
   goal: "Move toward the visible gate",
@@ -101,4 +101,23 @@ test("local Ollama refuses HTTPS and embedded credentials", () => {
 
 test("rejects unknown vision providers", () => {
   assert.throws(() => resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "unknown" }), /must be openai-compatible or ollama-local/);
+});
+test("formats image input as a data URL string for Ollama local vision", () => {
+  assert.deepEqual(createVisionImagePart({ mime: "image/png", base64: "YWJj" }, "ollama-local"), {
+    type: "image_url",
+    image_url: "data:image/png;base64,YWJj",
+  });
+});
+
+test("formats image input as the standard URL object for OpenAI-compatible providers", () => {
+  assert.deepEqual(createVisionImagePart({ mime: "image/jpeg", base64: "YWJj" }, "openai-compatible"), {
+    type: "image_url",
+    image_url: { url: "data:image/jpeg;base64,YWJj" },
+  });
+});
+
+test("rejects malformed or unsupported image payloads", () => {
+  assert.throws(() => createVisionImagePart({ mime: "image/svg+xml", base64: "YWJj" }, "ollama-local"), /supported MIME/);
+  assert.throws(() => createVisionImagePart({ mime: "image/png", base64: "" }, "ollama-local"), /supported MIME/);
+  assert.throws(() => createVisionImagePart({ mime: "image/png", base64: "YWJj" }, "unknown"), /Unsupported vision provider/);
 });
