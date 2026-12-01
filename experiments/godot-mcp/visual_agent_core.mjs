@@ -94,3 +94,31 @@ export function extractScreenshot(result) {
   }
   return { base64: part.data, mime };
 }
+
+/** Resolve a vision provider. Local Ollama is restricted to loopback. */
+export function resolveVisionConfig(environment = {}) {
+  const provider = String(environment.DIVSLAYER_VISION_PROVIDER ?? "openai-compatible").trim();
+  if (!["openai-compatible", "ollama-local"].includes(provider)) {
+    throw new Error("DIVSLAYER_VISION_PROVIDER must be openai-compatible or ollama-local");
+  }
+  const isLocal = provider === "ollama-local";
+  const defaultBase = isLocal ? "http://127.0.0.1:11434/v1" : "https://api.openai.com/v1";
+  const apiBase = String(environment.DIVSLAYER_VISION_API_BASE_URL || defaultBase).trim().replace(/\/+$/, "");
+  let parsedBase;
+  try { parsedBase = new URL(apiBase); } catch {
+    throw new Error("DIVSLAYER_VISION_API_BASE_URL must be a valid absolute URL");
+  }
+  if (!["http:", "https:"].includes(parsedBase.protocol) || parsedBase.username || parsedBase.password || parsedBase.search || parsedBase.hash) {
+    throw new Error("Vision API base URL must use HTTP(S) without embedded credentials, query, or fragment");
+  }
+  if (isLocal) {
+    const loopbackHosts = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+    if (parsedBase.protocol !== "http:" || !loopbackHosts.has(parsedBase.hostname)) {
+      throw new Error("ollama-local is restricted to http://127.0.0.1, localhost, or ::1");
+    }
+  }
+  const requestedModel = String(environment.DIVSLAYER_VISION_MODEL ?? "auto").trim();
+  const model = !requestedModel || requestedModel === "auto" ? (isLocal ? "qwen3-vl:4b" : "gpt-4o-mini") : requestedModel;
+  const apiKey = isLocal ? "ollama" : String(environment.OPENAI_API_KEY ?? "");
+  return { provider, apiBase, apiKey, model };
+}
