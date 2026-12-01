@@ -217,6 +217,7 @@ jobs:
             build/android/Divslayer-QA.apk
             build/android/emulator-logcat.txt
             build/android/emulator-activity.txt
+            build/android/emulator-window.txt
           if-no-files-found: warn
           retention-days: 7
 
