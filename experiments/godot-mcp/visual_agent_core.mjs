@@ -31,6 +31,53 @@ export function parseVisionDecision(content) {
   return validateVisionDecision(parsed);
 }
 
+/**
+ * Normalize only omitted explanatory metadata from a local vision model.
+ * Never creates player actions, never infers task completion, and leaves
+ * unknown or malformed fields for the strict validator to reject.
+ */
+export function normalizeVisionDecision(content, defaultGoal = "Observe the current game screen") {
+  if (typeof content !== "string" || content.trim().length === 0) {
+    fail("model response must be non-empty JSON text");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    fail("model response is not valid JSON");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    fail("response must be an object");
+  }
+  const value = { ...parsed };
+  const defaultsApplied = [];
+  if (!Object.prototype.hasOwnProperty.call(value, "goal")) {
+    value.goal = defaultGoal;
+    defaultsApplied.push("goal");
+  }
+  if (!Object.prototype.hasOwnProperty.call(value, "rationale")) {
+    value.rationale = "Choose a short, cautious action based only on the visible screenshot.";
+    defaultsApplied.push("rationale");
+  }
+  if (!Object.prototype.hasOwnProperty.call(value, "done")) {
+    value.done = false;
+    defaultsApplied.push("done=false");
+  }
+  if (!Object.prototype.hasOwnProperty.call(value, "completion_evidence")) {
+    value.completion_evidence = "";
+    defaultsApplied.push("completion_evidence");
+  }
+  if (value.done === false && typeof value.completion_evidence === "string" &&
+      value.completion_evidence.trim().length > 0) {
+    value.completion_evidence = "";
+    defaultsApplied.push("noncompletion_evidence_cleared");
+  }
+  return {
+    decision: validateVisionDecision(value),
+    defaults_applied: defaultsApplied,
+  };
+}
+
 export function validateVisionDecision(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     fail("response must be an object");
