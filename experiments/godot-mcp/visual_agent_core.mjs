@@ -68,6 +68,18 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     value.completion_evidence = "";
     defaultsApplied.push("completion_evidence");
   }
+  // Some vision models emit one bounded control as top-level keys/duration_ms
+  // rather than wrapping it in actions[]. Normalize only this exact shape;
+  // validateVisionDecision still enforces the same key allowlist and duration
+  // bounds, and no control is fabricated by the harness.
+  if (!Object.prototype.hasOwnProperty.call(value, "actions") &&
+      Object.prototype.hasOwnProperty.call(value, "keys") &&
+      Object.prototype.hasOwnProperty.call(value, "duration_ms")) {
+    value.actions = [{ keys: value.keys, duration_ms: value.duration_ms }];
+    delete value.keys;
+    delete value.duration_ms;
+    defaultsApplied.push("top_level_action_wrapped");
+  }
   if (value.done === false && typeof value.completion_evidence === "string" &&
       value.completion_evidence.trim().length > 0) {
     value.completion_evidence = "";
