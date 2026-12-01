@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVisionDecision, validateVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
+import { parseVisionDecision, validateVisionDecision, normalizeVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
 
 const valid = {
   goal: "Move toward the visible gate",
@@ -141,4 +141,38 @@ test("still rejects unsafe keys and invalid durations after dropping action meta
 
 test("continues rejecting unknown top-level fields", () => {
   assert.throws(() => validateVisionDecision({ ...valid, shell: "not allowed" }), /unsupported fields/);
+});
+
+test("fills only omitted explanatory metadata without inventing player actions", () => {
+  const normalized = normalizeVisionDecision(JSON.stringify({
+    actions: [{ keys: ["w"], duration_ms: 180 }],
+  }), "Explore the visible village");
+  assert.equal(normalized.decision.goal, "Explore the visible village");
+  assert.equal(normalized.decision.rationale, "Choose a short, cautious action based only on the visible screenshot.");
+  assert.equal(normalized.decision.done, false);
+  assert.equal(normalized.decision.completion_evidence, "");
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["w"], duration_ms: 180 }]);
+  assert.deepEqual(normalized.defaults_applied, ["goal", "rationale", "done=false", "completion_evidence"]);
+});
+
+test("never treats non-empty completion text as proof when done is omitted", () => {
+  const normalized = normalizeVisionDecision(JSON.stringify({
+    actions: [],
+    completion_evidence: "looks like a victory",
+  }));
+  assert.equal(normalized.decision.done, false);
+  assert.equal(normalized.decision.completion_evidence, "");
+  assert.ok(normalized.defaults_applied.includes("noncompletion_evidence_cleared"));
+});
+
+test("rejects missing actions instead of synthesizing controls", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({ goal: "Explore" })), /actions must contain/);
+});
+
+test("rejects completion without explicit visible evidence", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({ actions: [], done: true })), /visible completion evidence/);
+});
+
+test("still rejects unknown top-level fields after safe metadata normalization", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({ actions: [], shell: "no" })), /unsupported fields/);
 });
