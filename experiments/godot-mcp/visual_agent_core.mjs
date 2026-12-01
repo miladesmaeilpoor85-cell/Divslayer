@@ -122,3 +122,18 @@ export function resolveVisionConfig(environment = {}) {
   const apiKey = isLocal ? "ollama" : String(environment.OPENAI_API_KEY ?? "");
   return { provider, apiBase, apiKey, model };
 }
+/** Format an image part for the selected provider's documented chat-completions shape. */
+export function createVisionImagePart(image, provider) {
+  if (!image || typeof image.base64 !== "string" || image.base64.length === 0 ||
+      !["image/png", "image/jpeg", "image/webp"].includes(image.mime)) {
+    throw new Error("Vision image must contain supported MIME type and non-empty base64 data");
+  }
+  const dataUrl = "data:" + image.mime + ";base64," + image.base64;
+  if (provider === "ollama-local") {
+    return { type: "image_url", image_url: dataUrl };
+  }
+  if (provider === "openai-compatible") {
+    return { type: "image_url", image_url: { url: dataUrl } };
+  }
+  throw new Error("Unsupported vision provider for image encoding");
+}
