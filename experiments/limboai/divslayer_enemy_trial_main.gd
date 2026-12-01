@@ -72,8 +72,8 @@ func _run_enemy_trial() -> void:
 		"player_alive": not bool(player.get("dead")),
 	}
 	var moved_toward_player := final_distance < initial_distance - 8.0
-	var actors_alive := result["enemy_alive"] and result["player_alive"]
-	var passed := plugin_gate_ok and moved_toward_player and actors_alive
+	var actors_alive: bool = bool(result["enemy_alive"]) and bool(result["player_alive"])
+	var passed: bool = plugin_gate_ok and moved_toward_player and actors_alive
 
 	print("LIMBOAI_ENEMY_TRIAL_RESULT=" + JSON.stringify(result))
 	if passed:
