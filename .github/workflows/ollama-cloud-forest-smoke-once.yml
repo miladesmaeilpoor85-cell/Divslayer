@@ -27,4 +27,4 @@ jobs:
       max_turns: 8
     secrets: {}
 
-# Retry after safely discarding non-operational model metadata from player actions.
+# Retry after switching Ollama setup to a checksum-pinned GitHub release asset.
