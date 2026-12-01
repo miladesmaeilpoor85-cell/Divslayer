@@ -31,7 +31,7 @@ const SYSTEM_PROMPT = [
   "Explore visible exits and paths. In combat, approach carefully, attack when in range, evade visible threats, and use skills/potions when the screen suggests they are useful.",
   "Pick up loot only when it is visible and reachable. Do not claim that an item, enemy, NPC interaction, or quest succeeded unless the next screenshot confirms it.",
   "The screen is the only source of game state. Never invent health, inventory, enemy positions, quest flags, map coordinates, or hidden objectives.",
-  "Return exactly one JSON object with fields: goal, rationale, actions, done, completion_evidence.",
+  "Return exactly one JSON object with every field present: goal, rationale, actions, done, completion_evidence. Never omit a field. If uncertain, done must be false and completion_evidence must be an empty string.",
   "actions is an array with zero to three items. Each action object must contain exactly two fields: keys (one or two lowercase allowed key names) and duration_ms (80 to 1000). Do not add explanation, confidence, labels, or other fields inside an action object. Allowed key names are w,a,s,d,space,j,k,c,n,e,q,shift,1,l,x,2,i,r,3,u,t,z,ctrl,b,f,h.",
   "When the screen is ambiguous, use a short observation-oriented movement or no action, then inspect the next screenshot. Never emit scripts, tool names, paths, code, or extra fields.",
   "Set done=true only if the screen explicitly shows the requested goal or a clear quest/game completion state. In that case actions must be empty and completion_evidence must describe visible text or a visible completion panel. When done=false, completion_evidence MUST be the empty string.",
@@ -227,13 +227,39 @@ async function askVisionModel(screenshot, turn) {
   // decision, so discard only that stray text. Never infer completion or alter
   // the model's done flag or actions; the normal strict allowlist validation
   // still rejects unsafe keys, durations, extra fields and false completion.
+  // Normalize only explanatory metadata omitted by small local vision
+  // models. Player actions are never invented: the model must explicitly
+  // return an actions array, and the strict parser still validates each key,
+  // duration, exact key set, and the completion invariant.
   let normalizedText = text;
   try {
     const candidate = JSON.parse(text);
-    if (candidate && typeof candidate === "object" && candidate.done === false &&
-        typeof candidate.completion_evidence === "string" && candidate.completion_evidence.trim().length > 0) {
-      console.log("VISION_NONCOMPLETION_EVIDENCE_IGNORED");
-      candidate.completion_evidence = "";
+    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+      const defaultsApplied = [];
+      if (!Object.prototype.hasOwnProperty.call(candidate, "goal")) {
+        candidate.goal = GOAL;
+        defaultsApplied.push("goal");
+      }
+      if (!Object.prototype.hasOwnProperty.call(candidate, "rationale")) {
+        candidate.rationale = "Choose a short, cautious action based only on the visible screenshot.";
+        defaultsApplied.push("rationale");
+      }
+      if (!Object.prototype.hasOwnProperty.call(candidate, "done")) {
+        candidate.done = false;
+        defaultsApplied.push("done=false");
+      }
+      if (!Object.prototype.hasOwnProperty.call(candidate, "completion_evidence")) {
+        candidate.completion_evidence = "";
+        defaultsApplied.push("completion_evidence");
+      }
+      if (candidate.done === false && typeof candidate.completion_evidence === "string" &&
+          candidate.completion_evidence.trim().length > 0) {
+        candidate.completion_evidence = "";
+        defaultsApplied.push("noncompletion_evidence_cleared");
+      }
+      if (defaultsApplied.length > 0) {
+        console.log("VISION_SAFE_METADATA_DEFAULTS " + JSON.stringify(defaultsApplied));
+      }
       normalizedText = JSON.stringify(candidate);
     }
   } catch {
