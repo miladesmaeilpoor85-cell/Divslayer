@@ -52,7 +52,8 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
   const value = { ...parsed };
   const defaultsApplied = [];
   if (!Object.prototype.hasOwnProperty.call(value, "goal")) {
-    value.goal = defaultGoal;
+    // The prompt may contain extra run metadata; the public schema caps goal at 240 characters.
+    value.goal = String(defaultGoal ?? "Observe the current game screen").slice(0, 240);
     defaultsApplied.push("goal");
   }
   if (!Object.prototype.hasOwnProperty.call(value, "rationale")) {
