@@ -3,7 +3,7 @@ extends "res://scripts/main.gd"
 ## Player, World, and Enemy scripts; only one ordinary skeleton may use LimboAI.
 
 const TRIAL_MAP := "dungeon"
-const PLAYER_START := Vector2(390.0, 386.0)
+const PLAYER_START := Vector2(270.0, 240.0)
 const LIMBOAI_FLAG := "res://experiments/limboai/limboai-enabled.txt"
 
 func _ready() -> void:
