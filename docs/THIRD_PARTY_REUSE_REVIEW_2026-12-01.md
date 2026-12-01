@@ -264,3 +264,24 @@ The earlier standalone LimboAI chase demo is now supplemented by an isolated tes
 - **LimboAI:** successful focused integration and Android x86_64 pilot, but no demonstrated gameplay advantage yet; keep isolated.
 - **Beehave:** retain as a script-only fallback comparison if LimboAI's native/runtime cost is not justified.
 - **Production:** no third-party dependency or art asset was promoted to the production project by these experiments. PRs remain drafts and unmerged; PR #58 stays open and unmerged.
+
+
+## First live vision-model Forest smoke attempt — blocked by API credit balance (2026-12-01)
+
+A one-shot, isolated workflow was started from branch `experiment/vision-agent-forest-smoke-20261201` to test Warrior in Forest with `gpt-4o-mini` and an eight-turn maximum: [workflow run #46611394023](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46611394023).
+
+**Verified setup**
+- The `OPENAI` repository secret preflight passed. The secret value was not printed.
+- The visual-agent JavaScript syntax, policy/safety tests, and pinned MCP SDK module-resolution checks passed.
+- Godot 4.7.2 was downloaded and checksum-verified; the full Divslayer project imported in a disposable copy.
+- The MCP editor bridge connected, the restricted five-tool player gateway started, and a first in-game screenshot was captured.
+- The screenshot shows the Forest gameplay scene, HUD/minimap and mobile control UI. The game launched beyond the editor/splash stage.
+- The import/editor log checks found no GDScript script error, parse error or failed GDExtension load. Headless-runner environment warnings remain (audio fallback, virtual-display/GPU/Vulkan warnings, and the nested `experiments/limboai/project.godot` notice); they did not prevent the Forest scene from rendering.
+
+**Blocking result**
+- The very first vision-model request returned `HTTP 429: You have no credits remaining`.
+- The structured report `visual-agent-report.json` records `status: "failed"`, `turns: []`, one initial screenshot, and the 429 error. Therefore **zero agent decisions and zero player actions were completed**; do not describe this as an autonomous Forest playthrough.
+- The evidence artifact is [Divslayer-visual-agent-warrior-forest, artifact 15469390634](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46611394023). It contains the initial screenshot, structured report and import/editor logs; retention expires 2026-12-15 08:56:36 UTC.
+- No API secret value was exposed in the logs. The workflow used an isolated copy and read-only repository permissions; production source, `main`, and Android signing material were not changed.
+
+**Next gate:** add API credits to the account that owns the configured `OPENAI` key (or configure a funded OpenAI-compatible vision endpoint/secret), then rerun the same bounded Forest smoke. Do not retry in a loop while the account has no remaining credits.
