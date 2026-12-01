@@ -143,7 +143,7 @@ jobs:
       DIVSLAYER_AGENT_MAP: ${{ inputs.target_map }}
       DIVSLAYER_AGENT_BOSS: ${{ inputs.target_boss }}
       DIVSLAYER_VISION_PROVIDER: ${{ inputs.vision_provider }}
-      DIVSLAYER_VISION_MODEL: ${{ (inputs.vision_model == '' || inputs.vision_model == 'auto') && (inputs.vision_provider == 'ollama-local' && 'qwen3-vl:2b' || 'gpt-4o-mini') || inputs.vision_model }}
+      DIVSLAYER_VISION_MODEL: ${{ (inputs.vision_model == '' || inputs.vision_model == 'auto') && (inputs.vision_provider == 'ollama-local' && 'qwen2.5vl:3b' || 'gpt-4o-mini') || inputs.vision_model }}
       DIVSLAYER_VISION_MAX_TURNS: ${{ inputs.max_turns }}
       DIVSLAYER_AGENT_GOAL: "Play the selected Divslayer area as a human. Explore visible paths, speak with NPCs, fight enemies, collect reachable loot and pursue visible quest objectives. Confirm every outcome from screenshots. Requested stage: ${{ inputs.stage }}; selected map: ${{ inputs.target_map }}; selected boss: ${{ inputs.target_boss }}."
       GODOT_MCP_EXPECTED_VERSION: "4.3.0"
@@ -243,7 +243,7 @@ jobs:
           set -euo pipefail
           url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
           expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
-          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay 4 --retry-max-time 360 --connect-timeout 30 "$url" --output "$RUNNER_TEMP/godot.zip"
           echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/godot"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
