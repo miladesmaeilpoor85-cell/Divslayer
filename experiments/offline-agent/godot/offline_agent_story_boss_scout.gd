@@ -1,5 +1,5 @@
 extends Node
-## Exploratory no-API Warrior scout against each existing story-boss map.
+## Exploratory no-API class scout against each existing story-boss map.
 ## Uses the bosses' normal map spawns and the progression levels/gear from bosstest.gd.
 ## This is a diagnostic survey, not a full-campaign acceptance test.
 
@@ -13,7 +13,7 @@ const BOSSES := [
 	{"type": "ancientwyrm", "map": "wyrmhollow", "spawn": Vector2(615, 825), "level": 15, "weapon": 6, "armor": 5},
 	{"type": "zahhak", "map": "zahhakcave", "spawn": Vector2(570, 698), "level": 18, "weapon": 6, "armor": 5},
 ]
-const HERO_CLASS := "warrior"
+var hero_class := "warrior"
 const BOSS_TIME_LIMIT := 95.0
 
 func _frames(count: int) -> void:
@@ -72,7 +72,7 @@ func _release_qa_audio_resources() -> void:
 
 func _run_boss(main: Node, spec: Dictionary) -> Dictionary:
 	var boss_type := str(spec.type)
-	Game.new_game(HERO_CLASS)
+	Game.new_game(hero_class)
 	Game.testing = true
 	Game.test_hp = -1.0
 	Game.test_atk = -1.0
@@ -99,7 +99,7 @@ func _run_boss(main: Node, spec: Dictionary) -> Dictionary:
 			break
 	if boss == null:
 		return {
-			"boss": boss_type, "map": str(spec.map), "class": HERO_CLASS,
+			"boss": boss_type, "map": str(spec.map), "class": hero_class,
 			"level": int(spec.level), "finish_reason": "boss_not_found",
 			"boss_defeated": false, "player_dead": bool(main.player.dead)
 		}
@@ -145,7 +145,15 @@ func _run_boss(main: Node, spec: Dictionary) -> Dictionary:
 
 func run(main: Node) -> void:
 	await get_tree().process_frame
-	Game.new_game(HERO_CLASS)
+	var requested_class := OS.get_environment("DIVSLAYER_STORY_SCOUT_CLASS").strip_edges().to_lower()
+	if requested_class.is_empty():
+		requested_class = "warrior"
+	if not ["warrior", "mage", "rogue", "paladin"].has(requested_class):
+		push_error("Unsupported DIVSLAYER_STORY_SCOUT_CLASS: " + requested_class)
+		get_tree().quit(2)
+		return
+	hero_class = requested_class
+	Game.new_game(hero_class)
 	Game.testing = true
 	main.start_world()
 	await _frames(6)
@@ -176,7 +184,7 @@ func run(main: Node) -> void:
 	var report := {
 		"schema_version": 1,
 		"mode": "exploratory_story_boss_scout",
-		"class": HERO_CLASS,
+		"class": hero_class,
 		"engine": Engine.get_version_info(),
 		"bosses_tested": results.size(),
 		"bosses_defeated": defeated,
@@ -192,7 +200,7 @@ func run(main: Node) -> void:
 	if workspace != "":
 		var output_dir := workspace.path_join("artifacts/offline-agent")
 		DirAccess.make_dir_recursive_absolute(output_dir)
-		var report_file := FileAccess.open(output_dir.path_join("story-boss-scout.json"), FileAccess.WRITE)
+		var report_file := FileAccess.open(output_dir.path_join("story-boss-scout-%s.json" % hero_class), FileAccess.WRITE)
 		if report_file != null:
 			report_file.store_string(JSON.stringify(report, "\t"))
 			report_file.close()
@@ -215,4 +223,4 @@ func run(main: Node) -> void:
 	await _frames(3)
 	_release_qa_audio_resources()
 	await _frames(3)
-	get_tree().quit(0)
+	get_tree().quit(0 if report.all_defeated else 1)
