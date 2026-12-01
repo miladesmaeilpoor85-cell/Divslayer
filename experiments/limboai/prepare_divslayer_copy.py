@@ -62,7 +62,7 @@ func _limboai_trial_maybe_setup(area: String, feet: Vector2) -> void:
 \t\treturn
 \tif feet.distance_to(Vector2(263.0, 386.0)) > 1.0:
 \t\treturn
-\tif not FileAccess.file_exists("res://experiments/limboai/limboai-enabled.txt"):
+\tif not FileAccess.file_exists("res://addons/limboai/limboai.gdextension"):
 \t\treturn
 
 \tvar extension_path := "res://addons/limboai/limboai.gdextension"
@@ -192,11 +192,12 @@ def configure_project(project: Path, mode: str, addon_source: Path | None) -> No
     project_file.write_text(config.replace(old_scene, new_scene, 1), encoding="utf-8")
 
     addon_target = project / "addons" / "limboai"
-    flag = project / "experiments" / "limboai" / "limboai-enabled.txt"
+    trial_tree = project / "experiments" / "limboai" / "divslayer_enemy_tree.tres"
     if addon_target.exists():
         shutil.rmtree(addon_target)
-    if flag.exists():
-        flag.unlink()
+    if mode == "baseline" and trial_tree.exists():
+        # Avoid parsing LimboAI-native resource types in the no-extension baseline.
+        trial_tree.unlink()
 
     if mode == "limboai":
         if addon_source is None or not addon_source.is_dir():
@@ -231,7 +232,6 @@ def configure_project(project: Path, mode: str, addon_source: Path | None) -> No
             if count != 1:
                 raise SystemExit(f"Could not map {debug_key} to its template_release library")
         descriptor.write_text(text, encoding="utf-8")
-        flag.write_text("enabled only in this disposable CI copy\n", encoding="utf-8")
 
     preset_source = project / "ci" / "android-qa-export-presets.cfg"
     preset_target = project / "export_presets.cfg"
