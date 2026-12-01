@@ -87,13 +87,13 @@ if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]] && printf '%s\n' "$windo
   window_dump="$(timeout 30s adb shell dumpsys window windows)"
   focus_line="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
 fi
-printf '%s\\n' "$focus_line"
+printf '%s\n' "$focus_line"
 if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]]; then
   echo "::error::Android window focus is not Divslayer; refusing a false-positive launch screenshot."
-  printf '%s\\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp|Application Not Responding' || true
+  printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp|Application Not Responding' || true
   exit 1
 fi
-printf '%s\\n' "$window_dump" > build/android/emulator-window.txt
+printf '%s\n' "$window_dump" > build/android/emulator-window.txt
 
 if timeout 30s adb shell screencap -p /sdcard/divslayer-qa-launch.png \
   && timeout 30s adb pull /sdcard/divslayer-qa-launch.png build/android/emulator-launch.png \
