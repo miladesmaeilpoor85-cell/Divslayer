@@ -65,3 +65,16 @@ python3 -m unittest discover -s experiments/offline-agent -p 'test_*.py' -v
 - Future visual/combat tests must preserve real boss mechanics and stats, and
   must save observations, actions, outcomes, screenshots, and termination
   reasons as evidence.
+
+## Main synchronization — 2026-12-02
+
+The branch now includes current `main` through merge commit
+`8afa8dee36e54a62c6af314fd6882dd1f8bcc687`. The synchronization brought in
+the current player script, animation regression suite, and Visual Agent
+dispatcher workflow without overlapping or rewriting the offline-agent files.
+
+The earlier four-class Anvil-Warden matrix above is historical evidence from
+its recorded commit; it is not automatically evidence for the synchronized
+head. Re-run the Python policy tests, Godot suite, and four-class runtime
+scenario on the final head before promoting this PR. The agent remains an
+opt-in QA tool and the documented limits above remain unchanged.
