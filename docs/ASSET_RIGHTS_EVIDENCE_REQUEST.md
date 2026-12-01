@@ -1,12 +1,12 @@
 # Asset-rights evidence requirements
 
-**Status checked: 1 December 2026 (PR #67 rights-register snapshot).** This is an evidence checklist, not a legal opinion or a declaration that the listed assets are cleared.
+**Status checked: 2 December 2026 (PR #100 integration head `f28577cd68ae7f6f10569d57e3046033fd70da1b`).** This is an evidence checklist, not a legal opinion or a declaration that the listed assets are cleared.
 
 ## Current recorded status
 
-- The PR #67 register now enumerates **540 distinct repository paths**: 407 non-audio/non-font entries, 30 music tracks, 6 ambience files, 93 sound effects, and 5 font binaries. All 540 entries remain `UNVERIFIED`.
-- The 129 audio rows and 5 font rows were added because those distributed files were previously absent from the per-file register. Registration is only inventory coverage; it is not rights clearance.
-- Across the 540 rows, creator/source is blank on 498, tool/provider on 498, creation date on 510, license/terms on 506, and private proof reference on 529. The 30 music files have project-level notes about the Suno V6 / Hoosha route, but no per-track generation/task ID, account-plan evidence, dated terms snapshot, or permitted export/download proof is linked to the exact file rows.
+- The current release-evidence audit covers **558 distinct distributable repository paths**: 424 artwork files, 129 audio files (30 soundtrack files, 6 ambience files, and 93 sound effects), and 5 font binaries. The per-path CSV register has 558 data rows; the 30 soundtrack tracks also have separate generation/download evidence records in `data/audio_credits.json`.
+- The exact-head audit reports **588 evidence blockers**: 424 artwork, 129 audio, 30 per-track music evidence records, and 5 font records. Every record still needs `VERIFIED` status and a private evidence reference. The audit reports zero structural errors, but `release_ready=false`.
+- The 30 music tracks have project-level notes about the Suno V6 / Hoosha route, but no per-track generation/task ID, account-plan evidence, dated terms snapshot, or permitted export/download proof is linked to the exact track record. Registration is only inventory coverage; it is not rights clearance.
 - The repository contains five Kenney CC0 notices, but the source-pack mapping for the 6 ambience files and 93 sound effects has not been established per file. Do not treat the mere presence of those notices as proof that every audio file is from one of those packs.
 - A tool-generated asset, a paid subscription, or the presence of a file or license notice in this repository is not by itself proof that the owner has all required commercial rights.
 
