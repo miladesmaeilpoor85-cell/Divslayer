@@ -9,6 +9,7 @@ mkdir -p build/android
 capture_diagnostics() {
   timeout 20s adb logcat -d -v time > build/android/emulator-logcat.txt 2>&1 || true
   timeout 20s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true
+  timeout 20s adb shell dumpsys window windows > build/android/emulator-window.txt 2>&1 || true
 }
 trap capture_diagnostics EXIT
 
@@ -73,6 +74,27 @@ timeout 30s adb shell dumpsys activity activities > build/android/emulator-activ
 foreground="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
 test -n "$foreground"
 printf '%s\n' "$foreground"
+
+# A launcher ANR dialog can remain layered above a healthy Godot activity after
+# first boot. The resumed-activity check alone does not detect that overlay.
+# Verify actual window focus before accepting the screenshot.
+window_dump="$(timeout 30s adb shell dumpsys window windows)"
+focus_line="$(printf '%s\\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
+if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]] \\
+   && printf '%s\\n' "$window_dump" | grep -Fq 'Application Not Responding: com.google.android.apps.nexuslauncher'; then
+  echo "::warning::Dismissing stale Pixel Launcher ANR dialog before screenshot validation."
+  adb shell input keyevent KEYCODE_BACK || true
+  sleep 3
+  window_dump="$(timeout 30s adb shell dumpsys window windows)"
+  focus_line="$(printf '%s\\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp' | head -n 1 || true)"
+fi
+printf '%s\\n' "$focus_line"
+if [[ "$focus_line" != *"com.example.divslayer.qa/"* ]]; then
+  echo "::error::Android window focus is not Divslayer; refusing a false-positive launch screenshot."
+  printf '%s\\n' "$window_dump" | grep -E 'mCurrentFocus|mFocusedApp|Application Not Responding' || true
+  exit 1
+fi
+printf '%s\\n' "$window_dump" > build/android/emulator-window.txt
 
 if timeout 30s adb shell screencap -p /sdcard/divslayer-qa-launch.png \
   && timeout 30s adb pull /sdcard/divslayer-qa-launch.png build/android/emulator-launch.png \
