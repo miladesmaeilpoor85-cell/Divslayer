@@ -84,8 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           asset="https://github.com/limbonaut/limboai/releases/download/v1.8.1/limboai%2Bv1.8.1.gdextension-4.6.zip"
-          curl --fail --location --silent --show-error "$asset" \
-            --output "$RUNNER_TEMP/limboai-gdextension.zip"
+          curl --fail --location --silent --show-error \
+            --retry 8 --retry-all-errors --retry-delay 4 --retry-max-time 360 --connect-timeout 30 \
+            "$asset" --output "$RUNNER_TEMP/limboai-gdextension.zip"
           echo "0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e  $RUNNER_TEMP/limboai-gdextension.zip" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/limboai-gdextension"
           unzip -q "$RUNNER_TEMP/limboai-gdextension.zip" -d "$RUNNER_TEMP/limboai-gdextension"
