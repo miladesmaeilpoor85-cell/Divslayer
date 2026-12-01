@@ -57,3 +57,9 @@ The four-frame Warden sprite now has a timed attack sequence: raised-wing antici
 ## Dedicated biome art pass — 2026-11-26
 
 The Alborz Pass and High Eyrie ground compositions have received a detail pass, including snow/stone surface accents and a correction to the High Eyrie's opaque overlay that previously darkened the whole arena. The Zabol settlement and Whispering Forest now have dedicated ground reference illustrations, dedicated repeating terrain textures for their base/path/cover layers, and additional Persian-settlement / forest-floor props. Ashen Peaks now has a dedicated volcanic basalt-and-ash ground composition. The original map dimensions, exits, spawn points and collision geometry are unchanged; all new art remains internal QA material pending Godot/mobile-scale review and owner-side rights confirmation.
+
+## User-supplied Gale Warden atlas — 2026-12-01
+
+A replacement transparent WebP atlas was prepared from the four-pose Gale Warden image supplied by the project owner in this conversation. The source PNG was cropped into four equal 148×156 cells, aligned on a consistent baseline, edge-cleaned to remove the source background haze, and encoded as lossless WebP. Runtime atlas dimensions are 592×156; the four poses are idle, anticipation, downstroke/attack, and recovery/return. The manifest declares a 74×78 logical sprite at 2× source density, with the original SVG retained as a fallback. The Chapter IV regression test now checks the new atlas dimensions, alpha channel, cell dimensions, and four-frame contract.
+
+The source image's original creator, upstream terms, and commercial-use permission were not supplied. The replacement atlas and its packaged parts remain `UNVERIFIED` and internal-QA-only until rights evidence is supplied. This is a technical integration candidate, not final artistic sign-off or release clearance.

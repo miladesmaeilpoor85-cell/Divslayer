@@ -934,11 +934,11 @@
    }
   },
   "alborzwarden": {
-   "cellW": 136,
+   "cellW": 148,
    "cellH": 156,
    "frames": 4,
    "variants": 1,
-   "logicalW": 68,
+   "logicalW": 74,
    "logicalH": 78,
    "pxPerUnitLogical": 2,
    "pivot": [
@@ -949,7 +949,7 @@
    "stride": 0,
    "alpha": 1,
    "gameSize": {
-    "w": 68,
+    "w": 74,
     "h": 78
    },
    "file": "alborzwarden",
@@ -959,10 +959,7 @@
     "alborzwarden/part_00.b64",
     "alborzwarden/part_01.b64",
     "alborzwarden/part_02.b64",
-    "alborzwarden/part_03.b64",
-    "alborzwarden/part_04.b64",
-    "alborzwarden/part_05a.b64",
-    "alborzwarden/part_05b.b64"
+    "alborzwarden/part_03.b64"
    ],
    "fallbackCellW": 204,
    "fallbackCellH": 234,

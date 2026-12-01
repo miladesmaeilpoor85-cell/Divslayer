@@ -380,8 +380,11 @@ func run(m: Node) -> void:
 		var warden_sprite_image: Image = warden_sprite_texture.get_image() if warden_sprite_texture != null else null
 		check("gale_warden_webp_atlas_loads_with_transparent_pixels",
 			warden_sprite_image != null and not warden_sprite_image.is_empty()
-			and warden_sprite_image.get_width() == 544 and warden_sprite_image.get_height() == 156
-			and warden_sprite_image.detect_alpha() != Image.ALPHA_NONE)
+			and warden_sprite_image.get_width() == 592 and warden_sprite_image.get_height() == 156
+			and warden_sprite_image.detect_alpha() != Image.ALPHA_NONE
+			and int(warden_meta.get("cellW", 0)) == 148
+			and int(warden_meta.get("cellH", 0)) == 156
+			and int(warden_meta.get("frames", 0)) == 4)
 		var warden_frames: SpriteFrames = gale_warden.anim.sprite_frames if gale_warden.anim != null else null
 		var warden_phases: Array = Game.boss_cfg("alborzwarden").get("phases", [])
 		check("gale_warden_has_three_health_phases",
