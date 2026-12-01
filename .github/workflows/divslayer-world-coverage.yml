@@ -116,7 +116,7 @@ jobs:
           set -euo pipefail
           url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
           expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
-          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay 4 --retry-max-time 360 --connect-timeout 30 "$url" --output "$RUNNER_TEMP/godot.zip"
           echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/godot"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
@@ -307,7 +307,7 @@ jobs:
           set -euo pipefail
           url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
           expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
-          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay 4 --retry-max-time 360 --connect-timeout 30 "$url" --output "$RUNNER_TEMP/godot.zip"
           echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/godot"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
