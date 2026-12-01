@@ -83,7 +83,11 @@ func _run_enemy_trial() -> void:
 	else:
 		push_error("LIMBOAI_ENEMY_TRIAL_FAIL: " + JSON.stringify(result))
 
-	# Keep the real scene alive briefly so the Android emulator can capture
-	# a screenshot after the result has been emitted to logcat.
+	# Keep the real scene alive briefly so CI can capture a screenshot.
 	await get_tree().create_timer(2.0).timeout
+	if passed and OS.get_name() == "Android":
+		# Leave Android QA builds interactive after the automated assertion so a
+		# tester can exercise real touch controls and the nearby dungeon skeleton.
+		print("LIMBOAI_ENEMY_TRIAL_ANDROID_HOLD_OPEN")
+		return
 	get_tree().quit(0 if passed else 1)
