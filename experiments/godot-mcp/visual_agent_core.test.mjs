@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVisionDecision, validateVisionDecision, extractScreenshot } from "./visual_agent_core.mjs";
+import { parseVisionDecision, validateVisionDecision, extractScreenshot, resolveVisionConfig } from "./visual_agent_core.mjs";
 
 const valid = {
   goal: "Move toward the visible gate",
@@ -67,4 +67,38 @@ test("extracts only an image from the screenshot response", () => {
 
 test("rejects missing screenshot data", () => {
   assert.throws(() => extractScreenshot({ content: [{ type: "text", text: "no image" }] }), /image bytes/);
+});
+
+test("defaults to OpenAI-compatible mode", () => {
+  const config = resolveVisionConfig({});
+  assert.equal(config.provider, "openai-compatible");
+  assert.equal(config.apiBase, "https://api.openai.com/v1");
+  assert.equal(config.model, "gpt-4o-mini");
+  assert.equal(config.apiKey, "");
+});
+
+test("resolves local Ollama without a paid API key", () => {
+  const config = resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "ollama-local" });
+  assert.equal(config.provider, "ollama-local");
+  assert.equal(config.apiBase, "http://127.0.0.1:11434/v1");
+  assert.equal(config.model, "qwen3-vl:4b");
+  assert.equal(config.apiKey, "ollama");
+});
+
+test("local Ollama ignores remote API secrets", () => {
+  const config = resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "ollama-local", OPENAI_API_KEY: "not-used" });
+  assert.equal(config.apiKey, "ollama");
+});
+
+test("local Ollama refuses non-loopback hosts", () => {
+  assert.throws(() => resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "ollama-local", DIVSLAYER_VISION_API_BASE_URL: "http://192.168.1.20:11434/v1" }), /restricted to http/);
+});
+
+test("local Ollama refuses HTTPS and embedded credentials", () => {
+  assert.throws(() => resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "ollama-local", DIVSLAYER_VISION_API_BASE_URL: "https://localhost:11434/v1" }), /restricted to http/);
+  assert.throws(() => resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "ollama-local", DIVSLAYER_VISION_API_BASE_URL: "http://user:pass@127.0.0.1:11434/v1" }), /without embedded credentials/);
+});
+
+test("rejects unknown vision providers", () => {
+  assert.throws(() => resolveVisionConfig({ DIVSLAYER_VISION_PROVIDER: "unknown" }), /must be openai-compatible or ollama-local/);
 });
