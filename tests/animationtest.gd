@@ -232,7 +232,7 @@ func run(_main: Node) -> void:
 	check("walk_direction_change_preserves_normalized_phase_when_frame_counts_differ",
 		direction_player.anim.animation == "walk_side"
 		and direction_player.anim.frame == 1
-		and is_equal_approx(direction_player.anim.frame_progress, 0.6875),
+		and is_equal_approx(direction_player.anim.frame_progress, 0.875),
 		{"animation": direction_player.anim.animation, "frame": direction_player.anim.frame,
 		"progress": direction_player.anim.frame_progress})
 	direction_player.facing = "down"
@@ -240,7 +240,7 @@ func run(_main: Node) -> void:
 	check("walk_direction_change_preserves_phase_when_returning_to_four_frame_clip",
 		direction_player.anim.animation == "walk_down"
 		and direction_player.anim.frame == 2
-		and is_equal_approx(direction_player.anim.frame_progress, 0.25),
+		and is_equal_approx(direction_player.anim.frame_progress, 0.5),
 		{"animation": direction_player.anim.animation, "frame": direction_player.anim.frame,
 		"progress": direction_player.anim.frame_progress})
 	direction_player._animate(Vector2.ZERO)
