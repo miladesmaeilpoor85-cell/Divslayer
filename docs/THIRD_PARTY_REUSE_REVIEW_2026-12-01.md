@@ -164,6 +164,8 @@ This prototype has now been run successfully in Divslayer PR #79, rather than re
 
 **Updated decision:** the isolated technical prototype has passed its current desktop and x86_64 Android gates. Do not copy the plugin into the production project yet. The next acceptance gate is to run one ordinary enemy in a disposable copy of the actual Divslayer game, compare it against the current AI, test a representative boss pattern without replacing its bespoke state machine, build a matched no-plugin baseline and plugin APK to measure size delta, and run an arm64 Android runtime test. Keep the existing prototype and all source/binary downloads isolated from `main`.
 
+
+**Current Divslayer AI baseline inspected:** `scripts/enemy.gd` is already a substantial custom system: stealth-aware aggro and rally/squad alerts, wandering, shooter spacing, leap and teleport moves, regional attacks, elite attacks/status effects, collision movement, knockback and contact damage. Bosses extend this in `scripts/boss.gd` with phase/stagger/shield/arena behavior. Therefore the next pilot must preserve these mechanics and compare a narrowly scoped behavior-tree decision layer on one ordinary enemy, not replace the enemy or boss scripts wholesale.
 - Source: https://github.com/limbonaut/limboai
 - License: MIT (upstream `LICENSE.md`).
 - Snapshot: 3,157 stars, 161 forks, 58 open issues; last push 2026-11-29. Latest stable release: `v1.8.1`, published 2026-08-20.
