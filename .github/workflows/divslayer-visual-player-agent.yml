@@ -143,7 +143,7 @@ jobs:
       DIVSLAYER_AGENT_MAP: ${{ inputs.target_map }}
       DIVSLAYER_AGENT_BOSS: ${{ inputs.target_boss }}
       DIVSLAYER_VISION_PROVIDER: ${{ inputs.vision_provider }}
-      DIVSLAYER_VISION_MODEL: ${{ (inputs.vision_model == '' || inputs.vision_model == 'auto') && (inputs.vision_provider == 'ollama-local' && 'qwen3-vl:4b' || 'gpt-4o-mini') || inputs.vision_model }}
+      DIVSLAYER_VISION_MODEL: ${{ (inputs.vision_model == '' || inputs.vision_model == 'auto') && (inputs.vision_provider == 'ollama-local' && 'qwen3-vl:2b' || 'gpt-4o-mini') || inputs.vision_model }}
       DIVSLAYER_VISION_MAX_TURNS: ${{ inputs.max_turns }}
       DIVSLAYER_AGENT_GOAL: "Play the selected Divslayer area as a human. Explore visible paths, speak with NPCs, fight enemies, collect reachable loot and pursue visible quest objectives. Confirm every outcome from screenshots. Requested stage: ${{ inputs.stage }}; selected map: ${{ inputs.target_map }}; selected boss: ${{ inputs.target_boss }}."
       GODOT_MCP_EXPECTED_VERSION: "4.3.0"
