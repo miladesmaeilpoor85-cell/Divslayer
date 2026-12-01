@@ -27,4 +27,4 @@ jobs:
       max_turns: 8
     secrets: {}
 
-# Bounded retry after enabling the reusable job for push-triggered cloud runs.
+# Retry after aligning Ollama image-url payload with its current OpenAI-compatible vision contract.
