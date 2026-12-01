@@ -1,0 +1,110 @@
+# Third-party Repository and Asset Reuse Review — 2026-12-01
+
+## Purpose and decision rule
+
+This review looks for existing Godot tools, gameplay systems, and 2D assets that can reduce custom work in Divslayer without destabilizing the current project or diluting its Persian-myth / Shahnameh / Thousand and One Nights art identity.
+
+Stars and forks are adoption signals only. They are not evidence of code correctness, compatibility, license scope, or production quality. Before importing a candidate, review its README and installation path, current maintenance, open issues, releases, CI/tests, source code, dependencies, license, and fit with Divslayer's runtime architecture.
+
+**No third-party code or art was imported by this review.** This is an evaluation register, not permission to ship any listed asset. Every candidate must pass a disposable-project test and Divslayer-specific QA before promotion.
+
+## Divslayer integration constraints
+
+- The game is a 2D Godot 4.7.2 project.
+- Maps are built at runtime by `scripts/world.gd` from JSON returned by `Game.map_data()`; map geometry, exits, walls, hazards, NPCs, enemy spawns, and visual objects are not authored as standalone level scenes.
+- The world creates a `YSort` node and places runtime objects under it. Cosmetic object metadata is read from `data/map_object_sprites.json`; terrain materials and splat maps are configured by `scripts/fx/terrain.gd` and `data/terrain.json`.
+- Existing project systems already cover combat, player classes, equipment/gear, skills, dialogue/story, quests, map props, lighting, ambience, and terrain rendering. A new framework that duplicates these systems is not automatically an improvement.
+- For visual assets, consistency with the existing dark-fantasy painterly/illustrated presentation and readability at phone scale matter more than raw asset count.
+
+## Repository candidates
+
+### 1. Godot ARPG Kit — inspect selectively, do not transplant wholesale
+
+- Repository: https://github.com/ClarkWain/godot-arpg-kit
+- License: MIT (repository LICENSE reviewed).
+- Snapshot: 23 stars, 1 fork, 0 open issues; last push 2026-10-10.
+- Latest release: `v0.2.0`, published 2026-10-10.
+- README: Godot 4.5+ (4.4 is described as unverified), pure GDScript, no third-party add-on dependencies. Components include combat, stats, status effects, skills, inventory, equipment, loot, and quests.
+- Tests/CI: README describes 228 tests across five modules and a GitHub Actions matrix for Godot 4.5 and 4.6.3. Recent release workflow runs inspected during this review completed successfully. The README and the workflow's version matrix do **not** establish Godot 4.7.2 compatibility.
+- Open issues: none in the repository's open-issues endpoint at review time.
+- Code/architecture observation: component-based and data-driven with Resource assets and event buses. The project is reusable as a reference implementation, but it overlaps several Divslayer gameplay responsibilities.
+- Decision: **do not add the framework as a dependency**. First compare specific gaps and test patterns against current Divslayer systems; extract only an isolated algorithm or regression-test idea when it demonstrably improves the game without duplicating systems.
+
+### 2. Godot Dialogue & Quest System — no current integration
+
+- Repository: https://github.com/CodingQuests/godot-dialogue-quest-system
+- License: MIT (repository LICENSE reviewed).
+- Snapshot: 0 stars, 1 fork, 0 open issues; last push 2026-10-09.
+- Latest release: `v1.0.0`, published 2026-10-03.
+- README: Godot 4.7+; tested on Godot 4.7.2 on Windows. The author states earlier 4.x versions are untested. Features include graph-based dialogue resources, conditions/effects, quest objectives, event bus, save/load, and an editor dialogue graph.
+- Tests/CI: no repository Actions workflow or automated test matrix was verified in this review. The README describes a Windows test statement, not an automated cross-platform result.
+- Code/architecture observation: introduces `DialogueManager`, `QuestManager`, and `GameEvents` autoloads plus its own inventory-facing interfaces. Divslayer already has `scripts/dialogue.gd`, `scripts/story.gd`, quest/story state and related tests.
+- Decision: **do not merge or replace Divslayer's dialogue/story stack**. Revisit only if a concrete missing authoring feature justifies a disposable compatibility test and a migration plan.
+
+### 3. Vu Scatter 2D Lite — strongest editor-tool candidate for a controlled pilot
+
+- Official Godot Asset Library entry: https://godotengine.org/asset-library/asset/5590
+- Source: https://github.com/Trixt33r/vu-scatter-2d-lite
+- License: MIT for the add-on; the project README says demo art is CC0. Keep the MIT notice if the add-on source is redistributed. Do not treat the add-on license as a license for any user-supplied prop art.
+- Snapshot: 0 stars, 0 forks, 0 open issues; repository created/pushed 2026-11-05. Asset Library entry is version 1.0.0, submitted 2026-11-06, community support.
+- README: supports Godot 4.4 through 4.7; brush painting, erasing, placing one prop, random scale/tilt, up to three props per layer, undo, sample forest and a user guide.
+- Tests/CI: no automated test workflow or test suite was found in the repository tree inspected. Its Godot 4.7 compatibility is an author statement and Asset Library listing, not an independent Divslayer test.
+- Code observation: the package is an `EditorPlugin`; its `Placer` builds ordinary `Node2D`/ `Sprite2D` nodes. Its README says painted props are normal nodes and no plug-in code runs in the exported game.
+- Architectural fit: useful for authoring a static decorative layer, but it does not plug directly into Divslayer's JSON-built maps. A safe pilot would create a separate decoration sub-scene under the map's `YSort`, or export reviewed positions into the existing map-object data. Keep collisions, exits, enemy spawns, and interactables in the existing authoritative map data.
+- Decision: **pilot in an isolated branch / disposable scene only**. Do not enable it globally in the production project and do not ship the editor plug-in as a runtime dependency. Promote only after a Godot 4.7.2 editor-open test, deterministic placement check, mobile render/performance test, and art-style review.
+
+### 4. Scatter2D (alex9978) — hold due to engine-version ceiling
+
+- Godot Asset Store listing: https://store.godotengine.org/asset/alessandro-rasulo/scatter2d/
+- Source: https://github.com/alex9978/scatter2d (default branch `v4`).
+- License: MIT is declared by the Asset Store listing and the repository's license file; GitHub repository metadata reports `NOASSERTION`, so retain the actual license file with any future use.
+- Snapshot: 31 stars, 0 forks, 1 open issue; latest repository push and release `v1.4.1` on 2026-01-25.
+- README/store description: editor-side 2D procedural placement using positioning rules, shapes and TileMapLayer domains. The store lists Godot 4.1–4.6 and no user reviews.
+- Open issue: #5, Y-sorting does not work when there are multiple ScatterItems (updated 2026-09-07).
+- Decision: **do not install on the Godot 4.7.2 project until compatibility is explicitly verified**. The store's maximum supported engine version is 4.6, and the reported Y-sorting issue is directly relevant to top-down scenes.
+
+### 5. Tiddybub/2d-assets — discovery catalogue, not a blanket asset license
+
+- Repository: https://github.com/Tiddybub/2d-assets
+- Snapshot: 36 stars, 15 forks, 1 open issue; latest push 2026-07-28. No release was found in the repository's releases endpoint.
+- README claims a curated catalogue of 1,101 packs and says each pack has a `SOURCE.md`; categories include 248 fantasy packs and 19 nature packs.
+- Repository-level license metadata is `NOASSERTION`. This is a catalogue of separately sourced art, not one uniform asset license. Each chosen folder's `SOURCE.md` and the original source page must be checked independently.
+- Example checked: `nature/foliage-pack` points to Kenney's Foliage Pack and records CC0-1.0; the official Kenney page also identifies CC0. This can be considered for selective foliage props only after visual style review.
+- Example checked: `fantasy/oga-caravan` records CC0, but its source describes an isometric/map-symbol caravan; it is not approved as a Divslayer world sprite.
+- Decision: **use only as a search index**. Never copy the full catalogue or infer that every file is cleared from the repository README alone. Import individual packs only after checking their own source, license, content and style.
+
+### 6. SmartShape2D — mature project, poor fit for current map architecture
+
+- Repository: https://github.com/SirRamEsq/SmartShape2D
+- License: MIT.
+- Snapshot: 1,762 stars, 80 forks, 16 open issues; last push 2026-08-07.
+- Purpose: a 2D shape/terrain tool for Godot. It can be valuable in a project whose levels are authored from its shape nodes.
+- Relevant open issues include collision-polygon edge behaviour (#186) and edge-width controls (#201).
+- Decision: **do not replace Divslayer's terrain/map system with it**. Current maps use JSON geometry and texture-splat terrain; adopting a second shape authoring system would require a substantial map pipeline conversion.
+
+### 7. Terrain3D — not applicable
+
+- Repository: https://github.com/TokisanGames/Terrain3D
+- License: MIT; snapshot 4,950 stars, 386 forks, 96 open issues; last push 2026-11-21; release `v1.1.0-stable` published 2026-10-30.
+- Purpose: high-performance editable 3D terrain.
+- Decision: **reject for Divslayer's current 2D map pipeline**. Popularity does not overcome the architectural mismatch.
+
+## Asset-source notes
+
+- Kenney Foliage Pack: official source https://kenney.nl/assets/foliage-pack; official page lists CC0, 100+ files and a 2016 release. Good candidate pool for secondary vegetation, but individual sprites must still be checked for visual fit and actual source files recorded.
+- Kenney Roguelike/RPG Pack: official source https://kenney.nl/assets/roguelike-rpg-pack; 1,700 CC0 tiles on a 16×16 grid with 3/4-view/isometric presentation. **Not recommended as Divslayer's primary art** because of perspective, scale and style mismatch.
+- OpenGameArt RPG Tileset by Russpuppy: https://opengameart.org/content/rpg-tileset; CC0, but a 2013 16×16 pixel set. Reference/prototype material only; not a direct replacement for the existing painted art.
+- Penzilla's free Top-down Fantasy RPG hex tiles: https://penzilla.itch.io/top-down-hex-tiles; the listing references a separate Standard License and ties commercial use to purchase. Do not treat the free download as confirmed unrestricted commercial use without reading that license.
+- Third-party indexes that claim CC0 (including FreeGameSprites) are leads only. The original source/license and exact asset must be independently verified before use.
+
+## Current recommended actions
+
+1. Keep PR67's new ground and terrain work as the active visual baseline; it has passed all four CI pipelines and emulator launch on head `6b4ae53d1e1a0584c324482c0d9df47ec09ea28d`. Physical-device review of this exact APK is still needed.
+2. Run a small isolated Vu Scatter 2D Lite pilot only for non-interactive decorative objects. The pilot must prove it can produce a separate sub-scene or export a deterministic list that the JSON map pipeline can consume. If that path is clumsy or harms sorting/performance, reject it.
+3. Continue searching for individual, license-verified CC0 environment props whose style fits Divslayer. Do not replace the game’s core character/portrait art with generic asset packs.
+4. Do not integrate the ARPG kit or dialogue/quest framework unless a specific missing system is identified and an isolated migration test shows a net improvement.
+5. Keep all imported rights records `UNVERIFIED` until exact creator/provider, source, applicable license/terms and private evidence are checked. A repository's MIT code license does not license its sample art automatically.
+
+## Review limitations
+
+This review is a source/metadata/code-structure inspection. The candidate add-ons were **not** installed into the production project, and no claim is made that their interactive editor UI, full compatibility, or exported output has been tested by Divslayer CI. Metrics above are snapshots from 2026-12-01 and can change. Re-check live licenses and releases at the time of any future import.
