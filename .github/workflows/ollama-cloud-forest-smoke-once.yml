@@ -24,7 +24,7 @@ jobs:
       target_map: forest
       vision_provider: ollama-local
       vision_model: auto
-      max_turns: 8
+      max_turns: 1
     secrets: {}
 
 # Retry after switching Ollama setup to a checksum-pinned GitHub release asset.
