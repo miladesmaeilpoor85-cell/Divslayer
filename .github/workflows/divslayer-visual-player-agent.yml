@@ -36,11 +36,17 @@ on:
         required: false
         type: choice
         options: [captain, kondrow, boss, anvilward, ignarok, glaciertitan, boss2, arbiter, toadking, matriarch, ancientwyrm, zahhak, alborzwarden]
+      vision_provider:
+        description: Use local Ollama (no paid API) or a remote OpenAI-compatible endpoint
+        required: true
+        type: choice
+        options: [ollama-local, openai-compatible]
+        default: ollama-local
       vision_model:
-        description: Vision-capable OpenAI-compatible model name
+        description: Model name, or auto for the provider's recommended default
         required: true
         type: string
-        default: gpt-4o-mini
+        default: auto
       max_turns:
         description: Maximum screenshot/decision/action cycles (1–200)
         required: true
@@ -65,11 +71,16 @@ on:
         description: Optional boss identifier when stage is boss
         required: false
         type: string
+      vision_provider:
+        description: Provider mode for reusable calls (local mode is manual-dispatch only)
+        required: false
+        type: string
+        default: openai-compatible
       vision_model:
-        description: Vision-capable OpenAI-compatible model name
+        description: Model name, or auto for the provider's recommended default
         required: true
         type: string
-        default: gpt-4o-mini
+        default: auto
       max_turns:
         description: Maximum screenshot/decision/action cycles (1–200)
         required: true
@@ -77,7 +88,7 @@ on:
         default: 8
     secrets:
       OPENAI_API_KEY:
-        required: true
+        required: false
 
 permissions:
   contents: read
@@ -89,7 +100,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '1b51d91633295d568b8b0aa937b62737d28d07ff' }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -122,16 +133,17 @@ jobs:
 
   autonomous-visual-play:
     name: Vision-driven ${{ inputs.hero_class }} / ${{ inputs.stage }}
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_call' && inputs.vision_provider != 'ollama-local')
     needs: [validate-agent-contract]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.vision_provider == 'ollama-local' && '["self-hosted","linux","x64","divslayer-vision"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 60
     env:
       DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class }}
       DIVSLAYER_AGENT_STAGE: ${{ inputs.stage }}
       DIVSLAYER_AGENT_MAP: ${{ inputs.target_map }}
       DIVSLAYER_AGENT_BOSS: ${{ inputs.target_boss }}
-      DIVSLAYER_VISION_MODEL: ${{ inputs.vision_model }}
+      DIVSLAYER_VISION_PROVIDER: ${{ inputs.vision_provider }}
+      DIVSLAYER_VISION_MODEL: ${{ (inputs.vision_model == '' || inputs.vision_model == 'auto') && (inputs.vision_provider == 'ollama-local' && 'qwen3-vl:4b' || 'gpt-4o-mini') || inputs.vision_model }}
       DIVSLAYER_VISION_MAX_TURNS: ${{ inputs.max_turns }}
       DIVSLAYER_AGENT_GOAL: "Play the selected Divslayer area as a human. Explore visible paths, speak with NPCs, fight enemies, collect reachable loot and pursue visible quest objectives. Confirm every outcome from screenshots. Requested stage: ${{ inputs.stage }}; selected map: ${{ inputs.target_map }}; selected boss: ${{ inputs.target_boss }}."
       GODOT_MCP_EXPECTED_VERSION: "4.3.0"
@@ -140,7 +152,7 @@ jobs:
       - name: Check out pinned Divslayer experiment source
         uses: actions/checkout@v4
         with:
-          ref: 1b51d91633295d568b8b0aa937b62737d28d07ff
+ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -153,6 +165,27 @@ jobs:
           repository: satelliteoflove/godot-mcp
           ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
           path: upstream/godot-mcp
+
+      - name: Verify local Ollama and requested vision model
+        if: inputs.vision_provider == 'ollama-local'
+        shell: bash
+        env:
+          MODEL: ${{ env.DIVSLAYER_VISION_MODEL }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error http://127.0.0.1:11434/api/tags --output "$RUNNER_TEMP/ollama-tags.json"
+          python3 - "$MODEL" "$RUNNER_TEMP/ollama-tags.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          requested = sys.argv[1]
+          payload = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+          available = {str(item.get("name") or item.get("model") or "") for item in payload.get("models", [])}
+          if requested not in available:
+              print("Available local Ollama models:", ", ".join(sorted(available)) or "(none)")
+              raise SystemExit(f"Required model {requested!r} is not pulled. Run: ollama pull {requested}")
+          print(f"Local Ollama is ready with {requested}; screenshots stay on this runner.")
+          PY
 
       - name: Install and build pinned MCP server
         working-directory: upstream/godot-mcp/server
@@ -265,12 +298,13 @@ jobs:
       - name: Run screenshot-driven visual player
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          DIVSLAYER_VISION_API_BASE_URL: ${{ vars.DIVSLAYER_VISION_API_BASE_URL }}
+          DIVSLAYER_VISION_PROVIDER: ${{ inputs.vision_provider }}
+          OPENAI_API_KEY: ${{ inputs.vision_provider == 'ollama-local' && 'ollama' || secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
+          DIVSLAYER_VISION_API_BASE_URL: ${{ inputs.vision_provider == 'ollama-local' && 'http://127.0.0.1:11434/v1' || vars.DIVSLAYER_VISION_API_BASE_URL }}
         run: |
           set -euo pipefail
-          if [ -z "$OPENAI_API_KEY" ]; then
-            echo "::error::Add OPENAI_API_KEY as a repository Actions secret before dispatching the autonomous visual play."
+          if [[ "$DIVSLAYER_VISION_PROVIDER" != "ollama-local" && -z "$OPENAI_API_KEY" ]]; then
+            echo "::error::A funded OPENAI/OPENAI_API_KEY/AI Actions secret is required for a remote vision provider; local Ollama mode needs no API secret."
             exit 1
           fi
           server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
