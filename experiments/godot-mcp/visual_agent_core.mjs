@@ -47,10 +47,15 @@ export function validateVisionDecision(value) {
   }
   if (!Array.isArray(value.actions) || value.actions.length > 3) fail("actions must contain at most three entries");
 
+  const discardedActionFields = [];
   const actions = value.actions.map((action, index) => {
     if (!action || typeof action !== "object" || Array.isArray(action)) fail("action " + index + " must be an object");
     const keys = Object.keys(action);
-    if (keys.some((key) => key !== "keys" && key !== "duration_ms")) fail("action " + index + " contains unsupported fields");
+    const ignored = keys.filter((key) => key !== "keys" && key !== "duration_ms").sort();
+    if (ignored.length) discardedActionFields.push({ index, fields: ignored });
+    // Vision models sometimes attach explanatory metadata to an action. Drop
+    // those fields rather than passing them anywhere; only the two explicitly
+    // validated control fields survive normalization.
     if (!Array.isArray(action.keys) || action.keys.length < 1 || action.keys.length > 2) {
       fail("action " + index + " must press one or two keys");
     }
@@ -79,6 +84,7 @@ export function validateVisionDecision(value) {
     actions,
     done: value.done,
     completion_evidence: value.completion_evidence,
+    ...(discardedActionFields.length ? { discarded_action_fields: discardedActionFields } : {}),
   };
 }
 
