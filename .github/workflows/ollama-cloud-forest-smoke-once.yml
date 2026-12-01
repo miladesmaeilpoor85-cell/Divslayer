@@ -27,4 +27,4 @@ jobs:
       max_turns: 1
     secrets: {}
 
-# Retry after switching Ollama setup to a checksum-pinned GitHub release asset.
+# Retry on the updated 2B model, extended timeout, and single-turn validation commit.
