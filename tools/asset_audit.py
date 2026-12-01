@@ -34,6 +34,16 @@ BASE64_ARTWORK_GROUPS = {
         "dimensions": (256, 256),
     },
 }
+BASE64_ARTWORK_GROUPS = {
+    Path("assets/art/Enemies/alborzwarden"): {
+        "parts": ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64"),
+        "dimensions": (592, 156),
+    },
+    Path("assets/art/Portraits/alborz_scout"): {
+        "parts": ("part_00.b64", "part_01.b64", "part_02.b64", "part_03.b64"),
+        "dimensions": (256, 256),
+    },
+}
 LARGE_FILE_BYTES = 8 * 1024 * 1024
 LARGE_IMAGE_PIXELS = 64_000_000
 
@@ -93,6 +103,32 @@ def _jpeg_dimensions(path: Path) -> tuple[int, int]:
                 return width, height
             stream.seek(length - 2, 1)
     raise ValueError("JPEG dimensions could not be found")
+
+
+def _webp_dimensions_from_bytes(payload: bytes) -> tuple[int, int]:
+    if len(payload) < 30 or payload[:4] != b"RIFF" or payload[8:12] != b"WEBP":
+        raise ValueError("invalid or truncated WebP container")
+    declared_size = int.from_bytes(payload[4:8], "little") + 8
+    if declared_size != len(payload):
+        raise ValueError("WebP RIFF payload size does not match the decoded bytes")
+    chunk = payload[12:16]
+    size = int.from_bytes(payload[16:20], "little")
+    data = payload[20:30]
+    if chunk == b"VP8X" and size >= 10 and len(data) >= 10:
+        width = 1 + int.from_bytes(data[4:7], "little")
+        height = 1 + int.from_bytes(data[7:10], "little")
+    elif chunk == b"VP8 " and size >= 10 and len(data) >= 10 and data[3:6] == b"\x9d\x01\x2a":
+        width = int.from_bytes(data[6:8], "little") & 0x3FFF
+        height = int.from_bytes(data[8:10], "little") & 0x3FFF
+    elif chunk == b"VP8L" and size >= 5 and len(data) >= 5 and data[0] == 0x2F:
+        b1, b2, b3, b4 = data[1:5]
+        width = 1 + b1 + ((b2 & 0x3F) << 8)
+        height = 1 + ((b2 >> 6) & 0x03) + (b3 << 2) + ((b4 & 0x0F) << 10)
+    else:
+        raise ValueError("unsupported or truncated WebP image header")
+    if not width or not height:
+        raise ValueError("WebP has zero dimensions")
+    return width, height
 
 
 def _webp_dimensions_from_bytes(payload: bytes) -> tuple[int, int]:
@@ -241,6 +277,46 @@ def audit_atlas_payloads(root: Path) -> tuple[list[Path], int, list[str]]:
     return payload_files, checked, errors
 
 
+
+def audit_base64_artwork_payloads(root: Path) -> tuple[list[Path], int, list[str]]:
+    """Validate ordered Base64 WebP image parts used by dedicated game artwork."""
+    payload_files: list[Path] = []
+    checked = 0
+    errors: list[str] = []
+    for relative_dir, spec in BASE64_ARTWORK_GROUPS.items():
+        directory = root / relative_dir
+        if not directory.is_dir():
+            continue
+        actual = {path.name: path for path in directory.glob("*.b64") if path.is_file()}
+        payload_files.extend(actual.values())
+        expected_parts = tuple(spec["parts"])
+        if set(actual) != set(expected_parts):
+            missing = sorted(set(expected_parts) - set(actual))
+            unexpected = sorted(set(actual) - set(expected_parts))
+            errors.append(
+                f"Base64 artwork parts are missing or unexpected in {relative_dir.as_posix()}: "
+                f"missing={missing}, unexpected={unexpected}"
+            )
+            continue
+        try:
+            encoded = "".join(
+                (directory / name).read_text(encoding="ascii").strip()
+                for name in expected_parts
+            )
+            decoded = base64.b64decode(encoded, validate=True)
+            dimensions = _webp_dimensions_from_bytes(decoded)
+        except (OSError, UnicodeError, ValueError) as exc:
+            errors.append(f"invalid Base64 WebP artwork payload in {relative_dir.as_posix()}: {exc}")
+            continue
+        expected_dimensions = tuple(spec["dimensions"])
+        if dimensions != expected_dimensions:
+            errors.append(
+                f"Base64 WebP artwork has unexpected dimensions {dimensions[0]}x{dimensions[1]} "
+                f"in {relative_dir.as_posix()}; expected {expected_dimensions[0]}x{expected_dimensions[1]}"
+            )
+            continue
+        checked += 1
+    return payload_files, checked, errors
 
 def audit_base64_artwork_payloads(root: Path) -> tuple[list[Path], int, list[str]]:
     """Validate ordered Base64 WebP image parts used by dedicated game artwork."""
