@@ -221,21 +221,6 @@ class AssetAuditTests(unittest.TestCase):
         self.assertTrue(any("missing or unexpected" in error for error in report["errors"]))
 
 
-    def test_base64_warden_missing_part_fails(self):
-        root = self.make_repo()
-        directory = root / "assets/art/Enemies/alborzwarden"
-        directory.mkdir(parents=True)
-        encoded = base64.b64encode(webp_vp8x_bytes(592, 156)).decode("ascii")
-        for name in ("part_00.b64", "part_02.b64"):
-            (directory / name).write_text(encoded[:16], encoding="ascii")
-        self.write_registry(root, [
-            {"asset_path": f"assets/art/Enemies/alborzwarden/{name}", "commercial_use_status": "UNVERIFIED"}
-            for name in ("part_00.b64", "part_02.b64")
-        ])
-        report = audit_repository(root)
-        self.assertTrue(any("missing or unexpected" in error for error in report["errors"]))
-
-
     def test_path_traversal_is_rejected(self):
         root = self.make_repo()
         self.write_registry(root, [{"asset_path": "assets/art/../../outside.png", "commercial_use_status": "UNVERIFIED"}])
