@@ -218,11 +218,11 @@ def configure_project(project: Path, mode: str, addon_source: Path | None) -> No
         for abi in ("arm64", "arm32", "x86_64", "x86_32"):
             release_key = f"android.release.{abi}"
             debug_key = f"android.debug.{abi}"
-            match = re.search(rf"^{re.escape(release_key)}\\s*=\\s*(.+)$", text, re.MULTILINE)
+            match = re.search(rf"^{re.escape(release_key)}\s*=\s*(.+)$", text, re.MULTILINE)
             if match is None:
                 continue
             text, count = re.subn(
-                rf"^{re.escape(debug_key)}\\s*=\\s*.+$",
+                rf"^{re.escape(debug_key)}\s*=\s*.+$",
                 f"{debug_key} = {match.group(1)}",
                 text,
                 count=1,
@@ -231,7 +231,7 @@ def configure_project(project: Path, mode: str, addon_source: Path | None) -> No
             if count != 1:
                 raise SystemExit(f"Could not map {debug_key} to its template_release library")
         descriptor.write_text(text, encoding="utf-8")
-        flag.write_text("enabled only in this disposable CI copy\\n", encoding="utf-8")
+        flag.write_text("enabled only in this disposable CI copy\n", encoding="utf-8")
 
     preset_source = project / "ci" / "android-qa-export-presets.cfg"
     preset_target = project / "export_presets.cfg"
