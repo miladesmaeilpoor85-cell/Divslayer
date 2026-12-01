@@ -206,6 +206,7 @@ func run(_main: Node) -> void:
 	# the next facing's walk clip back to its first contact pose.
 	var direction_player = PlayerCombat.new()
 	direction_player.anim = AnimatedSprite2D.new()
+	direction_player.body = Node2D.new()
 	var direction_frames := SpriteFrames.new()
 	direction_frames.remove_animation("default")
 	var walk_texture := make_test_sheet(4)
