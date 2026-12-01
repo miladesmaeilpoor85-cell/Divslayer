@@ -1,0 +1,17 @@
+[gd_resource type="BehaviorTree" format=3]
+
+[sub_resource type="BBNode" id="BBNode_enemy"]
+resource_name = "."
+saved_value = NodePath(".")
+
+[sub_resource type="BTCallMethod" id="BTCallMethod_approach"]
+node = SubResource("BBNode_enemy")
+method = &"approach_player"
+args_include_delta = true
+
+[sub_resource type="BTRepeat" id="BTRepeat_forever"]
+children = [SubResource("BTCallMethod_approach")]
+forever = true
+
+[resource]
+root_task = SubResource("BTRepeat_forever")

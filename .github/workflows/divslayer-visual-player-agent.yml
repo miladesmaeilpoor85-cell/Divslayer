@@ -89,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1b51d91633295d568b8b0aa937b62737d28d07ff
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '1b51d91633295d568b8b0aa937b62737d28d07ff' }}
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -261,15 +261,6 @@ jobs:
             sleep 1
           done
           if [ "$ready" -ne 1 ]; then cat "$log"; echo "::error::Timed out waiting for the local Godot MCP bridge."; exit 1; fi
-
-      - name: Expose pinned MCP SDK to the visual player agent
-        shell: bash
-        run: |
-          set -euo pipefail
-          agent_modules="$GITHUB_WORKSPACE/experiments/godot-mcp/node_modules"
-          test ! -e "$agent_modules"
-          ln -s "$GITHUB_WORKSPACE/upstream/godot-mcp/server/node_modules" "$agent_modules"
-          node --input-type=module -e 'import("./experiments/godot-mcp/visual_player_agent.mjs").then(() => console.log("Visual player agent imports its pinned MCP SDK successfully."))'
 
       - name: Run screenshot-driven visual player
         shell: bash

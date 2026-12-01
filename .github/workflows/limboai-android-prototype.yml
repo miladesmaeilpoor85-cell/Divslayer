@@ -1,0 +1,287 @@
+name: LimboAI 1.8.1 prototype and Android export
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/limboai-android-prototype.yml"
+      - "experiments/limboai/**"
+      - "ci/android-qa-export-presets.cfg"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  limboai-prototype-android:
+    name: Godot 4.7.2 / LimboAI 1.8.1 / Android 35
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Divslayer
+        uses: actions/checkout@v4
+
+      - name: Check out pinned LimboAI source
+        uses: actions/checkout@v4
+        with:
+          repository: limbonaut/limboai
+          ref: v1.8.1
+          path: upstream/limboai
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.1" \
+            "cmake;3.10.2.4988404" \
+            "ndk;28.1.13356709"
+
+      - name: Download and verify Godot 4.7.2 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+          curl --fail --location --silent --show-error "$base/Godot_v4.7.2-stable_linux.x86_64.zip" --output "$RUNNER_TEMP/godot.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          curl --fail --location --silent --show-error "$base/Godot_v4.7.2-stable_export_templates.tpz" --output "$RUNNER_TEMP/godot-templates.tpz"
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  $RUNNER_TEMP/godot-templates.tpz" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/godot-templates"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          template_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$template_dir"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" 'templates/*' -d "$RUNNER_TEMP/godot-templates"
+          cp "$RUNNER_TEMP/godot-templates/templates/"* "$template_dir/"
+          echo "4.7.2.stable" > "$template_dir/version.txt"
+          test -s "$template_dir/android_debug.apk"
+          godot --version
+
+      - name: Download and verify the pinned GDExtension package
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset="https://github.com/limbonaut/limboai/releases/download/v1.8.1/limboai%2Bv1.8.1.gdextension-4.6.zip"
+          curl --fail --location --silent --show-error "$asset" --output "$RUNNER_TEMP/limboai-gdextension.zip"
+          echo "0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e  $RUNNER_TEMP/limboai-gdextension.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/limboai-gdextension"
+          unzip -q "$RUNNER_TEMP/limboai-gdextension.zip" -d "$RUNNER_TEMP/limboai-gdextension"
+          echo "Contents of the official extension package:"
+          find "$RUNNER_TEMP/limboai-gdextension" -type f -printf '%P (%s bytes)\n' | sort | head -160
+
+      - name: Assemble the isolated LimboAI prototype project
+        shell: bash
+        run: |
+          set -euo pipefail
+          project="$RUNNER_TEMP/limboai-prototype"
+          addon="$project/addons/limboai"
+          mkdir -p "$addon" "$project/ai"
+          cp experiments/limboai/project.godot "$project/project.godot"
+          cp experiments/limboai/main.tscn "$project/main.tscn"
+          cp experiments/limboai/main.gd "$project/main.gd"
+          cp -R experiments/limboai/ai/. "$project/ai/"
+          package_addon="$RUNNER_TEMP/limboai-gdextension/addons/limboai"
+          test -s "$package_addon/bin/limboai.gdextension"
+          cp -a "$package_addon/." "$addon/"
+          # The release ZIP puts the extension descriptor inside bin/. Keep the
+          # original file in bin/ for its res:// library paths and mirror it at
+          # the addon's root for Godot's expected addon entry point.
+          cp "$addon/bin/limboai.gdextension" "$addon/limboai.gdextension"
+          # Godot discovers every *.gdextension file recursively. Keep one
+          # active descriptor only: the root copy points at the binaries in bin/.
+          rm -f "$addon/bin/limboai.gdextension" "$addon/bin/limboai.gdextension.uid"
+          test -s "$addon/limboai.gdextension"
+          test "$(find "$addon" -type f -name 'limboai.gdextension' | wc -l)" -eq 1
+          # The upstream package ships Android editor and template_release binaries,
+          # but no Android template_debug binary. This workflow exports a debug APK
+          # for diagnostics, so redirect only its android.debug selectors to the
+          # official template_release libraries. Loading the editor variant inside
+          # the Android runtime is not a valid runtime compatibility test.
+          python3 - "$addon/limboai.gdextension" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          text = path.read_text(encoding="utf-8")
+          for abi in ("arm64", "arm32", "x86_64", "x86_32"):
+              release_key = f"android.release.{abi}"
+              debug_key = f"android.debug.{abi}"
+              release = re.search(rf"^{re.escape(release_key)}\s*=\s*(.+)$", text, re.M)
+              if release is None:
+                  continue
+              text, count = re.subn(
+                  rf"^{re.escape(debug_key)}\s*=\s*.+$",
+                  f"{debug_key} = {release.group(1)}",
+                  text,
+                  count=1,
+                  flags=re.M,
+              )
+              if count != 1:
+                  raise SystemExit(f"Could not map {debug_key} to its template_release library")
+          path.write_text(text, encoding="utf-8")
+          PY
+          test -s "$addon/bin/liblimboai.linux.editor.x86_64.so"
+          test -s "$addon/bin/liblimboai.android.template_release.arm64.so"
+          test -s "$addon/bin/liblimboai.android.template_release.x86_64.so"
+          test -s "$addon/limboai.gdextension"
+          echo "LIMBOAI_PROJECT=$project" >> "$GITHUB_ENV"
+          echo "LIMBOAI_ADDON=$addon" >> "$GITHUB_ENV"
+          find "$addon/bin" -type f -printf '%f %s bytes\n' | sort
+
+      - name: Run the headless Godot 4.7.2 runtime and verify the desktop Behavior Tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The LimboAI editor dock crashes the headless editor after its layout loads
+          # on this runner. The production acceptance gate is the actual native
+          # GDExtension + BTPlayer runtime, so validate it directly without editor UI.
+          run_log="$RUNNER_TEMP/limboai-headless-run.log"
+          set +e
+          godot --headless --path "$LIMBOAI_PROJECT" --quit-after 600 > "$run_log" 2>&1
+          status=$?
+          set -e
+          cat "$run_log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension|LIMBOAI_SMOKE_FAIL" "$run_log"; then
+            echo "::error::LimboAI GDExtension or Behavior Tree runtime failed."
+            exit 1
+          fi
+          test "$status" -eq 0
+          grep -F "LIMBOAI_SMOKE_PASS" "$run_log"
+
+      - name: Create an isolated Android QA signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          key="$HOME/.android/limboai-qa-debug.keystore"
+          keytool -genkeypair -v \
+            -keystore "$key" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=LimboAI QA,O=Divslayer,C=US"
+          echo "LIMBOAI_DEBUG_KEYSTORE=$key" >> "$GITHUB_ENV"
+
+      - name: Prepare Android export preset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$LIMBOAI_PROJECT/build/android"
+          cp ci/android-qa-export-presets.cfg "$LIMBOAI_PROJECT/export_presets.cfg"
+          python3 - "$LIMBOAI_PROJECT/export_presets.cfg" "$LIMBOAI_DEBUG_KEYSTORE" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          key = sys.argv[2]
+          s = p.read_text(encoding="utf-8")
+          s = s.replace('export_path="build/android/Divslayer-QA.apk"', 'export_path="build/android/LimboAI-QA.apk"')
+          s = s.replace('package/unique_name="com.example.divslayer.qa"', 'package/unique_name="com.example.divslayer.limboaiqa"')
+          s = s.replace('package/name="Divslayer QA"', 'package/name="Divslayer LimboAI QA"')
+          s = s.replace('keystore/debug=""', f'keystore/debug="{key}"')
+          s = s.replace('keystore/debug_user=""', 'keystore/debug_user="androiddebugkey"')
+          s = s.replace('keystore/debug_password=""', 'keystore/debug_password="android"')
+          p.write_text(s, encoding="utf-8")
+          PY
+
+      - name: Export and verify the LimboAI Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/limboai-android-export.log"
+          godot --headless --path "$LIMBOAI_PROJECT" --export-debug "Android QA" "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk" > "$log" 2>&1
+          cat "$log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension" "$log"; then
+            echo "::error::Godot failed while exporting the LimboAI Android prototype."
+            exit 1
+          fi
+          apk="$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$apk" | tee "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
+          grep -F "package: name='com.example.divslayer.limboaiqa'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
+          unzip -Z1 "$apk" > "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"
+          grep -Fx "lib/arm64-v8a/liblimboai.android.template_release.arm64.so" "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"
+          grep -Fx "lib/x86_64/liblimboai.android.template_release.x86_64.so" "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"
+          if grep -E "liblimboai\\.android\\.editor\\.(arm64|x86_64)\\.so" "$LIMBOAI_PROJECT/build/android/apk-file-list.txt"; then
+            echo "::error::Android runtime APK must not package LimboAI editor-only GDExtension binaries."
+            exit 1
+          fi
+          grep -F "native-code: 'arm64-v8a'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
+          grep -F "'x86_64'" "$LIMBOAI_PROJECT/build/android/apk-badging.txt"
+          sha256sum "$apk" | tee "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk.sha256"
+          stat --printf='APK_BYTES=%s\n' "$apk" | tee "$LIMBOAI_PROJECT/build/android/apk-size.txt"
+
+      - name: Stage APK inside the GitHub workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/.limboai-android-qa/build/android"
+          cp "$LIMBOAI_PROJECT/build/android/LimboAI-QA.apk" "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
+          test -s "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
+          stat --printf='STAGED_APK_BYTES=%s\\n' "$GITHUB_WORKSPACE/.limboai-android-qa/build/android/LimboAI-QA.apk"
+
+      - name: Prepare emulator diagnostic output directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/limboai-emulator-output"
+          chmod -R a+rwX "$RUNNER_TEMP/limboai-emulator-output"
+          test -d "$RUNNER_TEMP/limboai-emulator-output"
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+
+      - name: Run the APK on an x86_64 Android 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu auto -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            bash "${{ github.workspace }}/experiments/limboai/run-android-emulator-qa.sh" "${{ runner.temp }}/limboai-emulator-output" "${{ github.workspace }}/.limboai-android-qa/build/android/LimboAI-QA.apk"
+      - name: Collect test logs
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p experiments/limboai/artifacts
+          for f in "$RUNNER_TEMP"/limboai-import.log "$RUNNER_TEMP"/limboai-headless-run.log "$RUNNER_TEMP"/limboai-android-export.log; do
+            [ ! -f "$f" ] || cp "$f" experiments/limboai/artifacts/
+          done
+          [ ! -d "$RUNNER_TEMP/limboai-prototype/build/android" ] || cp -a "$RUNNER_TEMP/limboai-prototype/build/android/." experiments/limboai/artifacts/
+          [ ! -d "$RUNNER_TEMP/limboai-emulator-output" ] || cp -a "$RUNNER_TEMP/limboai-emulator-output/." experiments/limboai/artifacts/
+
+      - name: Upload prototype report and installable APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-LimboAI-Prototype-Android-QA
+          path: experiments/limboai/artifacts/
+          if-no-files-found: warn
+          retention-days: 14

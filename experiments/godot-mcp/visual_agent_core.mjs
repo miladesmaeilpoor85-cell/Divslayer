@@ -1,0 +1,96 @@
+export const PLAYER_TOOL_NAMES = Object.freeze([
+  "player_controls",
+  "player_game_control",
+  "player_key_step",
+  "player_screenshot",
+  "player_step",
+]);
+
+export const ALLOWED_PLAYER_KEYS = new Set([
+  "a", "d", "w", "s", "space", "j", "k", "c", "n", "e", "q",
+  "shift", "1", "l", "x", "2", "i", "r", "3", "u", "t", "z",
+  "ctrl", "b", "f", "h",
+]);
+
+const DECISION_KEYS = new Set(["goal", "rationale", "actions", "done", "completion_evidence"]);
+
+function fail(message) {
+  throw new Error("Invalid visual-agent decision: " + message);
+}
+
+export function parseVisionDecision(content) {
+  if (typeof content !== "string" || content.trim().length === 0) {
+    fail("model response must be non-empty JSON text");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    fail("model response is not valid JSON");
+  }
+  return validateVisionDecision(parsed);
+}
+
+export function validateVisionDecision(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    fail("response must be an object");
+  }
+  const extra = Object.keys(value).filter((key) => !DECISION_KEYS.has(key));
+  const missing = [...DECISION_KEYS].filter((key) => !(key in value));
+  if (extra.length) fail("unsupported fields: " + extra.join(", "));
+  if (missing.length) fail("missing fields: " + missing.join(", "));
+  if (typeof value.goal !== "string" || value.goal.length > 240) fail("goal must be a string up to 240 characters");
+  if (typeof value.rationale !== "string" || value.rationale.length > 600) fail("rationale must be a string up to 600 characters");
+  if (typeof value.done !== "boolean") fail("done must be boolean");
+  if (typeof value.completion_evidence !== "string" || value.completion_evidence.length > 500) {
+    fail("completion_evidence must be a string up to 500 characters");
+  }
+  if (!Array.isArray(value.actions) || value.actions.length > 3) fail("actions must contain at most three entries");
+
+  const actions = value.actions.map((action, index) => {
+    if (!action || typeof action !== "object" || Array.isArray(action)) fail("action " + index + " must be an object");
+    const keys = Object.keys(action);
+    if (keys.some((key) => key !== "keys" && key !== "duration_ms")) fail("action " + index + " contains unsupported fields");
+    if (!Array.isArray(action.keys) || action.keys.length < 1 || action.keys.length > 2) {
+      fail("action " + index + " must press one or two keys");
+    }
+    const unique = new Set(action.keys);
+    if (unique.size !== action.keys.length) fail("action " + index + " contains duplicate keys");
+    for (const key of action.keys) {
+      if (typeof key !== "string" || !ALLOWED_PLAYER_KEYS.has(key)) {
+        fail("action " + index + " contains a key outside the Divslayer InputMap allowlist");
+      }
+    }
+    if (!Number.isInteger(action.duration_ms) || action.duration_ms < 80 || action.duration_ms > 1000) {
+      fail("action " + index + " duration_ms must be an integer between 80 and 1000");
+    }
+    return { keys: [...action.keys], duration_ms: action.duration_ms };
+  });
+
+  if (value.done && (actions.length !== 0 || value.completion_evidence.trim().length < 12)) {
+    fail("done requires zero actions and explicit visible completion evidence");
+  }
+  if (!value.done && value.completion_evidence.trim().length > 0) {
+    fail("completion_evidence must be empty unless done is true");
+  }
+  return {
+    goal: value.goal,
+    rationale: value.rationale,
+    actions,
+    done: value.done,
+    completion_evidence: value.completion_evidence,
+  };
+}
+
+export function extractScreenshot(result) {
+  if (result?.isError) throw new Error("player_screenshot returned an MCP error");
+  const part = (result?.content ?? []).find((item) =>
+    item?.type === "image" && typeof item.data === "string" && item.data.length > 0
+  );
+  if (!part) throw new Error("player_screenshot did not return image bytes");
+  const mime = typeof part.mimeType === "string" ? part.mimeType : "image/png";
+  if (!["image/png", "image/jpeg", "image/webp"].includes(mime)) {
+    throw new Error("Unsupported screenshot MIME type: " + mime);
+  }
+  return { base64: part.data, mime };
+}
