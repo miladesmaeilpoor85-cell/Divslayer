@@ -65,7 +65,35 @@ run_variant() {
     return 1
   fi
 
-  # The trial scene stays alive briefly after emitting PASS, allowing capture.
+  # Confirm the Android-specific branch returned without quitting the app.
+  # The trial waits 2s after PASS, then emits HOLD_OPEN and remains interactive.
+  hold_open=0
+  for attempt in $(seq 1 80); do
+    adb logcat -d -v time > "$log"
+    if grep -Fq "LIMBOAI_ENEMY_TRIAL_ANDROID_HOLD_OPEN" "$log"; then
+      hold_open=1
+      break
+    fi
+    current_pid="$(adb shell pidof "$package" 2>/dev/null | tr -d '\r' || true)"
+    if [ -z "$current_pid" ]; then
+      echo "Android $mode process exited before the hold-open assertion." >&2
+      break
+    fi
+    sleep 0.25
+  done
+  if [ "$hold_open" -ne 1 ]; then
+    echo "Android $mode did not emit LIMBOAI_ENEMY_TRIAL_ANDROID_HOLD_OPEN." >&2
+    adb logcat -d -v time > "$log"
+    return 1
+  fi
+  current_pid="$(adb shell pidof "$package" 2>/dev/null | tr -d '\r' || true)"
+  if [ -z "$current_pid" ]; then
+    echo "Android $mode process exited after the hold-open assertion." >&2
+    return 1
+  fi
+  echo "ANDROID_REAL_ENEMY_APP_REMAINS_OPEN mode=$mode pid=$current_pid"
+
+  # Capture the still-running game after both PASS and HOLD_OPEN are confirmed.
   timeout 30s adb shell screencap -p "/sdcard/divslayer-limboai-enemy-$mode.png"
   timeout 30s adb pull "/sdcard/divslayer-limboai-enemy-$mode.png" "$screenshot" >/dev/null
   test -s "$screenshot"
