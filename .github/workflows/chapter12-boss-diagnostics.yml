@@ -1,0 +1,232 @@
+name: Chapter I–II boss diagnostics
+run-name: "Chapter I–II boss diagnostics — ${{ github.event.pull_request.title || github.ref_name }}"
+
+on:
+  push:
+    branches:
+      - "qa/four-class-ch1-ch2-integrated-20261129"
+    paths:
+      - ".github/workflows/chapter12-boss-diagnostics.yml"
+      - "tests/playtest_scenarios/chapter12_touch_review.template.json"
+      - "tests/playtest.gd"
+      - "scripts/**"
+      - "data/**"
+  pull_request:
+    branches:
+      - "main"
+    paths:
+      - ".github/workflows/chapter12-boss-diagnostics.yml"
+      - "tests/playtest_scenarios/chapter12_touch_review.template.json"
+      - "tests/playtest.gd"
+      - "scripts/**"
+      - "data/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chapter12-boss-diagnostics-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chapter12-boss-diagnostics:
+    name: "Boss diagnostics — ${{ matrix.hero }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        hero: [warrior, mage, rogue, paladin]
+    steps:
+      - name: Check out integration branch
+        uses: actions/checkout@v4
+
+      - name: Install virtual display
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null 2>&1 || ! command -v xauth >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --yes xvfb xauth
+          fi
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          ln -s "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          "$RUNNER_TEMP/godot/godot" --version
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Import project and check scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="$RUNNER_TEMP/chapter12-import.log"
+          python3 tools/enforce_quality_first_imports.py 2>&1 | tee "$log_file"
+          set +e
+          "$RUNNER_TEMP/godot/godot" --headless --editor --path . --quit 2>&1 | tee -a "$log_file"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log_file"; then
+            echo "::error::Godot reported script/autoload errors during import."
+            exit 1
+          fi
+          if [[ "$status" -ne 0 ]]; then exit "$status"; fi
+
+      - name: Prepare isolated Chapter I–II boss scenario
+        shell: bash
+        env:
+          HERO: ${{ matrix.hero }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/chapter12-bosses/$HERO"
+          python3 - "$HERO" "$RUNNER_TEMP/chapter12-bosses/$HERO/scenario.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          hero, destination = sys.argv[1], Path(sys.argv[2])
+          source = Path("tests/playtest_scenarios/chapter12_touch_review.template.json")
+          scenario = json.loads(source.read_text(encoding="utf-8").replace("__CLASS__", hero))
+          expected = {
+              "boss_took_damage",
+              "boss2_took_damage",
+              "matriarch_took_damage",
+              "arbiter_took_damage",
+              "glaciertitan_took_damage",
+              "ancientwyrm_took_damage",
+          }
+          actual = {step.get("label") for step in scenario if step.get("do") == "assert_state"}
+          missing = expected - actual
+          assert not missing, f"Chapter I–II boss checkpoints missing: {sorted(missing)}"
+          # This review intentionally uses preset/goto/isolate_boss diagnostics.
+          # It measures boss damage and player survival, not a natural playthrough or boss kill.
+          assert any(step.get("do") == "preset" and step.get("name") == "ch2" for step in scenario)
+          focused_bosses = ["boss2", "matriarch", "arbiter", "glaciertitan", "ancientwyrm"]
+          for target in focused_bosses:
+              fight_index = next(
+                  i for i, step in enumerate(scenario)
+                  if step.get("do") == "fight" and step.get("target_foe") == target
+              )
+              previous_preset = max(
+                  i for i in range(fight_index)
+                  if scenario[i].get("do") == "preset"
+              )
+              assert any(
+                  step.get("do") == "agent_spells"
+                  for step in scenario[previous_preset + 1:fight_index]
+              ), f"{target} diagnostic must bind class-appropriate spells after its preset"
+          assert sum(step.get("do") == "agent_spells" for step in scenario) >= 5
+          destination.write_text(json.dumps(scenario, ensure_ascii=False, indent=2), encoding="utf-8")
+          PY
+
+      - name: Run isolated Chapter I–II boss diagnostics
+        shell: bash
+        env:
+          HERO: ${{ matrix.hero }}
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/chapter12-bosses/$HERO"
+          profile="$RUNNER_TEMP/chapter12-bosses/profile-$HERO"
+          mkdir -p "$output/shots" "$profile"
+          set +e
+          XDG_DATA_HOME="$profile" timeout --signal=TERM --kill-after=10 1800s xvfb-run -a -s "-screen 0 1067x480x24" \
+            "$RUNNER_TEMP/godot/godot" --path . --rendering-driver opengl3 --resolution 1067x480 --fixed-fps 60 --audio-driver Dummy \
+            -- --test res://tests/playtest.gd --playtest \
+            --script "$output/scenario.json" --out "$output" \
+            2>&1 | tee "$output/godot.txt"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error::Chapter I–II boss diagnostic runner exited with status $status."
+            exit "$status"
+          fi
+
+      - name: Validate per-class Chapter I–II boss evidence
+        shell: bash
+        env:
+          HERO: ${{ matrix.hero }}
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/chapter12-bosses/$HERO/log.txt" "$RUNNER_TEMP/chapter12-bosses/$HERO/godot.txt" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          log = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+          engine = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace")
+          assert "PLAYTEST_DONE" in log, "Boss diagnostic scenario did not reach its last step"
+          assert "PLAYTEST_ASSERTIONS_PASSED" in log, "One or more boss/survival assertions failed"
+          assert "ASSERTION_FAILED" not in log, "A boss/survival checkpoint failed"
+          required = [
+              "boss_took_damage", "boss2_took_damage", "matriarch_took_damage",
+              "arbiter_took_damage", "glaciertitan_took_damage", "ancientwyrm_took_damage",
+          ]
+          for label in required:
+              assert f"ASSERTION_PASSED {label}" in log, f"Missing passed boss checkpoint: {label}"
+          errors = ("SCRIPT ERROR:", "Parse Error:", "ERROR: Failed to load script")
+          assert not any(marker in engine for marker in errors), "Godot emitted a script/load error"
+          hits = re.findall(r"FIGHT_EVIDENCE type=([^ ]+) .*", log)
+          print("CHAPTER12_BOSS_DIAGNOSTICS_VALIDATED")
+          print("Boss evidence types: " + ", ".join(hits))
+          PY
+
+      - name: Generate player, critic, and QA evidence reports
+        if: always()
+        shell: bash
+        env:
+          HERO: ${{ matrix.hero }}
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/chapter12-bosses/$HERO"
+          mkdir -p "$output/reports"
+          python3 tools/playtest/generate_player_reports.py \
+            --class "$HERO" \
+            --log "$output/log.txt" \
+            --engine-log "$output/godot.txt" \
+            --scenario "$output/scenario.json" \
+            --out "$output/reports"
+
+      - name: Validate report and screenshot package
+        if: always()
+        shell: bash
+        env:
+          HERO: ${{ matrix.hero }}
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/chapter12-bosses/$HERO"
+          reports="$output/reports"
+          test -s "$reports/run-evidence.json"
+          test -s "$reports/player-report.md"
+          test -s "$reports/critic-report.md"
+          test -s "$reports/qa-report.md"
+          python3 - "$reports/run-evidence.json" "$output/shots" "$HERO" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          shots = Path(sys.argv[2])
+          hero = sys.argv[3]
+          assert report.get("hero_class") == hero
+          actual = {p.name for p in shots.glob("*.png")} if shots.exists() else set()
+          for entry in report.get("screenshots", []):
+              if entry.get("file_present"):
+                  assert entry.get("file") in actual
+          print(f"CHAPTER12_EVIDENCE_PACKAGE class={hero} status={report.get('journey_status')} screenshots={len(actual)}")
+          PY
+
+      - name: Upload class reports, logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Chapter-I-II-Boss-Diagnostics-${{ matrix.hero }}
+          path: ${{ runner.temp }}/chapter12-bosses/${{ matrix.hero }}/
+          if-no-files-found: warn
+          retention-days: 14
