@@ -372,10 +372,12 @@ func _play_animation_preserving_walk_phase(want: String) -> void:
 
 	var frames: SpriteFrames = anim.sprite_frames
 	var previous_animation := str(anim.animation)
-	var preserve_walk_phase := previous_animation.begins_with("walk_") \
-		and want.begins_with("walk_") \
-		and frames.has_animation(previous_animation) \
+	var preserve_walk_phase := (
+		previous_animation.begins_with("walk_")
+		and want.begins_with("walk_")
+		and frames.has_animation(previous_animation)
 		and frames.has_animation(want)
+	)
 	var normalized_phase := 0.0
 	if preserve_walk_phase:
 		var previous_count := frames.get_frame_count(previous_animation)
