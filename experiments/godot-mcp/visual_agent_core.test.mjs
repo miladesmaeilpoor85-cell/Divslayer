@@ -176,3 +176,9 @@ test("rejects completion without explicit visible evidence", () => {
 test("still rejects unknown top-level fields after safe metadata normalization", () => {
   assert.throws(() => normalizeVisionDecision(JSON.stringify({ actions: [], shell: "no" })), /unsupported fields/);
 });
+
+test("caps the default goal to the strict schema limit", () => {
+  const longGoal = "x".repeat(300);
+  const normalized = normalizeVisionDecision(JSON.stringify({ actions: [] }), longGoal);
+  assert.equal(normalized.decision.goal.length, 240);
+});
