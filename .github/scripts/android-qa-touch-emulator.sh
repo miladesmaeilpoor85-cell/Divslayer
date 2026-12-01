@@ -131,6 +131,96 @@ assert_game_window
 timeout 30s adb shell screencap -p /sdcard/divslayer-qa-after-touch.png
 timeout 30s adb pull /sdcard/divslayer-qa-after-touch.png build/android/emulator-launch.png
 test -s build/android/emulator-launch.png
+
+# Assert the tap advanced from the title menu to the class-selection screen.
+# The class-selection "Start Adventure" button is a large gold control at 20–44%
+# screen width and 63–78% screen height; this region is empty on the title menu.
+python3 - <<'PY'
+from pathlib import Path
+import struct
+import zlib
+
+PNG = b"\x89PNG\r\n\x1a\n"
+
+def decode_rgba(path):
+    data = Path(path).read_bytes()
+    if data[:8] != PNG:
+        raise SystemExit(f"{path}: invalid PNG signature")
+    pos = 8
+    width = height = bit_depth = color_type = interlace = None
+    compressed = bytearray()
+    while pos < len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        kind = data[pos + 4:pos + 8]
+        payload = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height, bit_depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
+        elif kind == b"IDAT":
+            compressed.extend(payload)
+        elif kind == b"IEND":
+            break
+    if bit_depth != 8 or color_type not in (2, 6) or interlace != 0:
+        raise SystemExit(f"{path}: unsupported screenshot PNG format")
+    channels = 4 if color_type == 6 else 3
+    stride = width * channels
+    raw = zlib.decompress(compressed)
+    previous = bytearray(stride)
+    rows = []
+    offset = 0
+
+    def paeth(a, b, c):
+        p = a + b - c
+        pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
+        return a if pa <= pb and pa <= pc else b if pb <= pc else c
+
+    for _ in range(height):
+        filter_type = raw[offset]
+        row = bytearray(raw[offset + 1:offset + 1 + stride])
+        offset += stride + 1
+        for i in range(stride):
+            left = row[i - channels] if i >= channels else 0
+            up = previous[i]
+            upper_left = previous[i - channels] if i >= channels else 0
+            if filter_type == 1:
+                row[i] = (row[i] + left) & 255
+            elif filter_type == 2:
+                row[i] = (row[i] + up) & 255
+            elif filter_type == 3:
+                row[i] = (row[i] + ((left + up) // 2)) & 255
+            elif filter_type == 4:
+                row[i] = (row[i] + paeth(left, up, upper_left)) & 255
+            elif filter_type != 0:
+                raise SystemExit(f"{path}: unknown PNG filter {filter_type}")
+        rows.append(row)
+        previous = row
+    return width, height, channels, rows
+
+def gold_ratio(path):
+    width, height, channels, rows = decode_rgba(path)
+    x1, x2 = int(width * 0.20), int(width * 0.44)
+    y1, y2 = int(height * 0.63), int(height * 0.78)
+    count = 0
+    for y in range(y1, y2):
+        row = rows[y]
+        for x in range(x1, x2):
+            i = x * channels
+            r, g, b = row[i], row[i+1], row[i+2]
+            if r > 170 and g > 110 and b < 150 and r > g > b:
+                count += 1
+    area = (x2-x1) * (y2-y1)
+    return count, count / area
+
+before_count, before_ratio = gold_ratio("build/android/emulator-title-menu.png")
+after_count, after_ratio = gold_ratio("build/android/emulator-launch.png")
+print(f"ANDROID_CLASS_SELECT_GOLD_PIXELS before={before_count} ({before_ratio:.4%}) after={after_count} ({after_ratio:.4%})")
+if before_ratio >= 0.005:
+    raise SystemExit("Title-menu baseline unexpectedly contains the class-selection gold button.")
+if after_ratio < 0.015:
+    raise SystemExit("Touch did not reveal the class-selection Start Adventure button.")
+print("DIVSLAYER_CLASS_SELECT_VISUAL_PASS")
+PY
+
 sha256sum build/android/emulator-title-menu.png build/android/emulator-launch.png | tee build/android/screenshot-sha256.txt
 echo "DIVSLAYER_ANDROID_TOUCH_INPUT_SENT"
 echo 'Divslayer launched, accepted an Android ADB touch event, and remained the focused Android app.'
