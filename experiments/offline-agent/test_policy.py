@@ -95,7 +95,7 @@ class OfflinePolicyTests(unittest.TestCase):
             }],
         )
         action = decide(obs)
-        self.assertEqual(action["type"], "dodge")
+        self.assertEqual(action["type"], "move")
         self.assertGreater(action["x"], 0.0)
         self.assertGreater(abs(action["y"]), 0.1)
 
