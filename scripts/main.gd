@@ -457,6 +457,11 @@ func _on_interact(npc: Node) -> void:
 		"gordafarid":
 			_open_board(who)
 		"brann":
+			# Answer the quest the HUD sent the hero here to complete before older optional rewards.
+			var bl: Array = Game.brann_lines()
+			if Game.brann() in ["core", "anvil_done", "ignarok_done"] and Game.objective() == Game.brann_objective():
+				_open_jamshid_turn_in(who, bl)
+				return
 			var fl: Array = Game.Ch2.brann_lines()
 			if not fl.is_empty():
 				hud.dialogue.open(who, fl, "brann")
@@ -472,10 +477,8 @@ func _on_interact(npc: Node) -> void:
 				hud.dialogue.open(who, gl, "brann")
 				hud.dialogue.finished.connect(_brann_gift, CONNECT_ONE_SHOT)
 				return
-			var bl: Array = Game.brann_lines()
 			if not bl.is_empty():
-				hud.dialogue.open(who, bl, "brann")
-				hud.dialogue.finished.connect(_brann_step, CONNECT_ONE_SHOT)
+				_open_jamshid_turn_in(who, bl)
 				return
 			var lines2 := []
 			for pair in PLACEHOLDER.get(id, [["...", "..."]]):
@@ -538,7 +541,10 @@ func _on_sigil(i: int) -> void:
 			world.fx.emit("shine", player.global_position, 24, UI.GOLD_HI, Vector2.UP, 20.0, 200.0, 1.1)
 	hud.refresh()
 
-## Jamshid's parting gift once the King of Mazandaran has fallen: the Emberwall spell
+func _open_jamshid_turn_in(who: String, lines: Array) -> void:
+	hud.dialogue.open(who, lines, "brann")
+	hud.dialogue.finished.connect(_brann_step, CONNECT_ONE_SHOT)
+
 func _brann_step() -> void:
 	var msg := Game.brann_step()
 	if msg != "":
@@ -551,6 +557,7 @@ func _brann_step() -> void:
 				hud.toast(Game.t("+3 talent points", "+۳ امتیاز استعداد"), "sparkles", UI.GOLD_HI)
 	hud.refresh()
 
+## Jamshid's parting gift once the King of Mazandaran has fallen: the Emberwall spell
 func _brann_gift() -> void:
 	Game.state["gift_firewall"] = true
 	Game.save_game()

@@ -142,6 +142,61 @@ func verify_zal_handoff() -> void:
 	Game.state = previous.duplicate(true)
 	Game.save_game()
 
+func tap_jamshid() -> bool:
+	var pad: Control = main.hud.pad
+	var button: Dictionary = pad.buttons().get("talk", {})
+	var npc: Node = main.player.near_npc
+	if button.is_empty() or not is_instance_valid(npc) or str(npc.get_meta("id", "")) != "brann":
+		return false
+	var position: Vector2 = pad.get_global_transform_with_canvas() * button["pos"]
+	for down in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.index = 4
+		event.position = position
+		event.pressed = down
+		get_viewport().push_input(event, true)
+		await get_tree().process_frame
+	return main.hud.dialogue.visible
+
+func verify_jamshid_dialogue_priority() -> void:
+	var previous: Dictionary = Game.state.duplicate(true)
+	get_tree().root.size = Vector2i(1600, 720)
+	for locale in ["en", "fa"]:
+		Game.state = previous.duplicate(true)
+		fresh()
+		Game.lang = locale
+		for n in [1, 2, 3]:
+			Game.set_q(n, "done")
+		Game.state["brann"] = "core"
+		Game.state["defeated"] = {"boss": true, "boss2": true}
+		Game.Ch2.st()["heart"] = "have"
+		var target: Dictionary = Game.quest_target()
+		main.goto_map("village", target.get("pos", Vector2.ZERO) + Vector2(0, 24))
+		await frames(6)
+		check("jamshid_compass_matches_with_two_other_conversations_" + locale,
+			target == Game.brann_target() and main.hud.quest_l.text == Game.Story.line("o_core"), target)
+		var opened := await tap_jamshid()
+		var first: String = str(main.hud.dialogue.lines.front()) if opened else ""
+		check("jamshid_talk_opens_tracked_core_turn_in_" + locale,
+			opened and first == Game.Story.line("d_core1") and not Game.brann_key(), first)
+		await finish_dialogue()
+		check("jamshid_first_talk_unlocks_the_forge_and_preserves_other_rewards_" + locale,
+			Game.brann() == "anvil" and Game.brann_key() and Game.Ch2.st()["heart"] == "have"
+			and not bool(Game.state.get("gift_firewall", false)),
+			[Game.brann(), Game.Ch2.st()["heart"], Game.state.get("gift_firewall", false)])
+		if Game.brann() == "anvil":
+			check("jamshid_key_persists_on_reload_" + locale, Game.load_game() and Game.brann_key())
+			await tap_jamshid()
+			await finish_dialogue()
+			await tap_jamshid()
+			await finish_dialogue()
+			check("jamshid_frost_heart_and_emberwall_remain_collectable_" + locale,
+				Game.Ch2.st()["heart"] == "forged" and bool(Game.state.get("gift_firewall", false))
+				and Game.brann() == "anvil")
+	Game.state = previous
+	Game.lang = "en"
+	Game.save_game()
+
 func run(m: Node) -> void:
 	main = m
 	await get_tree().process_frame
@@ -199,6 +254,8 @@ func run(m: Node) -> void:
 	main.world.exit_reached.connect(func(to, _s): went[0] = to)
 	main.world._on_exit_body(main.player, "emberforge", Vector2(40, 520))
 	check("sealed_door_refuses", went[0] == "" and heard[0].find("Kindling") >= 0, heard[0])
+
+	await verify_jamshid_dialogue_priority()
 
 	# ---- Jamshid takes the core and hands over the key
 	main.goto_map("village", Vector2(300, 400))
