@@ -92,7 +92,7 @@ func run(m: Node) -> void:
 
 	var parity_checks := 0
 	var ticks := 0
-	var tick_start := Time.get_ticks_usec()
+	var tick_cpu_usec := 0
 	for frame in 60:
 		for i in enemies.size():
 			var enemy: Node = enemies[i]
@@ -100,14 +100,16 @@ func run(m: Node) -> void:
 				continue
 			enemy.set_meta("observer_alert", bool(enemy.alert))
 			enemy.set_meta("observer_decision", "")
+			var tick_start := Time.get_ticks_usec()
 			var status: int = trees[i].tick()
+			tick_cpu_usec += Time.get_ticks_usec() - tick_start
 			var expected := "chase" if enemy.alert else "patrol"
 			var actual := str(enemy.get_meta("observer_decision", ""))
 			if status == BeehaveTree.SUCCESS and actual == expected:
 				parity_checks += 1
 			ticks += 1
 		await get_tree().physics_frame
-	var tick_elapsed_ms := float(Time.get_ticks_usec() - tick_start) / 1000.0
+	var tick_elapsed_ms := float(tick_cpu_usec) / 1000.0
 
 	var end_distance := -1.0
 	if not enemies.is_empty() and is_instance_valid(enemies[0]):
@@ -128,6 +130,7 @@ func run(m: Node) -> void:
 		"observer_decisions_matched": parity_checks,
 		"observer_tick_total_ms": snapped(tick_elapsed_ms, 0.001),
 		"observer_tick_average_ms": snapped(tick_elapsed_ms / maxf(1.0, float(ticks)), 0.0001),
+		"measurement": "CPU time around tree.tick() only; excludes frame waits",
 		"first_enemy_start_distance_px": snapped(start_distance, 0.1),
 		"first_enemy_end_distance_px": snapped(end_distance, 0.1),
 		"failure_count": failures.size(),
