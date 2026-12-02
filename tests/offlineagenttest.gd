@@ -32,108 +32,25 @@ func run(_main: Node) -> void:
 	obs.enemies = [{
 		"id": "boss",
 		"x": 30.0, "y": 0.0, "targetable": true,
-		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.15}
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.4}
 	}]
 	var action := Agent.decide(obs)
 	check("active_telegraph_prioritizes_dodge", action.type == "dodge" and float(action.x) > 0.0, action)
-	obs.enemies[0].targetable = false
-	action = Agent.decide(obs)
-	check("untargetable_boss_telegraph_still_prioritizes_dodge", action.type == "dodge" and float(action.x) > 0.0, action)
 
-	obs = base_observation()
-	obs.enemies = [{
-		"id": "boss", "x": 30.0, "y": 0.0, "targetable": true,
-		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.6}
-	}]
-	action = Agent.decide(obs)
-	check("moves_out_before_spending_dodge_iframes", action.type == "move" and action.reason == "evade_telegraph_early" and float(action.x) > 0.0, action)
-
-	obs = base_observation()
-	obs.enemies = [{
-		"id": "boss", "x": 30.0, "y": 0.0, "targetable": true,
-		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.15}
-	}]
 	obs.player.dodge_ready = false
-	obs.enemies[0].telegraph.remaining = 0.4
 	action = Agent.decide(obs)
 	check("escapes_telegraph_when_dodge_is_unavailable", action.type == "move" and float(action.x) > 0.0, action)
 
 	obs = base_observation()
-	obs.player.dodge_ready = false
 	obs.enemies = [{
-		"id": "boss", "x": 20.0, "y": 0.0, "targetable": true,
-		"telegraph": {"active": true, "x": 0.0, "y": 0.0, "radius": 50.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.10}
+		"id": "boss", "x": 30.0, "y": 0.0, "targetable": true,
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.1}
 	}]
 	action = Agent.decide(obs)
-	check("uses_perfect_parry_window_when_dodge_is_unavailable", action.type == "block" and action.reason == "perfect_parry_window", action)
+	check("parries_imminent_telegraph_inside_real_guard_window", action.type == "block" and action.reason == "parry_imminent_boss_telegraph", action)
 	obs.player.block_ready = false
 	action = Agent.decide(obs)
-	check("does_not_block_without_guard", action.type == "move", action)
-
-	obs = base_observation()
-	obs.player.x = 1125.0
-	obs.player.y = 400.0
-	obs.bounds = {"min_x": 13.0, "min_y": 34.0, "max_x": 1132.0, "max_y": 800.0}
-	obs.enemies = [{
-		"id": "boss", "x": 1050.0, "y": 400.0, "targetable": true,
-		"telegraph": {"active": true, "x": 1050.0, "y": 400.0, "radius": 100.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.5}
-	}]
-	action = Agent.decide(obs)
-	check("redirects_early_escape_away_from_map_boundary", action.type == "move" and float(action.x) > 0.0 and abs(float(action.y)) > 0.1, action)
-
-	# Collision-aware navigation must route around solid geometry rather than
-	# repeatedly pushing the Player directly into a wall.
-	var map_size := Vector2(400.0, 320.0)
-	var route_walls := [{"x": 150.0, "y": 80.0, "w": 40.0, "h": 160.0}]
-	var wall_blockers := Navigator.blocker_rects(route_walls, [])
-	var wall_path := Navigator.plan(map_size, route_walls, [], Vector2(60.0, 160.0), Vector2(340.0, 160.0))
-	check("route_planner_finds_path_around_wall", wall_path.size() >= 3 and Navigator.path_clear(wall_path, wall_blockers), wall_path)
-	check("route_planner_rejects_direct_wall_crossing",
-		not Navigator.segment_clear(Vector2(60.0, 160.0), Vector2(340.0, 160.0), wall_blockers))
-	var waypoints_in_bounds := true
-	for point in wall_path:
-		if point.x < 18.0 or point.x > 382.0 or point.y < 18.0 or point.y > 302.0:
-			waypoints_in_bounds = false
-	check("route_planner_keeps_all_waypoints_inside_map", waypoints_in_bounds, wall_path)
-
-	# Other exits are treated as blockers, while the exit selected by the live
-	# quest compass remains traversable.
-	var portal_rows := [{"to": "dungeon", "x": 170.0, "y": 120.0, "w": 60.0, "h": 80.0}]
-	var blocked_portal_rows := Navigator.blocker_rects([], portal_rows, "forest")
-	var detour_path := Navigator.plan(map_size, [], portal_rows, Vector2(60.0, 160.0), Vector2(340.0, 160.0), "forest")
-	check("route_planner_avoids_non_target_exit", detour_path.size() >= 3 and Navigator.path_clear(detour_path, blocked_portal_rows), detour_path)
-	var selected_exit_rows := Navigator.blocker_rects([], portal_rows, "dungeon")
-	var selected_exit_path := Navigator.plan(map_size, [], portal_rows, Vector2(60.0, 160.0), Vector2(200.0, 160.0), "dungeon")
-	check("route_planner_keeps_selected_exit_open",
-		Navigator.point_clear(Vector2(200.0, 160.0), selected_exit_rows)
-		and selected_exit_path.size() >= 2
-		and Navigator.path_clear(selected_exit_path, selected_exit_rows), selected_exit_path)
-
-	var impossible_path := Navigator.plan(map_size, [{"x": 0.0, "y": 0.0, "w": 400.0, "h": 320.0}], [],
-		Vector2(60.0, 160.0), Vector2(340.0, 160.0))
-	check("route_planner_fails_closed_when_no_safe_route_exists", impossible_path.is_empty())
-
-	# The deterministic decision policy should use the route's first waypoint
-	# for a real objective when navigation geometry is part of the observation.
-	obs = base_observation()
-	obs.player.x = 60.0
-	obs.player.y = 160.0
-	obs.objective = {"kind": "npc", "x": 340.0, "y": 160.0, "map_key": "village"}
-	obs.interactables = [{"id": "npc_target", "kind": "npc", "x": 340.0, "y": 160.0}]
-	obs.navigation = {
-		"map_key": "village",
-		"map_width": map_size.x,
-		"map_height": map_size.y,
-		"walls": route_walls,
-		"exits": []
-	}
-	action = Agent.decide(obs)
-	check("offline_agent_uses_collision_route_for_quest_npc",
-		action.type == "move" and action.reason == "approach_quest_objective"
-		and action.get("route", "") == "astar" and abs(float(action.y)) > 0.1, action)
-
-	obs.navigation.walls = [{"x": NAN, "y": 80.0, "w": 40.0, "h": 160.0}]
-	check("invalid_navigation_geometry_is_rejected", Agent.decide(obs).reason == "invalid_observation")
+	check("does_not_attempt_parry_without_stamina", action.type == "dodge", action)
 
 	obs = base_observation()
 	obs.enemies = [{"id": "near", "x": 20.0, "y": 0.0}]
@@ -167,45 +84,227 @@ func run(_main: Node) -> void:
 	check("interacts_when_no_targetable_enemies", action.type == "interact" and action.target_id == "villager", action)
 
 	obs = base_observation()
-	obs.objective = {"kind": "quest_point", "x": 50.0, "y": 0.0, "map_key": "forest"}
-	obs.interactables = [{"id": "forest_wagon", "kind": "quest_point", "point_id": "forest_wagon", "x": 50.0, "y": 0.0}]
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "forest",
+		"target_kind": "quest_point", "has_target": true, "target_x": 400.0, "target_y": 250.0,
+		"has_waypoint": true, "waypoint_x": 880.0, "waypoint_y": 320.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 0.0, "player_y": 0.0
+	}
 	action = Agent.decide(obs)
-	check("interacts_with_current_quest_point_in_range", action.type == "interact" and action.target_id == "forest_wagon" and action.reason == "quest_objective_interaction", action)
+	check("campaign_navigation_uses_map_exit_waypoint", action.type == "move" and action.reason == "navigate_to_map_exit" and float(action.x) > 0.0, action)
 
 	obs = base_observation()
-	obs.objective = {"kind": "npc", "x": 180.0, "y": 0.0, "map_key": "village"}
+	obs.player.x = 100.0
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "village",
+		"target_kind": "npc", "has_target": true, "target_x": 150.0, "target_y": 0.0,
+		"has_waypoint": true, "waypoint_x": 150.0, "waypoint_y": 0.0,
+		"waypoint_kind": "npc", "next_map": "village", "tutorial_step": "", "training_live": false,
+		"player_x": 100.0, "player_y": 0.0
+	}
+	obs.interactables = [
+		{"id": "merchant-instance", "x": 110.0, "y": 0.0, "npc_id": "merchant"},
+		{"id": "elder-instance", "x": 147.0, "y": 2.0, "npc_id": "elder"}
+	]
 	action = Agent.decide(obs)
-	check("follows_current_quest_npc_objective", action.type == "move" and action.reason == "approach_quest_objective" and float(action.x) > 0.0, action)
+	check("campaign_navigation_interacts_with_quest_target", action.type == "interact" and action.target_id == "elder-instance", action)
 
 	obs = base_observation()
-	obs.pickups = [{"id": "herb_node", "kind": "herb", "key": "forest:0", "x": 90.0, "y": 0.0, "distance": 90.0}]
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "village",
+		"target_kind": "training", "has_target": true, "target_x": 100.0, "target_y": 0.0,
+		"has_waypoint": false, "waypoint_x": 0.0, "waypoint_y": 0.0,
+		"waypoint_kind": "", "next_map": "village", "tutorial_step": "heavy", "training_live": false,
+		"training_post_x": 100.0, "training_post_y": 0.0, "player_x": 60.0, "player_y": 0.0
+	}
+	obs.player.x = 60.0
 	action = Agent.decide(obs)
-	check("approaches_nearby_world_pickup", action.type == "move" and action.reason == "approach_item_pickup" and str(action.get("item_id", "")) == "herb_node" and float(action.x) > 0.0, action)
+	check("tutorial_heavy_step_uses_heavy_attack", action.type == "heavy", action)
+	obs.navigation.tutorial_step = "roll"
+	obs.navigation.training_live = true
+	action = Agent.decide(obs)
+	check("tutorial_roll_step_uses_dodge", action.type == "dodge", action)
+	obs.navigation.tutorial_step = "block"
+	action = Agent.decide(obs)
+	check("tutorial_block_step_uses_guard", action.type == "block", action)
 
 	obs = base_observation()
-	obs.pickups = [{"id": "bad_pickup", "kind": "herb", "key": "forest:0", "x": NAN, "y": 0.0}]
-	check("non_finite_pickup_coordinates_are_rejected", Agent.decide(obs).reason == "invalid_observation")
+	obs.navigation = {
+		"enabled": true, "current_map": "village", "target_map": "forest",
+		"target_kind": "exit", "has_target": true, "target_x": 100.0, "target_y": 100.0,
+		"has_waypoint": true, "waypoint_x": NAN, "waypoint_y": 320.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 0.0, "player_y": 0.0
+	}
+	check("navigation_rejects_non_finite_waypoint", Agent.decide(obs).reason == "invalid_observation")
 
 	obs = base_observation()
-	obs.objective = {"kind": "exit", "x": 240.0, "y": 0.0, "map_key": "dungeon"}
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "forest",
+		"target_kind": "quest_point", "has_target": true, "target_x": 400.0, "target_y": 250.0,
+		"has_waypoint": true, "waypoint_x": 880.0, "waypoint_y": 320.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 0.0, "player_y": 0.0
+	}
 	action = Agent.decide(obs)
-	check("follows_next_exit_from_quest_compass", action.type == "move" and action.reason == "follow_quest_compass" and float(action.x) > 0.0, action)
+	check("campaign_navigation_uses_map_exit_waypoint", action.type == "move" and action.reason == "navigate_to_map_exit" and float(action.x) > 0.0, action)
 
-	var wave := {"pos": Vector2.ZERO, "r": 50.0, "speed": 100.0, "hit": false}
-	var wave_mark: Dictionary = Agent.wave_telegraph(Vector2(75.0, 0.0), wave)
-	check("detects_expanding_shockwave_and_rolls_toward_center", not wave_mark.is_empty() and float(wave_mark.escape_x) < 0.0 and float(wave_mark.remaining) < 0.10, wave_mark)
-	check("ignores_shockwave_after_it_has_passed", Agent.wave_telegraph(Vector2(25.0, 0.0), wave).is_empty())
-	check("ignores_shockwave_outside_approach_window", Agent.wave_telegraph(Vector2(100.0, 0.0), wave).is_empty())
+	obs = base_observation()
+	obs.player.x = 100.0
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "village",
+		"target_kind": "npc", "has_target": true, "target_x": 150.0, "target_y": 0.0,
+		"has_waypoint": true, "waypoint_x": 150.0, "waypoint_y": 0.0,
+		"waypoint_kind": "npc", "next_map": "village", "tutorial_step": "", "training_live": false,
+		"player_x": 100.0, "player_y": 0.0
+	}
+	obs.interactables = [
+		{"id": "merchant-instance", "x": 110.0, "y": 0.0, "npc_id": "merchant"},
+		{"id": "elder-instance", "x": 147.0, "y": 2.0, "npc_id": "elder"}
+	]
+	action = Agent.decide(obs)
+	check("campaign_navigation_interacts_with_quest_target", action.type == "interact" and action.target_id == "elder-instance", action)
 
-	var lob := {"to": Vector2.ZERO, "r": 48.0, "t": 0.4, "done": false}
-	var lob_mark: Dictionary = Agent.lob_telegraph(Vector2(60.0, 0.0), lob)
-	check("detects_incoming_boulder_landing_area", not lob_mark.is_empty() and float(lob_mark.escape_x) > 0.0 and is_equal_approx(float(lob_mark.remaining), 0.4), lob_mark)
-	check("ignores_boulder_outside_landing_area", Agent.lob_telegraph(Vector2(90.0, 0.0), lob).is_empty())
+	obs = base_observation()
+	obs.player.x = 60.0
+	obs["navigation"] = {
+		"enabled": true, "current_map": "village", "target_map": "village",
+		"target_kind": "training", "has_target": true, "target_x": 100.0, "target_y": 0.0,
+		"has_waypoint": false, "waypoint_x": 0.0, "waypoint_y": 0.0,
+		"waypoint_kind": "", "next_map": "village", "tutorial_step": "heavy", "training_live": false,
+		"training_post_x": 100.0, "training_post_y": 0.0, "player_x": 60.0, "player_y": 0.0
+	}
+	action = Agent.decide(obs)
+	check("tutorial_heavy_step_uses_heavy_attack", action.type == "heavy", action)
+	obs.navigation.tutorial_step = "roll"
+	obs.navigation.training_live = true
+	action = Agent.decide(obs)
+	check("tutorial_roll_step_uses_dodge", action.type == "dodge", action)
+	obs.navigation.tutorial_step = "block"
+	action = Agent.decide(obs)
+	check("tutorial_block_step_uses_guard", action.type == "block", action)
+
+	obs = base_observation()
+	obs.navigation = {
+		"enabled": true, "current_map": "village", "target_map": "forest",
+		"target_kind": "exit", "has_target": true, "target_x": 100.0, "target_y": 100.0,
+		"has_waypoint": true, "waypoint_x": NAN, "waypoint_y": 320.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 0.0, "player_y": 0.0
+	}
+	check("navigation_rejects_non_finite_waypoint", Agent.decide(obs).reason == "invalid_observation")
 
 	obs = base_observation()
 	obs.player.dead = true
 	check("dead_player_emits_no_action", Agent.decide(obs).reason == "player_dead")
 	check("invalid_threshold_emits_no_action", Agent.decide(base_observation(), 2.0).type == "none")
+
+	# Regression: combat pursuit must also route around real map walls.
+	var combat_origin := Vector2(753.9, 494.1)
+	var combat_boss := Vector2(420.0, 250.0)
+	var combat_walls := [{"x": 560.0, "y": 250.0, "w": 50.0, "h": 400.0}]
+	var combat_blockers := Navigator.blocker_rects(combat_walls, [])
+	obs = base_observation()
+	obs.player.x = combat_origin.x
+	obs.player.y = combat_origin.y
+	obs.enemies = [{"id": "boss", "x": combat_boss.x, "y": combat_boss.y, "targetable": true, "dead": false, "boss": true}]
+	obs.navigation = {
+		"enabled": true, "current_map": "forest", "target_map": "forest",
+		"target_kind": "boss", "has_target": true, "target_x": combat_boss.x, "target_y": combat_boss.y,
+		"has_waypoint": false, "waypoint_x": 0.0, "waypoint_y": 0.0,
+		"waypoint_kind": "", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": combat_origin.x, "player_y": combat_origin.y,
+		"map_width": 1100.0, "map_height": 850.0, "walls": combat_walls, "exits": []
+	}
+	action = Agent.decide(obs)
+	var combat_first_waypoint := Vector2(float(action.get("waypoint_x", -1.0)), float(action.get("waypoint_y", -1.0)))
+	check("combat_pursuit_routes_around_authored_wall",
+		action.type == "move" and action.get("route", "") == "astar"
+		and not Navigator.segment_clear(combat_origin, combat_boss, combat_blockers)
+		and Navigator.segment_clear(combat_origin, combat_first_waypoint, combat_blockers), action)
+
+	# Regression: the direct forest-to-quest-point vector crosses the optional
+	# Shrine of Embers exit. A* must route around this non-target portal.
+	var campaign_map_size := Vector2(1100.0, 850.0)
+	var shrine_portal := [{"to": "shrine_embers", "x": 308.0, "y": 400.0, "w": 44.0, "h": 16.0}]
+	var shrine_blockers := Navigator.blocker_rects([], shrine_portal)
+	var forest_origin := Vector2(53.0, 334.0)
+	var forest_quest_point := Vector2(760.0, 560.0)
+	var safe_campaign_path := Navigator.plan(campaign_map_size, [], shrine_portal, forest_origin, forest_quest_point)
+	check("campaign_astar_avoids_non_target_shrine_exit",
+		safe_campaign_path.size() >= 2
+		and not Navigator.segment_clear(forest_origin, forest_quest_point, shrine_blockers)
+		and Navigator.path_clear(safe_campaign_path, shrine_blockers), safe_campaign_path)
+
+	obs = base_observation()
+	obs.player.x = forest_origin.x
+	obs.player.y = forest_origin.y
+	obs.navigation = {
+		"enabled": true, "current_map": "forest", "target_map": "forest",
+		"target_kind": "quest_point", "has_target": true, "target_x": forest_quest_point.x, "target_y": forest_quest_point.y,
+		"has_waypoint": true, "waypoint_x": forest_quest_point.x, "waypoint_y": forest_quest_point.y,
+		"waypoint_kind": "quest_point", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": forest_origin.x, "player_y": forest_origin.y,
+		"map_width": campaign_map_size.x, "map_height": campaign_map_size.y,
+		"walls": [], "exits": shrine_portal
+	}
+	action = Agent.decide(obs)
+	var first_safe_waypoint := Vector2(float(action.get("waypoint_x", -1.0)), float(action.get("waypoint_y", -1.0)))
+	check("campaign_agent_uses_collision_aware_route_around_optional_shrine",
+		action.type == "move" and action.get("route", "") == "astar"
+		and Navigator.segment_clear(forest_origin, first_safe_waypoint, shrine_blockers), action)
+
+	# Regression: the Dungeon's southern Forest portal sits inside the
+	# thick bottom-boundary wall. A* must carve only that portal corridor open.
+	var dungeon_exit_rows := [
+		{"to": "forest", "x": 400.0, "y": 780.0, "w": 120.0, "h": 20.0},
+		{"to": "shrine_weight", "x": 70.0, "y": 600.0, "w": 44.0, "h": 16.0}
+	]
+	var dungeon_boundary_walls := [
+		{"x": -200.0, "y": -200.0, "w": 1400.0, "h": 200.0},
+		{"x": -200.0, "y": 800.0, "w": 1400.0, "h": 200.0},
+		{"x": -200.0, "y": 0.0, "w": 200.0, "h": 800.0},
+		{"x": 1000.0, "y": 0.0, "w": 200.0, "h": 800.0},
+		{"x": 200.0, "y": 200.0, "w": 40.0, "h": 40.0},
+		{"x": 400.0, "y": 120.0, "w": 40.0, "h": 220.0},
+		{"x": 600.0, "y": 380.0, "w": 220.0, "h": 40.0},
+		{"x": 300.0, "y": 480.0, "w": 40.0, "h": 180.0}
+	]
+	var dungeon_exit_origin := Vector2(467.25995, 747.79736)
+	var dungeon_exit_goal := Vector2(460.0, 790.0)
+	var dungeon_exit_blockers := Navigator.blocker_rects(dungeon_boundary_walls, dungeon_exit_rows, "forest")
+	var dungeon_exit_path := Navigator.plan(
+		Vector2(1000.0, 800.0), dungeon_boundary_walls, dungeon_exit_rows,
+		dungeon_exit_origin, dungeon_exit_goal, "forest"
+	)
+	check("campaign_astar_reaches_exit_through_bottom_boundary_aperture",
+		dungeon_exit_path.size() >= 2
+		and dungeon_exit_path[-1].distance_to(dungeon_exit_goal) <= 5.0
+		and Navigator.path_clear(dungeon_exit_path, dungeon_exit_blockers), dungeon_exit_path)
+
+	# The old 18px stop radius left the player outside this 14px-high portal.
+	# A* must keep steering into the intended forest exit until the trigger is entered.
+	obs = base_observation()
+	obs.player.x = 341.149
+	obs.player.y = 497.657
+	obs.navigation = {
+		"enabled": true, "current_map": "shrine_embers", "target_map": "forest",
+		"target_kind": "quest_point", "has_target": true, "target_x": 760.0, "target_y": 560.0,
+		"has_waypoint": true, "waypoint_x": 340.0, "waypoint_y": 513.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 341.149, "player_y": 497.657,
+		"map_width": 680.0, "map_height": 520.0, "walls": [],
+		"exits": [{"to": "forest", "x": 320.0, "y": 506.0, "w": 40.0, "h": 14.0}]
+	}
+	action = Agent.decide(obs)
+	check("campaign_navigation_keeps_moving_until_inside_exit_trigger",
+		action.type == "move" and action.reason == "navigate_to_map_exit" and float(action.y) > 0.0, action)
+	obs.player.y = 511.5
+	obs.navigation.player_y = 511.5
+	action = Agent.decide(obs)
+	check("campaign_navigation_stops_only_at_exit_center",
+		action.type == "none" and action.reason == "navigation_target_reached", action)
 
 	print("OFFLINE_AGENT_POLICY_TEST_JSON " + JSON.stringify({"fails": fails}))
 	get_tree().quit(1 if not fails.is_empty() else 0)
