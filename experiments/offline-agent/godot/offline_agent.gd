@@ -99,7 +99,7 @@ func observe() -> Dictionary:
 		if not is_instance_valid(npc) or not npc.is_inside_tree() or not player.world.ysort.is_ancestor_of(npc):
 			continue
 		var npc_id := str(npc.get_meta("id", ""))
-		var row := {
+		var npc_row := {
 			"id": str(npc.get_instance_id()),
 			"kind": npc_id,
 			"point_id": str(npc.get_meta("point_id", "")),
@@ -107,7 +107,7 @@ func observe() -> Dictionary:
 			"y": npc.global_position.y,
 			"distance": npc.global_position.distance_to(ppos)
 		}
-		interactables.append(row)
+		interactables.append(npc_row)
 
 	# Map pickups are collected by the real World._items_tick() when the hero
 	# walks over them. The agent observes them and moves into the pickup radius;
@@ -317,7 +317,7 @@ static func _valid_observation(obs: Variant) -> bool:
 		return false
 	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("pickups", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
 		return false
-	if obs.has("objective") and obs.objective != null and not obs.objective is Dictionary:
+	if obs.has("objective") and not obs.objective is Dictionary:
 		return false
 	if obs.has("objective") and obs.objective is Dictionary and not obs.objective.is_empty():
 		var objective: Dictionary = obs.objective
