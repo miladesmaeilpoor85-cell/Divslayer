@@ -378,6 +378,57 @@ func run(_main: Node) -> void:
 		check("runtime_%s_dodge_still_executes_after_cancelling_attack" % calling, buffer_hero.dodge_cd > 0.0)
 		buffer_hero.cancel_attack_charge()
 		buffer_hero._cancel_pending_attack()
+
+		# Verify the queued tap actually dispatches and damages a real enemy after the
+		# cooldown clears. The previous assertions only proved that the buffer was
+		# accepted and that Dodge cancels it; this covers the successful gameplay path.
+		for old_enemy in get_tree().get_nodes_in_group("enemies"):
+			old_enemy.remove_from_group("enemies")
+			old_enemy.queue_free()
+		await frames(2)
+		buffer_hero.dead = false
+		buffer_hero.blocking = false
+		buffer_hero.facing = "right"
+		buffer_hero.atk_cd = 0.18
+		buffer_hero.attacking = 0.0
+		buffer_hero.combo_t = 0.0
+		buffer_hero.cancel_attack_charge()
+		buffer_hero._cancel_pending_attack()
+		var buffer_target: Node = _main.world.spawn_enemy(
+			"skeleton", buffer_hero.global_position + Vector2(30.0, 0.0)
+		)
+		buffer_target.spd = 0.0
+		buffer_target.dmg = 0.0
+		buffer_target.hit_cd = 9999.0
+		buffer_target.calm = 99.0
+		var target_hp_before: float = buffer_target.hp
+		var swings_before_flush: int = buffer_hero.swings
+		buffer_hero.attack_press()
+		var light_tap_queued := (
+			buffer_hero.charging and buffer_hero._attack_buffer_time > 0.0
+		)
+		buffer_hero.attack_release()
+		check("runtime_%s_light_tap_queues_during_cooldown" % calling,
+			light_tap_queued and not buffer_hero.charging)
+		await frames(24)
+		check("runtime_%s_buffered_light_tap_dispatches_and_hits" % calling,
+			buffer_hero._attack_buffer_time == 0.0
+			and buffer_hero.swings == swings_before_flush + 1
+			and buffer_target.hp < target_hp_before,
+			{
+				"buffer_remaining": buffer_hero._attack_buffer_time,
+				"swings_before": swings_before_flush,
+				"swings_after": buffer_hero.swings,
+				"target_hp_before": target_hp_before,
+				"target_hp_after": buffer_target.hp
+			}
+		)
+		buffer_hero.cancel_attack_charge()
+		buffer_hero._cancel_pending_attack()
+		for old_enemy in get_tree().get_nodes_in_group("enemies"):
+			old_enemy.remove_from_group("enemies")
+			old_enemy.queue_free()
+		await frames(1)
 	Game.testing = false
 
 	print("ANIMATIONTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
