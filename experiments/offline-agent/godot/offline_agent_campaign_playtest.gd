@@ -86,7 +86,7 @@ func run(main: Node) -> void:
 	var agent: Node = Agent.new()
 	agent.name = "OfflineCampaignPlayerAgent"
 	hero.add_child(agent)
-	agent.start(hero, CAMPAIGN_LIMIT_SECONDS, "campaign/campaign-chapter1", true)
+	agent.start(hero, CAMPAIGN_LIMIT_SECONDS, "campaign/campaign-chapter1", true, true)
 	while agent.active:
 		await get_tree().process_frame
 
