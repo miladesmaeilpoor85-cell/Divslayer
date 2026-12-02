@@ -39,3 +39,10 @@ Before any production proposal:
 - retain the current bespoke AI if Beehave does not add measurable maintainability or behavior value.
 
 No Beehave files or autoloads are added to the main game project by this branch.
+
+
+## Full-game live enemy probe
+
+The follow-up branch adds `tests/beehave_enemy_parity.gd` and runs it against eight real Skeleton nodes spawned by the Divslayer forest world. It attaches a Beehave decision-tree **observer** to each live enemy, checks that the observer's chase/patrol classification matches the enemy's live `alert` state, records the existing enemy's movement toward the player, and measures observer tick cost.
+
+Important boundary: this is deliberately not a behavior replacement. The existing `scripts/enemy.gd` remains authoritative for movement, combat, special attacks and balance. The observer does not write velocity or call attack/dodge methods. This test proves the addon can coexist with actual game enemy instances and gives a baseline for overhead; it does not yet prove that replacing the bespoke AI with Beehave improves gameplay. A later integration experiment would need a narrowly scoped opt-in adapter and an A/B test before any production proposal.
