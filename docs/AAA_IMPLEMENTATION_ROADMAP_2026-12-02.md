@@ -442,3 +442,53 @@ This checkpoint records the work completed after the initial repository audit. I
 
 - اجرای pull-request event برای [PR #113](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/113)، روی همان head `9b14cfe727052a761c9c8c7e7405737de3c31e27`، در [run #46909616815](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46909616815) نیز موفق شد. بنابراین هر دو اجرای push و pull-request برای تغییر افزایشی Chapter I سبز هستند.
 - PR #113 همچنان Draft و به‌صورت stacked روی پایهٔ PR #92 است؛ این نتیجه اجازهٔ merge خودکار یا ادغام PR #92 را نمی‌دهد.
+
+
+---
+
+## ۱۳. تکمیل ممیزی عامل کمپین و نتیجه مقایسه LimboAI — ۲ دسامبر ۲۰۲۶
+
+### عامل آفلاین کمپین — PR #113 بر پایهٔ PR #92
+
+- [PR #113](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/113) شاخهٔ مستقل خود را روی head فعلی PR #92 (9a900b0524f8fc2ce6e34e9532056ebfa41967dd) بنا می‌کند؛ head آن 9b14cfe727052a761c9c8c7e7405737de3c31e27 است. این ترتیب، مسیر تمیزتری از ترکیب مستقیم و تاریخچهٔ واگرای PR #111 است.
+- دو اجرای Godot campaign workflow، [#46908396529](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46908396529) و [#46909616815](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46909616815)، موفق شدند.
+- گزارش artifact [Divslayer-quest-aware-campaign-playtest](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46909616815/artifacts/15622630158) نتیجهٔ یک مسیر محدود Warrior در Chapter I را ثبت می‌کند:
+  - روستا → جنگل → سیاه‌چال → جنگل → روستا
+  - باس Arzhang (کلید encounter در دادهٔ فعلی: boss) شکست خورد؛ سپس عامل به Zal برگشت، Q1 را تحویل داد، ۱۰۳ سکه پاداش گرفت و Q2 را فعال کرد.
+  - campaign_success=true برای همین معیار محدود؛ q1_state=done، q2_state=active، بازیکن زنده با 72/72 HP، زمان 103.91 ثانیه و 973 تصمیم ثبت‌شده.
+  - در فاز نبرد: 45 آسیب دریافتی، 17 جاخالی، 4 parry، 114 ضربهٔ موفق و 119 swing ثبت شده است.
+- **دامنهٔ ادعا:** این اولین مسیر پیوستهٔ محدودِ Chapter I تا تحویل مأموریت و فعال‌شدن Q2 در این شاخه است؛ پایان کل کمپین، همهٔ نقشه‌ها، مأموریت‌های فرعی یا همهٔ کلاس‌ها را اثبات نمی‌کند. عامل از observation ساختاری Godot استفاده می‌کند و هنوز screenshot-based vision نیست. مسیر A* آزمایشی از شبکهٔ ۳۲ پیکسلی و دیوارها/خروجی‌های ایستا استفاده می‌کند؛ برخورد با موانع پویا و recovery گسترده هنوز نیازمند تست است.
+- PR #113 Draft و ادغام‌نشده باقی می‌ماند؛ PR #92 نیز Draft باقی می‌ماند. این آزمایش روی شاخهٔ توسعه و کپی QA بوده و چیزی را به main منتقل نکرده است.
+
+### پوشش سراسری نقشه‌ها و باس‌ها — PR #79 آزمایشی
+
+- اجرای [#46903346753](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46903346753) در مجموع **۱۴۱ Job از جمله validator** داشت و همه موفق شدند:
+  - ۲۲ شناسهٔ نقشه × چهار کلاس = **۸۸ سناریوی map/class**.
+  - ۱۳ encounter باس × چهار کلاس = **۵۲ سناریوی boss/class**.
+  - مجموع: **۱۴۰ سناریوی محدود** و ۱۴۱/۱۴۱ Job موفق.
+- این ماتریس با manifest مشتق‌شده از world_graph.json اعتبارسنجی شده و برای هر سناریو artifact مستقل دارد. سناریوها کپی disposable، ورودی کنترل‌شده و MCP محدود را اجرا می‌کنند؛ گزارش را نباید «۱۴۰ دور بازی کامل» یا تکمیل خودمختار کمپین توصیف کرد.
+- اجرای [#46903346919](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46903346919) نیز ۶/۶ سناریوی ورودی زندهٔ keyboard در کپی کامل بازی را موفق گذراند: Warrior/Forest، Rogue/Forest، Warrior/Village، Paladin/Forest، Warrior/Boss و Mage/Forest. این harness ورودی‌های ازپیش‌تعریف‌شده و allowlisted می‌فرستد و تغییر فریم/وضعیت را راستی‌آزمایی می‌کند؛ تصمیم‌گیری خودمختار مدل بین فریم‌های screenshot هنوز اثبات نشده است.
+- شواهد تصویری و JSON به‌عنوان Artifact نگهداری شده‌اند؛ این آزمون‌ها روی runner دسکتاپ/نمایش مجازی هستند، نه تست گوشی واقعی.
+
+### LimboAI روی دشمن واقعی Divslayer — مقایسهٔ matched
+
+- [اجرای #46903346915](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46903346915) موفق شد: دو کپی disposable همسان از Divslayer 0.43.0-qa با Godot 4.7.2 ساخته شدند؛ LimboAI v1.8.1 فقط به یکی اضافه شد؛ دشمن واقعی skeleton در dungeon با اجرای Android 35 x86_64 آزمایش شد.
+- در آزمایش runtime، در حالت baseline دشمن 64.686943 پیکسل به بازیکن نزدیک شد؛ در حالت LimboAI مقدار 64.686935 پیکسل و Behavior Tree تعداد 48 tick داشت. اختلاف جابه‌جایی اندازه‌گیری‌شده فقط حدود 0.0000076 px بود؛ هر دو بازیکن و دشمن زنده ماندند.
+- **برداشت:** این آزمایش ثابت می‌کند addon در یک سناریوی محدود واقعی فعال می‌شود و Android emulator می‌تواند نسخهٔ Limbo را اجرا کند؛ اما هیچ بهبود قابل اندازه‌گیری در رفتار دشمن نسبت به AI فعلی نشان نمی‌دهد.
+- APK baseline برابر 179,173,120 bytes و APK دارای LimboAI برابر 185,672,009 bytes بود؛ افزایش **6,498,889 bytes (حدود 6.20 MiB / 3.63%)**. این مقایسه برای خروجی matched x86_64 Android 35 است؛ معادل اندازهٔ نهایی همهٔ ABIهای انتشار نیست.
+- تصمیم فعلی: **LimboAI به runtime اصلی ارتقا پیدا نکند.** هزینهٔ حجم و native dependency، بدون برتری رفتاری ثابت‌شده توجیه ندارد. فقط در صورت نیاز مشخص به درخت‌های پیچیده و استفادهٔ مجدد، با سناریوی متفاوت و profiling چنددشمنی دوباره ارزیابی شود. Boss AI اختصاصی حفظ شود.
+
+### Beehave v2.9.3 — وضعیت اصلاح Android POC
+
+- [PR #112](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/112) نسخهٔ upstream را روی commit ثابت 773a5f6dd9b3433cdb8735ab35e9043d4cd60674 pin می‌کند و تست desktop Godot 4.7.2 چهار اولویت Dodge → Attack → Chase → Patrol، حالت شکست بدون action و چرخهٔ disable/enable را پاس کرده است؛ در نتیجه failure_count=0.
+- دو اجرای اولیهٔ Android POC در [#46910057334](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46910057334) و [#46910068471](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46910068471) شکست خوردند. علت قطعی خطای دوم مشخص شد: action runner خطوط اسکریپت چندخطی را با /bin/sh -c جداگانه اجرا می‌کرد؛ ساختار for variant ... do ... done ناقص شده و Syntax error: end of file unexpected (expecting done) رخ داده بود. در اجرای اول نیز ADB/emulator مدتی device offline و Broken pipe بود.
+- برای اصلاح، loop به فایل مستقل .github/scripts/run-beehave-emulator-qa.sh منتقل شد و workflow اکنون آن را صریحاً با Bash اجرا می‌کند. Commit اصلاح helper: 20ddd7539e2144de3868a7e45b1fc5917b9c101d؛ commit workflow: 12452b6561adff9c5d2584b413d6f9d2de92b3a2.
+- در زمان این checkpoint هنوز اجرای تازه‌ای روی head 12452b6561adff9c5d2584b413d6f9d2de92b3a2 از GitHub Actions قابل مشاهده نبود؛ بنابراین Android POC پس از اصلاح **در انتظار تأیید مجدد** است. نتیجهٔ موفق desktop را نباید به سازگاری Android تعمیم داد.
+- نتیجهٔ تصمیم: Beehave همچنان فقط یک نامزد POC است. تا سبز شدن matched Android baseline/addon، APK size report، آزمون scene lifecycle/autoload و تست چند دشمن، به پروژهٔ اصلی اضافه نشود.
+
+### وضعیت promotion و خطوط قرمز
+
+- PR #58 باز و ادغام‌نشده باقی می‌ماند.
+- PR #92، #101، #102، #107، #108، #110، #111، #112 و #113 Draft یا آزمایشی می‌مانند تا gateهای جداگانهٔ خود را پاس کنند.
+- هیچ تغییری از این آزمایش‌ها به main ادغام نشده است.
+- اسناد و آزمایش‌ها، شواهد کنترل‌شدهٔ QA هستند؛ تست گوشی فیزیکی، مجوز دارایی‌ها، شروط مشارکت، حفاظت شاخه و Android production signing همچنان gateهای مستقل‌اند.
