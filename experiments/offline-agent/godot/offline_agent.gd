@@ -6,6 +6,7 @@ const SCHEMA_VERSION := 1
 const DECISION_INTERVAL := 0.10
 const ATTACK_RANGE := 64.0
 const INTERACT_RANGE := 72.0
+const PICKUP_SEEK_RANGE := 320.0
 const DODGE_MARGIN := 28.0
 const PARRY_WINDOW := 0.20
 const DODGE_COMMIT_WINDOW := 0.28
@@ -95,11 +96,58 @@ func observe() -> Dictionary:
 
 	var interactables: Array = []
 	for npc in get_tree().get_nodes_in_group("npcs"):
-		if not is_instance_valid(npc) or not npc.is_inside_tree():
+		if not is_instance_valid(npc) or not npc.is_inside_tree() or not player.world.ysort.is_ancestor_of(npc):
 			continue
-		var d: float = npc.global_position.distance_to(ppos)
-		if d <= INTERACT_RANGE:
-			interactables.append({"id": str(npc.get_instance_id()), "x": npc.global_position.x, "y": npc.global_position.y})
+		var npc_id := str(npc.get_meta("id", ""))
+		var row := {
+			"id": str(npc.get_instance_id()),
+			"kind": npc_id,
+			"point_id": str(npc.get_meta("point_id", "")),
+			"x": npc.global_position.x,
+			"y": npc.global_position.y,
+			"distance": npc.global_position.distance_to(ppos)
+		}
+		interactables.append(row)
+
+	# Map pickups are collected by the real World._items_tick() when the hero
+	# walks over them. The agent observes them and moves into the pickup radius;
+	# it never edits the inventory or calls Game.collect directly.
+	var pickups: Array = []
+	for pickup in get_tree().get_nodes_in_group("pickups"):
+		if not is_instance_valid(pickup) or not pickup.is_inside_tree() or not player.world.ysort.is_ancestor_of(pickup):
+			continue
+		var pickup_position: Vector2 = pickup.global_position
+		pickups.append({
+			"id": str(pickup.get_instance_id()),
+			"kind": str(pickup.get_meta("kind", "")),
+			"key": str(pickup.get_meta("key", "")),
+			"x": pickup_position.x,
+			"y": pickup_position.y,
+			"distance": pickup_position.distance_to(ppos)
+		})
+
+	# Export the game's own compass destination rather than inventing a second
+	# quest-routing model. For cross-map targets this is the next real exit.
+	var objective: Dictionary = {}
+	var compass_target: Dictionary = Game.compass_point(str(player.world.key))
+	var objective_position: Variant = compass_target.get("pos", null)
+	if objective_position is Vector2:
+		var target_pos: Vector2 = objective_position
+		objective = {
+			"kind": str(compass_target.get("kind", "")),
+			"x": target_pos.x,
+			"y": target_pos.y,
+			"map_key": str(compass_target.get("to", player.world.key))
+		}
+
+	var q1_state := Game.q(1)
+	var q1_step := Game.quest_step("q1") if q1_state != "not_started" else ""
+	var quest := {
+		"q1": q1_state,
+		"q1_step": q1_step,
+		"q2": Game.q(2),
+		"q3": Game.q(3)
+	}
 
 	var caster_busy: bool = player.caster.busy() if player.get("caster") != null else false
 	return {
@@ -127,7 +175,10 @@ func observe() -> Dictionary:
 			"max_y": float(player.world.size.y)
 		},
 		"enemies": enemies,
-		"interactables": interactables
+		"interactables": interactables,
+		"pickups": pickups,
+		"objective": objective,
+		"quest": quest
 	}
 
 func _observe_spell_slots() -> Array:
@@ -264,7 +315,17 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 	if typeof(p.get("potions")) != TYPE_INT or int(p.potions) < 0:
 		return false
-	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
+	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("pickups", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
+		return false
+	if obs.has("objective") and obs.objective != null and not obs.objective is Dictionary:
+		return false
+	if obs.has("objective") and obs.objective is Dictionary and not obs.objective.is_empty():
+		var objective: Dictionary = obs.objective
+		if typeof(objective.get("kind")) != TYPE_STRING or typeof(objective.get("map_key", "")) != TYPE_STRING:
+			return false
+		if not _finite_number(objective.get("x")) or not _finite_number(objective.get("y")):
+			return false
+	if obs.has("quest") and not obs.quest is Dictionary:
 		return false
 	for slot in obs.get("player", {}).get("spell_slots", []):
 		if not slot is Dictionary or typeof(slot.get("id")) != TYPE_STRING or typeof(slot.get("ready")) != TYPE_BOOL:
@@ -292,6 +353,20 @@ static func _valid_observation(obs: Variant) -> bool:
 		if not item is Dictionary or typeof(item.get("id")) != TYPE_STRING:
 			return false
 		if not _finite_number(item.get("x")) or not _finite_number(item.get("y")):
+			return false
+		for key in ["kind", "point_id"]:
+			if item.has(key) and typeof(item.get(key)) != TYPE_STRING:
+				return false
+	for pickup in obs.get("pickups", []):
+		if not pickup is Dictionary:
+			return false
+		for key in ["id", "kind", "key"]:
+			if typeof(pickup.get(key)) != TYPE_STRING:
+				return false
+		for key in ["x", "y"]:
+			if not _finite_number(pickup.get(key)):
+				return false
+		if pickup.has("distance") and not _finite_number(pickup.get("distance")):
 			return false
 	var bounds: Variant = obs.get("bounds")
 	if bounds != null:
@@ -452,6 +527,53 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
 		var direction := _unit(delta.x, delta.y)
 		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
+
+	# First interact with the current quest NPC/point when it is actually in
+	# range. Its coordinates come from Game.compass_point(), the same source
+	# used by the in-game compass and quest log.
+	var objective: Dictionary = observation.get("objective", {})
+	var objective_kind := str(objective.get("kind", ""))
+	if objective_kind in ["npc", "quest_point"]:
+		var objective_candidate: Dictionary = {}
+		var objective_candidate_distance := INF
+		for candidate in observation.interactables:
+			var candidate_kind := str(candidate.get("kind", ""))
+			if objective_kind == "quest_point" and candidate_kind != "quest_point":
+				continue
+			if objective_kind == "npc" and candidate_kind in ["quest_point", "strongbox", "ledger"]:
+				continue
+			var distance_to_objective := Vector2(float(candidate.x) - float(objective.x), float(candidate.y) - float(objective.y)).length()
+			if distance_to_objective <= 150.0 and distance_to_objective < objective_candidate_distance:
+				objective_candidate_distance = distance_to_objective
+				objective_candidate = candidate
+		if not objective_candidate.is_empty():
+			var target_distance := Vector2(float(objective_candidate.x) - px, float(objective_candidate.y) - py).length()
+			if target_distance <= INTERACT_RANGE:
+				return {"type": "interact", "target_id": objective_candidate.id, "reason": "quest_objective_interaction"}
+
+	# Items are opportunistic objectives: approach only nearby map pickups, then
+	# let the game's normal proximity collector update inventory and save state.
+	var nearest_pickup: Dictionary = {}
+	var nearest_pickup_distance := INF
+	for pickup in observation.get("pickups", []):
+		var pickup_distance := Vector2(float(pickup.x) - px, float(pickup.y) - py).length()
+		if pickup_distance < nearest_pickup_distance:
+			nearest_pickup_distance = pickup_distance
+			nearest_pickup = pickup
+	if not nearest_pickup.is_empty() and nearest_pickup_distance <= PICKUP_SEEK_RANGE:
+		if nearest_pickup_distance > 26.0:
+			var item_direction := _unit(float(nearest_pickup.x) - px, float(nearest_pickup.y) - py)
+			return {"type": "move", "x": item_direction.x, "y": item_direction.y, "reason": "approach_item_pickup", "item_id": nearest_pickup.id}
+		return {"type": "none", "reason": "item_collection_pending"}
+
+	# Follow the exact target selected by the game's quest compass. If the
+	# destination is a boss, enemy combat above takes over once it spawns.
+	if not objective.is_empty():
+		var objective_delta := Vector2(float(objective.x) - px, float(objective.y) - py)
+		if objective_delta.length() > 24.0:
+			var objective_direction := _unit(objective_delta.x, objective_delta.y)
+			var move_reason := "approach_quest_objective" if objective_kind in ["npc", "quest_point"] else "follow_quest_compass"
+			return {"type": "move", "x": objective_direction.x, "y": objective_direction.y, "reason": move_reason}
 
 	var nearby: Array = []
 	for item in observation.interactables:
