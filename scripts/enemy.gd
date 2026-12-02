@@ -85,6 +85,12 @@ var contact_target: Node = null
 
 
 ## Regional signature moves are restricted to the maps and creatures that teach them.
+static func is_miniboss_type(enemy_data: Dictionary, boss_config: Dictionary) -> bool:
+	# BOSS_CFG is authoritative for authored miniboss behavior. A few encounters
+	# (notably captain/Ashkbus) predate the ENEMY_TYPES.miniboss field.
+	return bool(enemy_data.get("miniboss", false)) or bool(boss_config.get("mini", false))
+
+
 static func regional_skill_for(area: String, enemy_type: String) -> String:
 	match area:
 		"shadowfen":
@@ -123,7 +129,7 @@ func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 	var shd = Game.enemy_def(t).get("shoots", {})
 	shoots = shd if typeof(shd) == TYPE_DICTIONARY else {}
 	var enemy_data: Dictionary = Game.enemy_def(t)
-	miniboss = bool(enemy_data.get("miniboss", false))
+	miniboss = is_miniboss_type(enemy_data, Game.boss_cfg(t))
 	can_leap = bool(enemy_data.get("canLeap", false))
 	can_teleport = bool(enemy_data.get("canTeleport", false))
 	leap_cooldown = randf_range(1.0, 1.8)
