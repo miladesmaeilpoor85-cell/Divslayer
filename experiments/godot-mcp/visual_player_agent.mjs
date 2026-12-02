@@ -54,6 +54,7 @@ const report = {
   screenshots: [],
   status: "starting",
   errors: [],
+  invalid_model_responses: [],
 };
 
 function unwrap(result, label) {
@@ -172,67 +173,104 @@ async function askVisionModel(screenshot, turn) {
     actions: item.decision.actions,
     done: item.decision.done,
   }));
-  const response = await fetch(API_BASE + "/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": "Bearer " + API_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: VISION_CONFIG.provider === "ollama-local" ? 0.1 : 0.15,
-      max_tokens: VISION_CONFIG.provider === "ollama-local" ? 640 : 320,
-      // Ollama's OpenAI-compatible endpoint can route Qwen vision output into
-      // its reasoning field while leaving message.content empty. Request a
-      // final answer directly; never promote hidden reasoning into an action.
-      ...(VISION_CONFIG.provider === "ollama-local" ? { reasoning_effort: "none" } : {}),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Player goal: " + GOAL + "\nTurn: " + turn + " of " + MAX_TURNS +
-              "\nRecent visual-action history: " + JSON.stringify(history) +
-              "\nCurrent screenshot SHA-256: " + screenshot.sha256 +
-              "\nChoose the next bounded player action from what is visible now." },
-            createVisionImagePart(screenshot, VISION_CONFIG.provider),
-          ],
-        },
+  const baseMessages = [
+    { role: "system", content: SYSTEM_PROMPT },
+    {
+      role: "user",
+      content: [
+        { type: "text", text: "Player goal: " + GOAL + "\nTurn: " + turn + " of " + MAX_TURNS +
+          "\nRecent visual-action history: " + JSON.stringify(history) +
+          "\nCurrent screenshot SHA-256: " + screenshot.sha256 +
+          "\nChoose the next bounded player action from what is visible now." },
+        createVisionImagePart(screenshot, VISION_CONFIG.provider),
       ],
-    }),
-    signal: AbortSignal.timeout(VISION_CONFIG.provider === "ollama-local" ? 600000 : 45000),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const detail = typeof data?.error?.message === "string" ? data.error.message : response.statusText;
-    throw new Error("Vision API HTTP " + response.status + ": " + detail);
+    },
+  ];
+
+  // A malformed model response is never executed. Keep the validator strict,
+  // save a short diagnostic excerpt, and allow exactly one schema-only retry.
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const messages = [...baseMessages];
+    if (attempt === 2) {
+      messages.push({
+        role: "user",
+        content: "Your previous JSON did not satisfy the player-action schema. Correct the format only. " +
+          "Return every required field: goal, rationale, actions, done, completion_evidence. " +
+          "actions must be an array of 0 to 3 objects. Each action object must contain exactly " +
+          "keys (an array of one or two lowercase allowed Divslayer key names) and duration_ms " +
+          "(an integer from 80 to 1000). Example: " +
+          "{\"goal\":\"Move north\",\"rationale\":\"The path is open\",\"actions\":[{\"keys\":[\"w\"],\"duration_ms\":180}],\"done\":false,\"completion_evidence\":\"\"}. " +
+          "Do not use a singular action field, key/press/direction aliases, extra action fields, or prose. " +
+          "If no safe action is clear, return actions as an empty array. Never claim completion without visible proof."
+      });
+    }
+
+    const response = await fetch(API_BASE + "/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: VISION_CONFIG.provider === "ollama-local" ? 0.1 : 0.15,
+        max_tokens: VISION_CONFIG.provider === "ollama-local" ? 640 : 320,
+        // Ollama's OpenAI-compatible endpoint can route Qwen vision output into
+        // its reasoning field while leaving message.content empty. Request a
+        // final answer directly; never promote hidden reasoning into an action.
+        ...(VISION_CONFIG.provider === "ollama-local" ? { reasoning_effort: "none" } : {}),
+        response_format: { type: "json_object" },
+        messages,
+      }),
+      signal: AbortSignal.timeout(VISION_CONFIG.provider === "ollama-local" ? 600000 : 45000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = typeof data?.error?.message === "string" ? data.error.message : response.statusText;
+      throw new Error("Vision API HTTP " + response.status + ": " + detail);
+    }
+    const choice = data?.choices?.[0];
+    const message = choice?.message ?? {};
+    const responseContent = message.content;
+    const text = Array.isArray(responseContent)
+      ? responseContent.map((part) => part.text ?? "").join("\n")
+      : responseContent;
+    console.log("VISION_RESPONSE_META " + JSON.stringify({
+      provider: VISION_CONFIG.provider,
+      model: MODEL,
+      attempt,
+      finish_reason: choice?.finish_reason ?? null,
+      usage: data?.usage ?? null,
+      message_fields: Object.keys(message).sort(),
+      content_characters: typeof text === "string" ? text.length : 0,
+      reasoning_characters: typeof message.reasoning === "string" ? message.reasoning.length :
+        typeof message.reasoning_content === "string" ? message.reasoning_content.length : 0,
+      provider_error: data?.error?.message ?? data?.error ?? null,
+    }));
+
+    try {
+      // The normalizer may discard only non-operational metadata and known
+      // bounded wrappers. The strict validator still owns every player control.
+      const normalized = normalizeVisionDecision(text, GOAL);
+      if (normalized.defaults_applied.length > 0) {
+        console.log("VISION_SAFE_METADATA_DEFAULTS " + JSON.stringify(normalized.defaults_applied));
+      }
+      return normalized.decision;
+    } catch (error) {
+      const messageText = error instanceof Error ? error.message : String(error);
+      report.invalid_model_responses.push({
+        turn,
+        attempt,
+        error: messageText.slice(0, 500),
+        response_excerpt: typeof text === "string" ? text.slice(0, 1800) : "",
+      });
+      console.warn("VISION_SCHEMA_REJECTED " + JSON.stringify({
+        turn, attempt, error: messageText.slice(0, 300),
+      }));
+      if (attempt === 2) throw error;
+    }
   }
-  const choice = data?.choices?.[0];
-  const message = choice?.message ?? {};
-  const content = message.content;
-  const text = Array.isArray(content) ? content.map((part) => part.text ?? "").join("\n") : content;
-  console.log("VISION_RESPONSE_META " + JSON.stringify({
-    provider: VISION_CONFIG.provider,
-    model: MODEL,
-    finish_reason: choice?.finish_reason ?? null,
-    usage: data?.usage ?? null,
-    message_fields: Object.keys(message).sort(),
-    content_characters: typeof text === "string" ? text.length : 0,
-    reasoning_characters: typeof message.reasoning === "string" ? message.reasoning.length :
-      typeof message.reasoning_content === "string" ? message.reasoning_content.length : 0,
-    provider_error: data?.error?.message ?? data?.error ?? null,
-  }));
-  // Some small local vision models add a sentence to completion_evidence even
-  // when done=false. That field is semantically meaningless in a non-completion
-  // decision, so discard only that stray text. Never infer completion or alter
-  // the model's done flag or actions; the normal strict allowlist validation
-  // still rejects unsafe keys, durations, extra fields and false completion.
-  const normalized = normalizeVisionDecision(text, GOAL);
-  if (normalized.defaults_applied.length > 0) {
-    console.log("VISION_SAFE_METADATA_DEFAULTS " + JSON.stringify(normalized.defaults_applied));
-  }
-  return normalized.decision;
+  throw new Error("Vision model did not return a valid player action after one schema retry");
 }
 
 async function runAgent() {
