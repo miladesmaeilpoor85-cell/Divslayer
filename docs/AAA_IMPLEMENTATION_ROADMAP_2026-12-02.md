@@ -276,3 +276,70 @@ This checkpoint records the work completed after the initial repository audit. I
 - PR #58 طبق تصمیم مالک باز و ادغام‌نشده نگه داشته شد؛ دست‌نخورده باقی ماند.
 - main تغییر نکرد؛ هیچ PR merge نشد.
 - حقوق ۴۰۳ تصویر و ۳۰ ترک موسیقی هنوز UNVERIFIED/فاقد شواهد کامل‌اند؛ CLA/مجوز نهایی، Android production signing، آزمون گوشی واقعی و تأیید branch protection همچنان کارهای باز هستند.
+
+
+---
+
+## ۱۱. ممیزی اجرایی تکمیلی — ۲ دسامبر ۲۰۲۶
+
+این بخش بر اساس بررسی زندهٔ GitHub، workflowها، خروجی jobها و artifactهای همان روز افزوده شده است. این یادداشت فقط روی شاخهٔ مستندات PR #106 ثبت می‌شود و هیچ PR گیم‌پلی را ادغام یا تأیید نمی‌کند.
+
+### خط مبنای main و Android QA
+
+- شاخهٔ `main` در زمان بررسی روی `afbf2f6ec2a677e7e9da33a1cc817fd21a0fb3b7` قرار داشت؛ آخرین تغییر، افزودن آزمون لمس دکمهٔ New Game در Android QA بود.
+- Godot CI روی همین commit، هر چهار shard را با موفقیت گذراند: [run 46780307624](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46780307624).
+- Android QA روی همین commit APK را export کرد، package و signature را بررسی کرد و آن را در emulator نصب و اجرا کرد: [run 46780307634](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46780307634). Artifact با نام `Divslayer-Android-QA-APK` و اندازهٔ 181,747,876 بایت ثبت شد.
+- این مدرک، آزمون emulator است؛ آزمون روی گوشی فیزیکی مالک، تست حرارتی/کارایی و تأیید انتشار production همچنان جداگانه لازم‌اند.
+
+### تغییرات Combat & Feel — PR #101 و #102
+
+- [PR #101](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/101)، head برابر `66a0ce236bada8b8c9a78a2e59b3de0a689e2cfd`: Godot CI، Android QA و Multi-tool روی همین head موفق شدند؛ Creative Tools نیز موفق بود. PR هنوز Draft و ادغام‌نشده است. بافر حمله باید در بازی واقعی از نظر زمان‌بندی، جلوگیری از اجرای ناخواسته و تجربهٔ لمس بررسی شود؛ مقدار ۳۰۰ms هنوز تصمیم نهایی طراحی نیست.
+- [PR #102](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/102)، head برابر `11e7192c14b1ca7787dd079847e093c055a729d9`: Godot CI، Android QA، Multi-tool و Creative Tools روی head ثبت‌شده موفق شدند. PR هنوز Draft و ادغام‌نشده است. تغییر، حملهٔ تماس دشمن عادی را با wind-up هشداردهنده جایگزین می‌کند و باس/مینی‌باس‌ها را روی telegraph اختصاصی خود نگه می‌دارد. قبولی CI جایگزین بررسی بصری تلگراف و playtest چهار کلاس نیست.
+- [PR #110](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/110)، head برابر `d238940d2ff8c1cd50cf4c8cfa24aa53353f5e59`: هر چهار shard از Godot CI و Multi-tool pipeline موفق شدند. این PR تستی است و assertionهای نقشه/مبارزه را در `tests/autotest.gd` سخت‌گیرانه‌تر می‌کند. دامنهٔ map tour، **۲۲ فایل تعریف نقشهٔ فعلی** است؛ نباید آن را ۸۸ نقشهٔ مستقل یا playthrough انسانی همهٔ محتوا معرفی کرد.
+
+### عامل آفلاین بازیکن — PR #92
+
+- [اجرای workflow شمارهٔ 46888464897](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46888464897) روی head شاخهٔ `9a900b0524f8fc2ce6e34e9532056ebfa41967dd` موفق شد.
+- تست‌های policy و Godot runtime موفق بودند. گزارش `world-playtest.json` شامل **۲۵ از ۲۵ بررسی موفق** برای مشاهدهٔ خروجی‌ها و دیوارهای واقعی، انتخاب مقصد compass، حرکت به‌سمت NPC زال، گفت‌وگو، تعامل با quest point و جمع‌آوری آیتم از مسیر عادی جهان است.
+- اجرای کنترل‌شدهٔ Anvil-Warden برای Warrior، Mage، Rogue و Paladin هر چهار بار با شکست باس و زنده‌ماندن بازیکن پایان یافت.
+- چهار job جداگانهٔ story-boss scout برای هر کلاس نیز موفق شدند؛ هر کلاس هفت encounter تنظیم‌شده را شکست داد. این‌ها encounterهای مرحله‌بندی‌شده با مشاهدهٔ ساختاری Godot هستند، نه تشخیص تصویر، نه پیمایش طبیعی همهٔ نقشه‌ها و نه تکمیل کمپین. در metadata گزارش، `campaign_completion` صریحاً `not_tested` است.
+- artifactها شامل trace، summary و screenshot هستند؛ screenshotهای این workflow از اجرای CI دسکتاپ/Xvfb هستند و مدرک نمایش روی گوشی واقعی محسوب نمی‌شوند.
+- PR #92 همچنان Draft و ادغام‌نشده است؛ Issue #91 تا تکمیل معیارهای گسترده‌تر جهان/کمپین و بازبینی امنیت باقی می‌ماند.
+
+### عامل بصری — PR #108
+
+- در [run 46866940270](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46866940270)، job اعتبارسنجی قرارداد و تست‌های ایمنی موفق شد؛ اما job اجرای واقعی `Vision-driven Warrior / Village` با وضعیت **Skipped** پایان یافت و artifact اجرای بصری تولید نشد.
+- بنابراین در این اجرا هیچ ادعایی دربارهٔ تصمیم‌گیری مدل، حرکت، تعامل NPC یا تکمیل مأموریت تصویری مجاز نیست. اجرای محدود تصویری باید جداگانه و با opt-in صریح `DIVSLAYER_ENABLE_VISION_AGENT` و کنترل هزینهٔ API انجام شود؛ مسیر آفلاین #92 مستقل می‌ماند.
+
+### LimboAI — PR #107
+
+- گزینهٔ بررسی‌شده LimboAI v1.8.1 با مجوز MIT برای کد افزونه است؛ دارایی‌های demo مجوز جدا دارند و در probe وارد نشده‌اند.
+- دانلود release و بررسی checksum، smoke test دسکتاپ با Godot 4.7.2 و export دو APK مقایسه‌ای موفق شدند.
+- [اجرای Android compatibility probe شمارهٔ 46898292096](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46898292096) در گام نصب/اجرای emulator شکست خورد. گزارش شامل timeout سرویس‌های emulator و `SIGABRT` در پردازهٔ `droid.bluetooth` بود و نشانگر موفقیت اجرای probe ثبت نشد. از این log به‌تنهایی نمی‌توان نتیجه گرفت که خود LimboAI علت crash بوده؛ اما Android runtime acceptance در این اجرا **ناموفق/تأییدنشده** است.
+- تصمیم: LimboAI در پروژهٔ اصلی ادغام نشود. ابتدا باید علت شکست emulator تفکیک و اجرای قابل تکرار روی Android به‌دست آید؛ سپس رشد APK، ABIهای هدف و تست گوشی فیزیکی بررسی شوند.
+
+### عامل پیمایش کمپین — PR #111
+
+- PR [#111](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/111) مسیر‌یابی A* آزمایشی را برای دیوارها و خروجی‌های نقشه و سناریوی محدود Chapter I تا شکست Arzhang، بازگشت به Zal، دریافت پاداش Q1 و فعال‌شدن Q2 اضافه می‌کند.
+- روی head فعلی `211c3d090641b87865f095992d6ef347c247d398` اجرای CI قابل تأیید پیدا نشد؛ بنابراین وضعیت تست آن **Not yet verified** است.
+- workflow تازهٔ کمپین در بخش `push.branches` نام `agent/offline-campaign-navigation` را فیلتر می‌کند، درحالی‌که head فعلی PR از شاخهٔ `agent/offline-campaign-exit-entry-fix-20261202` است؛ این mismatch باید اصلاح شود یا workflow به‌طور دستی روی head دقیق اجرا شود.
+- مقایسهٔ Git بین headهای PR #92 و #111 وضعیت `diverged` و اختلاف `28 ahead / 74 behind` را نشان داد. این دو شاخه را نباید بدون تعیین commit پایه و بازبینی اختلاف‌ها کورکورانه با هم ادغام کرد. ابتدا baseline عامل #92 تثبیت شود، سپس تغییر افزایشی #111 روی آن rebase/cherry-pick و دوباره روی همان head تست شود.
+- محدودیت‌های خود PR نیز پابرجاست: فقط یک سفر Warrior در Chapter I، دادهٔ ساختاری بازی به‌جای screenshot perception، شبکهٔ A* با سلول ۳۲ پیکسلی و دیوارهای ایستا؛ این تست، کمپین کامل نیست.
+
+### وضعیت PR #58 و موانع تجاری
+
+- [PR #58](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/58) همچنان open، Draft و unmerged باقی می‌ماند. مدرک فنی قبلی جایگزین اثبات منشأ و مجوز تجاری فایل‌های منبع Mage نمی‌شود.
+- Issue #2 هنوز برای مدارک منشأ/حقوق دارایی‌های AI و موسیقی باز است؛ ۴۰۳ ردیف تصویر register همچنان `UNVERIFIED` و ۳۰ ترک Suno/Hoosha نیازمند مدارک جداگانه‌اند.
+- Issue #1 دربارهٔ بازبینی حقوقی LICENSE اختصاصی و CLA پیش‌نویس همچنان مانع دعوت/پذیرش مشارکت عمومی است.
+- PR #58، #92، #101، #102، #107، #108، #110، #111 و این PR مستندات در این checkpoint ادغام نشده‌اند.
+
+### اولویت اجرایی پس از این checkpoint
+
+1. PR #101 و #102: بازبینی کد نهایی، سپس playtest منصفانه و خوانایی تلگراف با هر چهار کلاس؛ هیچ merge صرفاً بر اساس CI انجام نشود.
+2. PR #92: حفظ آن به‌عنوان مسیر QA آفلاین، بررسی traceها و توسعهٔ سناریوهای طبیعیِ نقشه/مأموریت با معیارهای محدود و صریح.
+3. PR #111: اصلاح trigger، بازبینی تست‌های A* و برطرف‌کردن divergence؛ اجرای workflow روی head دقیق قبل از هر تصمیم ادغام.
+4. PR #107: تشخیص خطای emulator و تکرار Android probe؛ تا آن زمان عدم ادغام LimboAI در runtime.
+5. PR #108: اجرای واقعی عامل تصویری فقط با opt-in و کنترل هزینه؛ تست ایمنی موفق به معنی اجرای agent نیست.
+6. نقشه‌ها، art و انتشار: حفظ تفکیک QA و release؛ مدرک مجوز هر دارایی و تست روی گوشی فیزیکی همچنان gate است.
+
+**مرز ارتقا:** این checkpoint فقط واقعیت اجرای ابزارها و وضعیت PRها را ثبت می‌کند. هیچ یک از نتایج محدود به معنی تکمیل بازی، اثبات مجوز تجاری یا تأیید انتشار نیست.
