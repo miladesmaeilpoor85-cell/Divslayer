@@ -263,16 +263,19 @@ jobs:
           PY
 
       - name: Install and verify LimboAI on Android emulator
-        timeout-minutes: 20
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # Android Emulator 37 refuses -accel off unless software TCG is explicitly enabled.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
           emulator-boot-timeout: 600
           # This hosted runner has no /dev/kvm; force QEMU software CPU
           # emulation instead of launching x86_64 with unavailable hardware accel.
@@ -282,14 +285,15 @@ jobs:
           disable-linux-hw-accel: true
           script: |
             set -euo pipefail
-            adb wait-for-device
-            adb install -r build/limboai/limboai.apk
+            adb start-server
+            timeout 120s adb wait-for-device
+            timeout 240s adb install -r build/limboai/limboai.apk
             adb logcat -c
-            adb shell monkey -p org.divslayer.limboai.probe 1
+            timeout 60s adb shell am start -W -n org.divslayer.limboai.probe/com.godot.game.GodotAppLauncher
             python3 tools/verify_limboai_android.py
-            adb shell dumpsys activity activities > artifacts/limboai/android-activity.txt
-            adb shell screencap -p /sdcard/limboai-probe.png
-            adb pull /sdcard/limboai-probe.png artifacts/limboai/android-probe.png
+            timeout 30s adb shell dumpsys activity activities > artifacts/limboai/android-activity.txt || true
+            timeout 30s adb shell screencap -p /sdcard/limboai-probe.png || true
+            timeout 60s adb pull /sdcard/limboai-probe.png artifacts/limboai/android-probe.png || true
 
       - name: Upload APKs, size comparison and emulator evidence
         if: always()
