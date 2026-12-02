@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - "experiments/beehave-4.7.2/**"
+      - "tests/beehave_enemy_parity.gd"
       - ".github/workflows/beehave-4.7.2-poc.yml"
       - ".github/scripts/run-beehave-emulator-qa.sh"
   push:
     branches:
       - "experiment/beehave-2.9.3-godot-4.7.2-poc"
+      - "experiment/beehave-real-enemy-parity"
     paths:
       - "experiments/beehave-4.7.2/**"
       - ".github/workflows/beehave-4.7.2-poc.yml"
@@ -99,6 +101,44 @@ jobs:
             exit 1
           fi
 
+      - name: Stage pinned addon in full Divslayer checkout for live enemy probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p addons
+          cp -a upstream/beehave/addons/beehave addons/
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project.godot")
+          text = path.read_text(encoding="utf-8")
+          marker = 'VisualPlaytest="*res://visual3d/addition.gd"'
+          if marker not in text:
+              raise SystemExit("Could not locate VisualPlaytest autoload insertion point")
+          replacement = marker + '\\nBeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"\\nBeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"'
+          if "BeehaveGlobalMetrics=" not in text:
+              text = text.replace(marker, replacement, 1)
+          path.write_text(text, encoding="utf-8")
+          PY
+          mkdir -p artifacts/beehave/full-game
+          godot --headless --editor --path . --quit 2>&1 | tee artifacts/beehave/full-game/editor-import.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" artifacts/beehave/full-game/editor-import.log; then
+            echo "::error::Full-game Beehave import failed."
+            exit 1
+          fi
+
+      - name: Run Beehave observer against live Divslayer Skeleton enemies
+        shell: bash
+        env:
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path . -- --test res://tests/beehave_enemy_parity.gd 2>&1 | tee artifacts/beehave/full-game/live-enemy-parity.log
+          grep -F "BEEHAVE_REAL_ENEMY_PARITY_JSON=" artifacts/beehave/full-game/live-enemy-parity.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|BEEHAVE_REAL_ENEMY_FAIL" artifacts/beehave/full-game/live-enemy-parity.log; then
+            echo "::error::Live enemy parity probe failed."
+            exit 1
+          fi
+
       - name: Upload pinned-addon evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -107,6 +147,7 @@ jobs:
           path: |
             experiments/beehave-4.7.2/artifacts/
             experiments/beehave-4.7.2/README.md
+            artifacts/beehave/full-game/
           if-no-files-found: warn
           retention-days: 14
 
