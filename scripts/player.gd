@@ -36,7 +36,7 @@ var charging := false
 var near_npc: Node = null
 var charge_fx: Node2D
 const HEAVY_AT := 0.45
-const ATTACK_BUFFER_WINDOW := 0.22
+const ATTACK_BUFFER_WINDOW := 0.30
 var atk_cd := 0.0
 var attacking := 0.0
 var _attack_visual_facing := ""
@@ -611,7 +611,7 @@ static func can_release_buffered_attack(buffer_time: float, cooldown: float, imp
 	return buffer_time > 0.0 and cooldown <= 0.0 and not impact_pending and not is_dead and not is_blocking and not ultimate_active
 
 func attack_press() -> void:
-	if should_buffer_attack_input(dead, blocking, caster != null and caster.ult_active(), atk_cd, not _pending_attack.is_empty()):
+	if should_buffer_attack_input(dead, blocking, caster != null and bool(caster.ult_active()), atk_cd, not _pending_attack.is_empty()):
 		_attack_buffer_time = ATTACK_BUFFER_WINDOW
 		_attack_buffer_heavy = false
 	else:
@@ -646,7 +646,7 @@ func _clear_attack_buffer() -> void:
 func _tick_attack_buffer(dt: float) -> void:
 	if _attack_buffer_time <= 0.0:
 		return
-	var ultimate_active := caster != null and caster.ult_active()
+	var ultimate_active: bool = caster != null and bool(caster.ult_active())
 	var impact_pending := not _pending_attack.is_empty()
 	if dead or blocking or ultimate_active:
 		_clear_attack_buffer()

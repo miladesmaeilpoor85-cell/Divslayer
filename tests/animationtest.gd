@@ -217,6 +217,8 @@ func run(_main: Node) -> void:
 		not PlayerCombat.should_buffer_attack_input(false, false, true, 0.12, true))
 	check("attack_buffer_rejects_zero_or_negative_window",
 		not PlayerCombat.should_buffer_attack_input(false, false, false, 0.12, false, 0.0))
+	check("attack_buffer_covers_standard_light_cooldown",
+		is_equal_approx(PlayerCombat.ATTACK_BUFFER_WINDOW, 0.30))
 
 	check("attack_buffer_flushes_after_cooldown_and_contact_clear",
 		PlayerCombat.can_release_buffered_attack(0.01, 0.0, false, false, false, false))
