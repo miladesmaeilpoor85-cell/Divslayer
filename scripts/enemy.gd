@@ -123,7 +123,7 @@ func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 	var shd = Game.enemy_def(t).get("shoots", {})
 	shoots = shd if typeof(shd) == TYPE_DICTIONARY else {}
 	var enemy_data: Dictionary = Game.enemy_def(t)
-	miniboss = is_miniboss_definition(enemy_data, Game.boss_cfg(t))
+	miniboss = is_miniboss_type(enemy_data, Game.boss_cfg(t))
 	can_leap = bool(enemy_data.get("canLeap", false))
 	can_teleport = bool(enemy_data.get("canTeleport", false))
 	leap_cooldown = randf_range(1.0, 1.8)
@@ -173,8 +173,10 @@ func targetable() -> bool:
 
 
 ## ENEMY_TYPES and BOSS_CFG both classify minibosses; keep the two sources in sync.
-static func is_miniboss_definition(enemy_data: Dictionary, boss_config: Dictionary) -> bool:
-	return bool(enemy_data.get("miniboss", false) or boss_config.get("mini", false))
+static func is_miniboss_type(enemy_data: Dictionary, boss_config: Dictionary) -> bool:
+	# BOSS_CFG is authoritative for authored miniboss behavior. A few encounters
+	# (notably captain/Ashkbus) predate the ENEMY_TYPES.miniboss field.
+	return bool(enemy_data.get("miniboss", false)) or bool(boss_config.get("mini", false))
 
 
 ## The normal enemy contact attack is a short, readable strike rather than instant
