@@ -90,17 +90,55 @@ func run(main: Node) -> void:
 	while agent.active:
 		await get_tree().process_frame
 
+	# Preserve the actual boss-fight result, then run a second, bounded session
+	# that returns to Zal, receives the q1 reward, and accepts q2. A new agent
+	# instance prevents the first boss-seen flag from terminating the turn-in.
+	var boss_phase_summary: Dictionary = agent.last_summary.duplicate(true)
+	var boss_phase_trace := str(agent.session_dir).path_join("events.jsonl")
+	var boss_phase_elapsed := float(agent.elapsed)
+	var turnin_gold_before := int(Game.state.get("gold", 0))
+	var turnin_attempted := false
+	var turnin_success := false
+	var turnin_trace := ""
+	if str(boss_phase_summary.get("finish_reason", "")) == "boss_defeated" and Game.q(1) == "complete" and not hero.dead:
+		turnin_attempted = true
+		agent.queue_free()
+		await _frames(3)
+		agent = Agent.new()
+		agent.name = "OfflineCampaignTurnInAgent"
+		hero.add_child(agent)
+		agent.start(hero, 120.0, "campaign/campaign-chapter1-turnin", true)
+		while agent.active:
+			if Game.q(1) == "done" and Game.q(2) == "active" and not get_tree().paused and not main.hud.dialogue.visible:
+				agent._finish("quest_turnin_q2_started")
+				break
+			await get_tree().process_frame
+		turnin_trace = str(agent.session_dir).path_join("events.jsonl")
+		turnin_success = (
+			Game.q(1) == "done"
+			and Game.q(2) == "active"
+			and not get_tree().paused
+			and not main.hud.dialogue.visible
+			and int(Game.state.get("gold", 0)) >= turnin_gold_before + 100
+			and not hero.dead
+		)
+
 	if reconnect_death and is_instance_valid(hero) and not hero.died.is_connected(main._on_died):
 		hero.died.connect(main._on_died)
 	var state: Dictionary = Game.state
-	var trace_path := str(agent.session_dir).path_join("events.jsonl")
+	var trace_path := turnin_trace if turnin_attempted else boss_phase_trace
+	var trace_paths: Array[String] = [boss_phase_trace]
+	if turnin_attempted and turnin_trace != boss_phase_trace:
+		trace_paths.append(turnin_trace)
 	var action_counts: Dictionary = {}
 	var reason_counts: Dictionary = {}
 	var map_sequence: Array = []
 	var last_decisions: Array = []
 	var decision_count := 0
-	if FileAccess.file_exists(trace_path):
-		for line in FileAccess.get_file_as_string(trace_path).split("\n", false):
+	for session_trace in trace_paths:
+		if not FileAccess.file_exists(session_trace):
+			continue
+		for line in FileAccess.get_file_as_string(session_trace).split("\n", false):
 			var event: Variant = JSON.parse_string(line)
 			if not event is Dictionary or str(event.get("event", "")) != "decision":
 				continue
@@ -144,7 +182,8 @@ func run(main: Node) -> void:
 		"class": HERO_CLASS,
 		"engine": Engine.get_version_info(),
 		"finish_reason": agent.finish_reason,
-		"elapsed_seconds": agent.elapsed,
+		"boss_phase_finish_reason": str(boss_phase_summary.get("finish_reason", "")),
+		"elapsed_seconds": boss_phase_elapsed + float(agent.elapsed),
 		"player_dead": bool(hero.dead),
 		"player_hp": float(Game.hp),
 		"player_max_hp": float(Game.max_hp()),
@@ -169,6 +208,14 @@ func run(main: Node) -> void:
 		"objective": Game.objective(),
 		"next_target": target_report,
 		"agent_summary": agent.last_summary.duplicate(true),
+		"boss_phase_summary": boss_phase_summary,
+		"turnin_attempted": turnin_attempted,
+		"turnin_success": turnin_success,
+		"turnin_gold_gain": int(Game.state.get("gold", 0)) - turnin_gold_before,
+		"campaign_success": bool(boss_phase_summary.get("finish_reason", "")) == "boss_defeated" and turnin_success,
+		"boss_phase_trace": boss_phase_trace,
+		"turnin_trace": turnin_trace,
+		"trace_paths": trace_paths,
 		"decision_count": decision_count,
 		"action_counts": action_counts,
 		"reason_counts": reason_counts,
@@ -176,10 +223,10 @@ func run(main: Node) -> void:
 		"last_decisions": last_decisions,
 		"trace_path": trace_path,
 		"limitations": [
-			"Bounded 240 seconds of active game time; this is not full-campaign completion.",
+			"Bounded Chapter I playtest: Arzhang defeat, Zal turn-in, and q2 activation; not full-campaign completion.",
 			"Uses structured Godot runtime state, not screenshot-based visual perception.",
-			"Compass-directed movement is not full obstacle-aware pathfinding.",
-			"One Warrior run only; other classes and optional content need separate journeys."
+			"QA A* uses a coarse 32px collision grid and authored static walls/exits; dynamic obstacle recovery needs further testing.",
+			"One Warrior campaign journey only; other classes, side quests, and optional content require separate journeys."
 		]
 	}
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
@@ -210,4 +257,4 @@ func run(main: Node) -> void:
 	await _frames(3)
 	_release_qa_audio_resources()
 	await _frames(3)
-	get_tree().quit(0)
+	get_tree().quit(0 if bool(report.get("campaign_success", false)) else 1)
