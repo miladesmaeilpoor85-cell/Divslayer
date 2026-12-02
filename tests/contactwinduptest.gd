@@ -6,6 +6,18 @@ const EnemyCombat = preload("res://scripts/enemy.gd")
 var results := {}
 var fails: Array = []
 
+func frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
+
+func clear_foes() -> void:
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(enemy):
+			enemy.remove_from_group("enemies")
+			enemy.queue_free()
+
+
 func check(label: String, ok: bool, info = null) -> void:
 	results[label] = ok if info == null else {"ok": ok, "info": info}
 	if not ok:
@@ -13,7 +25,7 @@ func check(label: String, ok: bool, info = null) -> void:
 	printerr(("PASS " if ok else "FAIL ") + label + ("" if info == null else "  " + str(info)))
 
 
-func run(_main: Node) -> void:
+func run(main: Node) -> void:
 	var enemy_bounds := Rect2(100.0, 100.0, 24.0, 24.0)
 	var just_outside := Rect2(133.0, 100.0, 26.0, 34.0)
 	var too_far := Rect2(136.0, 100.0, 26.0, 34.0)
@@ -71,6 +83,95 @@ func run(_main: Node) -> void:
 		not EnemyCombat.should_resolve_contact_attack(0.0, true, true, true, false, false))
 	check("contact_attack_cancels_on_interrupt",
 		not EnemyCombat.should_resolve_contact_attack(0.0, true, true, true, true, true))
+
+	# Exercise the real Enemy + Player runtime in a clean Trial arena. The previous
+	# checks cover pure decision gates; these checks prove the physics loop starts,
+	# presents, cancels and resolves an ordinary enemy's actual contact strike.
+	Game.testing = true
+	Game.new_game("warrior")
+	if main.player == null:
+		main.start_world()
+		await frames(5)
+	main.goto_map("trial", Vector2(450.0, 520.0))
+	await frames(5)
+	clear_foes()
+	await frames(1)
+
+	var hero: Node = main.player
+	hero.global_position = Vector2(450.0, 520.0)
+	hero.dead = false
+	hero.invuln = 0.0
+	hero.dodge_iframes = 0.0
+	hero.ward_t = 0.0
+	hero.fire_t = 0.0
+	hero.blocking = false
+	hero.statuses.clear()
+	Game.hp = Game.max_hp()
+
+	var foe: Node = main.world.spawn_enemy("skeleton", Vector2(480.0, 520.0))
+	foe.spd = 0.0
+	foe.calm = 0.0
+	foe.hit_cd = 0.0
+	var rings_before: int = main.world.fx.rings.size()
+	await frames(2)
+	var warning_started := foe.contact_windup > 0.20 and foe.contact_target == hero
+	check("runtime_contact_attack_starts_real_warning", warning_started,
+		{"windup": foe.contact_windup, "target_valid": foe.contact_target == hero})
+	check("runtime_contact_attack_emits_warning_ring",
+		main.world.fx.rings.size() > rings_before or (not main.world.fx.rings.is_empty() and
+			main.world.fx.rings.back().get("pos", Vector2.INF).distance_to(foe.center()) < 0.1))
+	var hp_before_warning: float = Game.hp
+	await frames(5)
+	check("runtime_contact_attack_does_not_damage_before_warning_expires",
+		is_equal_approx(Game.hp, hp_before_warning), {"before": hp_before_warning, "after": Game.hp})
+
+	# Move beyond the warned reach while the wind-up is active.
+	hero.global_position = Vector2(700.0, 520.0)
+	await frames(24)
+	check("runtime_contact_attack_misses_after_real_player_evade",
+		is_equal_approx(Game.hp, hp_before_warning) and foe.contact_windup <= 0.0 and foe.contact_target == null,
+		{"before": hp_before_warning, "after": Game.hp, "windup": foe.contact_windup})
+
+	# A player hit during a second wind-up must cancel the pending contact strike.
+	hero.global_position = Vector2(450.0, 520.0)
+	foe.global_position = Vector2(480.0, 520.0)
+	foe.hit_cd = 0.0
+	foe.contact_windup = 0.0
+	foe.contact_target = null
+	foe.calm = 0.0
+	foe.knock = Vector2.ZERO
+	await frames(2)
+	var interrupt_started := foe.contact_windup > 0.20
+	var hp_before_interrupt: float = Game.hp
+	foe.hurt(1.0, false, Vector2.UP)
+	foe.calm = 99.0
+	await frames(24)
+	check("runtime_contact_attack_cancels_when_enemy_is_hit",
+		interrupt_started and foe.contact_windup <= 0.0 and foe.contact_target == null and
+			is_equal_approx(Game.hp, hp_before_interrupt),
+		{"started": interrupt_started, "hp_before": hp_before_interrupt, "hp_after": Game.hp})
+
+	# Leave the hero inside the warned reach long enough for a real strike to land.
+	hero.global_position = Vector2(450.0, 520.0)
+	hero.invuln = 0.0
+	hero.dodge_iframes = 0.0
+	foe.global_position = Vector2(480.0, 520.0)
+	foe.hit_cd = 0.0
+	foe.contact_windup = 0.0
+	foe.contact_target = null
+	foe.calm = 0.0
+	foe.knock = Vector2.ZERO
+	await frames(2)
+	var landing_started := foe.contact_windup > 0.20
+	var hp_before_landing: float = Game.hp
+	await frames(24)
+	check("runtime_contact_attack_hits_only_after_full_warning",
+		landing_started and Game.hp < hp_before_landing,
+		{"started": landing_started, "hp_before": hp_before_landing, "hp_after": Game.hp})
+
+	clear_foes()
+	await frames(1)
+	Game.testing = false
 
 	if fails.is_empty():
 		print("CONTACT_WINDUP_TESTS_PASSED count=%d" % results.size())
