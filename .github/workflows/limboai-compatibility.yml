@@ -137,7 +137,7 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
           } >> "$GITHUB_ENV"
 
-      - name: Run desktop Godot 4.7.2 behavior-tree smoke test
+      - name: Import LimboAI GDExtension and register global classes
         shell: bash
         env:
           GODOT_SILENCE_ROOT_WARNING: "1"
@@ -145,9 +145,22 @@ jobs:
           set -euo pipefail
           project="experiments/limboai-4.7.2/probe"
           mkdir -p artifacts/limboai
-          # Run the disposable project directly. The GDExtension runtime is
-          # loaded by Godot without opening the editor; avoiding editor startup
-          # keeps this smoke test focused on the exported/runtime API surface.
+          # --import scans the project and registers GDExtension classes without
+          # entering the full editor UI; this is required before scripts using
+          # BTPlayer / BehaviorTree are parsed by the runtime.
+          godot --headless --editor --import --path "$project" 2>&1 | tee artifacts/limboai/gdextension-import.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to load GDExtension" artifacts/limboai/gdextension-import.log; then
+            echo "::error::Godot reported GDExtension import or script errors."
+            exit 1
+          fi
+
+      - name: Run desktop Godot 4.7.2 behavior-tree smoke test
+        shell: bash
+        env:
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          project="experiments/limboai-4.7.2/probe"
           godot --headless --path "$project" --quit-after 3 2>&1 | tee artifacts/limboai/desktop-probe.log
           grep -F "LIMBOAI_PROBE_OK version=1.8.1 godot=4.7.2 action=executed" artifacts/limboai/desktop-probe.log
 
