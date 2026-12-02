@@ -136,6 +136,11 @@ func run(main: Node) -> void:
 		main.player.global_position = elder.global_position + Vector2(-160, 0)
 		await _frames(2)
 		var observation: Dictionary = agent.observe()
+		var live_navigation: Dictionary = observation.get("navigation", {})
+		_check("agent_observes_live_map_wall_rectangles", not live_navigation.get("walls", []).is_empty(),
+			{"walls": live_navigation.get("walls", []).size(), "world_walls": main.world.wall_rects.size()})
+		_check("agent_observes_live_authored_exits", live_navigation.get("exits", []).size() == int(main.world.stats.get("exits", 0)),
+			{"observed_exits": live_navigation.get("exits", []).size(), "world_exits": main.world.stats.get("exits", 0)})
 		var elder_is_observed := false
 		for candidate in observation.get("interactables", []):
 			if str(candidate.get("kind", "")) == "elder":
@@ -146,7 +151,8 @@ func run(main: Node) -> void:
 			observation.get("objective", {}))
 		var action: Dictionary = Agent.decide(observation)
 		_check("agent_selects_current_zal_objective",
-			action.get("type") == "move" and action.get("reason") == "approach_quest_objective",
+			action.get("type") == "move" and action.get("reason") == "approach_quest_objective"
+			and action.get("route", "") == "astar",
 			action)
 		var zal_approach: Dictionary = await _agent_seek_and_interact(agent, main, elder)
 		_check("agent_walks_to_and_interacts_with_zal",
@@ -176,7 +182,8 @@ func run(main: Node) -> void:
 			str(observation.get("objective", {}).get("kind", "")) == "quest_point",
 			observation.get("objective", {}))
 		_check("agent_selects_quest_point_approach",
-			action.get("type") == "move" and action.get("reason") == "approach_quest_objective",
+			action.get("type") == "move" and action.get("reason") == "approach_quest_objective"
+			and action.get("route", "") == "astar",
 			action)
 		var wagon_approach: Dictionary = await _agent_seek_and_interact(agent, main, wagon)
 		_check("agent_walks_to_and_interacts_with_quest_point",
@@ -224,6 +231,7 @@ func run(main: Node) -> void:
 	_check("agent_moves_toward_world_pickup",
 		not observed_pickup.is_empty()
 		and pickup_action.get("type") == "move" and pickup_action.get("reason") == "approach_item_pickup"
+		and pickup_action.get("route", "") == "astar"
 		and str(pickup_action.get("item_id", "")) == str(observed_pickup.get("id", ""))
 		and expected_pickup_direction.length() > 0.99
 		and actual_pickup_direction.length() > 0.99
