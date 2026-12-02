@@ -8,7 +8,7 @@ on:
       - "feat/animation-pipeline-warrior-attack"
     paths:
       - ".github/workflows/android-qa-apk.yml"
-      - ".github/scripts/android-qa-emulator.sh"
+      - ".github/scripts/android-qa-touch-emulator.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -22,7 +22,7 @@ on:
       - "main"
     paths:
       - ".github/workflows/android-qa-apk.yml"
-      - ".github/scripts/android-qa-emulator.sh"
+      - ".github/scripts/android-qa-touch-emulator.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -206,7 +206,7 @@ jobs:
           disable-spellchecker: true
           disable-linux-hw-accel: false
           script: >-
-            bash .github/scripts/android-qa-emulator.sh
+            bash .github/scripts/android-qa-touch-emulator.sh
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
