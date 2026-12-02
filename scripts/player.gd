@@ -641,10 +641,25 @@ func attack_release() -> void:
 ## Unlike attack_release(), this never turns an interrupted hold into a heavy attack.
 func cancel_attack_charge() -> void:
 	charging = false
+	hold_attack = false
 	charge = 0.0
 	_clear_attack_buffer()
 	if charge_fx:
 		charge_fx.visible = false
+
+
+## A pause or OS focus loss must never resume a held or buffered attack unexpectedly.
+static func should_cancel_attack_charge_on_notification(what: int) -> bool:
+	return what in [
+		NOTIFICATION_PAUSED,
+		NOTIFICATION_APPLICATION_PAUSED,
+		NOTIFICATION_APPLICATION_FOCUS_OUT
+	]
+
+
+func _notification(what: int) -> void:
+	if should_cancel_attack_charge_on_notification(what):
+		cancel_attack_charge()
 
 func _clear_attack_buffer() -> void:
 	_attack_buffer_time = 0.0
