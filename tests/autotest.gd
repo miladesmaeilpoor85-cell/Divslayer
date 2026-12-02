@@ -9,6 +9,19 @@ func frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
 
+func finish_autotest_dialogue() -> void:
+	var dialogue = main.hud.dialogue
+	var guard := 0
+	while dialogue.visible and not dialogue.choosing() and guard < 40:
+		if not dialogue.typing_done():
+			dialogue._block_until = 0
+			dialogue.advance()
+		dialogue._block_until = 0
+		dialogue.advance()
+		guard += 1
+		await frames(1)
+	await frames(2)
+
 func map_keys() -> Array:
 	var out := []
 	var d := DirAccess.open("res://data/Maps")
@@ -58,6 +71,12 @@ func run(m: Node) -> void:
 			if img:
 				img.save_png(shots_dir.path_join(key + ".png"))
 
+	report["map_count"] = report["maps"].size()
+	var map_tour_valid: bool = int(report["map_count"]) == map_keys().size()
+	for map_key in report["maps"]:
+		var map_record: Dictionary = report["maps"][map_key]
+		map_tour_valid = map_tour_valid and int(map_record.get("free_dirs_at_start", 0)) >= 3
+	report["map_tour_valid"] = map_tour_valid
 	report["paused_after_map_tour"] = get_tree().paused
 	printerr("STEP: walking with the joystick moves the hero")
 	# ---- walking with the joystick moves the hero
@@ -152,14 +171,18 @@ func run(m: Node) -> void:
 	main.player.atk_cd = 0.0
 	var h0: float = dummy.hp
 	main.player.attack(false)
-	var light: float = h0 - dummy.hp
+	# Multi-frame attacks resolve damage on their configured impact frame.
+	# Wait for that frame before measuring the light-attack result.
 	await frames(40)
+	var light: float = h0 - dummy.hp
 	dummy.global_position = main.player.global_position + Vector2(36, 0)
 	dummy.knock = Vector2.ZERO
 	await frames(2)
 	main.player.combo_t = 0.0
 	h0 = dummy.hp
 	main.player.attack(true)
+	# Heavy attacks also use a delayed contact frame on multi-frame atlases.
+	await frames(40)
 	var heavy: float = h0 - dummy.hp
 	report["heavy_vs_light"] = [snapped(light, 0.1), snapped(heavy, 0.1)]
 	dummy.queue_free()
@@ -188,12 +211,8 @@ func run(m: Node) -> void:
 			elder = n
 	main._on_interact(elder)
 	var opened: bool = main.hud.dialogue.visible and get_tree().paused
-	var pages := 0
-	while main.hud.dialogue.visible and pages < 10:
-		await get_tree().create_timer(0.3, true, false, true).timeout
-		main.hud.dialogue.advance()
-		pages += 1
-	report["elder_talk"] = {"opened": opened, "pages": pages, "q1": Game.q(1), "unpaused": not get_tree().paused}
+	await finish_autotest_dialogue()
+	report["elder_talk"] = {"opened": opened, "q1": Game.q(1), "unpaused": not get_tree().paused}
 	report["quest_clue_stage_started"] = Game.quest_step("q1") == "forest_clues" and Game.quest_collection("q1", "forest_clues").is_empty()
 	main.goto_map("forest", Vector2(560, 470))
 	await frames(4)
@@ -204,9 +223,7 @@ func run(m: Node) -> void:
 	var wagon_visible: bool = wagon_point != null and wagon_point.visible
 	if wagon_point:
 		main._on_interact(wagon_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		await finish_autotest_dialogue()
 	var duplicate_clue: Dictionary = Game.quest_point_interact("forest", "forest_wagon")
 	var banner_point = null
 	for n in get_tree().get_nodes_in_group("quest_points"):
@@ -214,9 +231,7 @@ func run(m: Node) -> void:
 			banner_point = n
 	if banner_point:
 		main._on_interact(banner_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		await finish_autotest_dialogue()
 	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_clue.is_empty(),
 		"count": Game.quest_collection("q1", "forest_clues").size(), "next_step": Game.quest_step("q1")}
 	var forest_target := Game.quest_target()
@@ -336,5 +351,27 @@ func run(m: Node) -> void:
 	var lv := Game.lvl()
 	report["save_ok"] = Game.load_game() and Game.lvl() == lv
 
+	var autotest_failures: Array[String] = []
+	if not bool(report.get("map_tour_valid", false)):
+		autotest_failures.append("map_tour_valid")
+	if not bool(report.get("elder_talk", {}).get("unpaused", false)):
+		autotest_failures.append("elder_dialogue_unpaused")
+	if not bool(report.get("quest_clues", {}).get("duplicate_blocked", false)):
+		autotest_failures.append("duplicate_quest_clue_rejected")
+	if float(report.get("walk_px", 0.0)) <= 0.0:
+		autotest_failures.append("hero_movement")
+	if not bool(report.get("combat", {}).get("killed", false)):
+		autotest_failures.append("combat_kill")
+	var damage_pair: Array = report.get("heavy_vs_light", [0.0, 0.0])
+	if damage_pair.size() < 2 or float(damage_pair[0]) <= 0.0 or float(damage_pair[1]) <= float(damage_pair[0]):
+		autotest_failures.append("heavy_attack_damage_exceeds_light")
+	if float(report.get("contact_damage", 0.0)) <= 0.0:
+		autotest_failures.append("enemy_contact_damage")
+	if not bool(report.get("guardian", {}).get("defeated", false)) or not bool(report.get("gate_open_after_q2", false)):
+		autotest_failures.append("main_quest_progression")
+	if not bool(report.get("save_ok", false)):
+		autotest_failures.append("save_round_trip")
+	for failure in autotest_failures:
+		printerr("FAIL " + failure)
 	print("AUTOTEST_JSON " + JSON.stringify(report))
-	get_tree().quit()
+	get_tree().quit(1 if not autotest_failures.is_empty() else 0)
