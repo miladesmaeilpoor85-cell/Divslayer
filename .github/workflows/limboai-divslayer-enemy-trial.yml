@@ -308,7 +308,7 @@ jobs:
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
 
-      - name: Run both matched APKs on Android 35 x86_64 emulator
+      - name: Run LimboAI APK on Android 35 x86_64 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
