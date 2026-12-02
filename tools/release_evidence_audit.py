@@ -18,6 +18,9 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
     errors: list[str] = []
     blockers: list[dict[str, str]] = []
     artwork: list[str] = []
+    audio_assets: list[str] = []
+    fonts: list[str] = []
+    music_assets: list[str] = []
     music: list[str] = []
 
     if not register_path.is_file():
@@ -27,6 +30,8 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
             with register_path.open("r", encoding="utf-8-sig", newline="") as stream:
                 reader = csv.DictReader(stream)
                 required = {"asset_path", "commercial_use_status", "proof_reference_private_location"}
+                fieldnames = set(reader.fieldnames or [])
+                has_category = "category_hint" in fieldnames
                 if not required.issubset(set(reader.fieldnames or [])):
                     errors.append("Artwork rights register is missing required evidence columns")
                 else:
@@ -41,10 +46,23 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
                         if path in seen:
                             errors.append(f"Duplicate artwork rights record: {path}")
                         seen.add(path)
-                        artwork.append(path)
+                        category = (row.get("category_hint") or "artwork").strip().lower() if has_category else "artwork"
+                        if category.startswith("audio/music"):
+                            kind = "audio"
+                            audio_assets.append(path)
+                            music_assets.append(path)
+                        elif category.startswith("audio/"):
+                            kind = "audio"
+                            audio_assets.append(path)
+                        elif category == "font" or category.startswith("font/"):
+                            kind = "font"
+                            fonts.append(path)
+                        else:
+                            kind = "artwork"
+                            artwork.append(path)
                         if status != "VERIFIED" or not proof:
                             blockers.append({
-                                "kind": "artwork",
+                                "kind": kind,
                                 "asset": path,
                                 "reason": "status must be VERIFIED and a private evidence reference must be recorded",
                             })
@@ -77,11 +95,18 @@ def audit_release_evidence(root: Path) -> dict[str, Any]:
             errors.append(f"Could not read audio credits: {exc}")
 
     art_blockers = sum(item["kind"] == "artwork" for item in blockers)
+    audio_blockers = sum(item["kind"] == "audio" for item in blockers)
+    font_blockers = sum(item["kind"] == "font" for item in blockers)
     music_blockers = sum(item["kind"] == "music" for item in blockers)
     return {
         "release_ready": not errors and not blockers,
         "artwork_records": len(artwork),
         "artwork_evidence_blockers": art_blockers,
+        "audio_asset_records": len(audio_assets),
+        "audio_asset_evidence_blockers": audio_blockers,
+        "music_asset_records": len(music_assets),
+        "font_records": len(fonts),
+        "font_evidence_blockers": font_blockers,
         "music_records": len(music),
         "music_evidence_blockers": music_blockers,
         "errors": errors,
@@ -106,7 +131,9 @@ def main() -> int:
     else:
         print("Commercial evidence audit")
         print(f"Artwork records: {report['artwork_records']} | blockers: {report['artwork_evidence_blockers']}")
-        print(f"Music records: {report['music_records']} | blockers: {report['music_evidence_blockers']}")
+        print(f"Audio asset records: {report['audio_asset_records']} | blockers: {report['audio_asset_evidence_blockers']}")
+        print(f"Font records: {report['font_records']} | blockers: {report['font_evidence_blockers']}")
+        print(f"Music credit records: {report['music_records']} | blockers: {report['music_evidence_blockers']}")
         for error in report["errors"]:
             print("ERROR: " + error)
         print("RELEASE_READY" if report["release_ready"] else "RELEASE_BLOCKED")

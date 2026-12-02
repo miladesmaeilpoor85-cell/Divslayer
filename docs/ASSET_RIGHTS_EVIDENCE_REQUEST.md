@@ -1,13 +1,14 @@
 # Asset-rights evidence requirements
 
-**Status checked: 30 November 2026.** This is an evidence checklist, not a legal opinion or a declaration that the listed assets are cleared.
+**Status checked: 2 December 2026.** This is an evidence checklist, not a legal opinion or a declaration that the listed assets are cleared. The prior exact-head inventory snapshot cited below predates removal of five unused Alborz Scout portrait files; the updated-head CI audit is authoritative.
 
 ## Current recorded status
 
-- The image rights register contains 403 image rows marked `UNVERIFIED` in the checked main snapshot.
-- The repository identifies 30 soundtrack tracks as generated through the Suno V6 / Hoosha route; their commercial-use evidence is still `UNVERIFIED`.
-- The current register is missing a private proof reference on 392 of 403 image rows; creator/source, tool/provider and license/terms are each blank on 369 rows, and creation date is blank on 376 rows. The music records also lack the per-track evidence listed below.
-- A tool-generated asset, a paid subscription, or the presence of a file in this repository is not by itself proof that the owner has all required commercial rights.
+- The prior exact-head audit covered **558 distinct distributable repository paths**: 424 artwork files, 129 audio files (30 soundtrack files, 6 ambience files, and 93 sound effects), and 5 font binaries. The Scout cleanup removes five unused portrait paths; the expected updated inventory is **553 paths** (419 artwork, 129 audio and 5 font binaries), with 553 data rows in the per-path CSV register. The updated-head CI audit must confirm these counts. The 30 soundtrack tracks also have separate generation/download evidence records in `data/audio_credits.json`.
+- The prior audit reported **588 evidence blockers**: 424 artwork, 129 audio, 30 per-track music evidence records, and 5 font records. Removing the five unused portrait paths is expected to reduce the inventory-based blocker count to **583** (419 artwork, 129 audio, 30 per-track music evidence records and 5 font records). Every remaining record still needs `VERIFIED` status and a private evidence reference. The updated-head audit must confirm the new total; commercial release remains blocked until then and until the evidence is reviewed.
+- The 30 music tracks have project-level notes about the Suno V6 / Hoosha route, but no per-track generation/task ID, account-plan evidence, dated terms snapshot, or permitted export/download proof is linked to the exact track record. Registration is only inventory coverage; it is not rights clearance.
+- The repository contains five Kenney CC0 notices, but the source-pack mapping for the 6 ambience files and 93 sound effects has not been established per file. Do not treat the mere presence of those notices as proof that every audio file is from one of those packs.
+- A tool-generated asset, a paid subscription, or the presence of a file or license notice in this repository is not by itself proof that the owner has all required commercial rights.
 
 Do not change any entry to `VERIFIED` until the evidence for that exact file is checked and a private proof reference is recorded.
 
@@ -27,7 +28,7 @@ Where an image was drawn or supplied by a human artist, obtain a written assignm
 
 ## 2. Suno V6 / Hoosha soundtrack tracks
 
-For each of the 30 tracks, record:
+For each of the 30 music tracks, record:
 
 1. Repository path, track title, file hash, Suno generation ID and Hoosha task/job ID.
 2. Generation date and account-plan proof for that date.
@@ -75,10 +76,12 @@ Before accepting public contributions or commercial distribution, obtain qualifi
 
 ## 7. Acceptance checklist
 
-- [ ] Every image row has source/creator/provider, creation date, applicable terms, status and private proof reference.
-- [ ] All 30 soundtrack rows have independent per-track generation and permitted-download evidence.
-- [ ] Each CC0 ambience/SFX file is matched to the correct pack licence and source notice.
-- [ ] Font and icon notices remain present and are matched to the correct files.
+- [ ] Every registered image/art/source-reference row has source/creator/provider, creation date, applicable terms, status and private proof reference.
+- [ ] All 30 music rows have independent per-track generation and permitted-download evidence.
+- [ ] All 6 ambience and 93 sound-effect rows are matched to the exact original pack, license and source notice; unproven Kenney mappings remain UNVERIFIED.
+- [ ] All 5 font binaries are matched to their exact upstream releases and OFL notices; reserved-name and redistribution conditions are checked.
+- [ ] Icon-license notices remain present and are matched to the exact icon bundle and any Feather-derived components.
+- [ ] The rights register covers every distributable audio, font, icon, illustration and source-derived asset in the release build (updated-head expected inventory: 553 paths; confirm with CI).
 - [ ] Legal counsel has reviewed the provisional licence, CLA, privacy and distribution terms.
 - [ ] An independent final audit finds no unexplained asset, missing notice or false positive `VERIFIED` status.
 
