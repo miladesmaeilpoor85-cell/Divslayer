@@ -195,6 +195,25 @@ func run(main: Node) -> void:
 			Game.quest_collection("q1", "forest_clues").has("wagon"),
 			Game.quest_collection("q1", "forest_clues"))
 
+	# Complete the second required clue through the same real interaction path.
+	# This moves the live quest compass to the forest exit, isolating the optional
+	# pickup probe without changing the policy's quest-point priority.
+	var banner := _find_node("quest_points", "point_id", "forest_banner")
+	_check("real_forest_banner_quest_point_is_present", banner != null)
+	if banner != null:
+		main.player.global_position = banner.global_position + Vector2(-150, 0)
+		await _frames(2)
+		var banner_approach: Dictionary = await _agent_seek_and_interact(agent, main, banner)
+		_check("agent_walks_to_and_interacts_with_second_quest_point",
+			bool(banner_approach.get("saw_move", false)) and bool(banner_approach.get("interacted", false)),
+			banner_approach)
+		_check("agent_opens_second_quest_point_dialogue", main.hud.dialogue.visible)
+		await _finish_dialogue(main)
+		_check("two_real_clues_advance_to_crypt_exit",
+			Game.quest_collection("q1", "forest_clues").size() == 2
+			and Game.quest_step("q1") == "crypt_entry",
+			{"clues": Game.quest_collection("q1", "forest_clues"), "step": Game.quest_step("q1")})
+
 	# A test-only pickup node is observed by the adapter; inventory still changes
 	# exclusively through the game's normal proximity collection function.
 	var pickup := Node2D.new()
