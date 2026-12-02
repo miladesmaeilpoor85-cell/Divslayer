@@ -76,6 +76,11 @@ var elite_attack_pending := false
 var elite_attack_trap_next := true
 const LEAP_WINDUP := 0.42
 const LEAP_DURATION := 0.34
+const CONTACT_WINDUP := 0.30
+const CONTACT_REACH := 10.0
+const CONTACT_COOLDOWN := 0.90
+var contact_windup := 0.0
+var contact_target: Node = null
 
 
 ## Regional signature moves are restricted to the maps and creatures that teach them.
@@ -165,6 +170,41 @@ func targetable() -> bool:
 	return not dead
 
 
+## The normal enemy contact attack is a short, readable strike rather than instant
+## collision damage. A small reach margin gives the player time to recognize and dodge it.
+static func contact_attack_in_range(enemy_bounds: Rect2, target_bounds: Rect2, reach: float = CONTACT_REACH) -> bool:
+	return enemy_bounds.grow(maxf(0.0, reach)).intersects(target_bounds)
+
+
+static func should_start_contact_attack(hit_cooldown: float, windup: float, is_boss: bool,
+		target_valid: bool, target_alive: bool, in_range: bool, another_move_active: bool) -> bool:
+	return hit_cooldown <= 0.0 and windup <= 0.0 and not is_boss and target_valid and target_alive and in_range and not another_move_active
+
+
+static func should_resolve_contact_attack(windup: float, target_valid: bool, target_alive: bool,
+		in_range: bool, enemy_alive: bool, interrupted: bool) -> bool:
+	return windup <= 0.0 and target_valid and target_alive and in_range and enemy_alive and not interrupted
+
+
+func _start_contact_attack(target: Node) -> void:
+	if not is_instance_valid(target):
+		return
+	contact_target = target
+	contact_windup = CONTACT_WINDUP
+	hit_cd = CONTACT_COOLDOWN
+	var warning_color := Color(1.0, 0.52, 0.24)
+	if world != null and world.fx != null:
+		world.fx.ring(center(), warning_color, maxf(18.0, box.x * 0.55), CONTACT_WINDUP)
+	if world != null:
+		world.float_text(global_position + Vector2(0, -box.y - 14), "!", warning_color, true)
+	Sfx.play("swing", -8.0, 0.12)
+
+
+func _cancel_contact_attack() -> void:
+	contact_windup = 0.0
+	contact_target = null
+
+
 ## Called when a nearby ally spots the hero. The short shared alert lets a pack react
 ## to a stealthy approach without granting the whole map permanent aggro.
 func hear_alarm(_where: Vector2) -> void:
@@ -242,6 +282,7 @@ func _physics_process(dt: float) -> void:
 	_flash(dt)
 	_hover(dt)
 	if _estatus(dt):
+		_cancel_contact_attack()
 		# A hard interrupt cancels a committed movement attack cleanly.
 		leap_windup = 0.0
 		leap_time = 0.0
@@ -260,11 +301,24 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		return
 	if parley:
+		_cancel_contact_attack()
 		velocity = knock * 0.3
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
 		move_and_slide()
 		return
 	var p = get_tree().get_first_node_in_group("player")
+	# Resolve a pending contact strike only after its warning window. The player can
+	# avoid it by leaving the marked reach before the timer expires.
+	if contact_windup > 0.0:
+		contact_windup = maxf(0.0, contact_windup - dt)
+		if contact_windup <= 0.0:
+			var target: Node = contact_target
+			contact_target = null
+			var target_valid := is_instance_valid(target)
+			var target_alive := target_valid and not bool(target.get("dead"))
+			var target_in_range := target_alive and target.has_method("body_rect") and contact_attack_in_range(hit_rect(), target.body_rect())
+			if should_resolve_contact_attack(contact_windup, target_valid, target_alive, target_in_range, not dead, false):
+				_contact(target)
 	var v := Vector2.ZERO
 	if p and not p.dead:
 		var to: Vector2 = (p.global_position + Vector2(0, -17)) - (global_position + Vector2(0, -box.y * 0.5))
@@ -287,9 +341,9 @@ func _physics_process(dt: float) -> void:
 
 		# The Mazandaran sorcerer winds up, then blinks to an open flank instead of
 		# walking straight into the player's blade.
-		var special_move := false
+		var special_move := contact_windup > 0.0
 		var teleported := false
-		if chasing and can_teleport:
+		if chasing and not special_move and can_teleport:
 			if teleport_windup > 0.0:
 				teleport_windup = maxf(0.0, teleport_windup - dt)
 				if teleport_windup <= 0.0:
@@ -337,10 +391,14 @@ func _physics_process(dt: float) -> void:
 				v = toward_hero * spd
 		elif not chasing:
 			v = _wander(dt)
-		# contact damage (+ the enemy's status: poison, freeze, burn …)
-		if hit_cd <= 0.0 and hit_rect().intersects(p.body_rect()):
-			_contact(p)
-			hit_cd = 0.9
+		# Ordinary enemies announce a short contact strike before it can hurt the hero.
+		# Bosses/minibosses keep their authored, fully telegraphed move sets.
+		var target_in_contact_range := contact_attack_in_range(hit_rect(), p.body_rect())
+		if chasing and should_start_contact_attack(hit_cd, contact_windup, boss,
+				is_instance_valid(p), not p.dead, target_in_contact_range, special_move):
+			_start_contact_attack(p)
+			special_move = true
+			v = Vector2.ZERO
 		if anim and abs(to.x) > 2.0 and chasing:
 			anim.flip_h = to.x < 0
 	if knock.length() > 1.0:
@@ -703,6 +761,7 @@ func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
 	calm = 0.0
 	if dead:
 		return
+	_cancel_contact_attack()
 	# Taking a hit interrupts a committed leap before the knockback is applied.
 	leap_windup = 0.0
 	leap_time = 0.0
@@ -790,6 +849,7 @@ func _voice(dying: bool) -> void:
 const ARMORED := {"frostknight": 1, "moltencore": 1, "captain": 1, "anvilward": 1, "boss2": 1, "kondrow": 1, "zahhak": 1}
 
 func die() -> void:
+	_cancel_contact_attack()
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0
