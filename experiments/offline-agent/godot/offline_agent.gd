@@ -666,11 +666,15 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			nearest_pickup = pickup
 	if not nearest_pickup.is_empty() and nearest_pickup_distance <= PICKUP_SEEK_RANGE:
 		if nearest_pickup_distance > 26.0:
-			return _navigation_move(
+			var pickup_action := _navigation_move(
 				observation,
 				Vector2(float(nearest_pickup.x), float(nearest_pickup.y)),
 				"approach_item_pickup"
 			)
+			# Preserve the observed pickup identity through navigation so QA can
+			# verify which real world item the policy is approaching.
+			pickup_action["item_id"] = str(nearest_pickup.get("id", ""))
+			return pickup_action
 		return {"type": "none", "reason": "item_collection_pending"}
 
 	# Follow the exact target selected by the game's quest compass. If the
