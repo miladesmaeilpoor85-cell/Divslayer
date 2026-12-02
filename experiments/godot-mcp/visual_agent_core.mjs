@@ -95,6 +95,20 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     delete value.action;
     defaultsApplied.push("singular_action_wrapped");
   }
+  // Vision models can return a fractional duration even though keyboard control
+  // is dispatched in whole milliseconds. Round only finite values already inside
+  // the existing 80–1000 ms safety window; out-of-range values remain rejected.
+  if (Array.isArray(value.actions)) {
+    for (const action of value.actions) {
+      if (action && typeof action === "object" && !Array.isArray(action) &&
+          typeof action.duration_ms === "number" && Number.isFinite(action.duration_ms) &&
+          action.duration_ms >= 80 && action.duration_ms <= 1000 &&
+          !Number.isInteger(action.duration_ms)) {
+        action.duration_ms = Math.round(action.duration_ms);
+        defaultsApplied.push("fractional_action_duration_rounded");
+      }
+    }
+  }
   if (value.done === false && typeof value.completion_evidence === "string" &&
       value.completion_evidence.trim().length > 0) {
     value.completion_evidence = "";
