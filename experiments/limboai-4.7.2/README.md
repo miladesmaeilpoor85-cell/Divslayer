@@ -13,7 +13,7 @@ This is an isolated compatibility and package-size experiment. It does **not** a
 - License: MIT for LimboAI source/plugin code. Demo content has separate licensing and is deliberately not copied into this probe.
 - Repository activity snapshot (2 Dec 2026): 3,160 stars, 162 forks, updated 1 Dec 2026, 58 open issues. Stars/forks are popularity signals only, not quality or security proof.
 - README support matrix: v1.8.x GDExtension/Asset Library builds support Godot 4.6 or higher; the module build targets Godot 4.7.
-- v1.8.1 includes a Godot 4.7.2 Android library archive. The GDExtension manifest declares Android debug/release libraries for ARM64, ARM32, x86_64 and x86_32.
+- The pinned GDExtension package is the artifact used by this probe; its manifest declares Android debug/release libraries for ARM64, ARM32, x86_64 and x86_32. The separate 206.8 MB `godot-4.7.2.android-lib` release asset belongs to the custom-engine/module template pipeline and is deliberately not downloaded for a GDExtension project. The upstream GDExtension build workflow has separate Android targets and packages their native libraries inside the addon.
 - LimboAI supplies Behavior Trees and hierarchical state machines, runs trees through `BTPlayer`, and permits GDScript custom `BTAction` / `BTCondition` tasks.
 
 Official references:
@@ -33,7 +33,7 @@ The workflow downloads the upstream release archives and validates their SHA-256
 
 Both APKs are exported and verified. CI compares their actual APK byte sizes, inspects packaged LimboAI native libraries, installs the plugin APK on an x86_64 Android emulator, and runs a real `BTPlayer → BehaviorTree → BTSequence → custom GDScript BTAction` smoke test. The POC artifact contains the measured APK sizes, size delta, SHA-256 sums, and emulator log.
 
-The 206.8 MB Android library ZIP is an upstream toolchain archive, **not** the expected APK size increase. The measured APK delta is the relevant value.
+The size report compares the actual baseline and LimboAI APK files byte-for-byte; the size of any upstream toolchain archive is not used as a proxy for APK growth.
 
 ## Decision gate / شرط پذیرش
 
