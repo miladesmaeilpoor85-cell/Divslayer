@@ -136,22 +136,29 @@ func run(main: Node) -> void:
 	# exclusively through the game's normal proximity collection function.
 	var pickup := Node2D.new()
 	pickup.name = "OfflineAgentHerbFixture"
-	pickup.position = main.player.global_position + Vector2(96, 0)
 	pickup.add_to_group("pickups")
 	pickup.set_meta("kind", "herb")
 	pickup.set_meta("key", "qa:offline-agent-herb")
 	main.world.ysort.add_child(pickup)
+	# Set the intended world-space location after parenting; assigning a
+	# global coordinate to Node2D.position before parenting is incorrect when
+	# the YSort parent has a transform of its own.
+	pickup.global_position = main.player.global_position + Vector2(96, 0)
 	var herbs_before := int(Game.state.get("herbs", 0))
 	var pickup_observation: Dictionary = agent.observe()
-	var pickup_is_observed := false
+	var observed_pickup: Dictionary = {}
 	for candidate in pickup_observation.get("pickups", []):
 		if str(candidate.get("key", "")) == "qa:offline-agent-herb":
-			pickup_is_observed = true
-	_check("agent_observes_world_pickup", pickup_is_observed)
+			observed_pickup = candidate
+	_check("agent_observes_world_pickup", not observed_pickup.is_empty(), observed_pickup)
 	var pickup_action: Dictionary = Agent.decide(pickup_observation)
+	# Compare against the exact world-space record consumed by Agent.decide().
+	# This avoids mixing the node's local coordinates with global observation
+	# coordinates and verifies the policy's actual target vector.
+	var player_observed: Dictionary = pickup_observation.get("player", {})
 	var expected_pickup_direction := Vector2(
-		pickup.global_position.x - float(pickup_observation.player.x),
-		pickup.global_position.y - float(pickup_observation.player.y)
+		float(observed_pickup.get("x", 0.0)) - float(player_observed.get("x", 0.0)),
+		float(observed_pickup.get("y", 0.0)) - float(player_observed.get("y", 0.0))
 	).normalized()
 	var actual_pickup_direction := Vector2(
 		float(pickup_action.get("x", 0.0)),
@@ -159,10 +166,20 @@ func run(main: Node) -> void:
 	).normalized()
 	var pickup_direction_alignment := actual_pickup_direction.dot(expected_pickup_direction)
 	_check("agent_moves_toward_world_pickup",
-		pickup_action.get("type") == "move" and pickup_action.get("reason") == "approach_item_pickup"
-		and str(pickup_action.get("item_id", "")) == str(pickup.get_instance_id())
+		not observed_pickup.is_empty()
+		and pickup_action.get("type") == "move" and pickup_action.get("reason") == "approach_item_pickup"
+		and str(pickup_action.get("item_id", "")) == str(observed_pickup.get("id", ""))
+		and expected_pickup_direction.length() > 0.99
+		and actual_pickup_direction.length() > 0.99
 		and pickup_direction_alignment > 0.99,
-		{"action": pickup_action, "direction_alignment": pickup_direction_alignment})
+		{
+			"action": pickup_action,
+			"player": player_observed,
+			"pickup": observed_pickup,
+			"expected_direction": expected_pickup_direction,
+			"actual_direction": actual_pickup_direction,
+			"direction_alignment": pickup_direction_alignment
+		})
 	agent._apply(pickup_action, pickup_observation)
 	main.player.joy = Vector2.ZERO
 	main.player.global_position = pickup.global_position
