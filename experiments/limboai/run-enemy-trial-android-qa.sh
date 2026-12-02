@@ -123,7 +123,7 @@ run_variant() {
   # The trial waits 2s after PASS, then emits HOLD_OPEN and remains interactive.
   hold_open=0
   for attempt in $(seq 1 80); do
-    adb logcat -d -v time > "$log"
+    adb_retry 30s logcat -d -v time > "$log"
     if grep -Fq "LIMBOAI_ENEMY_TRIAL_ANDROID_HOLD_OPEN" "$log"; then
       hold_open=1
       break
@@ -151,7 +151,7 @@ run_variant() {
   adb_retry 30s shell screencap -p "/sdcard/divslayer-limboai-enemy-$mode.png"
   adb_retry 60s pull "/sdcard/divslayer-limboai-enemy-$mode.png" "$screenshot" >/dev/null
   test -s "$screenshot"
-  adb logcat -d -v time > "$log"
+  adb_retry 30s logcat -d -v time > "$log"
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_ENEMY_TRIAL_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$log"; then
     echo "Android $mode emitted a fatal or Godot runtime error." >&2
     return 1
