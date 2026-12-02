@@ -228,6 +228,10 @@ func run(main: Node) -> void:
 	pickup.global_position = main.player.global_position + Vector2(96, 0)
 	var herbs_before := int(Game.state.get("herbs", 0))
 	var pickup_observation: Dictionary = agent.observe()
+	var pickup_objective: Dictionary = pickup_observation.get("objective", {})
+	_check("pickup_probe_uses_active_forest_exit_compass_target",
+		str(pickup_objective.get("kind", "")) == "exit" and str(pickup_objective.get("map_key", "")) == "forest",
+		pickup_objective)
 	var observed_pickup: Dictionary = {}
 	for candidate in pickup_observation.get("pickups", []):
 		if str(candidate.get("key", "")) == "qa:offline-agent-herb":
