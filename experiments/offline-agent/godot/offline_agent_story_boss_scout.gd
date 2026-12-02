@@ -14,10 +14,10 @@ const BOSSES := [
 	{"type": "zahhak", "map": "zahhakcave", "spawn": Vector2(570, 698), "level": 18, "weapon": 6, "armor": 5},
 ]
 var hero_class := "warrior"
-# The Paladin remains alive but needs roughly 110–115 seconds to finish
-# the Peaks boss at its story gear. Keep enough room for a genuine defeat rather
-# than misclassifying sustained progress as a failed encounter.
-const BOSS_TIME_LIMIT := 125.0
+# The Paladin needs roughly 110–115 seconds for the Peaks boss. The Rogue
+# Arbiter scout reached its final 453 HP at 125 seconds, so allow a bounded
+# 150-second attempt to distinguish a true policy failure from a short timer.
+const BOSS_TIME_LIMIT := 150.0
 
 func _frames(count: int) -> void:
 	for _i in range(count):
