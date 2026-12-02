@@ -35,6 +35,8 @@ func run(_main: Node) -> void:
 		not EnemyCombat.should_start_contact_attack(0.0, 0.1, false, true, true, true, false))
 	check("boss_contact_is_left_to_authored_boss_moves",
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, true, true, true, true, false))
+	check("miniboss_contact_is_left_to_authored_moves",
+		not EnemyCombat.should_start_contact_attack(0.0, 0.0, true, true, true, true, false))
 	check("invalid_target_cannot_start_contact_attack",
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, false, false, false, true, false))
 	check("dead_target_cannot_start_contact_attack",
