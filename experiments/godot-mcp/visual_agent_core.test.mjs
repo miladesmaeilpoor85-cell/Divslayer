@@ -139,6 +139,24 @@ test("still rejects unsafe keys and invalid durations after dropping action meta
   }), /between 80 and 1000/);
 });
 
+test("rounds fractional vision durations only inside the existing safe range", () => {
+  const normalized = normalizeVisionDecision(JSON.stringify({
+    ...valid,
+    actions: [{ keys: ["w"], duration_ms: 247.6 }],
+  }));
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["w"], duration_ms: 248 }]);
+  assert.ok(normalized.defaults_applied.includes("fractional_action_duration_rounded"));
+});
+
+test("rejects fractional vision durations outside the safe range", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["w"], duration_ms: 79.9 }],
+  })), /between 80 and 1000/);
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["w"], duration_ms: 1000.1 }],
+  })), /between 80 and 1000/);
+});
+
 test("continues rejecting unknown top-level fields", () => {
   assert.throws(() => validateVisionDecision({ ...valid, shell: "not allowed" }), /unsupported fields/);
 });
