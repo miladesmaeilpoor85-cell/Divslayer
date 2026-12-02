@@ -286,21 +286,7 @@ jobs:
             adb install -r build/limboai/limboai.apk
             adb logcat -c
             adb shell monkey -p org.divslayer.limboai.probe 1
-            found=0
-            for attempt in $(seq 1 40); do
-              adb logcat -d -v time > artifacts/limboai/android-logcat.txt
-              if grep -Fq "LIMBOAI_PROBE_OK version=1.8.1 godot=4.7.2 action=executed" artifacts/limboai/android-logcat.txt; then
-                found=1
-                break
-              fi
-              if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|LIMBOAI_PROBE_MISSING|LIMBOAI_PROBE_TASK_DID_NOT_RUN" artifacts/limboai/android-logcat.txt; then
-                echo "::error::LimboAI Android smoke test reported a fatal or plugin error."
-                exit 1
-              fi
-              sleep 2
-            done
-            test "$found" -eq 1
-            grep -F "LIMBOAI_PROBE_OK version=1.8.1 godot=4.7.2 action=executed" artifacts/limboai/android-logcat.txt
+            python3 tools/verify_limboai_android.py
             adb shell dumpsys activity activities > artifacts/limboai/android-activity.txt
             adb shell screencap -p /sdcard/limboai-probe.png
             adb pull /sdcard/limboai-probe.png artifacts/limboai/android-probe.png
