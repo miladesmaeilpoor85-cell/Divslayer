@@ -8,11 +8,7 @@ const SCHEMA_VERSION := 1
 const DECISION_INTERVAL := 0.10
 const ATTACK_RANGE := 64.0
 const INTERACT_RANGE := 72.0
-const PICKUP_SEEK_RANGE := 320.0
 const DODGE_MARGIN := 28.0
-const PARRY_WINDOW := 0.20
-const DODGE_COMMIT_WINDOW := 0.28
-const ESCAPE_LOOKAHEAD := 96.0
 const DEFAULT_HEAL_THRESHOLD := 0.70
 
 var player: Node
@@ -25,9 +21,32 @@ var log_file: FileAccess
 var last_action: Dictionary = {"type": "none", "reason": "not_started"}
 var finish_reason := ""
 var last_summary: Dictionary = {}
+var navigation_enabled := false
+var prepare_for_boss := false
+var preparation_done := false
+var merchant_target_reported := false
+var merchant_purchase_pending := false
+var merchant_purchase_gold_before := 0
+var merchant_purchase_potions_before := 0
+var merchant_purchase_attempts := 0
+var merchant_purchase_verified := 0
+var merchant_initial_gold := 0
+var merchant_initial_potions := 0
 
-func start(hero: Node, max_seconds := 35.0, run_id := "") -> void:
+func start(hero: Node, max_seconds := 35.0, run_id := "", enable_navigation := false, prepare_for_boss_run := false) -> void:
 	player = hero
+	navigation_enabled = enable_navigation
+	prepare_for_boss = prepare_for_boss_run
+	preparation_done = false
+	merchant_target_reported = false
+	merchant_purchase_pending = false
+	merchant_purchase_gold_before = 0
+	merchant_purchase_potions_before = 0
+	merchant_purchase_attempts = 0
+	merchant_purchase_verified = 0
+	merchant_initial_gold = int(Game.state.get("gold", 0))
+	merchant_initial_potions = int(Game.state.get("potions", 0))
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
 	var root_dir := workspace.path_join("artifacts/offline-agent") if workspace != "" else "user://offline-agent"
 	session_dir = root_dir.path_join(run_id) if run_id != "" else root_dir
@@ -39,10 +58,13 @@ func start(hero: Node, max_seconds := 35.0, run_id := "") -> void:
 		return
 	active = true
 	set_physics_process(true)
-	_write_event({"event": "session_started", "schema_version": SCHEMA_VERSION, "class": str(Game.cls), "map": str(player.world.key), "duration_limit": duration})
+	_write_event({"event": "session_started", "schema_version": SCHEMA_VERSION, "class": str(Game.cls), "map": str(player.world.key), "duration_limit": duration, "navigation_enabled": navigation_enabled})
 
 func _physics_process(dt: float) -> void:
 	if not active:
+		return
+	if get_tree().paused:
+		_advance_dialogue()
 		return
 	elapsed += dt
 	if not is_instance_valid(player) or player.dead:
@@ -98,87 +120,20 @@ func observe() -> Dictionary:
 
 	var interactables: Array = []
 	for npc in get_tree().get_nodes_in_group("npcs"):
-		if not is_instance_valid(npc) or not npc.is_inside_tree() or not player.world.ysort.is_ancestor_of(npc):
+		if not is_instance_valid(npc) or not npc.is_inside_tree():
 			continue
-		var npc_id := str(npc.get_meta("id", ""))
-		var npc_row := {
-			"id": str(npc.get_instance_id()),
-			"kind": npc_id,
-			"point_id": str(npc.get_meta("point_id", "")),
-			"x": npc.global_position.x,
-			"y": npc.global_position.y,
-			"distance": npc.global_position.distance_to(ppos)
-		}
-		interactables.append(npc_row)
-
-	# Map pickups are collected by the real World._items_tick() when the hero
-	# walks over them. The agent observes them and moves into the pickup radius;
-	# it never edits the inventory or calls Game.collect directly.
-	var pickups: Array = []
-	for pickup in get_tree().get_nodes_in_group("pickups"):
-		if not is_instance_valid(pickup) or not pickup.is_inside_tree() or not player.world.ysort.is_ancestor_of(pickup):
-			continue
-		var pickup_position: Vector2 = pickup.global_position
-		pickups.append({
-			"id": str(pickup.get_instance_id()),
-			"kind": str(pickup.get_meta("kind", "")),
-			"key": str(pickup.get_meta("key", "")),
-			"x": pickup_position.x,
-			"y": pickup_position.y,
-			"distance": pickup_position.distance_to(ppos)
-		})
-
-	# Read the map's authored collision rectangles and actual exit areas. These
-	# are read-only navigation inputs; the agent still moves through Player.joy.
-	var wall_rows: Array = []
-	for wall in player.world.wall_rects:
-		wall_rows.append({
-			"x": wall.position.x,
-			"y": wall.position.y,
-			"w": wall.size.x,
-			"h": wall.size.y
-		})
-	var exit_rows: Array = []
-	for exit_area in get_tree().get_nodes_in_group("exits"):
-		if not is_instance_valid(exit_area) or exit_area.get_parent() != player.world or not exit_area.has_meta("rect"):
-			continue
-		var exit_rect: Variant = exit_area.get_meta("rect")
-		if not exit_rect is Rect2:
-			continue
-		exit_rows.append({
-			"to": str(exit_area.get_meta("to", "")),
-			"x": exit_rect.position.x,
-			"y": exit_rect.position.y,
-			"w": exit_rect.size.x,
-			"h": exit_rect.size.y
-		})
-
-	# Export the game's own compass destination rather than inventing a second
-	# quest-routing model. For cross-map targets this is the next real exit.
-	var objective: Dictionary = {}
-	var compass_target: Dictionary = Game.compass_point(str(player.world.key))
-	var objective_position: Variant = compass_target.get("pos", null)
-	if objective_position is Vector2:
-		var target_pos: Vector2 = objective_position
-		objective = {
-			"kind": str(compass_target.get("kind", "")),
-			"x": target_pos.x,
-			"y": target_pos.y,
-			"map_key": str(compass_target.get("to", player.world.key)),
-			"is_exit": bool(compass_target.get("exit", false))
-		}
-
-	var q1_state := Game.q(1)
-	var q1_step := Game.quest_step("q1") if q1_state != "not_started" else ""
-	var quest := {
-		"q1": q1_state,
-		"q1_step": q1_step,
-		"q2": Game.q(2),
-		"q3": Game.q(3)
-	}
+		var d: float = npc.global_position.distance_to(ppos)
+		if d <= INTERACT_RANGE:
+			interactables.append({
+				"id": str(npc.get_instance_id()),
+				"x": npc.global_position.x,
+				"y": npc.global_position.y,
+				"npc_id": str(npc.get_meta("id", "")),
+				"point_id": str(npc.get_meta("point_id", ""))
+			})
 
 	var caster_busy: bool = player.caster.busy() if player.get("caster") != null else false
-	return {
+	var result := {
 		"schema_version": SCHEMA_VERSION,
 		"player": {
 			"x": ppos.x,
@@ -196,25 +151,192 @@ func observe() -> Dictionary:
 			"spell_slots": _observe_spell_slots()
 		},
 		"class": str(Game.cls),
-		"bounds": {
-			"min_x": 13.0,
-			"min_y": 34.0,
-			"max_x": float(player.world.size.x) - 13.0,
-			"max_y": float(player.world.size.y)
-		},
-		"navigation": {
-			"map_key": str(player.world.key),
-			"map_width": float(player.world.size.x),
-			"map_height": float(player.world.size.y),
-			"walls": wall_rows,
-			"exits": exit_rows
-		},
 		"enemies": enemies,
-		"interactables": interactables,
-		"pickups": pickups,
-		"objective": objective,
-		"quest": quest
+		"interactables": interactables
 	}
+	if navigation_enabled:
+		var nav := _observe_navigation(ppos)
+		result["navigation"] = nav
+		# During the resupply objective, don't interact with a different nearby
+		# villager just because their collider happens to be closer.
+		if str(nav.get("objective", "")) == "resupply_at_sindokht":
+			var merchant_id := str(nav.get("target_npc_id", ""))
+			var merchant_only: Array = []
+			for item in interactables:
+				if str(item.get("id", "")) == merchant_id:
+					merchant_only.append(item)
+			result["interactables"] = merchant_only
+	return result
+
+func _observe_navigation(ppos: Vector2) -> Dictionary:
+	var current_map := str(player.world.key)
+	var target: Dictionary = Game.quest_target()
+	var compass: Dictionary = Game.compass_point(current_map)
+	var wall_rows: Array = []
+	for wall in player.world.wall_rects:
+		wall_rows.append({
+			"x": wall.position.x, "y": wall.position.y,
+			"w": wall.size.x, "h": wall.size.y
+		})
+	var exit_rows: Array = []
+	for exit_area in get_tree().get_nodes_in_group("exits"):
+		if not is_instance_valid(exit_area) or exit_area.get_parent() != player.world or not exit_area.has_meta("rect"):
+			continue
+		var exit_rect: Variant = exit_area.get_meta("rect")
+		if not exit_rect is Rect2:
+			continue
+		exit_rows.append({
+			"to": str(exit_area.get_meta("to", "")),
+			"x": exit_rect.position.x, "y": exit_rect.position.y,
+			"w": exit_rect.size.x, "h": exit_rect.size.y
+		})
+	var navigation := {
+		"enabled": true,
+		"current_map": current_map,
+		"target_map": "",
+		"target_kind": "",
+		"has_target": false,
+		"target_x": 0.0,
+		"target_y": 0.0,
+		"has_waypoint": false,
+		"waypoint_x": 0.0,
+		"waypoint_y": 0.0,
+		"waypoint_kind": "",
+		"next_map": "",
+		"map_width": float(player.world.size.x),
+		"map_height": float(player.world.size.y),
+		"walls": wall_rows,
+		"exits": exit_rows,
+		"objective": Game.objective(),
+		"tutorial_step": "",
+		"training_live": false,
+		"training_post_x": 0.0,
+		"training_post_y": 0.0,
+		"player_x": ppos.x,
+		"player_y": ppos.y
+	}
+	if not target.is_empty() and target.has("map") and target.has("pos"):
+		var target_pos: Vector2 = target["pos"]
+		navigation["target_map"] = str(target["map"])
+		navigation["target_kind"] = str(target.get("kind", ""))
+		navigation["has_target"] = true
+		navigation["target_x"] = target_pos.x
+		navigation["target_y"] = target_pos.y
+	if compass.has("pos"):
+		var waypoint: Vector2 = compass["pos"]
+		navigation["has_waypoint"] = true
+		navigation["waypoint_x"] = waypoint.x
+		navigation["waypoint_y"] = waypoint.y
+		navigation["waypoint_kind"] = str(compass.get("kind", ""))
+		navigation["next_map"] = str(compass.get("to", current_map))
+	# quest_target() returns the target exit position but not its destination map.
+	# Resolve the authored exit containing that target so A* keeps only that portal open.
+	if str(target.get("kind", "")) == "exit" and target.has("pos"):
+		var target_position: Vector2 = target["pos"]
+		for exit_row in exit_rows:
+			var portal := Rect2(float(exit_row.x), float(exit_row.y), float(exit_row.w), float(exit_row.h))
+			if portal.grow(4.0).has_point(target_position):
+				navigation["next_map"] = str(exit_row.get("to", ""))
+				break
+	if Game.Tut.drilling() and player.world.training != null and is_instance_valid(player.world.training.post):
+		var training_post: Vector2 = player.world.training.post.global_position
+		navigation["target_map"] = current_map
+		navigation["target_kind"] = "training"
+		navigation["has_target"] = true
+		navigation["target_x"] = training_post.x
+		navigation["target_y"] = training_post.y
+		navigation["has_waypoint"] = false
+		navigation["tutorial_step"] = Game.Tut.step()
+		navigation["training_live"] = bool(player.world.training._live)
+		navigation["training_post_x"] = training_post.x
+		navigation["training_post_y"] = training_post.y
+	# After the tutorial, make the first visit to Sindokht's actual shop.
+	# The agent must interact with the live NPC and spend the real starting purse.
+	if prepare_for_boss and not preparation_done and current_map == "village" and Game.Tut.step() in ["done", "skipped"]:
+		for npc in get_tree().get_nodes_in_group("npcs"):
+			if is_instance_valid(npc) and npc.is_inside_tree() and player.world.ysort.is_ancestor_of(npc) and str(npc.get_meta("id", "")) == "merchant":
+				navigation["target_map"] = current_map
+				navigation["target_kind"] = "npc"
+				navigation["has_target"] = true
+				navigation["target_x"] = npc.global_position.x
+				navigation["target_y"] = npc.global_position.y
+				navigation["target_npc_id"] = str(npc.get_instance_id())
+				navigation["objective"] = "resupply_at_sindokht"
+				if not merchant_target_reported:
+					_write_event({"event": "merchant_target_selected", "npc_id": str(npc.get_instance_id()), "gold": int(Game.state.get("gold", 0)), "potions": int(Game.state.get("potions", 0))})
+					merchant_target_reported = true
+				break
+	return navigation
+
+func _advance_dialogue() -> void:
+	if not is_instance_valid(player) or player.world == null:
+		return
+	var main_node: Node = player.world.get_parent()
+	if main_node == null:
+		return
+	var hud: Variant = main_node.get("hud")
+	if hud == null:
+		return
+	var dialogue: Variant = hud.get("dialogue")
+	if dialogue != null and bool(dialogue.get("visible")):
+		if dialogue.choosing():
+			var choices: Variant = dialogue.get("_choice_box")
+			if choices is VBoxContainer:
+				for child in choices.get_children():
+					if child is Button and not child.disabled:
+						_write_event({"event": "dialogue_choice", "label": child.text})
+						child.emit_signal("pressed")
+						return
+		dialogue.advance()
+		return
+	# Buy only through the live shop's HP-potion button and verify the
+	# resulting inventory/gold change on the following paused frame.
+	if prepare_for_boss and not preparation_done:
+		var shop: Variant = hud.get("shop")
+		if shop != null and bool(shop.visible) and str(shop.vendor) == "merchant":
+			var current_gold := int(Game.state.get("gold", 0))
+			var current_potions := int(Game.state.get("potions", 0))
+			if merchant_purchase_pending:
+				if current_gold < merchant_purchase_gold_before and current_potions > merchant_purchase_potions_before:
+					merchant_purchase_verified += 1
+					_write_event({
+						"event": "shop_purchase_verified", "item_id": "hp_potion",
+						"gold_before": merchant_purchase_gold_before, "gold_after": current_gold,
+						"potions_before": merchant_purchase_potions_before, "potions_after": current_potions
+					})
+				else:
+					_write_event({
+						"event": "shop_purchase_not_verified", "item_id": "hp_potion",
+						"gold": current_gold, "potions": current_potions, "attempt": merchant_purchase_attempts
+					})
+				merchant_purchase_pending = false
+				if merchant_purchase_attempts >= 3 and merchant_purchase_verified == 0:
+					preparation_done = true
+					_write_event({"event": "shop_resupply_failed", "reason": "purchase_not_verified", "gold": current_gold, "potions": current_potions})
+					shop.close()
+					return
+			if current_potions < 7 and current_gold >= 8 and merchant_purchase_attempts < 9:
+				var catalog: Array = Game.shop_catalog("merchant")
+				for i in catalog.size():
+					if str(catalog[i].get("id", "")) == "hp_potion" and i < shop.grid.get_child_count():
+						var card: Variant = shop.grid.get_child(i)
+						if card is Button and not card.disabled:
+							merchant_purchase_attempts += 1
+							merchant_purchase_pending = true
+							merchant_purchase_gold_before = current_gold
+							merchant_purchase_potions_before = current_potions
+							_write_event({"event": "shop_purchase_attempt", "item_id": "hp_potion", "gold_before": current_gold, "potions_before": current_potions, "attempt": merchant_purchase_attempts})
+							card.emit_signal("pressed")
+							return
+			preparation_done = true
+			_write_event({
+				"event": "shop_resupply_complete", "gold_before": merchant_initial_gold,
+				"gold_remaining": current_gold, "gold_spent": merchant_initial_gold - current_gold,
+				"potions_before": merchant_initial_potions, "potions": current_potions,
+				"potion_gain": current_potions - merchant_initial_potions,
+				"verified_purchase_count": merchant_purchase_verified
+			})
+			shop.close()
 
 func _observe_spell_slots() -> Array:
 	var slots: Array = []
@@ -224,52 +346,6 @@ func _observe_spell_slots() -> Array:
 		var id := str(spell_id)
 		slots.append({"id": id, "ready": player.caster.block(id) == ""})
 	return slots
-
-static func wave_telegraph(hero_center: Vector2, wave: Dictionary) -> Dictionary:
-	if bool(wave.get("hit", false)):
-		return {}
-	var origin: Vector2 = wave.get("pos", Vector2.ZERO)
-	var ring_radius := float(wave.get("r", -1.0))
-	var speed := float(wave.get("speed", 0.0))
-	if ring_radius < 0.0 or speed <= 0.0:
-		return {}
-	var radial_delta := hero_center - origin
-	var distance := radial_delta.length()
-	var gap := distance - ring_radius
-	# The expanding ring only threatens a hero who is still ahead of it.
-	# Rolling inward crosses behind the wave instead of chasing its outer edge.
-	if gap < 0.0 or gap > 42.0 or distance < 0.001:
-		return {}
-	var radial := radial_delta / distance
-	var ring_point := origin + radial * ring_radius
-	var escape := -radial
-	var remaining := maxf(0.0, (gap - 16.0) / speed)
-	return {
-		"active": true, "kind": "wave",
-		"x": ring_point.x, "y": ring_point.y, "radius": 14.0,
-		"escape_x": escape.x, "escape_y": escape.y,
-		"remaining": remaining
-	}
-
-
-static func lob_telegraph(hero_center: Vector2, lob: Dictionary) -> Dictionary:
-	if bool(lob.get("done", false)):
-		return {}
-	var remaining := float(lob.get("t", 0.0))
-	if remaining <= 0.0:
-		return {}
-	var target: Vector2 = lob.get("to", Vector2.ZERO)
-	var radius := maxf(0.0, float(lob.get("r", 0.0)))
-	if hero_center.distance_to(target) > radius + DODGE_MARGIN:
-		return {}
-	var escape := _unit(hero_center.x - target.x, hero_center.y - target.y)
-	return {
-		"active": true, "kind": "lob",
-		"x": target.x, "y": target.y, "radius": radius,
-		"escape_x": escape.x, "escape_y": escape.y,
-		"remaining": remaining
-	}
-
 
 func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 	if not is_instance_valid(player.world.bossfx):
@@ -306,24 +382,6 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 			if distance <= radius + 8.0 and (inside_angle or distance < 26.0):
 				var escape := _unit(hero_center.x - origin.x, hero_center.y - origin.y)
 				return {"active": true, "x": origin.x, "y": origin.y, "radius": distance, "escape_x": escape.x, "escape_y": escape.y, "remaining": float(mark.get("t", 0.0))}
-	for raw in player.world.bossfx.waves:
-		if not raw is Dictionary:
-			continue
-		var wave: Dictionary = raw
-		if wave.get("en") != enemy:
-			continue
-		var wave_mark := wave_telegraph(hero_center, wave)
-		if not wave_mark.is_empty():
-			return wave_mark
-	for raw in player.world.bossfx.lobs:
-		if not raw is Dictionary:
-			continue
-		var lob: Dictionary = raw
-		if lob.get("en") != enemy:
-			continue
-		var lob_mark := lob_telegraph(hero_center, lob)
-		if not lob_mark.is_empty():
-			return lob_mark
 	return {}
 
 static func _finite_number(value: Variant) -> bool:
@@ -350,17 +408,7 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 	if typeof(p.get("potions")) != TYPE_INT or int(p.potions) < 0:
 		return false
-	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("pickups", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
-		return false
-	if obs.has("objective") and not obs.objective is Dictionary:
-		return false
-	if obs.has("objective") and obs.objective is Dictionary and not obs.objective.is_empty():
-		var objective: Dictionary = obs.objective
-		if typeof(objective.get("kind")) != TYPE_STRING or typeof(objective.get("map_key", "")) != TYPE_STRING:
-			return false
-		if not _finite_number(objective.get("x")) or not _finite_number(objective.get("y")):
-			return false
-	if obs.has("quest") and not obs.quest is Dictionary:
+	if not obs.get("enemies", []) is Array or not obs.get("interactables", []) is Array or not obs.get("player", {}).get("spell_slots", []) is Array:
 		return false
 	for slot in obs.get("player", {}).get("spell_slots", []):
 		if not slot is Dictionary or typeof(slot.get("id")) != TYPE_STRING or typeof(slot.get("ready")) != TYPE_BOOL:
@@ -389,56 +437,45 @@ static func _valid_observation(obs: Variant) -> bool:
 			return false
 		if not _finite_number(item.get("x")) or not _finite_number(item.get("y")):
 			return false
-		for key in ["kind", "point_id"]:
+		for key in ["npc_id", "point_id"]:
 			if item.has(key) and typeof(item.get(key)) != TYPE_STRING:
 				return false
-	for pickup in obs.get("pickups", []):
-		if not pickup is Dictionary:
-			return false
-		for key in ["id", "kind", "key"]:
-			if typeof(pickup.get(key)) != TYPE_STRING:
-				return false
-		for key in ["x", "y"]:
-			if not _finite_number(pickup.get(key)):
-				return false
-		if pickup.has("distance") and not _finite_number(pickup.get("distance")):
-			return false
-	if obs.has("navigation"):
-		var navigation: Variant = obs.navigation
+	var navigation: Variant = obs.get("navigation")
+	if navigation != null:
 		if not navigation is Dictionary:
 			return false
-		if typeof(navigation.get("map_key", "")) != TYPE_STRING:
-			return false
-		for key in ["map_width", "map_height"]:
-			if not _finite_number(navigation.get(key)) or float(navigation[key]) <= 0.0:
+		for key in ["enabled", "has_target", "has_waypoint", "training_live"]:
+			if navigation.has(key) and typeof(navigation.get(key)) != TYPE_BOOL:
 				return false
-		if not navigation.get("walls", []) is Array or not navigation.get("exits", []) is Array:
-			return false
-		for wall in navigation.get("walls", []):
-			if not wall is Dictionary:
+		for key in ["current_map", "target_map", "target_kind", "waypoint_kind", "next_map", "tutorial_step", "objective"]:
+			if navigation.has(key) and typeof(navigation.get(key)) != TYPE_STRING:
 				return false
-			for key in ["x", "y", "w", "h"]:
-				if not _finite_number(wall.get(key)):
+		if bool(navigation.get("enabled", false)):
+			if not _finite_number(navigation.get("player_x")) or not _finite_number(navigation.get("player_y")):
+				return false
+			if bool(navigation.get("has_target", false)):
+				if not _finite_number(navigation.get("target_x")) or not _finite_number(navigation.get("target_y")):
 					return false
-			if float(wall.w) <= 0.0 or float(wall.h) <= 0.0:
-				return false
-		for exit_row in navigation.get("exits", []):
-			if not exit_row is Dictionary or typeof(exit_row.get("to", "")) != TYPE_STRING:
-				return false
-			for key in ["x", "y", "w", "h"]:
-				if not _finite_number(exit_row.get(key)):
+			if bool(navigation.get("has_waypoint", false)):
+				if not _finite_number(navigation.get("waypoint_x")) or not _finite_number(navigation.get("waypoint_y")):
 					return false
-			if float(exit_row.w) <= 0.0 or float(exit_row.h) <= 0.0:
-				return false
-	var bounds: Variant = obs.get("bounds")
-	if bounds != null:
-		if not bounds is Dictionary:
-			return false
-		for key in ["min_x", "min_y", "max_x", "max_y"]:
-			if not _finite_number(bounds.get(key)):
-				return false
-		if float(bounds.max_x) <= float(bounds.min_x) or float(bounds.max_y) <= float(bounds.min_y):
-			return false
+			if navigation.has("map_width") or navigation.has("map_height"):
+				for key in ["map_width", "map_height"]:
+					if not _finite_number(navigation.get(key)) or float(navigation[key]) <= 0.0:
+						return false
+				if not navigation.get("walls", []) is Array or not navigation.get("exits", []) is Array:
+					return false
+				for rect in navigation.get("walls", []) + navigation.get("exits", []):
+					if not rect is Dictionary:
+						return false
+					for key in ["x", "y", "w", "h"]:
+						if not _finite_number(rect.get(key)):
+							return false
+					if float(rect.w) <= 0.0 or float(rect.h) <= 0.0:
+						return false
+			if str(navigation.get("tutorial_step", "")) != "":
+				if not _finite_number(navigation.get("training_post_x")) or not _finite_number(navigation.get("training_post_y")):
+					return false
 	return true
 
 static func _unit(dx: float, dy: float) -> Vector2:
@@ -447,77 +484,31 @@ static func _unit(dx: float, dy: float) -> Vector2:
 
 static func _navigation_move(observation: Dictionary, destination: Vector2, reason: String, intended_exit := "") -> Dictionary:
 	var current := Vector2(float(observation.player.x), float(observation.player.y))
-	var delta := destination - current
-	if delta.length() <= 2.0:
+	if current.distance_to(destination) <= 2.0:
 		return {"type": "none", "reason": "navigation_target_reached"}
-
 	var navigation: Dictionary = observation.get("navigation", {})
-	if navigation.is_empty():
-		# Keep policy unit tests and older observation fixtures usable. Real
-		# runtime observations always include collision geometry.
-		var direct := _unit(delta.x, delta.y)
+	if not navigation.has("map_width") or not navigation.has("map_height"):
+		var direct := _unit(destination.x - current.x, destination.y - current.y)
 		return {"type": "move", "x": direct.x, "y": direct.y, "reason": reason}
-
 	var map_size := Vector2(float(navigation.map_width), float(navigation.map_height))
-	var path := Navigator.plan(
-		map_size,
-		navigation.get("walls", []),
-		navigation.get("exits", []),
-		current,
-		destination,
-		intended_exit
+	var path: PackedVector2Array = Navigator.plan(
+		map_size, navigation.get("walls", []), navigation.get("exits", []),
+		current, destination, intended_exit
 	)
 	if path.is_empty():
 		return {"type": "none", "reason": "navigation_no_safe_route", "goal": reason}
 	if path.size() == 1:
 		return {"type": "none", "reason": "navigation_staging_point_reached", "goal": reason}
-
-	# The navigator omits the start-cell center only when the direct first
-	# segment is clear, so path[1] is the next useful, safe waypoint.
 	var waypoint: Vector2 = path[1]
 	var step := waypoint - current
 	if step.length() <= 2.0:
 		return {"type": "none", "reason": "navigation_waypoint_reached", "goal": reason}
 	var direction := _unit(step.x, step.y)
-	return {"type": "move", "x": direction.x, "y": direction.y, "reason": reason, "route": "astar"}
-
-
-static func _safe_escape_vector(px: float, py: float, tele: Dictionary, p: Dictionary, bounds: Dictionary) -> Vector2:
-	var raw := _unit(float(tele.escape_x), float(tele.escape_y))
-	if bounds.is_empty():
-		return raw
-	var min_x := float(bounds.min_x)
-	var min_y := float(bounds.min_y)
-	var max_x := float(bounds.max_x)
-	var max_y := float(bounds.max_y)
-	var lookahead := 95.0 if bool(p.dodge_ready) else minf(ESCAPE_LOOKAHEAD, maxf(24.0, float(tele.remaining) * 180.0))
-	var intended := Vector2(px, py) + raw * lookahead
-	var direct := Vector2(clampf(intended.x, min_x, max_x), clampf(intended.y, min_y, max_y))
-	if direct.distance_to(intended) <= 0.5:
-		return raw
-
-	var origin := Vector2(float(tele.x), float(tele.y))
-	var current_distance := Vector2(px, py).distance_to(origin)
-	var best := raw
-	var best_score := -INF
-	# Search the full circle: at a corner, a viable escape can require moving
-	# partly sideways or inward rather than continuing into a blocked edge.
-	for degrees in range(-180, 181, 15):
-		var candidate := raw.rotated(deg_to_rad(float(degrees)))
-		var intended_end := Vector2(px, py) + candidate * lookahead
-		var end := Vector2(clampf(intended_end.x, min_x, max_x), clampf(intended_end.y, min_y, max_y))
-		var movement := end - Vector2(px, py)
-		var moved := movement.length()
-		if moved < 1.0:
-			continue
-		var progress := movement.dot(raw)
-		var clearance := end.distance_to(origin) - current_distance
-		var alignment := candidate.dot(raw)
-		var score := progress + moved * 0.35 + clearance * 0.10 + alignment * 0.01
-		if score > best_score:
-			best_score = score
-			best = candidate
-	return best
+	return {
+		"type": "move", "x": direction.x, "y": direction.y,
+		"reason": reason, "route": "astar",
+		"waypoint_x": waypoint.x, "waypoint_y": waypoint.y
+	}
 
 static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOLD) -> Dictionary:
 	if not _valid_observation(observation):
@@ -533,31 +524,78 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 	# Survival first: only active telegraphs whose exact shape currently covers the hero are exposed here.
 	for enemy in observation.enemies:
 		var tele: Dictionary = enemy.get("telegraph", {})
-		if not tele.get("active", false):
+		if not enemy.get("targetable", true) or not tele.get("active", false):
 			continue
 		var dx := px - float(tele.x)
 		var dy := py - float(tele.y)
 		if Vector2(dx, dy).length() <= float(tele.radius) + DODGE_MARGIN:
-			var away := _safe_escape_vector(px, py, tele, p, observation.get("bounds", {}))
-			var remaining := maxf(0.0, float(tele.get("remaining", 0.0)))
-			# Leave the marked area first; spend dodge i-frames only near impact so
-			# the roll can cross a shockwave or avoid the strike instead of ending early.
-			if remaining > DODGE_COMMIT_WINDOW:
-				return {"type": "move", "x": away.x, "y": away.y, "reason": "evade_telegraph_early"}
+			# The real player shield parries within its first 0.2 s. Raise it for
+			# imminent marked hits that are too close to safely roll away from.
+			if float(tele.get("remaining", 1.0)) <= 0.2 and bool(p.get("block_ready", false)):
+				return {"type": "block", "reason": "parry_imminent_boss_telegraph"}
+			var away := _unit(float(tele.escape_x), float(tele.escape_y))
 			if p.dodge_ready:
 				return {"type": "dodge", "x": away.x, "y": away.y, "reason": "leave_boss_telegraph"}
-			if p.block_ready and remaining <= PARRY_WINDOW:
-				return {"type": "block", "reason": "perfect_parry_window"}
+			# Keep moving out of danger while dodge is cooling down.
+			# A premature held block rarely parries and drains stamina.
 			return {"type": "move", "x": away.x, "y": away.y, "reason": "escape_telegraph_without_dodge"}
 
 	var class_heal_threshold := 0.78 if str(observation.get("class", "")) == "rogue" else float(heal_threshold)
 	if float(p.hp) / float(p.max_hp) <= class_heal_threshold and int(p.potions) > 0:
 		return {"type": "heal", "reason": "low_health"}
 
+	var navigation: Dictionary = observation.get("navigation", {})
+	var navigation_active := bool(navigation.get("enabled", false))
+	if navigation_active:
+		var tutorial_step := str(navigation.get("tutorial_step", ""))
+		if tutorial_step != "":
+			var post := Vector2(float(navigation.get("training_post_x", px)), float(navigation.get("training_post_y", py)))
+			var to_post := post - Vector2(px, py)
+			var post_distance := to_post.length()
+			if tutorial_step in ["strike", "heavy"]:
+				if post_distance <= 72.0:
+					return {"type": "attack" if tutorial_step == "strike" else "heavy", "reason": "tutorial_" + tutorial_step}
+				var toward_post := _unit(to_post.x, to_post.y)
+				return {"type": "move", "x": toward_post.x, "y": toward_post.y, "reason": "reach_training_post"}
+			if tutorial_step == "roll":
+				if not bool(navigation.get("training_live", false)):
+					return {"type": "none", "reason": "wait_for_training_roll_mark"}
+				var away_post := _unit(px - post.x, py - post.y)
+				if Vector2(px - post.x, py - post.y).length() < 0.5:
+					away_post = Vector2.RIGHT
+				if p.dodge_ready:
+					return {"type": "dodge", "x": away_post.x, "y": away_post.y, "reason": "complete_training_roll"}
+				return {"type": "move", "x": away_post.x, "y": away_post.y, "reason": "leave_training_roll_mark"}
+			if tutorial_step == "block":
+				return {"type": "block", "reason": "complete_training_block"} if bool(navigation.get("training_live", false)) and p.block_ready else {"type": "none", "reason": "wait_for_training_block_mark"}
+			if tutorial_step == "spell":
+				var training_slots: Array = p.get("spell_slots", [])
+				for i in training_slots.size():
+					if bool(training_slots[i].get("ready", false)):
+						return {"type": "cast", "slot": i, "reason": "complete_training_spell"}
+				return {"type": "none", "reason": "training_spell_not_ready"}
+			if tutorial_step == "sig":
+				return {"type": "signature", "reason": "complete_training_signature"} if bool(p.get("signature_ready", false)) else {"type": "none", "reason": "training_signature_not_ready"}
+			return {"type": "none", "reason": "unknown_training_step"}
+
 	var targets: Array = []
 	for enemy in observation.enemies:
 		if enemy.get("targetable", true) and not enemy.get("dead", false):
 			targets.append(enemy)
+	if navigation_active:
+		var current_map := str(navigation.get("current_map", ""))
+		var target_map := str(navigation.get("target_map", ""))
+		var target_kind := str(navigation.get("target_kind", ""))
+		var boss_objective := bool(navigation.get("has_target", false)) and target_map == current_map and target_kind == "boss"
+		var local_targets: Array = []
+		for enemy in targets:
+			var distance := Vector2(float(enemy.x) - px, float(enemy.y) - py).length()
+			if bool(enemy.get("boss", false)):
+				if boss_objective or distance <= 150.0:
+					local_targets.append(enemy)
+			elif distance <= 185.0:
+				local_targets.append(enemy)
+		targets = local_targets
 	if not targets.is_empty():
 		var hero_class := str(observation.get("class", ""))
 		var target: Dictionary = targets[0]
@@ -624,68 +662,48 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				return {"type": "attack", "target_id": target.id, "reason": "nearest_target_in_range"}
 			# Do not walk away and re-approach on every attack cooldown tick.
 			return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
-		return _navigation_move(
-			observation,
-			Vector2(float(target.x), float(target.y)),
-			"approach_nearest_target"
-		)
+		# Combat pursuit must use the same collision-aware route as quest travel.
+		# A direct enemy vector can point through authored walls and leave the
+		# agent issuing identical movement commands without making progress.
+		if navigation_active and navigation.has("map_width") and navigation.has("map_height"):
+			return _navigation_move(observation, Vector2(float(target.x), float(target.y)), "approach_nearest_target")
+		var direction := _unit(delta.x, delta.y)
+		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
 
-	# First interact with the current quest NPC/point when it is actually in
-	# range. Its coordinates come from Game.compass_point(), the same source
-	# used by the in-game compass and quest log.
-	var objective: Dictionary = observation.get("objective", {})
-	var objective_kind := str(objective.get("kind", ""))
-	if objective_kind in ["npc", "quest_point"]:
-		var objective_candidate: Dictionary = {}
-		var objective_candidate_distance := INF
-		for candidate in observation.interactables:
-			var candidate_kind := str(candidate.get("kind", ""))
-			if objective_kind == "quest_point" and candidate_kind != "quest_point":
-				continue
-			if objective_kind == "npc" and candidate_kind in ["quest_point", "strongbox", "ledger"]:
-				continue
-			var distance_to_objective := Vector2(float(candidate.x) - float(objective.x), float(candidate.y) - float(objective.y)).length()
-			if distance_to_objective <= 150.0 and distance_to_objective < objective_candidate_distance:
-				objective_candidate_distance = distance_to_objective
-				objective_candidate = candidate
-		if not objective_candidate.is_empty():
-			var objective_position := Vector2(float(objective_candidate.x), float(objective_candidate.y))
-			var target_distance := objective_position.distance_to(Vector2(px, py))
-			if target_distance <= INTERACT_RANGE:
-				return {"type": "interact", "target_id": objective_candidate.id, "reason": "quest_objective_interaction"}
-			return _navigation_move(observation, objective_position, "approach_quest_objective")
-
-	# Items are opportunistic objectives: approach only nearby map pickups, then
-	# let the game's normal proximity collector update inventory and save state.
-	var nearest_pickup: Dictionary = {}
-	var nearest_pickup_distance := INF
-	for pickup in observation.get("pickups", []):
-		var pickup_distance := Vector2(float(pickup.x) - px, float(pickup.y) - py).length()
-		if pickup_distance < nearest_pickup_distance:
-			nearest_pickup_distance = pickup_distance
-			nearest_pickup = pickup
-	if not nearest_pickup.is_empty() and nearest_pickup_distance <= PICKUP_SEEK_RANGE:
-		if nearest_pickup_distance > 26.0:
-			var pickup_action := _navigation_move(
-				observation,
-				Vector2(float(nearest_pickup.x), float(nearest_pickup.y)),
-				"approach_item_pickup"
-			)
-			# Preserve the observed pickup identity through navigation so QA can
-			# verify which real world item the policy is approaching.
-			pickup_action["item_id"] = str(nearest_pickup.get("id", ""))
-			return pickup_action
-		return {"type": "none", "reason": "item_collection_pending"}
-
-	# Follow the exact target selected by the game's quest compass. If the
-	# destination is a boss, enemy combat above takes over once it spawns.
-	if not objective.is_empty():
-		var objective_position := Vector2(float(objective.x), float(objective.y))
-		var objective_delta := objective_position - Vector2(px, py)
-		if objective_delta.length() > 24.0:
-			var move_reason := "approach_quest_objective" if objective_kind in ["npc", "quest_point"] else "follow_quest_compass"
-			var target_exit := str(objective.get("map_key", "")) if bool(objective.get("is_exit", false)) else ""
-			return _navigation_move(observation, objective_position, move_reason, target_exit)
+	if navigation_active:
+		var route_current_map := str(navigation.get("current_map", ""))
+		var route_target_map := str(navigation.get("target_map", ""))
+		var route_target_kind := str(navigation.get("target_kind", ""))
+		var destination := Vector2.ZERO
+		var has_destination := false
+		var destination_reason := ""
+		if bool(navigation.get("has_target", false)) and route_target_map == route_current_map:
+			destination = Vector2(float(navigation.target_x), float(navigation.target_y))
+			has_destination = true
+			destination_reason = "navigate_to_objective"
+		elif bool(navigation.get("has_waypoint", false)):
+			destination = Vector2(float(navigation.waypoint_x), float(navigation.waypoint_y))
+			has_destination = true
+			destination_reason = "navigate_to_map_exit"
+		if not has_destination:
+			return {"type": "none", "reason": "navigation_target_unavailable"}
+		var to_destination := destination - Vector2(px, py)
+		if route_target_map == route_current_map and route_target_kind in ["npc", "quest_point"] and to_destination.length() <= INTERACT_RANGE:
+			var best: Dictionary = {}
+			var best_distance := INF
+			for item in observation.interactables:
+				var distance := Vector2(float(item.x) - destination.x, float(item.y) - destination.y).length()
+				if distance <= 96.0 and distance < best_distance:
+					best = item
+					best_distance = distance
+			if not best.is_empty():
+				return {"type": "interact", "target_id": str(best.id), "reason": "interact_with_quest_objective"}
+		var intended_exit := ""
+		if destination_reason == "navigate_to_map_exit":
+			intended_exit = str(navigation.get("next_map", ""))
+		elif route_target_kind == "exit":
+			intended_exit = str(navigation.get("next_map", ""))
+		return _navigation_move(observation, destination, destination_reason, intended_exit)
 
 	var nearby: Array = []
 	for item in observation.interactables:
@@ -763,6 +781,12 @@ func _apply(action: Dictionary, observation: Dictionary) -> void:
 				player.block_end()
 			player.joy = Vector2.ZERO
 			player.attack()
+		"heavy":
+			player.hold_block = false
+			if player.blocking:
+				player.block_end()
+			player.joy = Vector2.ZERO
+			player.attack(true)
 		"interact":
 			player.hold_block = false
 			if player.blocking:
@@ -819,23 +843,11 @@ func _finish(reason: String) -> void:
 				boss_max_hp = float(boss.max_hp)
 				boss_name = str(boss.type)
 				break
-	var picked_value: Variant = Game.state.get("picked", [])
-	var picked_count: int = 0
-	if picked_value is Array:
-		picked_count = picked_value.size()
-	var quest_state := {
-		"q1": Game.q(1),
-		"q1_step": Game.quest_step("q1") if Game.q(1) != "not_started" else "",
-		"q2": Game.q(2),
-		"q3": Game.q(3)
-	}
 	var summary := {
 		"schema_version": SCHEMA_VERSION,
 		"finish_reason": reason,
 		"elapsed_seconds": elapsed,
 		"class": str(Game.cls),
-		"quest_state": quest_state,
-		"items_picked": picked_count,
 		"map": str(player.world.key) if is_instance_valid(player) and player.world != null else "",
 		"player_dead": bool(player.dead) if is_instance_valid(player) else true,
 		"player_hp": float(Game.hp),
