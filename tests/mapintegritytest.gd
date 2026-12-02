@@ -52,6 +52,10 @@ func run(m: Node) -> void:
 		var md: Dictionary = Game.map_data(str(map_key))
 		var map_data: Dictionary = md.get("data", {})
 		var expected_size := Vector2(float(map_data.get("w", 0)), float(map_data.get("h", 0)))
+		var registry_node: Dictionary = graph.get(map_key, {})
+		var registry_size := Vector2(float(registry_node.get("w", 0)), float(registry_node.get("h", 0)))
+		if not expected_size.is_equal_approx(registry_size):
+			dimension_failures.append("%s map data size %s differs from world graph %s" % [map_key, expected_size, registry_size])
 		if expected_size.x <= 0.0 or expected_size.y <= 0.0:
 			dimension_failures.append("%s has invalid data dimensions %s" % [map_key, expected_size])
 			continue
