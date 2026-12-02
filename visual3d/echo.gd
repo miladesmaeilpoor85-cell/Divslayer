@@ -8,6 +8,7 @@ var phase=WAITING
 var elapsed=0.
 var step=0
 var previous=-1
+var awaiting_clear=false
 var flash=-1
 var flash_time=0.
 var sounded=-1
@@ -42,14 +43,18 @@ func _ready():
  add_child(label)
  caption()
 func caption():
- var fa=["اخگرِ پژواک","ببین و گوش کن","روی سه نشان به همان ترتیب قدم بگذار","پژواک خاموش شد؛ دوباره گوش کن","مُهر روشن شد · راهِ سنگ‌نوشته ↗"]
- var en=["Ember of echoes","Watch and listen","Step on the marks in the same order","The echo faded. Listen again.","Seal lit · inscription ↗"]
+ if phase==REPEAT and awaiting_clear:
+  label.text=game.t("Step off, then repeat the pattern.","از روی سنگ کنار برو، بعد ترتیب را تکرار کن.")
+  return
+ var fa=["اخگرِ پژواک","ترتیب روشن شدن سنگ‌ها را ببین","روی سه نشان به همان ترتیب قدم بگذار","ترتیب درست نبود؛ دوباره به سنگ‌ها نگاه کن","مُهر روشن شد · راهِ سنگ‌نوشته ↗"]
+ var en=["Ember of echoes","Watch the stones light up","Step on the marks in the same order","Wrong order. Watch the stones again.","Seal lit · inscription ↗"]
  label.text=(fa if game.lang=="fa" else en)[phase]
 func tone(i):
  audio.stream=tones[i]
  audio.play()
 func show_pattern():
  phase=SHOW
+ awaiting_clear=false
  step=0
  elapsed=0.
  sounded=-1
@@ -75,15 +80,15 @@ func _physics_process(dt):
  var pad=-1
  for i in PADS.size():
   if feet.distance_to(PADS[i])<=15:pad=i
- var beat_just_ended=false
  match phase:
   WAITING:
    if feet.length()<76:show_pattern()
   SHOW:
    var beat=floori(elapsed/.8)
    if beat>=ORDER.size():
-    beat_just_ended=true
     phase=REPEAT
+    # A stone stood on during the demo is not a new input.
+    awaiting_clear=pad>=0
     flash=-1
     caption()
    else:
@@ -94,7 +99,11 @@ func _physics_process(dt):
   REPEAT:
    flash_time-=dt
    if flash_time<=0:flash=-1
-   if pad>=0 and pad!=previous:
+   if awaiting_clear:
+    if pad<0:
+     awaiting_clear=false
+     caption()
+   elif pad>=0 and pad!=previous:
     tone(pad)
     flash=pad
     flash_time=.32
@@ -106,9 +115,9 @@ func _physics_process(dt):
      if step==ORDER.size():
       phase=WON
       game.state["ember_echo_solved"]=true
-      game.stats_changed.emit()
       game.state["potions"]=int(game.state.get("potions",0))+1
       game.save_game()
+      game.stats_changed.emit()
       elapsed=0
     caption()
   WRONG:
@@ -117,7 +126,7 @@ func _physics_process(dt):
    if elapsed<4:
     label.text="یک معجون به کوله اضافه شد" if game.lang=="fa" else "One potion added to your pack"
    else:caption()
- previous=-1 if beat_just_ended else pad
+ previous=pad
  queue_redraw()
 func _draw():
  for i in PADS.size():

@@ -40,10 +40,7 @@ func _forest(ref):
  var world=ref.get_ref()
  if not is_instance_valid(world) or world.is_queued_for_deletion() or world.key!="forest":return
  if not is_instance_valid(world.ysort):return
- if get_node("/root/Game").rehearsal and get_node("/root/Game").practice_stage=="ForestQuickStart":
-  # This rehearsal teaches the wagon warning, not the forest encounter.
-  for enemy in get_tree().get_nodes_in_group("enemies"):
-   if enemy.world==world:enemy.queue_free()
+ _clear_rehearsal_enemies(world,"ForestQuickStart")
  var wheel=preload("res://visual3d/wheel.gd").new()
  wheel.name="SplinteredWheel"
  wheel.position=Vector2(739,578)
@@ -55,10 +52,18 @@ func _forest(ref):
 func _crypt(ref):
  var w=ref.get_ref()
  if not is_instance_valid(w) or w.is_queued_for_deletion() or w.key!="dungeon":return
+ _clear_rehearsal_enemies(w,"CryptQuickStart")
  var echo=preload("res://visual3d/echo.gd").new()
  echo.name="EmberEcho"
  echo.position=Vector2(426,654)
  w.ysort.add_child(echo)
+
+# Puzzle and hazard drills should not be interrupted by story combat.
+func _clear_rehearsal_enemies(world,stage):
+ var game=get_node("/root/Game")
+ if not game.rehearsal or game.practice_stage!=stage:return
+ for enemy in get_tree().get_nodes_in_group("enemies"):
+  if enemy.world==world:enemy.queue_free()
 
 func _quick_button(ref):
  var source=ref.get_ref()
