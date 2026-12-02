@@ -37,9 +37,13 @@ func run(_main: Node) -> void:
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, true, true, true, true, false))
 	check("miniboss_contact_is_left_to_authored_moves",
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, true, true, true, true, false))
-	var captain_is_miniboss := EnemyCombat.is_miniboss_definition(Game.enemy_def("captain"), Game.boss_cfg("captain"))
-	check("captain_is_marked_miniboss_in_boss_config", bool(Game.boss_cfg("captain").get("mini", false)))
-	check("captain_miniboss_is_derived_from_boss_config", captain_is_miniboss)
+	check("captain_is_marked_as_authored_miniboss_in_boss_config",
+		EnemyCombat.is_miniboss_type(Game.enemy_def("captain"), Game.boss_cfg("captain")))
+	check("enemy_table_miniboss_flag_is_still_respected",
+		EnemyCombat.is_miniboss_type(Game.enemy_def("anvilward"), Game.boss_cfg("anvilward")))
+	check("ordinary_skeleton_is_not_classified_as_miniboss",
+		not EnemyCombat.is_miniboss_type(Game.enemy_def("skeleton"), Game.boss_cfg("skeleton")))
+	var captain_is_miniboss := EnemyCombat.is_miniboss_type(Game.enemy_def("captain"), Game.boss_cfg("captain"))
 	check("captain_uses_authored_miniboss_moves",
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, captain_is_miniboss, true, true, true, false))
 	check("invalid_target_cannot_start_contact_attack",
