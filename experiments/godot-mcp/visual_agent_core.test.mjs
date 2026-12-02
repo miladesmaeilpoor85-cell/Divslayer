@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVisionDecision, validateVisionDecision, normalizeVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint, shouldBlockRepeatedInteraction } from "./visual_agent_core.mjs";
+import { parseVisionDecision, validateVisionDecision, normalizeVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint, interactionRecoveryMovement, shouldBlockRepeatedInteraction } from "./visual_agent_core.mjs";
 
 const valid = {
   goal: "Move toward the visible gate",
@@ -348,6 +348,25 @@ test("detects repeated NPC interaction attempts and asks the player to approach 
   ]);
   assert.match(hint, /Do NOT press E again/);
   assert.match(hint, /WASD movement/);
+});
+
+test("selects a bounded directional recovery movement after a blocked NPC interaction", () => {
+  const history = [
+    { goal: "Talk to the NPC", rationale: "The NPC is still standing near the path", actions: [{ keys: ["e"], duration_ms: 1000 }], done: false },
+  ];
+  assert.deepEqual(interactionRecoveryMovement(history), { keys: ["d"], duration_ms: 700 });
+  assert.deepEqual(interactionRecoveryMovement([
+    { goal: "Talk to the NPC on the left", rationale: "The NPC is visible west of the player", actions: [{ keys: ["e"], duration_ms: 160 }], done: false },
+  ]), { keys: ["a"], duration_ms: 700 });
+  assert.deepEqual(interactionRecoveryMovement([
+    { goal: "Talk to the NPC above", rationale: "The target is north of the player", actions: [{ keys: ["e"], duration_ms: 160 }], done: false },
+  ]), { keys: ["w"], duration_ms: 700 });
+  assert.deepEqual(interactionRecoveryMovement([
+    { goal: "Talk to the NPC below", rationale: "The target is south of the player", actions: [{ keys: ["e"], duration_ms: 160 }], done: false },
+  ]), { keys: ["s"], duration_ms: 700 });
+  assert.equal(interactionRecoveryMovement([
+    { goal: "Fight the enemy", actions: [{ keys: ["j"], duration_ms: 160 }], done: false },
+  ]), null);
 });
 
 test("hard-blocks repeated E when the previous interaction did not show dialogue", () => {
