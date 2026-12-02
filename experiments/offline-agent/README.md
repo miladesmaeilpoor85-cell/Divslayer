@@ -84,8 +84,12 @@ switches to an always-processing mode and advances the current dialogue using
 the first enabled response; it does not skip the tutorial or mutate quest flags.
 
 This is still an experimental bounded player, not a human-equivalent agent:
-- Movement currently steers toward the game's compass waypoint; it does not
-  yet use full tile/obstacle pathfinding or recover every possible stuck state.
+- The runtime route now uses a QA-only A* grid over the current map's
+  authored collision rectangles and exit portals. Non-target portals are treated
+  as blockers; only the compass-selected next portal is opened for cross-map travel.
+- A* is a coarse 32px grid with simplified waypoints, not a navmesh or perfect
+  physics simulation. Dynamic obstacles and every possible stuck state still
+  need additional runtime validation.
 - It uses structured engine state, not screenshot-based visual perception.
 - The first campaign validation is a bounded Chapter I journey; it does not
   claim full-game completion or prove optional quests / endings.
