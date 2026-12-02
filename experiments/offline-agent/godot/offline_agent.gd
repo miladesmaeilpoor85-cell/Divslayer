@@ -359,7 +359,7 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 	# Survival first: only active telegraphs whose exact shape currently covers the hero are exposed here.
 	for enemy in observation.enemies:
 		var tele: Dictionary = enemy.get("telegraph", {})
-		if not enemy.get("targetable", true) or not tele.get("active", false):
+		if not tele.get("active", false):
 			continue
 		var dx := px - float(tele.x)
 		var dy := py - float(tele.y)
