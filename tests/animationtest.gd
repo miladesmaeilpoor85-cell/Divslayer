@@ -17,6 +17,10 @@ func check(label: String, ok: bool, info = null) -> void:
 		fails.append(label)
 	printerr(("PASS " if ok else "FAIL ") + label + ("" if info == null else "  " + str(info)))
 
+func frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
 func make_test_sheet(columns: int) -> Texture2D:
 	var cell_w := 16
 	var cell_h := 12
@@ -326,6 +330,51 @@ func run(_main: Node) -> void:
 	check("all_enemy_sprite_sheets_checked", checked_enemy_sheets == expected_enemy_sheets,
 		{"checked": checked_enemy_sheets, "expected": expected_enemy_sheets})
 	Sheets.forget_enemies()
+
+	# Exercise the mobile multi-touch interruption path against a live Player.
+	# Holding Attack during cooldown queues a heavy-capable input; a dodge must
+	# cancel it before the later finger-up event can dispatch attack_release().
+	Game.testing = true
+	Game.new_game("warrior")
+	if _main.player == null:
+		_main.start_world()
+		await frames(5)
+	_main.goto_map("trial", Vector2(450.0, 520.0))
+	await frames(5)
+
+	var buffer_hero: Node = _main.player
+	buffer_hero.dead = false
+	buffer_hero.stamina = 100.0
+	buffer_hero.dodge_cd = 0.0
+	buffer_hero.blocking = false
+	buffer_hero.caster.cds.clear()
+	buffer_hero.caster.roar_t = 0.0
+	buffer_hero.caster.spin_t = 0.0
+	buffer_hero.caster.dance = {}
+	buffer_hero.cancel_attack_charge()
+	buffer_hero._cancel_pending_attack()
+	buffer_hero.atk_cd = 0.20
+	buffer_hero.hold_attack = true
+	buffer_hero.attack_press()
+	buffer_hero.charge = buffer_hero.HEAVY_AT
+	var attack_was_queued: bool = buffer_hero.charging and buffer_hero._attack_buffer_time > 0.0
+	var cooldown_before_dodge: float = buffer_hero.atk_cd
+	buffer_hero.dodge()
+	buffer_hero.hold_attack = false
+	buffer_hero.attack_release()
+	check("runtime_attack_input_is_queued_during_cooldown", attack_was_queued)
+	check("runtime_dodge_cancels_held_and_buffered_attack",
+		not buffer_hero.charging and not buffer_hero.hold_attack
+		and is_zero_approx(buffer_hero.charge)
+		and is_zero_approx(buffer_hero._attack_buffer_time)
+		and is_equal_approx(buffer_hero.atk_cd, cooldown_before_dodge),
+		{"charging": buffer_hero.charging, "hold_attack": buffer_hero.hold_attack,
+		"charge": buffer_hero.charge, "buffer": buffer_hero._attack_buffer_time,
+		"cooldown_before": cooldown_before_dodge, "cooldown_after": buffer_hero.atk_cd})
+	check("runtime_dodge_still_executes_after_cancelling_attack", buffer_hero.dodge_cd > 0.0)
+	buffer_hero.cancel_attack_charge()
+	buffer_hero._cancel_pending_attack()
+	Game.testing = false
 
 	print("ANIMATIONTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit(1 if not fails.is_empty() else 0)
