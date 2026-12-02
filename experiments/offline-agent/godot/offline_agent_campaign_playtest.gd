@@ -212,7 +212,7 @@ func run(main: Node) -> void:
 		"turnin_attempted": turnin_attempted,
 		"turnin_success": turnin_success,
 		"turnin_gold_gain": int(Game.state.get("gold", 0)) - turnin_gold_before,
-		"campaign_success": bool(boss_phase_summary.get("finish_reason", "")) == "boss_defeated" and turnin_success,
+		"campaign_success": str(boss_phase_summary.get("finish_reason", "")) == "boss_defeated" and turnin_success,
 		"boss_phase_trace": boss_phase_trace,
 		"turnin_trace": turnin_trace,
 		"trace_paths": trace_paths,
