@@ -180,7 +180,7 @@ func run(_main: Node) -> void:
 	obs = base_observation()
 	obs.pickups = [{"id": "herb_node", "kind": "herb", "key": "forest:0", "x": 90.0, "y": 0.0, "distance": 90.0}]
 	action = Agent.decide(obs)
-	check("approaches_nearby_world_pickup", action.type == "move" and action.reason == "approach_item_pickup" and action.item_id == "herb_node" and float(action.x) > 0.0, action)
+	check("approaches_nearby_world_pickup", action.type == "move" and action.reason == "approach_item_pickup" and str(action.get("item_id", "")) == "herb_node" and float(action.x) > 0.0, action)
 
 	obs = base_observation()
 	obs.pickups = [{"id": "bad_pickup", "kind": "herb", "key": "forest:0", "x": NAN, "y": 0.0}]
