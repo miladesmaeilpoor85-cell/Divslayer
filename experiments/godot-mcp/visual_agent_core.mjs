@@ -95,6 +95,35 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     delete value.action;
     defaultsApplied.push("singular_action_wrapped");
   }
+  // Some local vision models split one intended action across multiple array entries,
+  // e.g. [{keys:["e"]},{duration_ms:1000}] or repeat identical one-key
+  // fragments. Reassemble only an unambiguous single action: every fragment
+  // must contain only keys/duration_ms, all keys fragments must be identical,
+  // and duration must be present and unambiguous. Distinct key sequences are
+  // never merged or executed as a batch.
+  if (Array.isArray(value.actions) && value.actions.length > 1) {
+    const fragments = value.actions;
+    const onlyControlFields = fragments.every((action) =>
+      action && typeof action === "object" && !Array.isArray(action) &&
+      Object.keys(action).every((key) => key === "keys" || key === "duration_ms")
+    );
+    const keyed = fragments.filter((action) => Object.prototype.hasOwnProperty.call(action, "keys"));
+    const timed = fragments.filter((action) => Object.prototype.hasOwnProperty.call(action, "duration_ms"));
+    const sameKeys = keyed.length > 0 && keyed.every((action) =>
+      JSON.stringify(action.keys) === JSON.stringify(keyed[0].keys)
+    );
+    const sameDuration = timed.length > 0 && timed.every((action) =>
+      JSON.stringify(action.duration_ms) === JSON.stringify(timed[0].duration_ms)
+    );
+    if (onlyControlFields && sameKeys && sameDuration && timed.length === 1) {
+      value.actions = [{ keys: keyed[0].keys, duration_ms: timed[0].duration_ms }];
+      defaultsApplied.push("fragmented_single_action_reassembled");
+    } else if (onlyControlFields && sameKeys && sameDuration &&
+               keyed.length === fragments.length && timed.length === fragments.length) {
+      value.actions = [{ keys: keyed[0].keys, duration_ms: timed[0].duration_ms }];
+      defaultsApplied.push("duplicate_identical_single_actions_collapsed");
+    }
+  }
   // Vision models sometimes serialize a numeric duration as a JSON string.
   // Accept only a plain decimal numeric string, convert it to a number, and keep
   // the same strict 80-1000 ms proxy bound. Missing and malformed values still fail.
