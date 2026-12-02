@@ -219,6 +219,8 @@ jobs:
             build/android/emulator-activity.txt
             build/android/emulator-window.txt
             build/android/emulator-title-menu.png
+            build/android/emulator-launch.png
+            build/android/screenshot-sha256.txt
           if-no-files-found: warn
           retention-days: 7
 

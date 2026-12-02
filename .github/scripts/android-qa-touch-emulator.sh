@@ -160,8 +160,9 @@ test -s build/android/emulator-launch.png
 
 echo "ANDROID_QA_STAGE=capture_class_selection"
 # Assert the tap advanced from the title menu to the class-selection screen.
-# The class-selection "Start Adventure" button is a large gold control at 20–44%
-# screen width and 63–78% screen height; this region is empty on the title menu.
+# The class-selection "Begin the adventure" button is in the bottom footer:
+# 20–44% screen width and 86–97% screen height. The old 63–78% band scanned
+# the class-card body and could never prove that the footer button appeared.
 python3 - <<'PY'
 from pathlib import Path
 import struct
@@ -226,7 +227,9 @@ def decode_rgba(path):
 def gold_ratio(path):
     width, height, channels, rows = decode_rgba(path)
     x1, x2 = int(width * 0.20), int(width * 0.44)
-    y1, y2 = int(height * 0.63), int(height * 0.78)
+    # The class picker action lives in the bottom footer, not in the class-card
+    # body. Keep the visual assertion on the actual Begin Adventure button row.
+    y1, y2 = int(height * 0.86), int(height * 0.97)
     count = 0
     for y in range(y1, y2):
         row = rows[y]
