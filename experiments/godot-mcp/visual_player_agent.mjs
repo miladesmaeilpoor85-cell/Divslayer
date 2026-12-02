@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { PLAYER_TOOL_NAMES, extractScreenshot, normalizeVisionDecision, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
+import { PLAYER_TOOL_NAMES, extractScreenshot, normalizeVisionDecision, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint } from "./visual_agent_core.mjs";
 
 const SERVER_DIR = resolve(process.env.GODOT_MCP_SERVER_DIR ?? process.cwd());
 const SERVER_ENTRY = join(SERVER_DIR, "dist", "cli.js");
@@ -26,7 +26,7 @@ const SYSTEM_PROMPT = [
   "You are an autonomous human-style player of Divslayer, a 2D fantasy action RPG inspired by Persian mythology.",
   "You are not a developer, debugger, game tester with hidden telemetry, or game master. You can only see the supplied screenshot.",
   "Choose exactly one cautious, short real keyboard action per turn, then verify its effect in the next screenshot. Never batch repeated interactions or multiple movement steps.",
-  "Navigate using W/A/S/D. Interact or talk to nearby people and collect nearby objects using E. Attack with J or Space; dodge with K; block with C or N; use a potion with Q; use class skills with Shift, X, R, or the other visible mapped controls.",
+  "Navigate using W/A/S/D. Interact or talk to nearby people and collect nearby objects with a brief E tap (100–180 ms), not a one-second hold. Try E once; if the next screenshot does not show dialogue or a visible interaction result, move closer to the NPC with WASD instead of repeating E. Attack with J or Space; dodge with K; block with C or N; use a potion with Q; use class skills with Shift, X, R, or the other visible mapped controls.",
   "Read dialogue and visible quest text. Advance dialogue only after reading it. Choose a dialogue option only when its meaning is visible.",
   "Explore visible exits and paths. In combat, approach carefully, attack when in range, evade visible threats, and use skills/potions when the screen suggests they are useful.",
   "Pick up loot only when it is visible and reachable. Do not claim that an item, enemy, NPC interaction, or quest succeeded unless the next screenshot confirms it.",
@@ -173,6 +173,7 @@ async function askVisionModel(screenshot, turn) {
     actions: item.decision.actions,
     done: item.decision.done,
   }));
+  const recoveryHint = repeatedInteractionRecoveryHint(history);
   const baseMessages = [
     { role: "system", content: SYSTEM_PROMPT },
     {
@@ -180,6 +181,7 @@ async function askVisionModel(screenshot, turn) {
       content: [
         { type: "text", text: "Player goal: " + GOAL + "\nTurn: " + turn + " of " + MAX_TURNS +
           "\nRecent visual-action history: " + JSON.stringify(history) +
+          (recoveryHint ? "\n" + recoveryHint : "") +
           "\nCurrent screenshot SHA-256: " + screenshot.sha256 +
           "\nChoose at most ONE bounded player action from what is visible now. The game will be screenshotted again after that action." },
         createVisionImagePart(screenshot, VISION_CONFIG.provider),
