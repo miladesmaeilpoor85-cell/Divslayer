@@ -350,6 +350,27 @@ test("detects repeated NPC interaction attempts and asks the player to approach 
   assert.match(hint, /WASD movement/);
 });
 
+test("hard-blocks repeated E when the previous interaction did not show dialogue", () => {
+  const history = [
+    { goal: "Talk to the NPC", actions: [{ keys: ["e"], duration_ms: 1000 }], done: false },
+  ];
+  assert.equal(shouldBlockRepeatedInteraction(history, {
+    goal: "Talk to the NPC",
+    rationale: "The NPC is still standing near the path",
+    actions: [{ keys: ["e"], duration_ms: 1000 }],
+  }), true);
+  assert.equal(shouldBlockRepeatedInteraction(history, {
+    goal: "Move closer to the NPC",
+    rationale: "The NPC is beyond interaction distance",
+    actions: [{ keys: ["d"], duration_ms: 180 }],
+  }), false);
+  assert.equal(shouldBlockRepeatedInteraction(history, {
+    goal: "Advance dialogue",
+    rationale: "The dialogue box is now visible and contains the next line",
+    actions: [{ keys: ["e"], duration_ms: 160 }],
+  }), false);
+});
+
 test("does not apply NPC recovery when a dialogue goal or repeated E action is absent", () => {
   assert.equal(repeatedInteractionRecoveryHint([
     { goal: "Fight the enemy", actions: [{ keys: ["j"], duration_ms: 160 }], done: false },
