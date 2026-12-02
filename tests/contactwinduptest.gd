@@ -37,6 +37,11 @@ func run(_main: Node) -> void:
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, true, true, true, true, false))
 	check("miniboss_contact_is_left_to_authored_moves",
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, true, true, true, true, false))
+	var captain_is_miniboss := EnemyCombat.is_miniboss_definition(Game.enemy_def("captain"), Game.boss_cfg("captain"))
+	check("captain_is_marked_miniboss_in_boss_config", bool(Game.boss_cfg("captain").get("mini", false)))
+	check("captain_miniboss_is_derived_from_boss_config", captain_is_miniboss)
+	check("captain_uses_authored_miniboss_moves",
+		not EnemyCombat.should_start_contact_attack(0.0, 0.0, captain_is_miniboss, true, true, true, false))
 	check("invalid_target_cannot_start_contact_attack",
 		not EnemyCombat.should_start_contact_attack(0.0, 0.0, false, false, false, true, false))
 	check("dead_target_cannot_start_contact_attack",
