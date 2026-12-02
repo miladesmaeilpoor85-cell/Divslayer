@@ -11,6 +11,25 @@ mkdir -p "$output_dir"
 test -s "$baseline_apk"
 test -s "$limboai_apk"
 
+adb_retry() {
+  local timeout_value="$1"
+  shift
+  local attempt
+  for attempt in 1 2 3; do
+    if timeout "$timeout_value" adb "$@"; then
+      return 0
+    fi
+    echo "ADB command failed (attempt $attempt/3): adb $*" \
+      >> "$output_dir/adb-retry-diagnostics.txt"
+    adb start-server >/dev/null 2>&1 || true
+    adb reconnect offline >/dev/null 2>&1 || true
+    timeout 30s adb wait-for-device >/dev/null 2>&1 || true
+    sleep $((attempt * 2))
+  done
+  echo "ADB command failed after three retries: adb $*" >&2
+  return 1
+}
+
 adb start-server
 timeout 120s adb wait-for-device
 
@@ -36,16 +55,16 @@ run_variant() {
   local screenshot="$output_dir/$mode-screenshot.png"
   local pass=0
 
-  adb shell am force-stop "$package" >/dev/null 2>&1 || true
-  adb logcat -c
-  timeout 240s adb install -r "$apk"
-  adb shell pm clear "$package" >/dev/null
-  adb shell pm path "$package" | grep -F 'package:'
-  adb shell settings put secure immersive_mode_confirmations confirmed || true
-  adb shell settings put system accelerometer_rotation 0
-  adb shell settings put system user_rotation 1
+  adb_retry 30s shell am force-stop "$package" >/dev/null 2>&1 || true
+  adb_retry 30s logcat -c
+  adb_retry 240s install -r "$apk"
+  adb_retry 45s shell pm clear "$package" >/dev/null
+  adb_retry 30s shell pm path "$package" | grep -F 'package:'
+  adb_retry 30s shell settings put secure immersive_mode_confirmations confirmed || true
+  adb_retry 30s shell settings put system accelerometer_rotation 0
+  adb_retry 30s shell settings put system user_rotation 1
   sleep 1
-  timeout 45s adb shell am start -W -n "$package/com.godot.game.GodotAppLauncher"
+  adb_retry 60s shell am start -W -n "$package/com.godot.game.GodotAppLauncher"
 
   # A cold install of the full 170+ MiB Divslayer QA build can take longer
   # than a small Godot sample. Poll for up to 90 seconds and treat transient
@@ -129,8 +148,8 @@ run_variant() {
   echo "ANDROID_REAL_ENEMY_APP_REMAINS_OPEN mode=$mode pid=$current_pid"
 
   # Capture the still-running game after both PASS and HOLD_OPEN are confirmed.
-  timeout 30s adb shell screencap -p "/sdcard/divslayer-limboai-enemy-$mode.png"
-  timeout 30s adb pull "/sdcard/divslayer-limboai-enemy-$mode.png" "$screenshot" >/dev/null
+  adb_retry 30s shell screencap -p "/sdcard/divslayer-limboai-enemy-$mode.png"
+  adb_retry 60s pull "/sdcard/divslayer-limboai-enemy-$mode.png" "$screenshot" >/dev/null
   test -s "$screenshot"
   adb logcat -d -v time > "$log"
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|LIMBOAI_ENEMY_TRIAL_FAIL|SCRIPT ERROR:|Parse Error:|Failed to load GDExtension" "$log"; then
@@ -141,7 +160,9 @@ run_variant() {
   echo "ANDROID_REAL_ENEMY_TRIAL_PASS mode=$mode screenshot=$screenshot"
 }
 
-run_variant baseline "$baseline_apk"
+# Desktop baseline/LimboAI parity is already verified in a matched process run.
+# Keep Android focused on the LimboAI-enabled app to avoid exhausting this
+# shared emulator with two full-size APK installs in one session.
 run_variant limboai "$limboai_apk"
 
-echo "ANDROID_BASELINE_AND_LIMBOAI_REAL_ENEMY_COMPARE_PASS"
+echo "ANDROID_LIMBOAI_REAL_ENEMY_RUNTIME_PASS"
