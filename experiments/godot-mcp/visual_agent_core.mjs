@@ -95,18 +95,21 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     delete value.action;
     defaultsApplied.push("singular_action_wrapped");
   }
-  // Vision models can emit numeric durations outside the player proxy's one-second
-  // safety limit. Bound finite numeric values here; the strict validator remains
-  // unchanged, and missing/string/non-finite values still fail rather than being invented.
+  // Vision models sometimes serialize a numeric duration as a JSON string.
+  // Accept only a plain decimal numeric string, convert it to a number, and keep
+  // the same strict 80-1000 ms proxy bound. Missing and malformed values still fail.
   if (Array.isArray(value.actions)) {
     value.actions = value.actions.map((action, index) => {
-      if (!action || typeof action !== "object" || Array.isArray(action) ||
-          typeof action.duration_ms !== "number" || !Number.isFinite(action.duration_ms)) {
-        return action;
+      if (!action || typeof action !== "object" || Array.isArray(action)) return action;
+      let duration = action.duration_ms;
+      if (typeof duration === "string" && /^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(duration.trim())) {
+        duration = Number(duration.trim());
+        defaultsApplied.push("action_" + index + "_duration_ms_numeric_string_coerced");
       }
-      const boundedDuration = Math.max(80, Math.min(1000, Math.trunc(action.duration_ms)));
-      if (boundedDuration !== action.duration_ms) {
-        defaultsApplied.push("action_" + index + "_duration_ms_bounded");
+      if (typeof duration !== "number" || !Number.isFinite(duration)) return action;
+      const boundedDuration = Math.max(80, Math.min(1000, Math.trunc(duration)));
+      if (boundedDuration !== duration || action.duration_ms !== boundedDuration) {
+        if (boundedDuration !== duration) defaultsApplied.push("action_" + index + "_duration_ms_bounded");
         return { ...action, duration_ms: boundedDuration };
       }
       return action;
