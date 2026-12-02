@@ -74,3 +74,4 @@ func run(_main: Node) -> void:
 		print("CONTACT_WINDUP_TESTS_PASSED count=%d" % results.size())
 	else:
 		printerr("CONTACT_WINDUP_TESTS_FAILED count=%d failures=%s" % [fails.size(), str(fails)])
+	get_tree().quit(1 if not fails.is_empty() else 0)
