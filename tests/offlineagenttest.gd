@@ -220,6 +220,34 @@ func run(_main: Node) -> void:
 		action.type == "move" and action.get("route", "") == "astar"
 		and Navigator.segment_clear(forest_origin, first_safe_waypoint, shrine_blockers), action)
 
+	# Regression: the Dungeon's southern Forest portal sits inside the
+	# thick bottom-boundary wall. A* must carve only that portal corridor open.
+	var dungeon_exit_rows := [
+		{"to": "forest", "x": 400.0, "y": 780.0, "w": 120.0, "h": 20.0},
+		{"to": "shrine_weight", "x": 70.0, "y": 600.0, "w": 44.0, "h": 16.0}
+	]
+	var dungeon_boundary_walls := [
+		{"x": -200.0, "y": -200.0, "w": 1400.0, "h": 200.0},
+		{"x": -200.0, "y": 800.0, "w": 1400.0, "h": 200.0},
+		{"x": -200.0, "y": 0.0, "w": 200.0, "h": 800.0},
+		{"x": 1000.0, "y": 0.0, "w": 200.0, "h": 800.0},
+		{"x": 200.0, "y": 200.0, "w": 40.0, "h": 40.0},
+		{"x": 400.0, "y": 120.0, "w": 40.0, "h": 220.0},
+		{"x": 600.0, "y": 380.0, "w": 220.0, "h": 40.0},
+		{"x": 300.0, "y": 480.0, "w": 40.0, "h": 180.0}
+	]
+	var dungeon_exit_origin := Vector2(467.25995, 747.79736)
+	var dungeon_exit_goal := Vector2(460.0, 790.0)
+	var dungeon_exit_blockers := Navigator.blocker_rects(dungeon_boundary_walls, dungeon_exit_rows, "forest")
+	var dungeon_exit_path := Navigator.plan(
+		Vector2(1000.0, 800.0), dungeon_boundary_walls, dungeon_exit_rows,
+		dungeon_exit_origin, dungeon_exit_goal, "forest"
+	)
+	check("campaign_astar_reaches_exit_through_bottom_boundary_aperture",
+		dungeon_exit_path.size() >= 2
+		and dungeon_exit_path[-1].distance_to(dungeon_exit_goal) <= 5.0
+		and Navigator.path_clear(dungeon_exit_path, dungeon_exit_blockers), dungeon_exit_path)
+
 	# The old 18px stop radius left the player outside this 14px-high portal.
 	# A* must keep steering into the intended forest exit until the trigger is entered.
 	obs = base_observation()
