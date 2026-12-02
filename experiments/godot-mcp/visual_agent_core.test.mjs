@@ -226,13 +226,15 @@ test("wraps a single bounded top-level keys/duration action without changing its
   assert.ok(normalized.defaults_applied.includes("top_level_action_wrapped"));
 });
 
-test("still rejects unsafe keys and invalid durations in top-level action form", () => {
+test("bounds numeric top-level action durations but still rejects unsafe keys", () => {
   assert.throws(() => normalizeVisionDecision(JSON.stringify({
     keys: ["F12"], duration_ms: 280,
   })), /allowlist/);
-  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+  const normalized = normalizeVisionDecision(JSON.stringify({
     keys: ["w"], duration_ms: 5000,
-  })), /between 80 and 1000/);
+  }));
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["w"], duration_ms: 1000 }]);
+  assert.ok(normalized.defaults_applied.includes("action_0_duration_ms_bounded"));
 });
 
 test("wraps a singular bounded action object from a local vision model", () => {
@@ -243,13 +245,15 @@ test("wraps a singular bounded action object from a local vision model", () => {
   assert.ok(normalized.defaults_applied.includes("singular_action_wrapped"));
 });
 
-test("singular action wrapper still enforces the key allowlist and duration bounds", () => {
+test("singular action wrapper still enforces the key allowlist and bounds numeric duration", () => {
   assert.throws(() => normalizeVisionDecision(JSON.stringify({
     action: { keys: ["F12"], duration_ms: 260 },
   })), /allowlist/);
-  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+  const normalized = normalizeVisionDecision(JSON.stringify({
     action: { keys: ["w"], duration_ms: 5000 },
-  })), /between 80 and 1000/);
+  }));
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["w"], duration_ms: 1000 }]);
+  assert.ok(normalized.defaults_applied.includes("action_0_duration_ms_bounded"));
 });
 
 test("rejects singular action wrappers with extra nested fields", () => {
