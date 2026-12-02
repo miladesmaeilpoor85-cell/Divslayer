@@ -40,7 +40,7 @@ jobs:
           # The region-local EC2 Ubuntu mirror repeatedly stalled while downloading
           # blender-data. Use Ubuntu's public archive mirror for predictable package fetches.
           if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
-            sudo sed -i -E 's#https?://[a-z0-9.-]+\\.ec2\\.archive\\.ubuntu\\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' /etc/apt/sources.list.d/ubuntu.sources
+            sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' /etc/apt/sources.list.d/ubuntu.sources
             grep -n '^URIs:' /etc/apt/sources.list.d/ubuntu.sources
           fi
           # Bound network stalls and retry transient package mirror failures.
