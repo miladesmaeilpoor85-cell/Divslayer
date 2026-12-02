@@ -19,6 +19,7 @@ on:
 permissions:
   contents: read
 
+# Manual-only, bounded dispatcher; the reusable player workflow and game source are pinned by commit SHA.
 jobs:
   verify-secret:
     name: Verify the owner-configured vision API secret
