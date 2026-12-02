@@ -139,22 +139,37 @@ test("still rejects unsafe keys and invalid durations after dropping action meta
   }), /between 80 and 1000/);
 });
 
-test("rounds fractional vision durations only inside the existing safe range", () => {
-  const normalized = normalizeVisionDecision(JSON.stringify({
-    ...valid,
-    actions: [{ keys: ["w"], duration_ms: 247.6 }],
+test("bounds finite numeric vision durations to safe integer milliseconds", () => {
+  const high = normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["w"], duration_ms: 5000 }],
   }));
-  assert.deepEqual(normalized.decision.actions, [{ keys: ["w"], duration_ms: 248 }]);
-  assert.ok(normalized.defaults_applied.includes("fractional_action_duration_rounded"));
+  assert.deepEqual(high.decision.actions, [{ keys: ["w"], duration_ms: 1000 }]);
+  assert.ok(high.defaults_applied.includes("action_0_duration_ms_bounded"));
+
+  const low = normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["s"], duration_ms: 12 }],
+  }));
+  assert.deepEqual(low.decision.actions, [{ keys: ["s"], duration_ms: 80 }]);
+
+  const fractional = normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["d"], duration_ms: 240.9 }],
+  }));
+  assert.deepEqual(fractional.decision.actions, [{ keys: ["d"], duration_ms: 240 }]);
 });
 
-test("rejects fractional vision durations outside the safe range", () => {
+test("does not coerce missing or non-numeric vision durations", () => {
   assert.throws(() => normalizeVisionDecision(JSON.stringify({
-    ...valid, actions: [{ keys: ["w"], duration_ms: 79.9 }],
-  })), /between 80 and 1000/);
+    ...valid, actions: [{ keys: ["w"], duration_ms: "900" }],
+  })), /duration_ms must be an integer/);
   assert.throws(() => normalizeVisionDecision(JSON.stringify({
-    ...valid, actions: [{ keys: ["w"], duration_ms: 1000.1 }],
-  })), /between 80 and 1000/);
+    ...valid, actions: [{ keys: ["w"] }],
+  })), /duration_ms must be an integer/);
+});
+
+test("strict validator continues rejecting out-of-range durations", () => {
+  assert.throws(() => validateVisionDecision({
+    ...valid, actions: [{ keys: ["w"], duration_ms: 1001 }],
+  }), /between 80 and 1000/);
 });
 
 test("continues rejecting unknown top-level fields", () => {
