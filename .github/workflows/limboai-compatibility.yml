@@ -265,6 +265,9 @@ jobs:
       - name: Install and verify LimboAI on Android emulator
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Android Emulator 37 refuses -accel off unless software TCG is explicitly enabled.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
