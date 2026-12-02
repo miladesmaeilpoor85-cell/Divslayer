@@ -911,6 +911,9 @@ func dodge() -> void:
 	if dead or dodge_cd > 0.0 or stamina < 30.0 or caster.busy():
 		return
 	_cancel_pending_attack()
+	# A dodge interrupts a held or buffered attack. Without this, releasing a
+	# multi-touch attack button after dodging can unexpectedly fire a charged hit.
+	cancel_attack_charge()
 	block_end()
 	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if joy.length() > 0.12:
