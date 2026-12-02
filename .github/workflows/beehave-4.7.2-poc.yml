@@ -115,7 +115,7 @@ jobs:
           marker = 'VisualPlaytest="*res://visual3d/addition.gd"'
           if marker not in text:
               raise SystemExit("Could not locate VisualPlaytest autoload insertion point")
-          replacement = marker + "\\nBeehaveGlobalMetrics=\"*res://addons/beehave/metrics/beehave_global_metrics.gd\"\\nBeehaveGlobalDebugger=\"*res://addons/beehave/debug/global_debugger.gd\""
+          replacement = marker + "\nBeehaveGlobalMetrics=\"*res://addons/beehave/metrics/beehave_global_metrics.gd\"\nBeehaveGlobalDebugger=\"*res://addons/beehave/debug/global_debugger.gd\""
           if "BeehaveGlobalMetrics=" not in text:
               text = text.replace(marker, replacement, 1)
           path.write_text(text, encoding="utf-8")
