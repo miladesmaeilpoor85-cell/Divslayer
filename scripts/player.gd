@@ -363,6 +363,41 @@ func _over_bosses() -> void:
 	if z_index != over:
 		z_index = over
 
+## Switch clips without restarting the gait when only the walking direction changes.
+## AnimatedSprite2D resets frame/progress when its animation name changes; preserve
+## normalized phase across directional walk clips so the planted foot does not pop.
+func _play_animation_preserving_walk_phase(want: String) -> void:
+	if anim == null or anim.sprite_frames == null or anim.animation == want:
+		return
+
+	var frames: SpriteFrames = anim.sprite_frames
+	var previous_animation := str(anim.animation)
+	var preserve_walk_phase := (
+		previous_animation.begins_with("walk_")
+		and want.begins_with("walk_")
+		and frames.has_animation(previous_animation)
+		and frames.has_animation(want)
+	)
+	var normalized_phase := 0.0
+	if preserve_walk_phase:
+		var previous_count := frames.get_frame_count(previous_animation)
+		if previous_count > 0:
+			normalized_phase = clampf(
+				(float(anim.frame) + anim.frame_progress) / float(previous_count),
+				0.0,
+				0.999999
+			)
+		else:
+			preserve_walk_phase = false
+
+	anim.play(want)
+	if preserve_walk_phase:
+		var next_count := frames.get_frame_count(want)
+		if next_count > 0:
+			var next_position := normalized_phase * float(next_count)
+			var next_frame := mini(floori(next_position), next_count - 1)
+			anim.set_frame_and_progress(next_frame, next_position - float(next_frame))
+
 func _animate(dir: Vector2) -> void:
 	var visual_facing := _attack_visual_facing if attacking > 0.0 and _attack_visual_facing != "" else facing
 	var d := "side" if visual_facing == "left" or visual_facing == "right" else visual_facing
@@ -375,7 +410,7 @@ func _animate(dir: Vector2) -> void:
 	else:
 		want = "idle_" + d
 	if anim.animation != want:
-		anim.play(want)
+		_play_animation_preserving_walk_phase(want)
 	var tint := Color(1, 1, 1)
 	if statuses.has("freeze"):
 		tint = Color(0.7, 0.92, 1.0)
