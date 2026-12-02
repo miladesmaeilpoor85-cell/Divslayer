@@ -224,6 +224,7 @@ const BOSS_CFG := {
 		"name": ["Pulad of Ghandi", "پولادِ غندی"],
 		"title": ["Keeper of the Forge Gate", "دربانِ دروازهٔ آهنگرخانه"],
 		"mini": true,
+		"rework": true,
 		"rgb": Color8(255, 150, 60),
 		"weak": {"freeze": 1.4},
 	},
