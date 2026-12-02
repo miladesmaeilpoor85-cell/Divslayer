@@ -8,6 +8,7 @@ const ATTACK_RANGE := 64.0
 const INTERACT_RANGE := 72.0
 const DODGE_MARGIN := 28.0
 const PARRY_WINDOW := 0.20
+const DODGE_COMMIT_WINDOW := 0.28
 const ESCAPE_LOOKAHEAD := 96.0
 const DEFAULT_HEAL_THRESHOLD := 0.70
 
@@ -138,6 +139,52 @@ func _observe_spell_slots() -> Array:
 		slots.append({"id": id, "ready": player.caster.block(id) == ""})
 	return slots
 
+static func wave_telegraph(hero_center: Vector2, wave: Dictionary) -> Dictionary:
+	if bool(wave.get("hit", false)):
+		return {}
+	var origin: Vector2 = wave.get("pos", Vector2.ZERO)
+	var ring_radius := float(wave.get("r", -1.0))
+	var speed := float(wave.get("speed", 0.0))
+	if ring_radius < 0.0 or speed <= 0.0:
+		return {}
+	var radial_delta := hero_center - origin
+	var distance := radial_delta.length()
+	var gap := distance - ring_radius
+	# The expanding ring only threatens a hero who is still ahead of it.
+	# Rolling inward crosses behind the wave instead of chasing its outer edge.
+	if gap < 0.0 or gap > 42.0 or distance < 0.001:
+		return {}
+	var radial := radial_delta / distance
+	var ring_point := origin + radial * ring_radius
+	var escape := -radial
+	var remaining := maxf(0.0, (gap - 16.0) / speed)
+	return {
+		"active": true, "kind": "wave",
+		"x": ring_point.x, "y": ring_point.y, "radius": 14.0,
+		"escape_x": escape.x, "escape_y": escape.y,
+		"remaining": remaining
+	}
+
+
+static func lob_telegraph(hero_center: Vector2, lob: Dictionary) -> Dictionary:
+	if bool(lob.get("done", false)):
+		return {}
+	var remaining := float(lob.get("t", 0.0))
+	if remaining <= 0.0:
+		return {}
+	var target: Vector2 = lob.get("to", Vector2.ZERO)
+	var radius := maxf(0.0, float(lob.get("r", 0.0)))
+	if hero_center.distance_to(target) > radius + DODGE_MARGIN:
+		return {}
+	var escape := _unit(hero_center.x - target.x, hero_center.y - target.y)
+	return {
+		"active": true, "kind": "lob",
+		"x": target.x, "y": target.y, "radius": radius,
+		"escape_x": escape.x, "escape_y": escape.y,
+		"remaining": remaining
+	}
+
+
 func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 	if not is_instance_valid(player.world.bossfx):
 		return {}
@@ -173,6 +220,24 @@ func _active_telegraph(enemy: Node, hero_center: Vector2) -> Dictionary:
 			if distance <= radius + 8.0 and (inside_angle or distance < 26.0):
 				var escape := _unit(hero_center.x - origin.x, hero_center.y - origin.y)
 				return {"active": true, "x": origin.x, "y": origin.y, "radius": distance, "escape_x": escape.x, "escape_y": escape.y, "remaining": float(mark.get("t", 0.0))}
+	for raw in player.world.bossfx.waves:
+		if not raw is Dictionary:
+			continue
+		var wave: Dictionary = raw
+		if wave.get("en") != enemy:
+			continue
+		var wave_mark := wave_telegraph(hero_center, wave)
+		if not wave_mark.is_empty():
+			return wave_mark
+	for raw in player.world.bossfx.lobs:
+		if not raw is Dictionary:
+			continue
+		var lob: Dictionary = raw
+		if lob.get("en") != enemy:
+			continue
+		var lob_mark := lob_telegraph(hero_center, lob)
+		if not lob_mark.is_empty():
+			return lob_mark
 	return {}
 
 static func _finite_number(value: Variant) -> bool:
@@ -300,12 +365,15 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		var dy := py - float(tele.y)
 		if Vector2(dx, dy).length() <= float(tele.radius) + DODGE_MARGIN:
 			var away := _safe_escape_vector(px, py, tele, p, observation.get("bounds", {}))
+			var remaining := maxf(0.0, float(tele.get("remaining", 0.0)))
+			# Leave the marked area first; spend dodge i-frames only near impact so
+			# the roll can cross a shockwave or avoid the strike instead of ending early.
+			if remaining > DODGE_COMMIT_WINDOW:
+				return {"type": "move", "x": away.x, "y": away.y, "reason": "evade_telegraph_early"}
 			if p.dodge_ready:
 				return {"type": "dodge", "x": away.x, "y": away.y, "reason": "leave_boss_telegraph"}
-			if p.block_ready and float(tele.remaining) <= PARRY_WINDOW:
+			if p.block_ready and remaining <= PARRY_WINDOW:
 				return {"type": "block", "reason": "perfect_parry_window"}
-			# Keep moving out of danger while dodge is cooling down; raise the shield
-			# only inside its documented perfect-parry window just before impact.
 			return {"type": "move", "x": away.x, "y": away.y, "reason": "escape_telegraph_without_dodge"}
 
 	var class_heal_threshold := 0.78 if str(observation.get("class", "")) == "rogue" else float(heal_threshold)
