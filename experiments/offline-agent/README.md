@@ -91,9 +91,10 @@ This is still an experimental bounded player, not a human-equivalent agent:
   physics simulation. Dynamic obstacles and every possible stuck state still
   need additional runtime validation.
 - It uses structured engine state, not screenshot-based visual perception.
-- The current bounded Chapter I acceptance run verifies the live route from
-  village to forest to crypt, Arzhang defeat, the return to Zal, the Q1 reward
-  turn-in, and activation of Q2. It does not claim full-game completion or
+- The bounded Chapter I run has verified the route from village to forest to
+  crypt and Arzhang's defeat. The return-to-Zal / Q1 reward / Q2 activation gate
+  is still under validation; a current regression test exposed an A* exit-boundary
+  issue, which is being fixed. This is not full-game completion and does not
   prove later chapters, optional quests, or endings.
 - Navigation remains disabled by default. Existing boss-matrix tests continue
   to use the previous combat-only contract unless a runner explicitly opts in.
