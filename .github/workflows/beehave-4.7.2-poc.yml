@@ -1,0 +1,109 @@
+name: Beehave 2.9.3 Godot 4.7.2 isolated POC
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/beehave-4.7.2/**"
+      - ".github/workflows/beehave-4.7.2-poc.yml"
+  push:
+    branches:
+      - "experiment/beehave-2.9.3-godot-4.7.2-poc"
+    paths:
+      - "experiments/beehave-4.7.2/**"
+      - ".github/workflows/beehave-4.7.2-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beehave-4-7-2-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  godot-runtime:
+    name: Godot 4.7.2 / pinned Beehave v2.9.3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Divslayer POC branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out exact Beehave release source
+        uses: actions/checkout@v4
+        with:
+          repository: bitbrain/beehave
+          ref: 773a5f6dd9b3433cdb8735ab35e9043d4cd60674
+          path: upstream/beehave
+          persist-credentials: false
+
+      - name: Verify pinned version, commit and MIT licence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C upstream/beehave rev-parse HEAD)" = "773a5f6dd9b3433cdb8735ab35e9043d4cd60674"
+          grep -F 'version="2.9.3"' upstream/beehave/addons/beehave/plugin.cfg
+          grep -F 'MIT License' upstream/beehave/addons/beehave/LICENSE
+          test -s upstream/beehave/addons/beehave/nodes/beehave_tree.gd
+          test -s upstream/beehave/addons/beehave/nodes/composites/selector.gd
+          test -s upstream/beehave/addons/beehave/nodes/composites/sequence.gd
+          mkdir -p experiments/beehave-4.7.2/project/addons
+          cp -a upstream/beehave/addons/beehave experiments/beehave-4.7.2/project/addons/
+          echo "Beehave source pinned at $(git -C upstream/beehave rev-parse --short HEAD)"
+
+      - name: Download and verify official Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --retry 5 --retry-all-errors --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --version
+
+      - name: Import addon and load the Beehave editor plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          project="experiments/beehave-4.7.2/project"
+          mkdir -p experiments/beehave-4.7.2/artifacts
+          godot --headless --editor --path "$project" --quit \
+            2>&1 | tee experiments/beehave-4.7.2/artifacts/editor-import.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" experiments/beehave-4.7.2/artifacts/editor-import.log; then
+            echo "::error::Beehave editor import reported a script or autoload error."
+            exit 1
+          fi
+          grep -F "Beehave initialized!" experiments/beehave-4.7.2/artifacts/editor-import.log
+          grep -F "BeehaveGlobalMetrics=" "$project/project.godot"
+          grep -F "BeehaveGlobalDebugger=" "$project/project.godot"
+
+      - name: Run selector, sequence, blackboard and lifecycle regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          project="experiments/beehave-4.7.2/project"
+          timeout 60s godot --headless --path "$project" --quit-after 120 \
+            2>&1 | tee experiments/beehave-4.7.2/artifacts/runtime-smoke.log
+          grep -F "BEEHAVE_POC_RESULT=" experiments/beehave-4.7.2/artifacts/runtime-smoke.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|BEEHAVE_POC_FAIL" experiments/beehave-4.7.2/artifacts/runtime-smoke.log; then
+            echo "::error::Beehave runtime reported a script/test failure."
+            exit 1
+          fi
+
+      - name: Upload pinned-addon evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Beehave-2.9.3-Godot-4.7.2-POC
+          path: |
+            experiments/beehave-4.7.2/artifacts/
+            experiments/beehave-4.7.2/README.md
+          if-no-files-found: warn
+          retention-days: 14
