@@ -147,7 +147,7 @@ jobs:
           # path list. Creating it explicitly lets the headless runtime load
           # and register the GDExtension without launching the crashing editor
           # UI in this Linux runner image.
-          printf '%s\\n' "res://addons/limboai/limboai.gdextension" > "$project/.godot/extension_list.cfg"
+          echo "res://addons/limboai/limboai.gdextension" > "$project/.godot/extension_list.cfg"
           cat "$project/.godot/extension_list.cfg"
 
       - name: Run desktop Godot 4.7.2 behavior-tree smoke test
