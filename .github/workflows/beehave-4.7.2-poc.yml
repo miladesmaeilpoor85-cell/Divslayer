@@ -107,3 +107,255 @@ jobs:
             experiments/beehave-4.7.2/README.md
           if-no-files-found: warn
           retention-days: 14
+
+  android-size-and-runtime:
+    name: Matched Android APK size and runtime smoke test
+    needs: [godot-runtime]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GODOT_VERSION: "4.7.2"
+      GODOT_RELEASE: "https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+      ANDROID_BUILD_TOOLS: "35.0.1"
+      ANDROID_PLATFORM: "35"
+    steps:
+      - name: Check out isolated POC
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out exact Beehave release source
+        uses: actions/checkout@v4
+        with:
+          repository: bitbrain/beehave
+          ref: 773a5f6dd9b3433cdb8735ab35e9043d4cd60674
+          path: upstream/beehave
+          persist-credentials: false
+
+      - name: Verify and copy pinned addon
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C upstream/beehave rev-parse HEAD)" = "773a5f6dd9b3433cdb8735ab35e9043d4cd60674"
+          grep -F 'version="2.9.3"' upstream/beehave/addons/beehave/plugin.cfg
+          grep -F 'MIT License' upstream/beehave/addons/beehave/LICENSE
+          mkdir -p experiments/beehave-4.7.2/project/addons
+          cp -a upstream/beehave/addons/beehave experiments/beehave-4.7.2/project/addons/
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-${ANDROID_PLATFORM}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "cmake;3.10.2.4988404" \
+            "ndk;28.1.13356709"
+
+      - name: Download and verify Godot 4.7.2 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --retry 5 --retry-all-errors --fail --location --silent --show-error \
+            "$GODOT_RELEASE/Godot_v4.7.2-stable_linux.x86_64.zip" --output godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip" | sha256sum --check -
+          curl --retry 5 --retry-all-errors --fail --location --silent --show-error \
+            "$GODOT_RELEASE/Godot_v4.7.2-stable_export_templates.tpz" --output templates.tpz
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/templates"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          template_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$template_dir"
+          unzip -q templates.tpz 'templates/*' -d "$RUNNER_TEMP/templates"
+          cp "$RUNNER_TEMP/templates/templates/"* "$template_dir/"
+          echo "4.7.2.stable" > "$template_dir/version.txt"
+          test -s "$template_dir/android_debug.apk"
+          godot --version
+
+      - name: Create temporary CI-only Android signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          key="$HOME/.android/beehave-poc-debug.keystore"
+          keytool -genkeypair -v \
+            -keystore "$key" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Beehave POC,O=Divslayer QA,C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$key"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
+      - name: Create matched Android export presets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/beehave
+          write_preset() {
+            local dir="$1" package="$2" display_name="$3" apk="$4"
+            cat > "$dir/export_presets.cfg" <<EOF
+          [preset.0]
+          name="Android QA"
+          platform="Android"
+          runnable=true
+          advanced_options=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/beehave/$apk"
+          patches=PackedStringArray()
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=true
+          version/code=1
+          version/name="1.0-poc"
+          version/min_sdk=24
+          version/target_sdk=35
+          package/unique_name="$package"
+          package/name="$display_name"
+          package/signed=true
+          EOF
+          }
+          write_preset "experiments/beehave-4.7.2/baseline" "org.divslayer.beehave.baseline" "Beehave Baseline POC" "baseline.apk"
+          write_preset "experiments/beehave-4.7.2/project" "org.divslayer.beehave.probe" "Beehave POC" "beehave.apk"
+
+      - name: Import and export matched baseline and Beehave APKs
+        shell: bash
+        env:
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/beehave/android
+          for variant in baseline project; do
+            project_path="experiments/beehave-4.7.2/$variant"
+            godot --headless --editor --path "$project_path" --quit \
+              2>&1 | tee "artifacts/beehave/android/$variant-import.log"
+            if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "artifacts/beehave/android/$variant-import.log"; then
+              echo "::error::Godot import failed for $variant."
+              exit 1
+            fi
+          done
+          godot --headless --path experiments/beehave-4.7.2/baseline --export-release "Android QA" "$GITHUB_WORKSPACE/build/beehave/baseline.apk" \
+            2>&1 | tee artifacts/beehave/android/baseline-export.log
+          godot --headless --path experiments/beehave-4.7.2/project --export-release "Android QA" "$GITHUB_WORKSPACE/build/beehave/beehave.apk" \
+            2>&1 | tee artifacts/beehave/android/beehave-export.log
+          test -s build/beehave/baseline.apk
+          test -s build/beehave/beehave.apk
+          apksigner="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner"
+          aapt="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt"
+          for variant in baseline beehave; do
+            apk="build/beehave/$variant.apk"
+            "$apksigner" verify --verbose "$apk"
+            "$aapt" dump badging "$apk" | tee "artifacts/beehave/android/$variant-badging.txt"
+          done
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          baseline = Path("build/beehave/baseline.apk")
+          beehave = Path("build/beehave/beehave.apk")
+          base_bytes = baseline.stat().st_size
+          addon_bytes = beehave.stat().st_size
+          delta = addon_bytes - base_bytes
+          report = {
+              "godot_version": "4.7.2",
+              "beehave_version": "2.9.3",
+              "baseline_apk_bytes": base_bytes,
+              "beehave_apk_bytes": addon_bytes,
+              "delta_bytes": delta,
+              "delta_mib": round(delta / (1024 * 1024), 3),
+              "delta_percent": round(delta * 100.0 / base_bytes, 2),
+              "baseline_sha256": hashlib.sha256(baseline.read_bytes()).hexdigest(),
+              "beehave_sha256": hashlib.sha256(beehave.read_bytes()).hexdigest(),
+              "note": "Matched minimal decision-tree fixtures, not a full Divslayer game export. Temporary CI signing key only."
+          }
+          Path("artifacts/beehave/android/apk-size-report.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Install and verify both Android POC APKs on emulator
+        timeout-minutes: 35
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          disable-spellchecker: true
+          disable-linux-hw-accel: true
+          script: |
+            set -euo pipefail
+            mkdir -p artifacts/beehave/android
+            adb start-server
+            timeout 120s adb wait-for-device
+            for variant in baseline beehave; do
+              if [[ "$variant" == "baseline" ]]; then
+                package="org.divslayer.beehave.baseline"
+                marker="BEEHAVE_BASELINE_RESULT="
+              else
+                package="org.divslayer.beehave.probe"
+                marker="BEEHAVE_POC_RESULT="
+              fi
+              adb logcat -c
+              timeout 240s adb install -r "build/beehave/$variant.apk"
+              timeout 60s adb shell am start -W -n "$package/com.godot.game.GodotAppLauncher"
+              python3 tools/verify_beehave_android.py "$package" "$marker" "artifacts/beehave/android/$variant-logcat.txt"
+              timeout 30s adb shell dumpsys activity activities > "artifacts/beehave/android/$variant-activity.txt"
+              adb shell am force-stop "$package"
+              adb uninstall "$package"
+            done
+
+      - name: Upload matched APKs, size comparison and Android evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Beehave-Godot-4.7.2-Android-Comparison
+          path: |
+            build/beehave/*.apk
+            artifacts/beehave/android/
+          if-no-files-found: warn
+          retention-days: 14
