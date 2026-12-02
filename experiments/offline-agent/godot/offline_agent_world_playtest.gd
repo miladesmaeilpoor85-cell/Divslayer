@@ -36,6 +36,44 @@ func _finish_dialogue(main: Node) -> void:
 		await _frames(1)
 	await _frames(2)
 
+func _agent_seek_and_interact(agent: Node, main: Node, target: Node, max_frames: int = 180) -> Dictionary:
+	var start_position: Vector2 = main.player.global_position
+	var start_distance: float = start_position.distance_to(target.global_position)
+	var saw_move := false
+	var last_action: Dictionary = {}
+	var frames_used := 0
+	for frame in max_frames:
+		var observation: Dictionary = agent.observe()
+		last_action = Agent.decide(observation)
+		if last_action.get("type") == "interact" and str(last_action.get("target_id", "")) == str(target.get_instance_id()):
+			agent._apply(last_action, observation)
+			await _frames(2)
+			return {
+				"interacted": main.hud.dialogue.visible,
+				"saw_move": saw_move,
+				"frames": frames_used,
+				"start_distance": start_distance,
+				"end_distance": main.player.global_position.distance_to(target.global_position),
+				"start_position": start_position,
+				"end_position": main.player.global_position,
+				"action": last_action
+			}
+		if last_action.get("type") == "move":
+			saw_move = true
+		agent._apply(last_action, observation)
+		await _frames(1)
+		frames_used += 1
+	return {
+		"interacted": false,
+		"saw_move": saw_move,
+		"frames": frames_used,
+		"start_distance": start_distance,
+		"end_distance": main.player.global_position.distance_to(target.global_position),
+		"start_position": start_position,
+		"end_position": main.player.global_position,
+		"action": last_action
+	}
+
 func _clear_world_enemies(main: Node) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(enemy) and enemy.world == main.world:
@@ -43,6 +81,15 @@ func _clear_world_enemies(main: Node) -> void:
 			if enemy.is_in_group("bosses"):
 				enemy.remove_from_group("bosses")
 			enemy.queue_free()
+	await _frames(2)
+
+func _clear_world_pickups(main: Node) -> void:
+	# Keep the approach scenario focused on the current quest objective rather
+	# than allowing unrelated nearby loot to become the agent's higher-priority target.
+	for pickup in get_tree().get_nodes_in_group("pickups"):
+		if is_instance_valid(pickup) and main.world.ysort.is_ancestor_of(pickup):
+			pickup.remove_from_group("pickups")
+			pickup.queue_free()
 	await _frames(2)
 
 func _write_evidence() -> void:
@@ -84,7 +131,8 @@ func run(main: Node) -> void:
 	var elder := _find_node("npcs", "id", "elder")
 	_check("real_zal_npc_is_present", elder != null)
 	if elder != null:
-		main.player.global_position = elder.global_position + Vector2(0, 20)
+		# Start outside the 72px interaction radius so the agent must walk in.
+		main.player.global_position = elder.global_position + Vector2(-160, 0)
 		await _frames(2)
 		var observation: Dictionary = agent.observe()
 		var elder_is_observed := false
@@ -97,10 +145,12 @@ func run(main: Node) -> void:
 			observation.get("objective", {}))
 		var action: Dictionary = Agent.decide(observation)
 		_check("agent_selects_current_zal_objective",
-			action.get("type") == "interact" and action.get("target_id", "") == str(elder.get_instance_id()),
+			action.get("type") == "move" and action.get("reason") == "approach_quest_objective",
 			action)
-		agent._apply(action, observation)
-		await _frames(2)
+		var zal_approach: Dictionary = await _agent_seek_and_interact(agent, main, elder)
+		_check("agent_walks_to_and_interacts_with_zal",
+			bool(zal_approach.get("saw_move", false)) and bool(zal_approach.get("interacted", false)),
+			zal_approach)
 		_check("agent_opens_real_zal_dialogue", main.hud.dialogue.visible)
 		await _finish_dialogue(main)
 		_check("real_zal_dialogue_starts_q1",
@@ -111,21 +161,26 @@ func run(main: Node) -> void:
 	main.goto_map("forest", Vector2(560, 470))
 	await _frames(6)
 	await _clear_world_enemies(main)
+	await _clear_world_pickups(main)
 	var wagon := _find_node("quest_points", "point_id", "forest_wagon")
 	_check("real_forest_wagon_quest_point_is_present", wagon != null)
 	if wagon != null:
-		main.player.global_position = wagon.global_position + Vector2(0, 24)
+		# Begin 150px from the quest point; the agent must approach before
+		# issuing the real Player interaction signal.
+		main.player.global_position = wagon.global_position + Vector2(-150, 0)
 		await _frames(2)
 		var observation: Dictionary = agent.observe()
 		var action: Dictionary = Agent.decide(observation)
 		_check("agent_observes_quest_point_compass_target",
 			str(observation.get("objective", {}).get("kind", "")) == "quest_point",
 			observation.get("objective", {}))
-		_check("agent_selects_real_quest_point_interaction",
-			action.get("type") == "interact" and action.get("target_id", "") == str(wagon.get_instance_id()),
+		_check("agent_selects_quest_point_approach",
+			action.get("type") == "move" and action.get("reason") == "approach_quest_objective",
 			action)
-		agent._apply(action, observation)
-		await _frames(2)
+		var wagon_approach: Dictionary = await _agent_seek_and_interact(agent, main, wagon)
+		_check("agent_walks_to_and_interacts_with_quest_point",
+			bool(wagon_approach.get("saw_move", false)) and bool(wagon_approach.get("interacted", false)),
+			wagon_approach)
 		_check("agent_opens_real_quest_point_dialogue", main.hud.dialogue.visible)
 		await _finish_dialogue(main)
 		_check("real_quest_point_updates_collection",
