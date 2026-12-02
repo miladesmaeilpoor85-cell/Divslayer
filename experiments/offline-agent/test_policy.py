@@ -37,6 +37,16 @@ class OfflinePolicyTests(unittest.TestCase):
         self.assertLessEqual(abs(action["y"]), 1.0)
         self.assertGreater(action["x"], 0.0)
 
+    def test_dodges_telegraph_even_when_boss_is_untargetable(self):
+        obs = observation(enemies=[{
+            "id": "boss", "x": 20, "y": 0, "targetable": False,
+            "telegraph": {"active": True, "x": -10, "y": 0, "radius": 40, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.15},
+        }])
+        action = decide(obs)
+        self.assertEqual(action["type"], "dodge")
+        self.assertEqual(action["reason"], "leave_boss_telegraph")
+        self.assertGreater(action["x"], 0.0)
+
     def test_moves_out_early_before_spending_dodge_iframes(self):
         obs = observation(enemies=[{
             "id": "boss", "x": 30, "y": 0, "targetable": True,
