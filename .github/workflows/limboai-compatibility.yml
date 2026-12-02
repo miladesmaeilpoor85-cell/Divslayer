@@ -137,22 +137,18 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
           } >> "$GITHUB_ENV"
 
-      - name: Import LimboAI GDExtension and register global classes
+      - name: Register GDExtension for headless runtime
         shell: bash
-        env:
-          GODOT_SILENCE_ROOT_WARNING: "1"
         run: |
           set -euo pipefail
           project="experiments/limboai-4.7.2/probe"
-          mkdir -p artifacts/limboai
-          # --import scans the project and registers GDExtension classes without
-          # entering the full editor UI; this is required before scripts using
-          # BTPlayer / BehaviorTree are parsed by the runtime.
-          godot --headless --editor --import --path "$project" 2>&1 | tee artifacts/limboai/gdextension-import.log
-          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to load GDExtension" artifacts/limboai/gdextension-import.log; then
-            echo "::error::Godot reported GDExtension import or script errors."
-            exit 1
-          fi
+          mkdir -p "$project/.godot"
+          # Godot's editor-generated extension_list.cfg is just the resource
+          # path list. Creating it explicitly lets the headless runtime load
+          # and register the GDExtension without launching the crashing editor
+          # UI in this Linux runner image.
+          printf '%s\\n' "res://addons/limboai/limboai.gdextension" > "$project/.godot/extension_list.cfg"
+          cat "$project/.godot/extension_list.cfg"
 
       - name: Run desktop Godot 4.7.2 behavior-tree smoke test
         shell: bash
