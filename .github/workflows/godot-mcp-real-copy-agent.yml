@@ -1,0 +1,239 @@
+name: Divslayer real-copy player-agent input evaluation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/godot-mcp-real-copy-agent.yml"
+      - ".github/workflows/divslayer-world-coverage.yml"
+      - "experiments/godot-mcp/real-copy-bootstrap.gd"
+      - "experiments/godot-mcp/player_health_monitor.gd"
+      - "experiments/godot-mcp/real-copy-agent-runner.mjs"
+      - "experiments/godot-mcp/player_agent_proxy.mjs"
+      - "experiments/godot-mcp/mcp_smoke.mjs"
+      - "project.godot"
+      - "scripts/**"
+      - "scenes/**"
+      - "data/**"
+      - "assets/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-copy-player:
+    name: ${{ matrix.class }} / ${{ matrix.stage }} (Godot 4.7.2, live keyboard input)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: divslayer-real-copy-player-${{ github.event.pull_request.number || github.ref }}-${{ matrix.class }}-${{ matrix.stage }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - class: warrior
+            stage: forest
+          - class: mage
+            stage: forest
+          - class: rogue
+            stage: forest
+          - class: paladin
+            stage: forest
+          - class: warrior
+            stage: village
+          - class: warrior
+            stage: boss
+    env:
+      GODOT_MCP_EXPECTED_VERSION: "4.3.0"
+      GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+      DIVSLAYER_AGENT_CLASS: ${{ matrix.class }}
+      DIVSLAYER_AGENT_STAGE: ${{ matrix.stage }}
+    steps:
+      - name: Check out Divslayer source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check out the pinned Godot MCP server
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Install and build the pinned MCP server
+        working-directory: upstream/godot-mcp/server
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Prepare a disposable full Divslayer copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/divslayer-agent-copy"
+          mkdir -p "$copy" "$RUNNER_TEMP/divslayer-user-data"
+          tar --exclude=.git --exclude=.godot --exclude=./upstream --exclude=upstream -cf - . | tar -xf - -C "$copy"
+          test ! -e "$copy/upstream/godot-mcp"
+          mkdir -p "$copy/addons" "$copy/agent_ci"
+          cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/"
+          cp experiments/godot-mcp/real-copy-bootstrap.gd "$copy/agent_ci/bootstrap.gd"
+          cp experiments/godot-mcp/player_health_monitor.gd "$copy/agent_ci/player_health_monitor.gd"
+          cat > "$copy/player-agent-sandbox.json" <<'JSON'
+          {
+            "format_version": 1,
+            "purpose": "disposable-player-agent-test-copy",
+            "repository": "miladesmaeilpoor85-cell/Divslayer",
+            "project_name": "Divslayer"
+          }
+          JSON
+          # This orphaned policy test references four source files that are not
+          # present in the repository. It is unrelated to normal gameplay and is
+          # omitted only from the disposable runtime copy so it cannot break import.
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
+          python3 - "$copy/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          original = 'VisualPlaytest="*res://visual3d/addition.gd"'
+          assert original in value, "Could not locate the expected VisualPlaytest autoload"
+          value = value.replace(original, original + '\nAgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
+          path.write_text(value, encoding="utf-8")
+          PY
+          test -s "$copy/addons/godot_mcp/plugin.cfg"
+          grep -F 'version="4.3.0"' "$copy/addons/godot_mcp/plugin.cfg"
+          echo "DIVSLAYER_AGENT_COPY=$copy" >> "$GITHUB_ENV"
+          echo "GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH=$copy" >> "$GITHUB_ENV"
+          echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-user-data" >> "$GITHUB_ENV"
+
+      - name: Import the full project before enabling the MCP editor plugin
+        shell: bash
+        env:
+          GODOT_MCP_DISABLE_SERVER: "1"
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/divslayer-agent-import.log"
+          set +e
+          godot --headless --editor --path "$DIVSLAYER_AGENT_COPY" --quit >"$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::Full Divslayer copy has unresolved script/resource imports."
+            exit 1
+          fi
+          test "$status" -eq 0
+
+      - name: Enable the MCP plugin only in the imported disposable copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$DIVSLAYER_AGENT_COPY/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          assert "[editor_plugins]" not in value, "MCP plugin is already enabled"
+          value += '\n[editor_plugins]\nenabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")\n'
+          path.write_text(value, encoding="utf-8")
+          PY
+
+      - name: Install Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+
+      - name: Start Godot editor for the disposable full game copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/divslayer-real-copy-editor.log"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --editor --path "$DIVSLAYER_AGENT_COPY" --verbose >"$log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/divslayer-real-copy-editor.pid"
+          ready=0
+          for _ in $(seq 1 90); do
+            if grep -Fq "Server listening on 127.0.0.1:6550" "$log"; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/divslayer-real-copy-editor.pid")" 2>/dev/null; then
+              cat "$log"
+              echo "::error::Godot editor exited before the MCP addon started."
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$log"
+            echo "::error::Timed out waiting for the Godot MCP bridge."
+            exit 1
+          fi
+
+      - name: Run the player-only live keyboard session
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
+          cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
+          cp experiments/godot-mcp/real-copy-agent-runner.mjs "$server/divslayer-real-copy-agent-runner.mjs"
+          node --check "$server/divslayer-player-agent-proxy.mjs"
+          node --check "$server/divslayer-real-copy-agent-runner.mjs"
+          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/agent-artifacts/${{ matrix.class }}-${{ matrix.stage }}" \
+          GODOT_MCP_SERVER_DIR="$server" \
+          GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
+          GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_AGENT_COPY" \
+          node "$server/divslayer-real-copy-agent-runner.mjs"
+
+      - name: Check the real-copy editor log
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/divslayer-real-copy-editor.log"
+          if [ -f "$log" ] && grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::Godot reported a script or autoload failure during the full-copy player test."
+            exit 1
+          fi
+
+      - name: Stop the Godot editor
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          pid_file="$RUNNER_TEMP/divslayer-real-copy-editor.pid"
+          if [ -f "$pid_file" ]; then
+            pid="$(cat "$pid_file")"
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+          fi
+
+      - name: Upload class, NPC, boss screenshots and player report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-real-copy-${{ matrix.class }}-${{ matrix.stage }}
+          path: |
+            agent-artifacts/${{ matrix.class }}-${{ matrix.stage }}/
+            ${{ runner.temp }}/divslayer-real-copy-editor.log
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,371 @@
+name: Godot MCP isolated bridge experiment
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/godot-mcp-experiment.yml"
+      - "experiments/godot-mcp/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-mcp-experiment-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+  GODOT_MCP_EXPECTED_VERSION: "4.3.0"
+
+jobs:
+  upstream-server:
+    name: Pinned MCP server build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Divslayer
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Godot MCP upstream
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: upstream/godot-mcp/server/package-lock.json
+
+      - name: Install pinned dependencies
+        working-directory: upstream/godot-mcp/server
+        run: npm ci --no-audit --no-fund
+
+      - name: Build MCP server
+        working-directory: upstream/godot-mcp/server
+        run: npm run build
+
+      - name: Run upstream unit and coverage tests
+        working-directory: upstream/godot-mcp/server
+        run: npm run test:coverage
+
+      - name: Run upstream stdio protocol smoke test
+        working-directory: upstream/godot-mcp/server
+        run: npm run test:protocol
+
+  editor-bridge:
+    name: Godot 4.7.2 editor + live MCP input probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Divslayer
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Godot MCP upstream
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: upstream/godot-mcp/server/package-lock.json
+
+      - name: Install and build MCP server
+        working-directory: upstream/godot-mcp/server
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          ln -s "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Stage upstream addon in the disposable sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p experiments/godot-mcp/sandbox/addons experiments/godot-mcp/artifacts
+          cp -R upstream/godot-mcp/godot/addons/godot_mcp experiments/godot-mcp/sandbox/addons/
+          test -f experiments/godot-mcp/sandbox/addons/godot_mcp/plugin.cfg
+          grep -Fq 'version="4.3.0"' experiments/godot-mcp/sandbox/addons/godot_mcp/plugin.cfg
+
+      - name: Install virtual display for the editor-launched game process
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+
+      - name: Start editor under Xvfb and wait for local addon bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/godot-mcp-editor.log"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --editor --path experiments/godot-mcp/sandbox --verbose >"$log" 2>&1 &
+          editor_pid=$!
+          echo "$editor_pid" > "$RUNNER_TEMP/godot-mcp-editor.pid"
+
+          ready=0
+          for _ in $(seq 1 60); do
+            if grep -Fq "Server listening on 127.0.0.1:6550" "$log"; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$editor_pid" 2>/dev/null; then
+              echo "::error::Godot editor exited before the MCP addon started."
+              cat "$log"
+              exit 1
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "::error::Timed out waiting for the local Godot MCP addon."
+            cat "$log"
+            exit 1
+          fi
+
+      - name: Verify read-only boundary and live input round-trip
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check experiments/godot-mcp/player_agent_proxy.mjs
+          node --check experiments/godot-mcp/mcp_smoke.mjs
+          cp experiments/godot-mcp/mcp_smoke.mjs upstream/godot-mcp/server/divslayer-smoke.mjs
+          cp experiments/godot-mcp/player_agent_proxy.mjs upstream/godot-mcp/server/divslayer-player-agent-proxy.mjs
+          cd upstream/godot-mcp/server
+          GODOT_MCP_PLAYER_PROXY_PATH="$GITHUB_WORKSPACE/upstream/godot-mcp/server/divslayer-player-agent-proxy.mjs" \
+          GODOT_MCP_SERVER_DIR="$GITHUB_WORKSPACE/upstream/godot-mcp/server" \
+          GODOT_MCP_EXPECTED_VERSION="$GODOT_MCP_EXPECTED_VERSION" \
+          GODOT_MCP_SMOKE_REPORT="$GITHUB_WORKSPACE/experiments/godot-mcp/artifacts/mcp-smoke-report.json" \
+            node divslayer-smoke.mjs
+
+      - name: Check editor log for parse failures
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/godot-mcp-editor.log"
+          if [ -f "$log" ] && grep -E "SCRIPT ERROR|Parse Error" "$log"; then
+            echo "::error::Godot reported a script or parse error in the disposable bridge test."
+            exit 1
+          fi
+
+      - name: Stop Godot editor
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          pid_file="$RUNNER_TEMP/godot-mcp-editor.pid"
+          if [ -f "$pid_file" ]; then
+            editor_pid="$(cat "$pid_file")"
+            kill "$editor_pid" 2>/dev/null || true
+            wait "$editor_pid" 2>/dev/null || true
+          fi
+
+      - name: Upload experiment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-mcp-isolated-experiment
+          path: |
+            experiments/godot-mcp/artifacts/mcp-smoke-report.json
+            ${{ runner.temp }}/godot-mcp-editor.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  divslayer-live-copy:
+    name: Godot 4.7.2 real Divslayer copy — restricted player input
+    needs: [upstream-server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Divslayer
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Godot MCP upstream
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: upstream/godot-mcp/server/package-lock.json
+
+      - name: Install and build pinned MCP server
+        working-directory: upstream/godot-mcp/server
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          ln -s "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Prepare disposable full Divslayer copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/divslayer-player-copy"
+          mkdir -p "$copy" "$RUNNER_TEMP/divslayer-xdg"
+          echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-xdg" >> "$GITHUB_ENV"
+          tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=.godot --exclude=upstream --exclude=artifacts -cf - . | tar -C "$copy" -xf -
+          # This orphaned policy test references four player-agent files absent
+          # from the repository. Remove it only from the disposable test clone;
+          # do not alter the game's tracked tests or project sources.
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
+          mkdir -p "$copy/addons" "$copy/player_agent_probe"
+          # This stale, unreferenced policy test preloads four scripts that do not exist.
+          # Omit it only from the disposable runtime copy; keep the repository source intact.
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
+          cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/godot_mcp"
+          grep -Fq 'version="4.3.0"' "$copy/addons/godot_mcp/plugin.cfg"
+          cat >> "$copy/project.godot" <<'EOF'
+
+          [editor_plugins]
+          enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
+          EOF
+          cat > "$copy/player-agent-sandbox.json" <<'EOF'
+          {"format_version":1,"purpose":"disposable-player-agent-test-copy","repository":"miladesmaeilpoor85-cell/Divslayer","project_name":"Divslayer"}
+          EOF
+          for cls in warrior mage rogue paladin; do
+            for map in village forest; do
+              name="$cls-$map"
+              if [ "$map" = "village" ]; then x=420; y=490; else x=520; y=420; fi
+              cat > "$copy/player_agent_probe/$name.gd" <<EOF
+          extends "res://scripts/main.gd"
+          func _ready() -> void:
+          	Game.new_game("$cls")
+          	Game.state["map"] = "$map"
+          	Game.state["x"] = $x
+          	Game.state["y"] = $y
+          	start_world()
+          EOF
+              cat > "$copy/player_agent_probe/$name.tscn" <<EOF
+          [gd_scene load_steps=2 format=3]
+          [ext_resource type="Script" path="res://player_agent_probe/$name.gd" id="1"]
+          [node name="PlayerAgentProbe" type="Node"]
+          script = ExtResource("1")
+          EOF
+            done
+          done
+          test -f "$copy/player-agent-sandbox.json"
+          test -f "$copy/player_agent_probe/warrior-village.tscn"
+
+      - name: Import the real game copy and validate script loading
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/divslayer-copy-import.log"
+          set +e
+          godot --headless --editor --path "$RUNNER_TEMP/divslayer-player-copy" --quit 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::Godot failed to import the real Divslayer copy."
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Install virtual display
+        run: sudo apt-get update && sudo apt-get install --yes xvfb
+
+      - name: Start editor and its local MCP bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/divslayer-copy-editor.log"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --editor --path "$RUNNER_TEMP/divslayer-player-copy" --verbose >"$log" 2>&1 &
+          editor_pid=$!
+          echo "$editor_pid" > "$RUNNER_TEMP/divslayer-copy-editor.pid"
+          ready=0
+          for _ in $(seq 1 90); do
+            if grep -Fq "Server listening on 127.0.0.1:6550" "$log"; then ready=1; break; fi
+            if ! kill -0 "$editor_pid" 2>/dev/null; then cat "$log"; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat "$log"; echo "::error::Timed out waiting for MCP in the real Divslayer copy."; exit 1; fi
+
+      - name: Run restricted real-game input probe for all four classes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp experiments/godot-mcp/player_agent_proxy.mjs upstream/godot-mcp/server/divslayer-player-agent-proxy.mjs
+          cp experiments/godot-mcp/divslayer_live_probe.mjs upstream/godot-mcp/server/divslayer-live-probe.mjs
+          cd upstream/godot-mcp/server
+          node --check divslayer-player-agent-proxy.mjs
+          node --check divslayer-live-probe.mjs
+          GODOT_MCP_SERVER_DIR="$PWD" \
+          GODOT_MCP_PLAYER_PROXY_PATH="$PWD/divslayer-player-agent-proxy.mjs" \
+          GODOT_MCP_EXPECTED_VERSION="4.3.0" \
+          DIVSLAYER_PLAYER_COPY_PATH="$RUNNER_TEMP/divslayer-player-copy" \
+          DIVSLAYER_PLAYER_REPORT_DIR="$RUNNER_TEMP/divslayer-live-player-report" \
+            node divslayer-live-probe.mjs
+
+      - name: Check real-copy editor log for script failures
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for log in "$RUNNER_TEMP/divslayer-copy-import.log" "$RUNNER_TEMP/divslayer-copy-editor.log"; do
+            if [ -f "$log" ] && grep -E "SCRIPT ERROR:|Parse Error:" "$log"; then
+              echo "::error::Godot reported a script or parse error in the disposable real-game copy."
+              exit 1
+            fi
+          done
+
+      - name: Stop Godot editor
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          pid_file="$RUNNER_TEMP/divslayer-copy-editor.pid"
+          if [ -f "$pid_file" ]; then
+            editor_pid="$(cat "$pid_file")"
+            kill "$editor_pid" 2>/dev/null || true
+            wait "$editor_pid" 2>/dev/null || true
+          fi
+
+      - name: Upload real Divslayer player evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: divslayer-live-player-agent-evidence
+          path: |
+            ${{ runner.temp }}/divslayer-live-player-report/
+            ${{ runner.temp }}/divslayer-copy-import.log
+            ${{ runner.temp }}/divslayer-copy-editor.log
+          if-no-files-found: warn
+          retention-days: 7

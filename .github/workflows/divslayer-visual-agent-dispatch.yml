@@ -1,6 +1,16 @@
 name: Divslayer bounded visual-agent smoke dispatcher
 
 on:
+  # One bounded owner-authorized smoke run on the experimental branch. The
+  # path filter limits this automatic dispatch to the single dispatcher edit.
+  push:
+    branches: [experiment/godot-mcp-live-player-20261129]
+    paths:
+      - ".github/workflows/divslayer-visual-agent-dispatch.yml"
+      - ".github/workflows/divslayer-visual-player-agent.yml"
+      - "experiments/godot-mcp/visual_player_agent.mjs"
+      - "experiments/godot-mcp/visual_agent_core.mjs"
+      - "experiments/godot-mcp/visual_agent_core.test.mjs"
   workflow_dispatch:
     inputs:
       hero_class:
@@ -25,26 +35,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fail before building the disposable game if the key is missing
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
         run: |
           set -euo pipefail
           if [[ -z "$OPENAI_API_KEY" ]]; then
-            echo "::error::Configure one of the OPENAI, OPENAI_API_KEY, or AI repository secrets under Settings → Secrets and variables → Actions before running this dispatcher."
+            echo "::error::Add the AI repository secret under Settings → Secrets and variables → Actions before running this dispatcher."
             exit 1
           fi
-          echo "The vision API secret is configured."
+          echo "The AI repository secret is configured."
 
   visual-agent:
     needs: [verify-secret]
     name: Bounded vision-driven village smoke test
-    uses: miladesmaeilpoor85-cell/Divslayer/.github/workflows/divslayer-visual-player-agent.yml@c88839b307355591494be7d6c080285f8b9699af
+    uses: ./.github/workflows/divslayer-visual-player-agent.yml
     with:
-      hero_class: ${{ inputs.hero_class }}
+      hero_class: ${{ inputs.hero_class || 'warrior' }}
       stage: village
       target_map: village
-      vision_model: gpt-4o-mini
-      max_turns: ${{ fromJSON(inputs.max_turns) }}
+      vision_model: ${{ github.event_name == 'push' && 'auto' || 'gpt-4o-mini' }}
+      vision_provider: ${{ github.event_name == 'push' && 'ollama-local' || 'openai-compatible' }}
+      max_turns: ${{ fromJSON(inputs.max_turns || '8') }}
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}

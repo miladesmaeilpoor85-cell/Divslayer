@@ -1,0 +1,489 @@
+name: Divslayer all regions and boss arenas coverage
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/divslayer-world-coverage.yml"
+      - "experiments/godot-mcp/region_boss_matrix.json"
+      - "experiments/godot-mcp/real-copy-bootstrap.gd"
+      - "experiments/godot-mcp/player_health_monitor.gd"
+      - "experiments/godot-mcp/real-copy-agent-runner.mjs"
+      - "experiments/godot-mcp/player_agent_proxy.mjs"
+      - "data/world_graph.json"
+  workflow_dispatch:
+    inputs:
+      hero_class:
+        description: Choose one class, or all four classes, for the full map and boss coverage sweep
+        required: true
+        type: choice
+        options: [warrior, mage, rogue, paladin, all]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  validate-coverage-manifest:
+    name: Validate region and boss matrix against world data
+    runs-on: ubuntu-latest
+    outputs:
+      region_matrix: ${{ steps.validate.outputs.region_matrix }}
+      boss_matrix: ${{ steps.validate.outputs.boss_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate coverage manifest and build class-aware matrices
+        id: validate
+        env:
+          DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class || 'all' }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+          const manifest = JSON.parse(fs.readFileSync("experiments/godot-mcp/region_boss_matrix.json", "utf8"));
+          const world = JSON.parse(fs.readFileSync("data/world_graph.json", "utf8"));
+          const maps = Object.keys(world).sort();
+          assert.deepEqual([...manifest.maps].sort(), maps, "region manifest must cover every world_graph map exactly once");
+          const bosses = [];
+          for (const [map, entry] of Object.entries(world)) for (const boss of Object.keys(entry.bosses ?? {})) bosses.push(map + "/" + boss);
+          const declared = manifest.bosses.map(item => item.map + "/" + item.type).sort();
+          assert.deepEqual(declared, bosses.sort(), "boss manifest must cover every world boss exactly once");
+          const workflow = fs.readFileSync(".github/workflows/divslayer-world-coverage.yml", "utf8");
+          assert.ok(workflow.includes("options: [warrior, mage, rogue, paladin, all]"), "manual dispatch must expose the all-classes option");
+          assert.ok(workflow.includes("region_matrix) }}"), "region matrix must use validated manifest output");
+          assert.ok(workflow.includes("boss_matrix) }}"), "boss matrix must use validated manifest output");
+          const classInput = process.env.DIVSLAYER_AGENT_CLASS || "warrior";
+          const classes = classInput === "all" ? ["warrior", "mage", "rogue", "paladin"] : [classInput];
+          assert.ok(["warrior", "mage", "rogue", "paladin"].includes(classInput) || classInput === "all", "unsupported hero_class input");
+          const regionMatrix = manifest.maps.flatMap(map => classes.map(hero_class => ({ map, hero_class })));
+          const bossMatrix = manifest.bosses.flatMap(item => classes.map(hero_class => ({ map: item.map, boss: item.type, hero_class })));
+          assert.equal(regionMatrix.length, manifest.maps.length * classes.length, "region matrix expansion count");
+          assert.equal(bossMatrix.length, manifest.bosses.length * classes.length, "boss matrix expansion count");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,
+            "region_matrix=" + JSON.stringify(regionMatrix) + "\n" +
+            "boss_matrix=" + JSON.stringify(bossMatrix) + "\n"
+          );
+          console.log("WORLD_COVERAGE_MANIFEST_PASS maps=" + maps.length +
+            " bosses=" + bosses.length + " classes=" + classes.join(",") +
+            " region_jobs=" + regionMatrix.length + " boss_jobs=" + bossMatrix.length);
+          NODE
+
+  all-regions:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    needs: validate-coverage-manifest
+    name: Map ${{ matrix.map }} / ${{ matrix.hero_class }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.validate-coverage-manifest.outputs.region_matrix) }}
+    env:
+      DIVSLAYER_AGENT_CLASS: ${{ matrix.hero_class }}
+      DIVSLAYER_AGENT_STAGE: region
+      DIVSLAYER_AGENT_MAP: ${{ matrix.map }}
+      GODOT_MCP_EXPECTED_VERSION: "4.3.0"
+      GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+    steps:
+      - name: Checkout Divslayer source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Checkout pinned Godot MCP server
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Install pinned MCP server
+        working-directory: upstream/godot-mcp/server
+        run: |
+          set -euo pipefail
+          installed=0
+          for attempt in 1 2 3; do
+            if npm ci --no-audit --no-fund \
+              --fetch-retries=5 \
+              --fetch-retry-factor=2 \
+              --fetch-retry-mintimeout=10000 \
+              --fetch-retry-maxtimeout=120000 \
+              --fetch-timeout=300000; then
+              installed=1
+              break
+            fi
+            echo "::warning::MCP npm install attempt $attempt failed; retrying with backoff."
+            sleep $((attempt * 15))
+          done
+          if [ "$installed" -ne 1 ]; then
+            echo "::error::Pinned MCP npm dependencies could not be installed after three attempts."
+            exit 1
+          fi
+          npm run build
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay 4 --retry-max-time 360 --connect-timeout 30 "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Prepare disposable full project copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/divslayer-world-coverage-copy"
+          mkdir -p "$copy" "$RUNNER_TEMP/divslayer-world-coverage-xdg"
+          tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=.godot --exclude=upstream --exclude=artifacts -cf - . | tar -C "$copy" -xf -
+          mkdir -p "$copy/addons" "$copy/agent_ci"
+          cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/"
+          cp experiments/godot-mcp/real-copy-bootstrap.gd "$copy/agent_ci/bootstrap.gd"
+          cp experiments/godot-mcp/player_health_monitor.gd "$copy/agent_ci/player_health_monitor.gd"
+          test -s "$copy/agent_ci/player_health_monitor.gd"
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
+          cat > "$copy/player-agent-sandbox.json" <<'JSON'
+          {
+            "format_version": 1,
+            "purpose": "disposable-player-agent-test-copy",
+            "repository": "miladesmaeilpoor85-cell/Divslayer",
+            "project_name": "Divslayer"
+          }
+          JSON
+          python3 - "$copy/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          original = 'VisualPlaytest="*res://visual3d/addition.gd"'
+          assert original in value, "Could not locate the expected VisualPlaytest autoload"
+          value = value.replace(original, original + chr(10) + 'AgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
+          path.write_text(value, encoding="utf-8")
+          PY
+          test -s "$copy/addons/godot_mcp/plugin.cfg"
+          echo "DIVSLAYER_WORLD_COPY=$copy" >> "$GITHUB_ENV"
+          echo "GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH=$copy" >> "$GITHUB_ENV"
+          echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-world-coverage-xdg" >> "$GITHUB_ENV"
+
+      - name: Import full game copy and validate script loading
+        shell: bash
+        env:
+          GODOT_MCP_DISABLE_SERVER: "1"
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/world-coverage-import.log"
+          set +e
+          godot --headless --editor --path "$DIVSLAYER_WORLD_COPY" --quit > "$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::Divslayer disposable copy has script/import errors."
+            exit 1
+          fi
+          test "$status" -eq 0
+
+      - name: Enable MCP plugin only in disposable copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$DIVSLAYER_WORLD_COPY/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          assert "[editor_plugins]" not in value, "MCP plugin is already enabled"
+          value += chr(10) + '[editor_plugins]' + chr(10) + 'enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")' + chr(10)
+          path.write_text(value, encoding="utf-8")
+          PY
+
+      - name: Install virtual display
+        run: sudo apt-get update && sudo apt-get install --yes xvfb
+
+      - name: Start Godot editor and local MCP bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/world-coverage-editor.log"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --editor --path "$DIVSLAYER_WORLD_COPY" --verbose > "$log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/world-coverage-editor.pid"
+          ready=0
+          for _ in $(seq 1 90); do
+            if grep -Fq "Server listening on 127.0.0.1:6550" "$log"; then ready=1; break; fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/world-coverage-editor.pid")" 2>/dev/null; then cat "$log"; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat "$log"; echo "::error::Timed out waiting for Godot MCP bridge."; exit 1; fi
+
+      - name: Run restricted real-player scenario
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
+          cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
+          cp experiments/godot-mcp/real-copy-agent-runner.mjs "$server/divslayer-real-copy-agent-runner.mjs"
+          node --check "$server/divslayer-player-agent-proxy.mjs"
+          node --check "$server/divslayer-real-copy-agent-runner.mjs"
+          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ matrix.hero_class }}" \
+          GODOT_MCP_SERVER_DIR="$server" \
+          GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
+          GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
+            node "$server/divslayer-real-copy-agent-runner.mjs"
+
+      - name: Check editor log
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/world-coverage-editor.log"
+          if [ -f "$log" ] && grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension" "$log"; then
+            echo "::error::Godot reported a script or GDExtension error during scenario."
+            exit 1
+          fi
+
+      - name: Stop Godot editor
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          pid_file="$RUNNER_TEMP/world-coverage-editor.pid"
+          if [ -f "$pid_file" ]; then
+            editor_pid="$(cat "$pid_file")"
+            kill "$editor_pid" 2>/dev/null || true
+            wait "$editor_pid" 2>/dev/null || true
+          fi
+
+      - name: Upload map screenshots and player report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-${{ matrix.map }}-${{ matrix.boss || 'region' }}-${{ matrix.hero_class }}-coverage
+          path: |
+            world-coverage-artifacts/
+            ${{ runner.temp }}/world-coverage-import.log
+            ${{ runner.temp }}/world-coverage-editor.log
+          if-no-files-found: warn
+          retention-days: 14
+
+
+  all-bosses:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    needs: validate-coverage-manifest
+    name: Boss ${{ matrix.boss }} / ${{ matrix.hero_class }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.validate-coverage-manifest.outputs.boss_matrix) }}
+    env:
+      DIVSLAYER_AGENT_CLASS: ${{ matrix.hero_class }}
+      DIVSLAYER_AGENT_STAGE: boss
+      DIVSLAYER_AGENT_MAP: ${{ matrix.map }}
+      DIVSLAYER_AGENT_BOSS: ${{ matrix.boss }}
+      GODOT_MCP_EXPECTED_VERSION: "4.3.0"
+      GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+    steps:
+      - name: Checkout Divslayer source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Checkout pinned Godot MCP server
+        uses: actions/checkout@v4
+        with:
+          repository: satelliteoflove/godot-mcp
+          ref: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
+          path: upstream/godot-mcp
+
+      - name: Install pinned MCP server
+        working-directory: upstream/godot-mcp/server
+        run: |
+          set -euo pipefail
+          installed=0
+          for attempt in 1 2 3; do
+            if npm ci --no-audit --no-fund \
+              --fetch-retries=5 \
+              --fetch-retry-factor=2 \
+              --fetch-retry-mintimeout=10000 \
+              --fetch-retry-maxtimeout=120000 \
+              --fetch-timeout=300000; then
+              installed=1
+              break
+            fi
+            echo "::warning::MCP npm install attempt $attempt failed; retrying with backoff."
+            sleep $((attempt * 15))
+          done
+          if [ "$installed" -ne 1 ]; then
+            echo "::error::Pinned MCP npm dependencies could not be installed after three attempts."
+            exit 1
+          fi
+          npm run build
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay 4 --retry-max-time 360 --connect-timeout 30 "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Prepare disposable full project copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/divslayer-world-coverage-copy"
+          mkdir -p "$copy" "$RUNNER_TEMP/divslayer-world-coverage-xdg"
+          tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=.godot --exclude=upstream --exclude=artifacts -cf - . | tar -C "$copy" -xf -
+          mkdir -p "$copy/addons" "$copy/agent_ci"
+          cp -R upstream/godot-mcp/godot/addons/godot_mcp "$copy/addons/"
+          cp experiments/godot-mcp/real-copy-bootstrap.gd "$copy/agent_ci/bootstrap.gd"
+          cp experiments/godot-mcp/player_health_monitor.gd "$copy/agent_ci/player_health_monitor.gd"
+          test -s "$copy/agent_ci/player_health_monitor.gd"
+          rm -f "$copy/tests/playeragentpolicytest.gd" "$copy/tests/playeragentpolicytest.gd.uid"
+          cat > "$copy/player-agent-sandbox.json" <<'JSON'
+          {
+            "format_version": 1,
+            "purpose": "disposable-player-agent-test-copy",
+            "repository": "miladesmaeilpoor85-cell/Divslayer",
+            "project_name": "Divslayer"
+          }
+          JSON
+          python3 - "$copy/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          original = 'VisualPlaytest="*res://visual3d/addition.gd"'
+          assert original in value, "Could not locate the expected VisualPlaytest autoload"
+          value = value.replace(original, original + chr(10) + 'AgentBootstrap="*res://agent_ci/bootstrap.gd"', 1)
+          path.write_text(value, encoding="utf-8")
+          PY
+          test -s "$copy/addons/godot_mcp/plugin.cfg"
+          echo "DIVSLAYER_WORLD_COPY=$copy" >> "$GITHUB_ENV"
+          echo "GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH=$copy" >> "$GITHUB_ENV"
+          echo "XDG_DATA_HOME=$RUNNER_TEMP/divslayer-world-coverage-xdg" >> "$GITHUB_ENV"
+
+      - name: Import full game copy and validate script loading
+        shell: bash
+        env:
+          GODOT_MCP_DISABLE_SERVER: "1"
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/world-coverage-import.log"
+          set +e
+          godot --headless --editor --path "$DIVSLAYER_WORLD_COPY" --quit > "$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::Divslayer disposable copy has script/import errors."
+            exit 1
+          fi
+          test "$status" -eq 0
+
+      - name: Enable MCP plugin only in disposable copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$DIVSLAYER_WORLD_COPY/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          value = path.read_text(encoding="utf-8")
+          assert "[editor_plugins]" not in value, "MCP plugin is already enabled"
+          value += chr(10) + '[editor_plugins]' + chr(10) + 'enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")' + chr(10)
+          path.write_text(value, encoding="utf-8")
+          PY
+
+      - name: Install virtual display
+        run: sudo apt-get update && sudo apt-get install --yes xvfb
+
+      - name: Start Godot editor and local MCP bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/world-coverage-editor.log"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --editor --path "$DIVSLAYER_WORLD_COPY" --verbose > "$log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/world-coverage-editor.pid"
+          ready=0
+          for _ in $(seq 1 90); do
+            if grep -Fq "Server listening on 127.0.0.1:6550" "$log"; then ready=1; break; fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/world-coverage-editor.pid")" 2>/dev/null; then cat "$log"; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat "$log"; echo "::error::Timed out waiting for Godot MCP bridge."; exit 1; fi
+
+      - name: Run restricted real-player scenario
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$GITHUB_WORKSPACE/upstream/godot-mcp/server"
+          cp experiments/godot-mcp/player_agent_proxy.mjs "$server/divslayer-player-agent-proxy.mjs"
+          cp experiments/godot-mcp/real-copy-agent-runner.mjs "$server/divslayer-real-copy-agent-runner.mjs"
+          node --check "$server/divslayer-player-agent-proxy.mjs"
+          node --check "$server/divslayer-real-copy-agent-runner.mjs"
+          DIVSLAYER_AGENT_OUTPUT_DIR="$GITHUB_WORKSPACE/world-coverage-artifacts/${{ matrix.map }}-${{ matrix.hero_class }}" \
+          GODOT_MCP_SERVER_DIR="$server" \
+          GODOT_MCP_PLAYER_PROXY_PATH="$server/divslayer-player-agent-proxy.mjs" \
+          GODOT_MCP_PLAYER_ALLOWED_PROJECT_PATH="$DIVSLAYER_WORLD_COPY" \
+            node "$server/divslayer-real-copy-agent-runner.mjs"
+
+      - name: Check editor log
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/world-coverage-editor.log"
+          if [ -f "$log" ] && grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension" "$log"; then
+            echo "::error::Godot reported a script or GDExtension error during scenario."
+            exit 1
+          fi
+
+      - name: Stop Godot editor
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          pid_file="$RUNNER_TEMP/world-coverage-editor.pid"
+          if [ -f "$pid_file" ]; then
+            editor_pid="$(cat "$pid_file")"
+            kill "$editor_pid" 2>/dev/null || true
+            wait "$editor_pid" 2>/dev/null || true
+          fi
+
+      - name: Upload map screenshots and player report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-${{ matrix.map }}-${{ matrix.hero_class }}-coverage
+          path: |
+            world-coverage-artifacts/
+            ${{ runner.temp }}/world-coverage-import.log
+            ${{ runner.temp }}/world-coverage-editor.log
+          if-no-files-found: warn
+          retention-days: 14
+

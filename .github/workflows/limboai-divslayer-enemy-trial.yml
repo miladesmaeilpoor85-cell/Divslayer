@@ -1,0 +1,334 @@
+name: LimboAI real Divslayer enemy and matched Android QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/limboai-divslayer-enemy-trial.yml"
+      - "experiments/limboai/**"
+      - "scripts/enemy.gd"
+      - "scripts/main.gd"
+      - "scripts/world.gd"
+      - "data/Maps/dungeon.json"
+      - "data/Tables/ENEMY_TYPES.json"
+      - "ci/android-qa-export-presets.cfg"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Isolate cancellation to this branch so unrelated experimental PR runs
+  # cannot cancel the long Android emulator acceptance test.
+  group: limboai-real-enemy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  matched-real-enemy-and-android:
+    name: Godot 4.7.2 / real dungeon skeleton / matched Android APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Divslayer experiment branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install pinned Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.1" \
+            "cmake;3.10.2.4988404" \
+            "ndk;28.1.13356709"
+
+      - name: Download and verify official Godot 4.7.2 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+          curl --fail --location --silent --show-error \
+            "$base/Godot_v4.7.2-stable_linux.x86_64.zip" \
+            --output "$RUNNER_TEMP/godot.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          curl --fail --location --silent --show-error \
+            "$base/Godot_v4.7.2-stable_export_templates.tpz" \
+            --output "$RUNNER_TEMP/godot-templates.tpz"
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  $RUNNER_TEMP/godot-templates.tpz" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/godot-templates"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          template_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$template_dir"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" 'templates/*' -d "$RUNNER_TEMP/godot-templates"
+          cp "$RUNNER_TEMP/godot-templates/templates/"* "$template_dir/"
+          echo "4.7.2.stable" > "$template_dir/version.txt"
+          test -s "$template_dir/android_debug.apk"
+          godot --version
+
+      - name: Download and verify pinned LimboAI 1.8.1 GDExtension
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset="https://github.com/limbonaut/limboai/releases/download/v1.8.1/limboai%2Bv1.8.1.gdextension-4.6.zip"
+          curl --fail --location --silent --show-error \
+            --retry 8 --retry-all-errors --retry-delay 4 --retry-max-time 360 --connect-timeout 30 \
+            "$asset" --output "$RUNNER_TEMP/limboai-gdextension.zip"
+          echo "0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e  $RUNNER_TEMP/limboai-gdextension.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/limboai-gdextension"
+          unzip -q "$RUNNER_TEMP/limboai-gdextension.zip" -d "$RUNNER_TEMP/limboai-gdextension"
+          addon_source="$RUNNER_TEMP/limboai-gdextension/addons/limboai"
+          test -s "$addon_source/bin/limboai.gdextension"
+          test -s "$addon_source/bin/liblimboai.linux.editor.x86_64.so"
+          test -s "$addon_source/bin/liblimboai.android.template_release.arm64.so"
+          test -s "$addon_source/bin/liblimboai.android.template_release.x86_64.so"
+          echo "LIMBOAI_ADDON_SOURCE=$addon_source" >> "$GITHUB_ENV"
+
+      - name: Create matched disposable baseline and LimboAI game copies
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/divslayer-baseline"
+          limboai="$RUNNER_TEMP/divslayer-limboai"
+          python3 experiments/limboai/prepare_divslayer_copy.py \
+            --source "$GITHUB_WORKSPACE" \
+            --destination "$baseline" \
+            --mode baseline
+          python3 experiments/limboai/prepare_divslayer_copy.py \
+            --source "$GITHUB_WORKSPACE" \
+            --destination "$limboai" \
+            --mode limboai \
+            --addon-source "$LIMBOAI_ADDON_SOURCE"
+          test -s "$baseline/ci/limboai_trial/divslayer_enemy_trial_main.tscn"
+          test ! -e "$baseline/ci/limboai_trial/divslayer_enemy_tree.tres"
+          test -s "$limboai/ci/limboai_trial/divslayer_enemy_tree.tres"
+          test ! -e "$baseline/addons/limboai/limboai.gdextension"
+          test -s "$limboai/addons/limboai/limboai.gdextension"
+          echo "DIVSLAYER_BASELINE_COPY=$baseline" >> "$GITHUB_ENV"
+          echo "DIVSLAYER_LIMBOAI_COPY=$limboai" >> "$GITHUB_ENV"
+
+      - name: Install Xvfb for the Godot editor import
+        run: sudo apt-get update && sudo apt-get install --yes xvfb
+
+      - name: Import and validate both real-game copies under a virtual display
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in baseline limboai; do
+            if [ "$mode" = "baseline" ]; then copy="$DIVSLAYER_BASELINE_COPY"; else copy="$DIVSLAYER_LIMBOAI_COPY"; fi
+            log="$RUNNER_TEMP/$mode-import.log"
+            data_home="$RUNNER_TEMP/godot-$mode-data"
+            mkdir -p "$data_home"
+            set +e
+            xvfb-run -a -s "-screen 0 1280x720x24" env XDG_DATA_HOME="$data_home" \
+              timeout 300s godot --editor --path "$copy" --quit > "$log" 2>&1
+            status=$?
+            set -e
+            cat "$log"
+            if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+              echo "::error::Godot import reported a script or autoload error in the $mode disposable copy (exit $status)."
+              exit 1
+            fi
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Godot import/validation did not finish in the $mode disposable copy (exit $status; timeout budget 300s)."
+              exit "$status"
+            fi
+          done
+
+      - name: Run matched headless full-game enemy trials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts"
+          for mode in baseline limboai; do
+            if [ "$mode" = "baseline" ]; then copy="$DIVSLAYER_BASELINE_COPY"; else copy="$DIVSLAYER_LIMBOAI_COPY"; fi
+            log="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-desktop.log"
+            data_home="$RUNNER_TEMP/godot-$mode-runtime-data"
+            mkdir -p "$data_home"
+            set +e
+            XDG_DATA_HOME="$data_home" timeout 35s godot --headless --path "$copy" > "$log" 2>&1
+            status=$?
+            set -e
+            cat "$log"
+            if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension|LIMBOAI_ENEMY_TRIAL_FAIL" "$log"; then
+              echo "::error::The $mode real-game enemy trial reported a Godot or LimboAI runtime error."
+              exit 1
+            fi
+            test "$status" -eq 0
+            grep -F "LIMBOAI_ENEMY_TRIAL_PASS mode=$mode" "$log"
+          done
+          python3 experiments/limboai/verify_divslayer_enemy_trial.py \
+            "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/baseline-desktop.log" \
+            "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/limboai-desktop.log" \
+            | tee "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/desktop-comparison.txt"
+
+      - name: Create one temporary Android QA signing key for both variants
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          key="$HOME/.android/divslayer-limboai-enemy-qa.keystore"
+          keytool -genkeypair -v \
+            -keystore "$key" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Divslayer LimboAI Enemy QA,O=Divslayer,C=US"
+          echo "DIVSLAYER_LIMBOAI_DEBUG_KEYSTORE=$key" >> "$GITHUB_ENV"
+
+      - name: Prepare identical Android package identity in both copies
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in baseline limboai; do
+            if [ "$mode" = "baseline" ]; then copy="$DIVSLAYER_BASELINE_COPY"; else copy="$DIVSLAYER_LIMBOAI_COPY"; fi
+            python3 - "$copy/export_presets.cfg" "$DIVSLAYER_LIMBOAI_DEBUG_KEYSTORE" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          key = sys.argv[2]
+          text = path.read_text(encoding="utf-8")
+          replacements = {
+              'export_path="build/android/Divslayer-QA.apk"': 'export_path="build/android/Divslayer-LimboAI-Enemy-QA.apk"',
+              'package/unique_name="com.example.divslayer.qa"': 'package/unique_name="com.example.divslayer.limboaitrial"',
+              'package/name="Divslayer QA"': 'package/name="Divslayer LimboAI Enemy QA"',
+              'keystore/debug=""': f'keystore/debug="{key}"',
+              'keystore/debug_user=""': 'keystore/debug_user="androiddebugkey"',
+              'keystore/debug_password=""': 'keystore/debug_password="android"',
+          }
+          for old, new in replacements.items():
+              if old not in text:
+                  raise SystemExit(f"Android preset replacement not found: {old}")
+              text = text.replace(old, new, 1)
+          path.write_text(text, encoding="utf-8")
+          PY
+            mkdir -p "$copy/build/android"
+          done
+
+      - name: Export matched baseline and LimboAI Android APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in baseline limboai; do
+            if [ "$mode" = "baseline" ]; then copy="$DIVSLAYER_BASELINE_COPY"; else copy="$DIVSLAYER_LIMBOAI_COPY"; fi
+            apk="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-$mode-Enemy-QA.apk"
+            log="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-android-export.log"
+            data_home="$RUNNER_TEMP/godot-$mode-export-data"
+            mkdir -p "$data_home/godot/export_templates"
+            cp -a "$HOME/.local/share/godot/export_templates/4.7.2.stable" "$data_home/godot/export_templates/"
+            test -s "$data_home/godot/export_templates/4.7.2.stable/android_debug.apk"
+            set +e
+            XDG_DATA_HOME="$data_home" godot --headless --path "$copy" \
+              --export-debug "Android QA" "$apk" > "$log" 2>&1
+            status=$?
+            set -e
+            cat "$log"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Godot Android export failed for $mode (exit $status)."
+              exit "$status"
+            fi
+            if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|Failed to load GDExtension" "$log"; then
+              echo "::error::Android export reported a Godot/GDExtension error for $mode."
+              exit 1
+            fi
+            test -s "$apk"
+            "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose "$apk"
+            "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$apk" \
+              | tee "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-apk-badging.txt"
+            grep -F "package: name='com.example.divslayer.limboaitrial'" \
+              "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-apk-badging.txt"
+            unzip -Z1 "$apk" > "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-apk-files.txt"
+            sha256sum "$apk" | tee "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-apk.sha256"
+            stat --printf='%s\n' "$apk" \
+              > "$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/$mode-apk-bytes.txt"
+          done
+
+      - name: Verify native libraries and measure the actual APK size delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifacts="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts"
+          baseline="$artifacts/Divslayer-baseline-Enemy-QA.apk"
+          limboai="$artifacts/Divslayer-limboai-Enemy-QA.apk"
+          baseline_files="$artifacts/baseline-apk-files.txt"
+          limboai_files="$artifacts/limboai-apk-files.txt"
+          ! grep -F "liblimboai" "$baseline_files"
+          grep -Fx "lib/arm64-v8a/liblimboai.android.template_release.arm64.so" "$limboai_files"
+          grep -Fx "lib/x86_64/liblimboai.android.template_release.x86_64.so" "$limboai_files"
+          if grep -E "liblimboai\\.android\\.editor\\.(arm64|x86_64)\\.so" "$limboai_files"; then
+            echo "::error::Editor-only LimboAI binaries must not be packaged in the Android runtime APK."
+            exit 1
+          fi
+          unzip -p "$limboai" lib/arm64-v8a/liblimboai.android.template_release.arm64.so \
+            > "$RUNNER_TEMP/liblimboai-arm64.so"
+          readelf -h "$RUNNER_TEMP/liblimboai-arm64.so" | grep -F "AArch64"
+          baseline_bytes="$(cat "$artifacts/baseline-apk-bytes.txt")"
+          limboai_bytes="$(cat "$artifacts/limboai-apk-bytes.txt")"
+          delta=$((limboai_bytes - baseline_bytes))
+          python3 - "$baseline_bytes" "$limboai_bytes" "$delta" > "$artifacts/apk-size-comparison.json" <<'PY'
+          import json, sys
+          baseline, limboai, delta = map(int, sys.argv[1:])
+          print(json.dumps({
+              "baseline_apk_bytes": baseline,
+              "limboai_apk_bytes": limboai,
+              "incremental_bytes": delta,
+              "incremental_mib": round(delta / 1048576, 3),
+              "baseline_mib": round(baseline / 1048576, 3),
+              "limboai_mib": round(limboai / 1048576, 3),
+              "arm64_library_packaged": True,
+              "x86_64_library_packaged": True,
+              "arm64_runtime_exercised_here": False
+          }, indent=2))
+          PY
+          cat "$artifacts/apk-size-comparison.json"
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+
+      - name: Run LimboAI APK on Android 35 x86_64 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu auto -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          emulator-boot-timeout: 600
+          script: |
+            DIVSLAYER_ANDROID_QA_OUTPUT_DIR="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/android-emulator" DIVSLAYER_ANDROID_QA_BASELINE_APK="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-baseline-Enemy-QA.apk" DIVSLAYER_ANDROID_QA_LIMBOAI_APK="$GITHUB_WORKSPACE/limboai-real-enemy-artifacts/Divslayer-limboai-Enemy-QA.apk" DIVSLAYER_ANDROID_QA_PACKAGE="com.example.divslayer.limboaitrial" bash "$GITHUB_WORKSPACE/experiments/limboai/run-enemy-trial-android-qa.sh"
+
+      - name: Upload desktop reports, matched APKs, logs, and Android screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-LimboAI-Real-Enemy-Matched-Android-QA
+          path: limboai-real-enemy-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
