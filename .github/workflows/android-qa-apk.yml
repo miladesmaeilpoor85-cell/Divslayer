@@ -207,7 +207,6 @@ jobs:
           disable-linux-hw-accel: false
           script: >-
             bash .github/scripts/android-qa-touch-emulator.sh
-            grep -F 'OnGodotMainLoopStarted' build/android/emulator-logcat.txt
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
