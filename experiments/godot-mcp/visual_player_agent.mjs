@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { PLAYER_TOOL_NAMES, extractScreenshot, normalizeVisionDecision, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint, shouldBlockRepeatedInteraction } from "./visual_agent_core.mjs";
+import { PLAYER_TOOL_NAMES, extractScreenshot, normalizeVisionDecision, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint, interactionRecoveryMovement, shouldBlockRepeatedInteraction } from "./visual_agent_core.mjs";
 
 const SERVER_DIR = resolve(process.env.GODOT_MCP_SERVER_DIR ?? process.cwd());
 const SERVER_ENTRY = join(SERVER_DIR, "dist", "cli.js");
@@ -324,6 +324,22 @@ async function runAgent() {
       console.warn("VISUAL_AGENT_ACTION_BLOCKED " + JSON.stringify({
         turn, reason: turnRecord.block_reason, keys: decision.actions[0]?.keys ?? [],
       }));
+      // A blocked interaction must not turn into a no-op loop. Replace it with
+      // one bounded, allowlisted movement probe and verify the next screenshot.
+      const recoveryAction = interactionRecoveryMovement(recentHistory);
+      if (recoveryAction) {
+        const result = await playerClient.callTool({
+          name: "player_key_step",
+          arguments: recoveryAction,
+        });
+        unwrap(result, "player_key_step recovery movement");
+        turnRecord.executed_actions.push({ ...recoveryAction, recovery_fallback: true });
+        turnRecord.recovery_fallback = recoveryAction;
+        console.log("VISUAL_AGENT_RECOVERY_MOVE " + JSON.stringify({
+          turn, keys: recoveryAction.keys, duration_ms: recoveryAction.duration_ms,
+        }));
+        await delay(180);
+      }
     } else for (const action of decision.actions) {
       // Interaction is an edge-triggered tap, not a held key. Keep it brief;
       // longer holds can retrigger or obscure whether the game received it.
