@@ -492,3 +492,38 @@ This checkpoint records the work completed after the initial repository audit. I
 - PR #92، #101، #102، #107، #108، #110، #111، #112 و #113 Draft یا آزمایشی می‌مانند تا gateهای جداگانهٔ خود را پاس کنند.
 - هیچ تغییری از این آزمایش‌ها به main ادغام نشده است.
 - اسناد و آزمایش‌ها، شواهد کنترل‌شدهٔ QA هستند؛ تست گوشی فیزیکی، مجوز دارایی‌ها، شروط مشارکت، حفاظت شاخه و Android production signing همچنان gateهای مستقل‌اند.
+
+
+---
+
+## ۱۴. نتیجهٔ نهایی Beehave Android POC پس از اصلاح — ۲ دسامبر ۲۰۲۶
+
+اصلاح اسکریپت Bash که در بخش ۱۳ ثبت شد، روی همان HEAD در GitHub Actions اجرا شد و نتیجه موفق است:
+
+- Commit آزمایشی: `12452b6561adff9c5d2584b413d6f9d2de92b3a2`.
+- [اجرای نهایی Beehave POC شمارهٔ 46934283231](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46934283231) با نتیجهٔ **success** کامل شد.
+- هر دو Job سبز شدند:
+  1. Godot 4.7.2 / pinned Beehave v2.9.3 — import افزونه، plugin/autoload، selector/sequence/blackboard، چهار اولویت تصمیم، no-action failure و disable/enable.
+  2. Matched Android APK size and runtime smoke test — export دو APK همسان، verify امضا، نصب و اجرای baseline و Beehave روی Android 35 x86_64 emulator، دریافت marker هر دو برنامه و حذف هر دو package.
+- markerهای واقعی Android:
+  - `BEEHAVE_BASELINE_RESULT`: چهار اولویت Dodge/Attack/Chase/Patrol و حالت all-false بدون action، failure_count=0.
+  - `BEEHAVE_POC_RESULT`: همان چهار اولویت با افزونهٔ Beehave و failure_count=0.
+  - `BEEHAVE_MATCHED_ANDROID_PASS`: هر دو APK روی emulator آزمایش شدند.
+- گزارش اندازه از فایل `apk-size-report.json` داخل artifact استخراج شد:
+  - baseline: **52,269,256 bytes**
+  - Beehave: **52,444,167 bytes**
+  - delta: **174,911 bytes = 0.167 MiB = 0.33%**
+  - این اعداد فقط fixture کوچک matched برای تست درخت تصمیم است، نه خروجی کامل Divslayer؛ امضای موقت CI نیز release signing نیست.
+- دو artifact موجود:
+  - [مقایسه APK و لاگ Android — artifact 15636067824](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46934283231/artifacts/15636067824)
+  - [گزارش Desktop POC — artifact 15635077013](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46934283231/artifacts/15635077013)
+- در logcat شبیه‌ساز چند crash مربوط به پردازهٔ سیستمی `droid.bluetooth` دیده شد، اما هیچ‌کدام در process برنامهٔ baseline یا Beehave نبودند؛ verifier marker برنامه را از PID خود برنامه می‌خواند و هر دو marker با موفقیت ثبت شدند. بنابراین این رخدادهای سیستم Android را نباید به افزونه نسبت داد.
+- در log دسکتاپ پیام‌های noisy مربوط به debugger/metrics دیده شد، ولی چهار تصمیم مورد انتظار، حالت no-action و lifecycle test موفق ماندند. این پیام‌ها برای یک POC کوچک باید پاک‌سازی شوند تا CI در آینده به‌جای عبور با خطای غیرکشنده، log تمیز بدهد.
+
+### تصمیم پس از تکمیل Android gate
+
+Beehave اکنون از gate سازگاری پایهٔ Godot 4.7.2 و Android emulator عبور کرده و اختلاف APK در fixture کوچک ناچیز است. با این حال **هنوز مجاز به ادغام در بازی اصلی نیست**: هنوز روی دشمن واقعی Divslayer، چند دشمن هم‌زمان، هزینهٔ tick، scene reload و cleanup Autoload در Android، و تست گوشی ARM64 مالک شواهد کافی نداریم.
+
+گام بعدی فقط در یک شاخهٔ مستقل: اتصال اختیاری Beehave به یک کپی از یک دشمن معمولی موجود (بدون تغییر HP/damage/timing)، مقایسهٔ matched با AI فعلی، سپس اجرای چند دشمن و profile. اگر رفتار/نگهداشت نسبت به AI فعلی بهبود قابل‌اندازه‌گیری نشان ندهد، افزونه فقط یک گزینهٔ آزمایشی می‌ماند و runtime فعلی حفظ می‌شود.
+
+PR #112 همچنان Draft و unmerged است؛ PR #58، همهٔ PRهای QA و شاخهٔ main بدون تغییر باقی می‌مانند.
