@@ -302,3 +302,42 @@ test("rejects batched controls so each screenshot can authorize only one action"
     ],
   }), /at most one entry per screenshot/);
 });
+
+test("reassembles one action split across keys and duration fragments", () => {
+  const normalized = normalizeVisionDecision(JSON.stringify({
+    goal: "Talk to the nearby villager",
+    rationale: "One interaction is appropriate",
+    actions: [{ keys: ["e"] }, { duration_ms: 1000 }],
+    done: false,
+    completion_evidence: "",
+  }));
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["e"], duration_ms: 1000 }]);
+  assert.ok(normalized.defaults_applied.includes("fragmented_single_action_reassembled"));
+});
+
+test("collapses repeated identical one-key action fragments to one bounded action", () => {
+  const normalized = normalizeVisionDecision(JSON.stringify({
+    goal: "Interact once",
+    rationale: "The model repeated the same key",
+    actions: [
+      { keys: ["e"], duration_ms: 800 },
+      { keys: ["e"], duration_ms: 800 },
+      { keys: ["e"], duration_ms: 800 },
+    ],
+    done: false,
+    completion_evidence: "",
+  }));
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["e"], duration_ms: 800 }]);
+  assert.ok(normalized.defaults_applied.includes("duplicate_identical_single_actions_collapsed"));
+});
+
+test("does not merge conflicting key sequences or ambiguous durations", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    ...valid,
+    actions: [{ keys: ["w"] }, { keys: ["e"] }, { duration_ms: 180 }],
+  })), /at most one entry per screenshot/);
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    ...valid,
+    actions: [{ keys: ["e"] }, { duration_ms: 180 }, { duration_ms: 300 }],
+  })), /at most one entry per screenshot/);
+});
