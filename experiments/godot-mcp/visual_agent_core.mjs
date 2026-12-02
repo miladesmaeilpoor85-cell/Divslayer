@@ -95,19 +95,22 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     delete value.action;
     defaultsApplied.push("singular_action_wrapped");
   }
-  // Vision models can return a fractional duration even though keyboard control
-  // is dispatched in whole milliseconds. Round only finite values already inside
-  // the existing 80–1000 ms safety window; out-of-range values remain rejected.
+  // Vision models can emit numeric durations outside the player proxy's one-second
+  // safety limit. Bound finite numeric values here; the strict validator remains
+  // unchanged, and missing/string/non-finite values still fail rather than being invented.
   if (Array.isArray(value.actions)) {
-    for (const action of value.actions) {
-      if (action && typeof action === "object" && !Array.isArray(action) &&
-          typeof action.duration_ms === "number" && Number.isFinite(action.duration_ms) &&
-          action.duration_ms >= 80 && action.duration_ms <= 1000 &&
-          !Number.isInteger(action.duration_ms)) {
-        action.duration_ms = Math.round(action.duration_ms);
-        defaultsApplied.push("fractional_action_duration_rounded");
+    value.actions = value.actions.map((action, index) => {
+      if (!action || typeof action !== "object" || Array.isArray(action) ||
+          typeof action.duration_ms !== "number" || !Number.isFinite(action.duration_ms)) {
+        return action;
       }
-    }
+      const boundedDuration = Math.max(80, Math.min(1000, Math.trunc(action.duration_ms)));
+      if (boundedDuration !== action.duration_ms) {
+        defaultsApplied.push("action_" + index + "_duration_ms_bounded");
+        return { ...action, duration_ms: boundedDuration };
+      }
+      return action;
+    });
   }
   if (value.done === false && typeof value.completion_evidence === "string" &&
       value.completion_evidence.trim().length > 0) {
