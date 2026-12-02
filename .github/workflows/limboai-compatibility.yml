@@ -271,10 +271,12 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu auto -no-snapshot -noaudio -no-boot-anim
+          # This hosted runner has no /dev/kvm; force QEMU software CPU
+          # emulation instead of launching x86_64 with unavailable hardware accel.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           disable-spellchecker: true
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: true
           script: |
             set -euo pipefail
             adb wait-for-device
