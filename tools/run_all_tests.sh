@@ -76,6 +76,9 @@ else
   echo "AUTOTEST_ASSIGNED_TO_SHARD_0" | tee -a "$out"
 fi
 
+echo "=== Godot test summary: $out ==="
+cat "$out"
+
 if [[ $failed -ne 0 ]]; then
   echo "TESTS_FAILED shard=$shard_index/$shard_count" | tee -a "$out"
   exit 1
