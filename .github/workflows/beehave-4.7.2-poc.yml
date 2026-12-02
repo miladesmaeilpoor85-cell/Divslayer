@@ -2,7 +2,7 @@ name: Beehave 2.9.3 Godot 4.7.2 isolated POC
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "experiment/beehave-2.9.3-godot-4.7.2-poc"]
     paths:
       - "experiments/beehave-4.7.2/**"
       - "tests/beehave_enemy_parity.gd"
