@@ -188,5 +188,26 @@ func run(_main: Node) -> void:
 	check("dead_player_emits_no_action", Agent.decide(obs).reason == "player_dead")
 	check("invalid_threshold_emits_no_action", Agent.decide(base_observation(), 2.0).type == "none")
 
+	# Regression for the thin Shrine of Embers exit: at 15.4px from its
+	# center the hero is still outside the portal trigger and must keep moving.
+	obs = base_observation()
+	obs.player.x = 341.149
+	obs.player.y = 497.657
+	obs.navigation = {
+		"enabled": true, "current_map": "shrine_embers", "target_map": "forest",
+		"target_kind": "quest_point", "has_target": true, "target_x": 760.0, "target_y": 560.0,
+		"has_waypoint": true, "waypoint_x": 340.0, "waypoint_y": 513.0,
+		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": 341.149, "player_y": 497.657
+	}
+	action = Agent.decide(obs)
+	check("campaign_navigation_keeps_moving_until_inside_exit_trigger",
+		action.type == "move" and action.reason == "navigate_to_map_exit" and float(action.y) > 0.0, action)
+	obs.player.y = 511.5
+	obs.navigation.player_y = 511.5
+	action = Agent.decide(obs)
+	check("campaign_navigation_stops_only_inside_exit_trigger",
+		action.type == "none" and action.reason == "waiting_for_objective_state_change", action)
+
 	print("OFFLINE_AGENT_POLICY_TEST_JSON " + JSON.stringify({"fails": fails}))
 	get_tree().quit(1 if not fails.is_empty() else 0)
