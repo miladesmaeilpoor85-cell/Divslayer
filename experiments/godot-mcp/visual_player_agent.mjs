@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { PLAYER_TOOL_NAMES, extractScreenshot, normalizeVisionDecision, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint } from "./visual_agent_core.mjs";
+import { PLAYER_TOOL_NAMES, extractScreenshot, normalizeVisionDecision, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint, shouldBlockRepeatedInteraction } from "./visual_agent_core.mjs";
 
 const SERVER_DIR = resolve(process.env.GODOT_MCP_SERVER_DIR ?? process.cwd());
 const SERVER_ENTRY = join(SERVER_DIR, "dist", "cli.js");
@@ -176,6 +176,10 @@ async function askVisionModel(screenshot, turn) {
   const recoveryHint = repeatedInteractionRecoveryHint(history);
   const baseMessages = [
     { role: "system", content: SYSTEM_PROMPT },
+    ...(recoveryHint ? [{
+      role: "system",
+      content: "INTERACTION RECOVERY IS MANDATORY: Do not press E on this turn. You must select one short WASD movement that safely moves toward the visible NPC, or return an empty actions array when no safe direction is clear. Repeating E without a visible dialogue result is forbidden."
+    }] : []),
     {
       role: "user",
       content: [
@@ -291,6 +295,13 @@ async function runAgent() {
   for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
     const screenshot = await takeScreenshot(turn);
     const decision = await askVisionModel(screenshot, turn);
+    const recentHistory = report.turns.slice(-5).map((item) => ({
+      goal: item.decision.goal,
+      rationale: item.decision.rationale,
+      actions: item.decision.actions,
+      done: item.decision.done,
+    }));
+    const blockRepeatedE = shouldBlockRepeatedInteraction(recentHistory, decision);
     const turnRecord = {
       turn,
       screenshot: screenshot.filename,
@@ -307,17 +318,26 @@ async function runAgent() {
       break;
     }
 
-    for (const action of decision.actions) {
+    if (blockRepeatedE) {
+      turnRecord.blocked_actions = decision.actions;
+      turnRecord.block_reason = "repeated_interaction_without_visible_dialogue";
+      console.warn("VISUAL_AGENT_ACTION_BLOCKED " + JSON.stringify({
+        turn, reason: turnRecord.block_reason, keys: decision.actions[0]?.keys ?? [],
+      }));
+    } else for (const action of decision.actions) {
+      // Interaction is an edge-triggered tap, not a held key. Keep it brief;
+      // longer holds can retrigger or obscure whether the game received it.
+      const duration = action.keys.includes("e") ? Math.min(action.duration_ms, 180) : action.duration_ms;
       const result = await playerClient.callTool({
         name: "player_key_step",
-        arguments: { keys: action.keys, duration_ms: action.duration_ms },
+        arguments: { keys: action.keys, duration_ms: duration },
       });
       unwrap(result, "player_key_step");
-      turnRecord.executed_actions.push(action);
+      turnRecord.executed_actions.push({ ...action, duration_ms: duration, requested_duration_ms: action.duration_ms });
       await delay(180);
     }
     report.turns.push(turnRecord);
-    if (decision.actions.length === 0) idleTurns += 1;
+    if (turnRecord.executed_actions.length === 0) idleTurns += 1;
     else idleTurns = 0;
     console.log("VISUAL_AGENT_TURN " + JSON.stringify({
       turn,
