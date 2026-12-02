@@ -60,7 +60,8 @@ func _evaluate(
 	blackboard.set_value("visible", visible)
 	blackboard.set_value("patrol_allowed", patrol_allowed)
 
-	var previous_count := (actor.get_meta("trace", []) as Array).size()
+	var trace_before: Array = actor.get_meta("trace", [])
+	var previous_count := trace_before.size()
 	var status: int = tree.tick()
 	var trace: Array = actor.get_meta("trace", [])
 	var actual_action := str(trace[-1]) if trace.size() > previous_count else ""
@@ -111,13 +112,15 @@ func _run() -> void:
 	_evaluate(tree, actor, blackboard, "chase_over_patrol", false, false, true, true, "chase")
 	_evaluate(tree, actor, blackboard, "patrol_fallback", false, false, false, true, "patrol")
 
-	var previous_count := (actor.get_meta("trace", []) as Array).size()
+	var trace_before: Array = actor.get_meta("trace", [])
+	var previous_count := trace_before.size()
 	blackboard.set_value("threatened", false)
 	blackboard.set_value("in_range", false)
 	blackboard.set_value("visible", false)
 	blackboard.set_value("patrol_allowed", false)
 	var failed_status: int = tree.tick()
-	var unchanged_count := (actor.get_meta("trace", []) as Array).size()
+	var trace_after: Array = actor.get_meta("trace", [])
+	var unchanged_count := trace_after.size()
 	_check("all_conditions_false_returns_failure_without_action",
 		failed_status == BeehaveTree.FAILURE and unchanged_count == previous_count,
 		{"status": failed_status, "actions_before": previous_count, "actions_after": unchanged_count})
