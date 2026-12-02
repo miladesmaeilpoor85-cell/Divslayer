@@ -1,0 +1,27 @@
+name: Visual agent contract unit tests
+
+on:
+  push:
+    branches:
+      - fix/visual-agent-duration-bounds-20261202
+    paths:
+      - ".github/workflows/visual-agent-contract-tests.yml"
+      - "experiments/godot-mcp/visual_agent_core.mjs"
+      - "experiments/godot-mcp/visual_agent_core.test.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  visual-agent-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check JavaScript syntax
+        run: |
+          node --check experiments/godot-mcp/visual_agent_core.mjs
+      - name: Run visual-agent contract tests
+        run: node --test experiments/godot-mcp/visual_agent_core.test.mjs
