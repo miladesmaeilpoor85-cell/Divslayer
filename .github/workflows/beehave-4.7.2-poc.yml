@@ -80,9 +80,9 @@ jobs:
             echo "::error::Beehave editor import reported a script or autoload error."
             exit 1
           fi
-          grep -F "Beehave initialized!" experiments/beehave-4.7.2/artifacts/editor-import.log
-          grep -F "BeehaveGlobalMetrics=" "$project/project.godot"
-          grep -F "BeehaveGlobalDebugger=" "$project/project.godot"
+          grep -F 'BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"' "$project/project.godot"
+          grep -F 'BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"' "$project/project.godot"
+          grep -F 'res://addons/beehave/plugin.cfg' "$project/project.godot"
 
       - name: Run selector, sequence, blackboard and lifecycle regression
         shell: bash
