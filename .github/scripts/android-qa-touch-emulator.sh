@@ -94,8 +94,8 @@ assert_game_window() {
         screen_width="$raw_height"
         screen_height="$raw_width"
       fi
-      tap_x=$((screen_width * 26 / 100))
-      tap_y=$((screen_height * 48 / 100))
+      tap_x=$((screen_width * 50 / 100))
+      tap_y=$((screen_height * 62 / 100))
       echo "::warning::Pixel Launcher ANR overlay owns mCurrentFocus; tapping Wait at \${tap_x},\${tap_y} (attempt \${attempt}/3)."
       adb_retry timeout 15s adb shell input tap "$tap_x" "$tap_y"
       sleep 3
