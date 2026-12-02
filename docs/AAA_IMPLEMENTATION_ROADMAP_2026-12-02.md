@@ -194,3 +194,45 @@ This roadmap maps the supplied AAA Game Design / Level Design research to Divsla
 - Third-party frameworks are not adopted wholesale. Each candidate must pass a pinned, disposable Godot 4.7.2 test, license/source review, architecture-fit check and Android-specific QA before promotion.
 
 The roadmap is a planning and acceptance document, not a claim that Draft PRs are merged or that the full game has passed end-to-end testing.
+
+
+---
+
+## ۹. Execution checkpoint — 2 December 2026
+
+This checkpoint records the work completed after the initial repository audit. It updates evidence and does not promote any Draft PR.
+
+### Combat input buffer — PR #101
+
+- Current tested head: `78ccae211b523d889bff649880119eb2f529dc1b`.
+- Added pause/focus interruption handling in `scripts/player.gd`: queued attack and held charge are cleared on `NOTIFICATION_PAUSED`, `NOTIFICATION_APPLICATION_PAUSED`, and `NOTIFICATION_APPLICATION_FOCUS_OUT`.
+- Regression coverage was added for the notification cases; all four Godot 4.7.2 shards passed on the exact head.
+- Exact-head Multi-tool production pipeline, GDScript lint, Ruff, Pillow/map preview and Creative Tools pipeline passed.
+- Exact-head Android QA [run #46857362972](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46857362972) passed. The emulator installed and launched the APK, tapped New Game, captured before/after screenshots, and passed `DIVSLAYER_CLASS_SELECT_VISUAL_PASS`.
+- Limitation: this is emulator touchscreen input via ADB, not physical-device acceptance. The experimental input buffer remains 300 ms; compare it with the research's 50–120 ms example using four-class playtesting before choosing final timing.
+
+### Ordinary enemy contact telegraph — PR #102
+
+- Current tested head: `11e7192c14b1ca7787dd079847e093c055a729d9`.
+- Expanded `tests/contactwinduptest.gd` from 25 helper-level checks to **32/32 checks**, including a live Player/Enemy Trial-arena scenario.
+- The seven runtime checks cover actual warning start/ring, no pre-impact damage, the Player's real `dodge()` leaving the marked reach, a missed attack after evasion, cancellation when the enemy is hit, and a final warned strike that lands when the player stays in range.
+- Exact-head Godot 4.7.2 CI passed all 4/4 shards; Multi-tool and Creative Tools pipelines passed.
+- Exact-head Android QA [run #46858838921](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46858838921) was still in progress at checkpoint time. The previous gameplay-code head's Android QA [run #46840406678](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46840406678) passed.
+- Limitation: runtime test is a controlled Warrior Trial scenario. It does not replace visual telegraph inspection, all-four-class combat playtesting or physical Android testing.
+
+### API-free deterministic player agent — PR #92
+
+- Current reviewed head: `0b5be93384b8f278d4b3017a0b7b4b650e7833f6`.
+- Exact-head policy, Godot, Android QA, Multi-tool, Creative Tools and restricted MCP security-POC workflows passed.
+- Structured-observation runtime test defeated Anvil-Warden in the Trial arena for Warrior, Mage, Rogue and Paladin (4/4 controlled encounters; players remained alive).
+- A separate story-boss scout reported 7/7 configured bosses for each class (28/28 controlled encounters; players remained alive).
+- The restricted MCP POC verified a pinned server, a narrow allowlist, disposable-project execution and no source-checkout changes.
+- Limitation: the offline agent makes decisions from structured Godot runtime state, not screenshot vision. Boss-scout runs stage encounter progression/state and are not natural campaign playthroughs. They do not prove complete exploration, all quests, every map or full-game completion.
+
+### Promotion boundary
+
+- PRs #101, #102 and #92 remain Draft and unmerged.
+- PR #58 remains open, Draft and unmerged.
+- No production addon was enabled and no third-party runtime dependency was promoted.
+- No changes were made to `main` by these experiments.
+- All four-class and human-facing acceptance gates remain separate from CI evidence. Physical-device touch/layout/performance, visual combat review and rights clearance are still required where applicable.
