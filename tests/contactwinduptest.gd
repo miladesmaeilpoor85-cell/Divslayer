@@ -41,6 +41,8 @@ func run(_main: Node) -> void:
 		EnemyCombat.is_miniboss_type(Game.enemy_def("captain"), Game.boss_cfg("captain")))
 	check("enemy_table_miniboss_flag_is_still_respected",
 		EnemyCombat.is_miniboss_type(Game.enemy_def("anvilward"), Game.boss_cfg("anvilward")))
+	check("anvil_warden_miniboss_uses_reworked_telegraphed_contact",
+		bool(Game.boss_cfg("anvilward").get("rework", false)) and bool(Game.boss_cfg("anvilward").get("mini", false)))
 	check("ordinary_skeleton_is_not_classified_as_miniboss",
 		not EnemyCombat.is_miniboss_type(Game.enemy_def("skeleton"), Game.boss_cfg("skeleton")))
 	var captain_is_miniboss := EnemyCombat.is_miniboss_type(Game.enemy_def("captain"), Game.boss_cfg("captain"))
