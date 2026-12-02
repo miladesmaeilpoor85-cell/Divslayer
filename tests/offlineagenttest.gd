@@ -129,8 +129,8 @@ func run(_main: Node) -> void:
 	}
 	action = Agent.decide(obs)
 	check("offline_agent_uses_collision_route_for_quest_npc",
-		action.type == "move" and action.reason == "approach_quest_objective_via_collision_route"
-		and abs(float(action.y)) > 0.1, action)
+		action.type == "move" and action.reason == "approach_quest_objective"
+		and action.get("route", "") == "astar" and abs(float(action.y)) > 0.1, action)
 
 	obs.navigation.walls = [{"x": NAN, "y": 80.0, "w": 40.0, "h": 160.0}]
 	check("invalid_navigation_geometry_is_rejected", Agent.decide(obs).reason == "invalid_observation")
