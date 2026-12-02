@@ -65,8 +65,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/godot"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
           chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
-          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --version
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
 
       - name: Import addon and load the Beehave editor plugin
         shell: bash
