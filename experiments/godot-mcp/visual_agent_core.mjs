@@ -161,13 +161,13 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
  * two identical talk/interact attempts without a new visible dialogue state.
  */
 export function repeatedInteractionRecoveryHint(history) {
-  if (!Array.isArray(history) || history.length < 2) return "";
-  const [previous, latest] = history.slice(-2);
-  const isTalkGoal = (value) => typeof value?.goal === "string" && /talk|interact|npc|speak/i.test(value.goal);
-  const isSingleInteract = (value) => Array.isArray(value?.actions) && value.actions.length === 1 &&
-    Array.isArray(value.actions[0]?.keys) && value.actions[0].keys.length === 1 && value.actions[0].keys[0] === "e";
-  if (!isTalkGoal(previous) || !isTalkGoal(latest) || !isSingleInteract(previous) || !isSingleInteract(latest)) return "";
-  return "NO-PROGRESS RECOVERY: You already pressed E in each of the previous two turns, but the visible scene did not transition into readable dialogue. Do NOT press E again. Select one short WASD movement (about 160–220 ms) that brings the hero closer to the nearest clearly visible NPC, based only on this screenshot. Only try E again after the next screenshot visibly confirms the hero is within interaction range or a dialogue prompt appears. If no safe direction is clear, return an empty actions array.";
+  if (!Array.isArray(history) || history.length < 1) return "";
+  const latest = history[history.length - 1];
+  const isTalkGoal = typeof latest?.goal === "string" && /talk|interact|npc|speak/i.test(latest.goal);
+  const isSingleInteract = Array.isArray(latest?.actions) && latest.actions.length === 1 &&
+    Array.isArray(latest.actions[0]?.keys) && latest.actions[0].keys.length === 1 && latest.actions[0].keys[0] === "e";
+  if (!isTalkGoal || !isSingleInteract) return "";
+  return "NO-PROGRESS RECOVERY: You already pressed E once in the previous turn, but the latest visible screenshot still does not show readable dialogue or an interaction result. Do NOT press E again. Select one short WASD movement (about 160–220 ms) that brings the hero closer to the nearest clearly visible NPC, based only on this screenshot. Only try E again after a later screenshot visibly confirms the hero is within interaction range or a dialogue prompt appears. If no safe direction is clear, return an empty actions array.";
 }
 
 export function validateVisionDecision(value) {
