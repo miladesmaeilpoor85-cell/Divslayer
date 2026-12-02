@@ -98,7 +98,7 @@ func run(_main: Node) -> void:
 
 	# Other exits are treated as blockers, while the exit selected by the live
 	# quest compass remains traversable.
-	var portal_rows := [{"to": "dungeon", "x": 170.0, "y": 80.0, "w": 60.0, "h": 160.0}]
+	var portal_rows := [{"to": "dungeon", "x": 170.0, "y": 120.0, "w": 60.0, "h": 80.0}]
 	var blocked_portal_rows := Navigator.blocker_rects([], portal_rows, "forest")
 	var detour_path := Navigator.plan(map_size, [], portal_rows, Vector2(60.0, 160.0), Vector2(340.0, 160.0), "forest")
 	check("route_planner_avoids_non_target_exit", detour_path.size() >= 3 and Navigator.path_clear(detour_path, blocked_portal_rows), detour_path)
