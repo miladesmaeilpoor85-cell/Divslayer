@@ -292,3 +292,13 @@ test("does not silently combine top-level and array action formats", () => {
     actions: [], keys: ["w"], duration_ms: 180,
   })), /unsupported fields/);
 });
+
+test("rejects batched controls so each screenshot can authorize only one action", () => {
+  assert.throws(() => validateVisionDecision({
+    ...valid,
+    actions: [
+      { keys: ["e"], duration_ms: 180 },
+      { keys: ["e"], duration_ms: 180 },
+    ],
+  }), /at most one entry per screenshot/);
+});
