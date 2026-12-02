@@ -149,11 +149,20 @@ func run(main: Node) -> void:
 			pickup_is_observed = true
 	_check("agent_observes_world_pickup", pickup_is_observed)
 	var pickup_action: Dictionary = Agent.decide(pickup_observation)
+	var expected_pickup_direction := Vector2(
+		pickup.global_position.x - float(pickup_observation.player.x),
+		pickup.global_position.y - float(pickup_observation.player.y)
+	).normalized()
+	var actual_pickup_direction := Vector2(
+		float(pickup_action.get("x", 0.0)),
+		float(pickup_action.get("y", 0.0))
+	).normalized()
+	var pickup_direction_alignment := actual_pickup_direction.dot(expected_pickup_direction)
 	_check("agent_moves_toward_world_pickup",
 		pickup_action.get("type") == "move" and pickup_action.get("reason") == "approach_item_pickup"
 		and str(pickup_action.get("item_id", "")) == str(pickup.get_instance_id())
-		and float(pickup_action.get("x", 0.0)) > 0.0,
-		pickup_action)
+		and pickup_direction_alignment > 0.99,
+		{"action": pickup_action, "direction_alignment": pickup_direction_alignment})
 	agent._apply(pickup_action, pickup_observation)
 	main.player.joy = Vector2.ZERO
 	main.player.global_position = pickup.global_position
