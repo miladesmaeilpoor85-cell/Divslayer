@@ -345,7 +345,6 @@ test("does not merge conflicting key sequences or ambiguous durations", () => {
 test("detects repeated NPC interaction attempts and asks the player to approach instead", () => {
   const hint = repeatedInteractionRecoveryHint([
     { goal: "Talk to the NPC", actions: [{ keys: ["e"], duration_ms: 1000 }], done: false },
-    { goal: "Talk to the NPC", actions: [{ keys: ["e"], duration_ms: 1000 }], done: false },
   ]);
   assert.match(hint, /Do NOT press E again/);
   assert.match(hint, /WASD movement/);
