@@ -66,7 +66,14 @@ static func plan(
 
 	var simplified := simplify_path(raw_path, blockers, cell * 0.25)
 	var result := PackedVector2Array([origin])
-	for point in simplified:
+	var first_index := 0
+	# Skip the grid's start-cell center only when the direct segment from the
+	# real player position to the following waypoint is collision-clear. This
+	# keeps a straight open-area route aligned with the actual target vector.
+	if simplified.size() > 1 and segment_clear(origin, simplified[1], blockers, cell * 0.25):
+		first_index = 1
+	for index in range(first_index, simplified.size()):
+		var point: Vector2 = simplified[index]
 		if result[-1].distance_to(point) > 6.0:
 			result.append(point)
 	# Only append the exact target when the final segment is collision-clear.
