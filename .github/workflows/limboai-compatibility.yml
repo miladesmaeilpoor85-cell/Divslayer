@@ -75,7 +75,7 @@ jobs:
           test -s "$template_dir/android_debug.apk"
           godot --version
 
-      - name: Download and verify LimboAI v1.8.1 GDExtension and Android libraries
+      - name: Download and verify LimboAI v1.8.1 GDExtension package
         shell: bash
         run: |
           set -euo pipefail
@@ -83,25 +83,23 @@ jobs:
           curl --retry 5 --retry-all-errors --fail --location --silent --show-error \
             "$LIMBOAI_RELEASE/limboai%2Bv1.8.1.gdextension-4.6.zip" --output limboai-gdextension.zip
           echo "0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e  limboai-gdextension.zip" | sha256sum --check -
-          curl --retry 5 --retry-all-errors --fail --location --silent --show-error \
-            "$LIMBOAI_RELEASE/limboai%2Bv1.8.1.godot-4.7.2.android-lib.zip" --output limboai-android-lib.zip
-          echo "b3fb89a8daa473f85c614e7a4d2476e13bc15184c80e7e9f4ff96ab1d0e823b3  limboai-android-lib.zip" | sha256sum --check -
-          mkdir -p "$RUNNER_TEMP/limboai-gdextension" "$RUNNER_TEMP/limboai-android"
+          mkdir -p "$RUNNER_TEMP/limboai-gdextension"
           unzip -q limboai-gdextension.zip -d "$RUNNER_TEMP/limboai-gdextension"
-          unzip -q limboai-android-lib.zip -d "$RUNNER_TEMP/limboai-android"
           extension_file="$(find "$RUNNER_TEMP/limboai-gdextension" -type f -name limboai.gdextension -print -quit)"
           test -n "$extension_file"
           addon_root="$(dirname "$extension_file")"
           mkdir -p "$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons"
           cp -a "$addon_root" "$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons/limboai"
           bin_dir="$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons/limboai/bin"
-          mkdir -p "$bin_dir"
-          find "$RUNNER_TEMP/limboai-android" -type f -name 'liblimboai.android.*.so' -print0 \
-            | while IFS= read -r -d '' library; do cp "$library" "$bin_dir/"; done
+          echo "GDExtension files shipped in pinned release:"
+          find "$bin_dir" -maxdepth 1 -type f -printf '%f (%s bytes)\\n' | sort
+          echo "Android GDExtension libraries:"
+          find "$bin_dir" -maxdepth 1 -type f -name 'liblimboai.android.*.so' -printf '%f (%s bytes)\\n' | sort
           test -s "$bin_dir/liblimboai.android.editor.arm64.so"
           test -s "$bin_dir/liblimboai.android.editor.x86_64.so"
-          du -sh "$RUNNER_TEMP/limboai-gdextension" "$RUNNER_TEMP/limboai-android"
-
+          test -s "$bin_dir/liblimboai.android.template_release.arm64.so"
+          test -s "$bin_dir/liblimboai.android.template_release.x86_64.so"
+          du -sh "$RUNNER_TEMP/limboai-gdextension"
       - name: Create isolated Android debug signing key
         shell: bash
         run: |
