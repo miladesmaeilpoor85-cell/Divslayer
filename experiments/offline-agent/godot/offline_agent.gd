@@ -2,6 +2,8 @@ extends Node
 ## Opt-in Godot runtime adapter for the API-free offline player agent.
 ## Attach only in an explicit QA run; never changes production combat or game scripts.
 
+const Navigator = preload("res://experiments/offline-agent/godot/offline_agent_navigator.gd")
+
 const SCHEMA_VERSION := 1
 const DECISION_INTERVAL := 0.10
 const ATTACK_RANGE := 64.0
@@ -140,6 +142,24 @@ func _observe_navigation(ppos: Vector2) -> Dictionary:
 	var current_map := str(player.world.key)
 	var target: Dictionary = Game.quest_target()
 	var compass: Dictionary = Game.compass_point(current_map)
+	var wall_rows: Array = []
+	for wall in player.world.wall_rects:
+		wall_rows.append({
+			"x": wall.position.x, "y": wall.position.y,
+			"w": wall.size.x, "h": wall.size.y
+		})
+	var exit_rows: Array = []
+	for exit_area in get_tree().get_nodes_in_group("exits"):
+		if not is_instance_valid(exit_area) or exit_area.get_parent() != player.world or not exit_area.has_meta("rect"):
+			continue
+		var exit_rect: Variant = exit_area.get_meta("rect")
+		if not exit_rect is Rect2:
+			continue
+		exit_rows.append({
+			"to": str(exit_area.get_meta("to", "")),
+			"x": exit_rect.position.x, "y": exit_rect.position.y,
+			"w": exit_rect.size.x, "h": exit_rect.size.y
+		})
 	var navigation := {
 		"enabled": true,
 		"current_map": current_map,
@@ -153,6 +173,10 @@ func _observe_navigation(ppos: Vector2) -> Dictionary:
 		"waypoint_y": 0.0,
 		"waypoint_kind": "",
 		"next_map": "",
+		"map_width": float(player.world.size.x),
+		"map_height": float(player.world.size.y),
+		"walls": wall_rows,
+		"exits": exit_rows,
 		"objective": Game.objective(),
 		"tutorial_step": "",
 		"training_live": false,
@@ -175,6 +199,15 @@ func _observe_navigation(ppos: Vector2) -> Dictionary:
 		navigation["waypoint_y"] = waypoint.y
 		navigation["waypoint_kind"] = str(compass.get("kind", ""))
 		navigation["next_map"] = str(compass.get("to", current_map))
+	# quest_target() returns the target exit position but not its destination map.
+	# Resolve the authored exit containing that target so A* keeps only that portal open.
+	if str(target.get("kind", "")) == "exit" and target.has("pos"):
+		var target_position: Vector2 = target["pos"]
+		for exit_row in exit_rows:
+			var portal := Rect2(float(exit_row.x), float(exit_row.y), float(exit_row.w), float(exit_row.h))
+			if portal.grow(4.0).has_point(target_position):
+				navigation["next_map"] = str(exit_row.get("to", ""))
+				break
 	if Game.Tut.drilling() and player.world.training != null and is_instance_valid(player.world.training.post):
 		var training_post: Vector2 = player.world.training.post.global_position
 		navigation["target_map"] = current_map
@@ -332,6 +365,20 @@ static func _valid_observation(obs: Variant) -> bool:
 			if bool(navigation.get("has_waypoint", false)):
 				if not _finite_number(navigation.get("waypoint_x")) or not _finite_number(navigation.get("waypoint_y")):
 					return false
+			if navigation.has("map_width") or navigation.has("map_height"):
+				for key in ["map_width", "map_height"]:
+					if not _finite_number(navigation.get(key)) or float(navigation[key]) <= 0.0:
+						return false
+				if not navigation.get("walls", []) is Array or not navigation.get("exits", []) is Array:
+					return false
+				for rect in navigation.get("walls", []) + navigation.get("exits", []):
+					if not rect is Dictionary:
+						return false
+					for key in ["x", "y", "w", "h"]:
+						if not _finite_number(rect.get(key)):
+							return false
+					if float(rect.w) <= 0.0 or float(rect.h) <= 0.0:
+						return false
 			if str(navigation.get("tutorial_step", "")) != "":
 				if not _finite_number(navigation.get("training_post_x")) or not _finite_number(navigation.get("training_post_y")):
 					return false
@@ -340,6 +387,34 @@ static func _valid_observation(obs: Variant) -> bool:
 static func _unit(dx: float, dy: float) -> Vector2:
 	var v := Vector2(dx, dy)
 	return v.normalized() if v.length_squared() > 0.000001 else Vector2.UP
+
+static func _navigation_move(observation: Dictionary, destination: Vector2, reason: String, intended_exit := "") -> Dictionary:
+	var current := Vector2(float(observation.player.x), float(observation.player.y))
+	if current.distance_to(destination) <= 2.0:
+		return {"type": "none", "reason": "navigation_target_reached"}
+	var navigation: Dictionary = observation.get("navigation", {})
+	if not navigation.has("map_width") or not navigation.has("map_height"):
+		var direct := _unit(destination.x - current.x, destination.y - current.y)
+		return {"type": "move", "x": direct.x, "y": direct.y, "reason": reason}
+	var map_size := Vector2(float(navigation.map_width), float(navigation.map_height))
+	var path: PackedVector2Array = Navigator.plan(
+		map_size, navigation.get("walls", []), navigation.get("exits", []),
+		current, destination, intended_exit
+	)
+	if path.is_empty():
+		return {"type": "none", "reason": "navigation_no_safe_route", "goal": reason}
+	if path.size() == 1:
+		return {"type": "none", "reason": "navigation_staging_point_reached", "goal": reason}
+	var waypoint: Vector2 = path[1]
+	var step := waypoint - current
+	if step.length() <= 2.0:
+		return {"type": "none", "reason": "navigation_waypoint_reached", "goal": reason}
+	var direction := _unit(step.x, step.y)
+	return {
+		"type": "move", "x": direction.x, "y": direction.y,
+		"reason": reason, "route": "astar",
+		"waypoint_x": waypoint.x, "waypoint_y": waypoint.y
+	}
 
 static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOLD) -> Dictionary:
 	if not _valid_observation(observation):
@@ -520,15 +595,12 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 					best_distance = distance
 			if not best.is_empty():
 				return {"type": "interact", "target_id": str(best.id), "reason": "interact_with_quest_objective"}
-		# Exit portals are thin trigger rectangles. The usual 18px objective
-		# tolerance can stop the hero just outside the portal, leaving the
-		# campaign agent waiting forever for a map change. Walk into the portal
-		# center before considering the transition complete.
-		var arrival_tolerance := 4.0 if destination_reason == "navigate_to_map_exit" else 18.0
-		if to_destination.length() > arrival_tolerance:
-			var toward := _unit(to_destination.x, to_destination.y)
-			return {"type": "move", "x": toward.x, "y": toward.y, "reason": destination_reason}
-		return {"type": "none", "reason": "waiting_for_objective_state_change"}
+		var intended_exit := ""
+		if destination_reason == "navigate_to_map_exit":
+			intended_exit = str(navigation.get("next_map", ""))
+		elif route_target_kind == "exit":
+			intended_exit = str(navigation.get("next_map", ""))
+		return _navigation_move(observation, destination, destination_reason, intended_exit)
 
 	var nearby: Array = []
 	for item in observation.interactables:
