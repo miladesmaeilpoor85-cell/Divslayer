@@ -36,11 +36,14 @@ var charging := false
 var near_npc: Node = null
 var charge_fx: Node2D
 const HEAVY_AT := 0.45
+const ATTACK_BUFFER_WINDOW := 0.22
 var atk_cd := 0.0
 var attacking := 0.0
 var _attack_visual_facing := ""
 var _pending_attack: Dictionary = {}
 var _attack_impact_remaining := 0.0
+var _attack_buffer_time := 0.0
+var _attack_buffer_heavy := false
 var invuln := 0.0
 var dodge_cd := 0.0
 var stamina := 100.0
@@ -254,6 +257,7 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		return
 	_tick_attack_impact(dt)
+	_tick_attack_buffer(dt)
 	if dead:
 		return
 	combo_t = max(0.0, combo_t - dt)
@@ -597,23 +601,64 @@ func _find_npc() -> void:
 	near_npc = best
 
 # ---------------------------------------------------------------- actions
+## Queue a light/heavy attack only when a short attack lock is the reason it cannot start.
+## Dead, blocking and ultimate states are intentional locks and must not auto-fire later.
+static func should_buffer_attack_input(is_dead: bool, is_blocking: bool, ultimate_active: bool, cooldown: float, impact_pending: bool, buffer_window: float = ATTACK_BUFFER_WINDOW) -> bool:
+	return not is_dead and not is_blocking and not ultimate_active and buffer_window > 0.0 and (cooldown > 0.0 or impact_pending)
+
+## A queued attack is released only after both the cooldown and delayed impact have cleared.
+static func can_release_buffered_attack(buffer_time: float, cooldown: float, impact_pending: bool, is_dead: bool, is_blocking: bool, ultimate_active: bool) -> bool:
+	return buffer_time > 0.0 and cooldown <= 0.0 and not impact_pending and not is_dead and not is_blocking and not ultimate_active
+
 func attack_press() -> void:
-	attack()
+	if should_buffer_attack_input(dead, blocking, caster != null and caster.ult_active(), atk_cd, not _pending_attack.is_empty()):
+		_attack_buffer_time = ATTACK_BUFFER_WINDOW
+		_attack_buffer_heavy = false
+	else:
+		attack()
 	charging = true
 	charge = 0.0
 
 func attack_release() -> void:
 	if charging and charge >= HEAVY_AT:
-		attack(true)
-	cancel_attack_charge()
-
-## Cancel a held charge when input is interrupted by a pause, focus loss, or another system action.
-## Unlike attack_release(), this never turns an interrupted hold into a heavy attack.
-func cancel_attack_charge() -> void:
+		if _attack_buffer_time > 0.0:
+			_attack_buffer_heavy = true
+		else:
+			attack(true)
 	charging = false
 	charge = 0.0
 	if charge_fx:
 		charge_fx.visible = false
+
+## Cancel a held charge or a queued tap when input is interrupted by a pause, focus loss, or another system action.
+## Unlike attack_release(), this never turns an interrupted hold into a heavy attack.
+func cancel_attack_charge() -> void:
+	charging = false
+	charge = 0.0
+	_clear_attack_buffer()
+	if charge_fx:
+		charge_fx.visible = false
+
+func _clear_attack_buffer() -> void:
+	_attack_buffer_time = 0.0
+	_attack_buffer_heavy = false
+
+func _tick_attack_buffer(dt: float) -> void:
+	if _attack_buffer_time <= 0.0:
+		return
+	var ultimate_active := caster != null and caster.ult_active()
+	var impact_pending := not _pending_attack.is_empty()
+	if dead or blocking or ultimate_active:
+		_clear_attack_buffer()
+		return
+	if can_release_buffered_attack(_attack_buffer_time, atk_cd, impact_pending, dead, blocking, ultimate_active):
+		var heavy := _attack_buffer_heavy
+		_clear_attack_buffer()
+		attack(heavy)
+		return
+	_attack_buffer_time = maxf(0.0, _attack_buffer_time - dt)
+	if _attack_buffer_time <= 0.0:
+		_clear_attack_buffer()
 
 func attack(heavy := false) -> void:
 	if dead or not _pending_attack.is_empty() or (atk_cd > 0.0 and not heavy) or caster.ult_active() or blocking:
@@ -767,6 +812,7 @@ func _tick_attack_impact(dt: float) -> void:
 		_resolve_attack_impact(data)
 
 func _cancel_pending_attack() -> void:
+	_clear_attack_buffer()
 	if world != null and world.fx != null:
 		world.fx.cancel_attack_windup(self)
 	if _pending_attack.is_empty():

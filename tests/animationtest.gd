@@ -201,6 +201,38 @@ func run(_main: Node) -> void:
 	check("negative_reach_is_clamped_to_zero",
 		PlayerCombat.swing_box_for(combat_body, "down", -12.0) == combat_body.grow(4.0))
 
+	# Short attack inputs survive the end of a cooldown or delayed contact, but never
+	# auto-fire after death, blocking or an ultimate has taken control.
+	check("attack_buffer_accepts_input_during_pending_contact",
+		PlayerCombat.should_buffer_attack_input(false, false, false, 0.10, true))
+	check("attack_buffer_accepts_input_during_remaining_cooldown",
+		PlayerCombat.should_buffer_attack_input(false, false, false, 0.12, false))
+	check("attack_buffer_does_not_queue_when_attack_is_ready",
+		not PlayerCombat.should_buffer_attack_input(false, false, false, 0.0, false))
+	check("attack_buffer_does_not_queue_after_death",
+		not PlayerCombat.should_buffer_attack_input(true, false, false, 0.12, true))
+	check("attack_buffer_does_not_queue_while_blocking",
+		not PlayerCombat.should_buffer_attack_input(false, true, false, 0.12, true))
+	check("attack_buffer_does_not_queue_during_ultimate",
+		not PlayerCombat.should_buffer_attack_input(false, false, true, 0.12, true))
+	check("attack_buffer_rejects_zero_or_negative_window",
+		not PlayerCombat.should_buffer_attack_input(false, false, false, 0.12, false, 0.0))
+
+	check("attack_buffer_flushes_after_cooldown_and_contact_clear",
+		PlayerCombat.can_release_buffered_attack(0.01, 0.0, false, false, false, false))
+	check("attack_buffer_waits_for_cooldown",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.01, false, false, false, false))
+	check("attack_buffer_waits_for_delayed_contact",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, true, false, false, false))
+	check("attack_buffer_expires_without_auto_fire",
+		not PlayerCombat.can_release_buffered_attack(0.0, 0.0, false, false, false, false))
+	check("attack_buffer_is_cleared_on_death",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, true, false, false))
+	check("attack_buffer_is_cleared_on_block",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, false, true, false))
+	check("attack_buffer_is_cleared_on_ultimate",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, false, false, true))
+
 
 	# Direction changes must preserve normalized gait phase instead of snapping
 	# the next facing's walk clip back to its first contact pose.
