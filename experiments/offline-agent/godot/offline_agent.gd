@@ -520,7 +520,12 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 					best_distance = distance
 			if not best.is_empty():
 				return {"type": "interact", "target_id": str(best.id), "reason": "interact_with_quest_objective"}
-		if to_destination.length() > 18.0:
+		# Exit portals are thin trigger rectangles. The usual 18px objective
+		# tolerance can stop the hero just outside the portal, leaving the
+		# campaign agent waiting forever for a map change. Walk into the portal
+		# center before considering the transition complete.
+		var arrival_tolerance := 4.0 if destination_reason == "navigate_to_map_exit" else 18.0
+		if to_destination.length() > arrival_tolerance:
 			var toward := _unit(to_destination.x, to_destination.y)
 			return {"type": "move", "x": toward.x, "y": toward.y, "reason": destination_reason}
 		return {"type": "none", "reason": "waiting_for_objective_state_change"}
