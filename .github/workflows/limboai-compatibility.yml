@@ -85,12 +85,29 @@ jobs:
           echo "0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e  limboai-gdextension.zip" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/limboai-gdextension"
           unzip -q limboai-gdextension.zip -d "$RUNNER_TEMP/limboai-gdextension"
+          echo "Extracted GDExtension package layout:"
+          find "$RUNNER_TEMP/limboai-gdextension" -maxdepth 5 -print | sort
           extension_file="$(find "$RUNNER_TEMP/limboai-gdextension" -type f -name limboai.gdextension -print -quit)"
           test -n "$extension_file"
           addon_root="$(dirname "$extension_file")"
-          mkdir -p "$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons"
-          cp -a "$addon_root" "$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons/limboai"
-          bin_dir="$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons/limboai/bin"
+          addon_dest="$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons/limboai"
+          mkdir -p "$addon_dest"
+          # Copy the contents, not the directory itself; this remains correct
+          # whether upstream archives are rooted at addons/ or at the plugin.
+          cp -a "$addon_root"/. "$addon_dest"/
+          # Some release archive layouts place the native bin directory beside
+          # the extension descriptor rather than directly below it. Locate the
+          # actual shipped bin folder and put it at the path declared by
+          # limboai.gdextension (res://addons/limboai/bin).
+          if [ ! -d "$addon_dest/bin" ]; then
+            source_bin="$(find "$RUNNER_TEMP/limboai-gdextension" -type d -name bin -print -quit)"
+            if [ -n "$source_bin" ]; then
+              mkdir -p "$addon_dest/bin"
+              cp -a "$source_bin"/. "$addon_dest/bin"/
+            fi
+          fi
+          test -s "$addon_dest/limboai.gdextension"
+          bin_dir="$addon_dest/bin"
           echo "GDExtension files shipped in pinned release:"
           find "$bin_dir" -maxdepth 1 -type f -printf '%f (%s bytes)\\n' | sort
           echo "Android GDExtension libraries:"
