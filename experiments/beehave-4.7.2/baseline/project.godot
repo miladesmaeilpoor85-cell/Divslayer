@@ -1,0 +1,21 @@
+; Behavior-tree-free baseline with the same Godot renderer and viewport as the Beehave POC.
+config_version=5
+
+[application]
+
+config/name="Divslayer Beehave Baseline"
+run/main_scene="res://probe.tscn"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=854
+window/size/viewport_height=400
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
