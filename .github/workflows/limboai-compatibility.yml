@@ -231,8 +231,8 @@ jobs:
             "$aapt" dump badging "$apk" | tee "$apk.badging.txt"
           done
           unzip -Z1 build/limboai/limboai.apk | tee artifacts/limboai/limboai-apk-contents.txt
-          grep -F "liblimboai.android.editor.arm64.so" artifacts/limboai/limboai-apk-contents.txt
-          grep -F "liblimboai.android.editor.x86_64.so" artifacts/limboai/limboai-apk-contents.txt
+          grep -F "liblimboai.android.template_release.arm64.so" artifacts/limboai/limboai-apk-contents.txt
+          grep -F "liblimboai.android.template_release.x86_64.so" artifacts/limboai/limboai-apk-contents.txt
           python3 - <<'PY'
           import hashlib, json
           from pathlib import Path
