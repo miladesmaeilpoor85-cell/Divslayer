@@ -1,0 +1,173 @@
+extends Node
+## Controlled runtime coverage for the opt-in agent's real NPC, quest-point and pickup paths.
+## This does not claim a complete campaign run or visual-perception coverage.
+
+const Agent = preload("res://experiments/offline-agent/godot/offline_agent.gd")
+
+var fails: Array[String] = []
+var results: Dictionary = {}
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
+func _check(label: String, ok: bool, details: Variant = null) -> void:
+	results[label] = {"ok": ok, "details": details}
+	if not ok:
+		fails.append(label)
+	printerr(("PASS " if ok else "FAIL ") + label + ("" if details == null else "  " + str(details)))
+
+func _find_node(group_name: String, meta_key: String, expected: String) -> Node:
+	for node in get_tree().get_nodes_in_group(group_name):
+		if is_instance_valid(node) and str(node.get_meta(meta_key, "")) == expected:
+			return node
+	return null
+
+func _finish_dialogue(main: Node) -> void:
+	var dialogue = main.hud.dialogue
+	var guard := 0
+	while dialogue.visible and not dialogue.choosing() and guard < 80:
+		if not dialogue.typing_done():
+			dialogue._block_until = 0
+			dialogue.advance()
+		dialogue._block_until = 0
+		dialogue.advance()
+		guard += 1
+		await _frames(1)
+	await _frames(2)
+
+func _clear_world_enemies(main: Node) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(enemy) and enemy.world == main.world:
+			enemy.remove_from_group("enemies")
+			if enemy.is_in_group("bosses"):
+				enemy.remove_from_group("bosses")
+			enemy.queue_free()
+	await _frames(2)
+
+func _write_evidence() -> void:
+	var root := "user://offline-agent"
+	var workspace := OS.get_environment("GITHUB_WORKSPACE")
+	if workspace != "":
+		root = workspace.path_join("artifacts/offline-agent")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(root))
+	var evidence := {
+		"schema_version": 1,
+		"scope": "controlled_runtime_smoke_test",
+		"checks": results,
+		"failures": fails,
+		"result": "pass" if fails.is_empty() else "fail"
+	}
+	var file := FileAccess.open(root.path_join("world-playtest.json"), FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(evidence, "\t"))
+		file.close()
+	else:
+		push_error("Could not write NPC/quest/pickup runtime evidence.")
+	print("OFFLINE_AGENT_WORLD_RESULT " + JSON.stringify(evidence))
+
+func run(main: Node) -> void:
+	await _frames(2)
+	Game.lang = "en"
+	Game.testing = true
+	Game.new_game("warrior")
+	Game.state["tut"] = {"step": "skipped", "hits": 0, "rolls": 0}
+	main.start_world()
+	await _frames(6)
+
+	var agent: Node = Agent.new()
+	agent.name = "OfflineAgentWorldProbe"
+	main.player.add_child(agent)
+	agent.player = main.player
+
+	# Use the actual compass NPC target and the player's real interact signal.
+	var elder := _find_node("npcs", "id", "elder")
+	_check("real_zal_npc_is_present", elder != null)
+	if elder != null:
+		main.player.global_position = elder.global_position + Vector2(0, 20)
+		await _frames(2)
+		var observation: Dictionary = agent.observe()
+		var elder_is_observed := false
+		for candidate in observation.get("interactables", []):
+			if str(candidate.get("kind", "")) == "elder":
+				elder_is_observed = true
+		_check("agent_observes_live_zal_interactable", elder_is_observed)
+		_check("agent_observes_zal_as_current_compass_objective",
+			str(observation.get("objective", {}).get("kind", "")) == "npc",
+			observation.get("objective", {}))
+		var action: Dictionary = Agent.decide(observation)
+		_check("agent_selects_current_zal_objective",
+			action.get("type") == "interact" and action.get("target_id", "") == str(elder.get_instance_id()),
+			action)
+		agent._apply(action, observation)
+		await _frames(2)
+		_check("agent_opens_real_zal_dialogue", main.hud.dialogue.visible)
+		await _finish_dialogue(main)
+		_check("real_zal_dialogue_starts_q1",
+			Game.q(1) == "active" and Game.quest_step("q1") == "forest_clues",
+			{"q1": Game.q(1), "step": Game.quest_step("q1")})
+
+	# Move to the first real staged quest map and let the agent select its live point.
+	main.goto_map("forest", Vector2(560, 470))
+	await _frames(6)
+	await _clear_world_enemies(main)
+	var wagon := _find_node("quest_points", "point_id", "forest_wagon")
+	_check("real_forest_wagon_quest_point_is_present", wagon != null)
+	if wagon != null:
+		main.player.global_position = wagon.global_position + Vector2(0, 24)
+		await _frames(2)
+		var observation: Dictionary = agent.observe()
+		var action: Dictionary = Agent.decide(observation)
+		_check("agent_observes_quest_point_compass_target",
+			str(observation.get("objective", {}).get("kind", "")) == "quest_point",
+			observation.get("objective", {}))
+		_check("agent_selects_real_quest_point_interaction",
+			action.get("type") == "interact" and action.get("target_id", "") == str(wagon.get_instance_id()),
+			action)
+		agent._apply(action, observation)
+		await _frames(2)
+		_check("agent_opens_real_quest_point_dialogue", main.hud.dialogue.visible)
+		await _finish_dialogue(main)
+		_check("real_quest_point_updates_collection",
+			Game.quest_collection("q1", "forest_clues").has("wagon"),
+			Game.quest_collection("q1", "forest_clues"))
+
+	# A test-only pickup node is observed by the adapter; inventory still changes
+	# exclusively through the game's normal proximity collection function.
+	var pickup := Node2D.new()
+	pickup.name = "OfflineAgentHerbFixture"
+	pickup.position = main.player.global_position + Vector2(96, 0)
+	pickup.add_to_group("pickups")
+	pickup.set_meta("kind", "herb")
+	pickup.set_meta("key", "qa:offline-agent-herb")
+	main.world.ysort.add_child(pickup)
+	var herbs_before := int(Game.state.get("herbs", 0))
+	var pickup_observation: Dictionary = agent.observe()
+	var pickup_is_observed := false
+	for candidate in pickup_observation.get("pickups", []):
+		if str(candidate.get("key", "")) == "qa:offline-agent-herb":
+			pickup_is_observed = true
+	_check("agent_observes_world_pickup", pickup_is_observed)
+	var pickup_action: Dictionary = Agent.decide(pickup_observation)
+	_check("agent_moves_toward_world_pickup",
+		pickup_action.get("type") == "move" and pickup_action.get("reason") == "approach_item_pickup"
+		and str(pickup_action.get("item_id", "")) == str(pickup.get_instance_id())
+		and float(pickup_action.get("x", 0.0)) > 0.0,
+		pickup_action)
+	agent._apply(pickup_action, pickup_observation)
+	main.player.joy = Vector2.ZERO
+	main.player.global_position = pickup.global_position
+	await _frames(1)
+	main.world._items_tick()
+	await _frames(2)
+	_check("normal_world_pickup_increments_herbs",
+		int(Game.state.get("herbs", 0)) == herbs_before + 1,
+		{"before": herbs_before, "after": int(Game.state.get("herbs", 0))})
+	_check("normal_world_pickup_persists_pickup_key",
+		(Game.state.get("picked", []) as Array).has("qa:offline-agent-herb"),
+		Game.state.get("picked", []))
+
+	_write_evidence()
+	agent.queue_free()
+	Game.testing = false
+	get_tree().quit(1 if not fails.is_empty() else 0)
