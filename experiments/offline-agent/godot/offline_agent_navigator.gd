@@ -36,12 +36,14 @@ static func plan(
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 
+	var intended_opening := selected_exit_opening(exit_rows, str(intended_exit), safe_radius)
 	var blockers := blocker_rects(wall_rows, exit_rows, str(intended_exit), safe_radius, exit_clearance)
 	for x in range(columns):
 		for y in range(rows):
 			var id := Vector2i(x, y)
 			var point := grid.get_point_position(id)
-			var blocked := (
+			var inside_exit_approach := intended_opening.has_area() and intended_opening.has_point(point)
+			var blocked := not inside_exit_approach and (
 				point.x < safe_radius + 2.0
 				or point.y < safe_radius + 2.0
 				or point.x > map_size.x - safe_radius - 2.0
@@ -93,10 +95,11 @@ static func blocker_rects(
 	var blockers: Array[Rect2] = []
 	var wall_margin := maxf(0.0, body_radius) + 2.0
 	var portal_margin := maxf(0.0, body_radius) + maxf(0.0, exit_clearance)
+	var intended_opening := selected_exit_opening(exit_rows, str(intended_exit), body_radius)
 	for row in wall_rows:
 		var wall := _row_rect(row)
 		if wall.size.x > 0.0 and wall.size.y > 0.0:
-			blockers.append(wall.grow(wall_margin))
+			_append_wall_with_portal_gap(blockers, wall.grow(wall_margin), intended_opening)
 	for row in exit_rows:
 		if not row is Dictionary:
 			continue
@@ -108,6 +111,40 @@ static func blocker_rects(
 		if portal.size.x > 0.0 and portal.size.y > 0.0:
 			blockers.append(portal.grow(portal_margin))
 	return blockers
+
+
+static func selected_exit_opening(exit_rows: Array, intended_exit: String, body_radius := BODY_RADIUS) -> Rect2:
+	if intended_exit.is_empty():
+		return Rect2()
+	for row in exit_rows:
+		if not row is Dictionary or str(row.get("to", "")) != intended_exit:
+			continue
+		var portal := _row_rect(row)
+		if portal.size.x > 0.0 and portal.size.y > 0.0:
+			# Include enough clearance for the hero's center to reach the trigger
+			# through the thick outer-boundary collision rectangle.
+			return portal.grow(maxf(0.0, body_radius) + 4.0)
+	return Rect2()
+
+
+static func _append_wall_with_portal_gap(blockers: Array[Rect2], wall: Rect2, opening: Rect2) -> void:
+	if not opening.has_area():
+		blockers.append(wall)
+		return
+	var cut := wall.intersection(opening)
+	if cut.size.x <= 0.0 or cut.size.y <= 0.0:
+		blockers.append(wall)
+		return
+	# Split the expanded wall into up to four rectangles around the selected
+	# portal corridor; every other boundary and internal wall remains blocked.
+	if cut.position.y > wall.position.y:
+		blockers.append(Rect2(wall.position.x, wall.position.y, wall.size.x, cut.position.y - wall.position.y))
+	if cut.end.y < wall.end.y:
+		blockers.append(Rect2(wall.position.x, cut.end.y, wall.size.x, wall.end.y - cut.end.y))
+	if cut.position.x > wall.position.x:
+		blockers.append(Rect2(wall.position.x, cut.position.y, cut.position.x - wall.position.x, cut.size.y))
+	if cut.end.x < wall.end.x:
+		blockers.append(Rect2(cut.end.x, cut.position.y, wall.end.x - cut.end.x, cut.size.y))
 
 
 static func _row_rect(row: Variant) -> Rect2:
