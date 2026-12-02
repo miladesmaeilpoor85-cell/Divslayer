@@ -157,7 +157,7 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
     # Survival decisions outrank healing, targeting, and interaction.
     for enemy in observation.get("enemies", []):
         telegraph = enemy.get("telegraph")
-        if not enemy.get("targetable", True) or not telegraph or not telegraph.get("active"):
+        if not telegraph or not telegraph.get("active"):
             continue
         dx = px - float(telegraph["x"])
         dy = py - float(telegraph["y"])
