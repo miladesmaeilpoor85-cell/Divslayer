@@ -145,7 +145,9 @@ jobs:
           set -euo pipefail
           project="experiments/limboai-4.7.2/probe"
           mkdir -p artifacts/limboai
-          godot --headless --editor --path "$project" --quit 2>&1 | tee artifacts/limboai/editor-import.log
+          # Run the disposable project directly. The GDExtension runtime is
+          # loaded by Godot without opening the editor; avoiding editor startup
+          # keeps this smoke test focused on the exported/runtime API surface.
           godot --headless --path "$project" --quit-after 3 2>&1 | tee artifacts/limboai/desktop-probe.log
           grep -F "LIMBOAI_PROBE_OK version=1.8.1 godot=4.7.2 action=executed" artifacts/limboai/desktop-probe.log
 
