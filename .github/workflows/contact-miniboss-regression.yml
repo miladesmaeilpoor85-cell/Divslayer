@@ -1,0 +1,39 @@
+name: Contact attack miniboss regression
+
+on:
+  push:
+    branches:
+      - fix/contact-miniboss-bossconfig-20261202
+    paths:
+      - ".github/workflows/contact-miniboss-regression.yml"
+      - "scripts/enemy.gd"
+      - "scripts/boss.gd"
+      - "scripts/game.gd"
+      - "data/Tables/ENEMY_TYPES.json"
+      - "tests/contactwinduptest.gd"
+
+permissions:
+  contents: read
+
+jobs:
+  godot-contact-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
+      - name: Run contact wind-up regression suite
+        run: godot --headless --fixed-fps 60 --path . -- --test res://tests/contactwinduptest.gd
