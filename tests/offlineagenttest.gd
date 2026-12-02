@@ -31,12 +31,26 @@ func run(_main: Node) -> void:
 	obs.enemies = [{
 		"id": "boss",
 		"x": 30.0, "y": 0.0, "targetable": true,
-		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.4}
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.15}
 	}]
 	var action := Agent.decide(obs)
 	check("active_telegraph_prioritizes_dodge", action.type == "dodge" and float(action.x) > 0.0, action)
 
+	obs = base_observation()
+	obs.enemies = [{
+		"id": "boss", "x": 30.0, "y": 0.0, "targetable": true,
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.6}
+	}]
+	action = Agent.decide(obs)
+	check("moves_out_before_spending_dodge_iframes", action.type == "move" and action.reason == "evade_telegraph_early" and float(action.x) > 0.0, action)
+
+	obs = base_observation()
+	obs.enemies = [{
+		"id": "boss", "x": 30.0, "y": 0.0, "targetable": true,
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.15}
+	}]
 	obs.player.dodge_ready = false
+	obs.enemies[0].telegraph.remaining = 0.4
 	action = Agent.decide(obs)
 	check("escapes_telegraph_when_dodge_is_unavailable", action.type == "move" and float(action.x) > 0.0, action)
 
@@ -61,7 +75,7 @@ func run(_main: Node) -> void:
 		"telegraph": {"active": true, "x": 1050.0, "y": 400.0, "radius": 100.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.5}
 	}]
 	action = Agent.decide(obs)
-	check("redirects_escape_away_from_map_boundary", action.type == "dodge" and float(action.x) > 0.0 and abs(float(action.y)) > 0.1, action)
+	check("redirects_early_escape_away_from_map_boundary", action.type == "move" and float(action.x) > 0.0 and abs(float(action.y)) > 0.1, action)
 
 	obs = base_observation()
 	obs.enemies = [{"id": "near", "x": 20.0, "y": 0.0}]
@@ -93,6 +107,17 @@ func run(_main: Node) -> void:
 	obs.interactables = [{"id": "villager", "x": 12.0, "y": 0.0}]
 	action = Agent.decide(obs)
 	check("interacts_when_no_targetable_enemies", action.type == "interact" and action.target_id == "villager", action)
+
+	var wave := {"pos": Vector2.ZERO, "r": 50.0, "speed": 100.0, "hit": false}
+	var wave_mark: Dictionary = Agent.wave_telegraph(Vector2(75.0, 0.0), wave)
+	check("detects_expanding_shockwave_and_rolls_toward_center", not wave_mark.is_empty() and float(wave_mark.escape_x) < 0.0 and float(wave_mark.remaining) < 0.10, wave_mark)
+	check("ignores_shockwave_after_it_has_passed", Agent.wave_telegraph(Vector2(25.0, 0.0), wave).is_empty())
+	check("ignores_shockwave_outside_approach_window", Agent.wave_telegraph(Vector2(100.0, 0.0), wave).is_empty())
+
+	var lob := {"to": Vector2.ZERO, "r": 48.0, "t": 0.4, "done": false}
+	var lob_mark: Dictionary = Agent.lob_telegraph(Vector2(60.0, 0.0), lob)
+	check("detects_incoming_boulder_landing_area", not lob_mark.is_empty() and float(lob_mark.escape_x) > 0.0 and is_equal_approx(float(lob_mark.remaining), 0.4), lob_mark)
+	check("ignores_boulder_outside_landing_area", Agent.lob_telegraph(Vector2(90.0, 0.0), lob).is_empty())
 
 	obs = base_observation()
 	obs.player.dead = true
