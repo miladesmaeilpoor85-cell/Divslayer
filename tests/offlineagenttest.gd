@@ -2,6 +2,7 @@ extends Node
 ## Unit tests for the Godot-native offline policy contract.
 
 const Agent = preload("res://experiments/offline-agent/godot/offline_agent.gd")
+const Navigator = preload("res://experiments/offline-agent/godot/offline_agent_navigator.gd")
 var fails: Array = []
 
 func check(label: String, ok: bool, info = null) -> void:
@@ -188,8 +189,39 @@ func run(_main: Node) -> void:
 	check("dead_player_emits_no_action", Agent.decide(obs).reason == "player_dead")
 	check("invalid_threshold_emits_no_action", Agent.decide(base_observation(), 2.0).type == "none")
 
-	# Regression: arrive within the old 18px radius but remain outside a thin
-	# shrine/forest exit trigger. The agent must keep moving until it enters it.
+	# Regression: the direct forest-to-quest-point vector crosses the optional
+	# Shrine of Embers exit. A* must route around this non-target portal.
+	var campaign_map_size := Vector2(1100.0, 850.0)
+	var shrine_portal := [{"to": "shrine_embers", "x": 308.0, "y": 400.0, "w": 44.0, "h": 16.0}]
+	var shrine_blockers := Navigator.blocker_rects([], shrine_portal)
+	var forest_origin := Vector2(53.0, 334.0)
+	var forest_quest_point := Vector2(760.0, 560.0)
+	var safe_campaign_path := Navigator.plan(campaign_map_size, [], shrine_portal, forest_origin, forest_quest_point)
+	check("campaign_astar_avoids_non_target_shrine_exit",
+		safe_campaign_path.size() >= 2
+		and not Navigator.segment_clear(forest_origin, forest_quest_point, shrine_blockers)
+		and Navigator.path_clear(safe_campaign_path, shrine_blockers), safe_campaign_path)
+
+	obs = base_observation()
+	obs.player.x = forest_origin.x
+	obs.player.y = forest_origin.y
+	obs.navigation = {
+		"enabled": true, "current_map": "forest", "target_map": "forest",
+		"target_kind": "quest_point", "has_target": true, "target_x": forest_quest_point.x, "target_y": forest_quest_point.y,
+		"has_waypoint": true, "waypoint_x": forest_quest_point.x, "waypoint_y": forest_quest_point.y,
+		"waypoint_kind": "quest_point", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": forest_origin.x, "player_y": forest_origin.y,
+		"map_width": campaign_map_size.x, "map_height": campaign_map_size.y,
+		"walls": [], "exits": shrine_portal
+	}
+	action = Agent.decide(obs)
+	var first_safe_waypoint := Vector2(float(action.get("waypoint_x", -1.0)), float(action.get("waypoint_y", -1.0)))
+	check("campaign_agent_uses_collision_aware_route_around_optional_shrine",
+		action.type == "move" and action.get("route", "") == "astar"
+		and Navigator.segment_clear(forest_origin, first_safe_waypoint, shrine_blockers), action)
+
+	# The old 18px stop radius left the player outside this 14px-high portal.
+	# A* must keep steering into the intended forest exit until the trigger is entered.
 	obs = base_observation()
 	obs.player.x = 341.149
 	obs.player.y = 497.657
@@ -198,7 +230,9 @@ func run(_main: Node) -> void:
 		"target_kind": "quest_point", "has_target": true, "target_x": 760.0, "target_y": 560.0,
 		"has_waypoint": true, "waypoint_x": 340.0, "waypoint_y": 513.0,
 		"waypoint_kind": "exit", "next_map": "forest", "tutorial_step": "", "training_live": false,
-		"player_x": 341.149, "player_y": 497.657
+		"player_x": 341.149, "player_y": 497.657,
+		"map_width": 680.0, "map_height": 520.0, "walls": [],
+		"exits": [{"to": "forest", "x": 320.0, "y": 506.0, "w": 40.0, "h": 14.0}]
 	}
 	action = Agent.decide(obs)
 	check("campaign_navigation_keeps_moving_until_inside_exit_trigger",
@@ -206,8 +240,8 @@ func run(_main: Node) -> void:
 	obs.player.y = 511.5
 	obs.navigation.player_y = 511.5
 	action = Agent.decide(obs)
-	check("campaign_navigation_stops_only_inside_exit_trigger",
-		action.type == "none" and action.reason == "waiting_for_objective_state_change", action)
+	check("campaign_navigation_stops_only_at_exit_center",
+		action.type == "none" and action.reason == "navigation_target_reached", action)
 
 	print("OFFLINE_AGENT_POLICY_TEST_JSON " + JSON.stringify({"fails": fails}))
 	get_tree().quit(1 if not fails.is_empty() else 0)
