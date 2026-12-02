@@ -29,12 +29,22 @@ class OfflinePolicyTests(unittest.TestCase):
     def test_dodges_away_from_active_boss_telegraph(self):
         obs = observation(enemies=[{
             "id": "boss", "x": 20, "y": 0, "targetable": True,
-            "telegraph": {"active": True, "x": -10, "y": 0, "radius": 40, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.4},
+            "telegraph": {"active": True, "x": -10, "y": 0, "radius": 40, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.15},
         }])
         action = decide(obs)
         self.assertEqual(action["type"], "dodge")
         self.assertLessEqual(abs(action["x"]), 1.0)
         self.assertLessEqual(abs(action["y"]), 1.0)
+        self.assertGreater(action["x"], 0.0)
+
+    def test_moves_out_early_before_spending_dodge_iframes(self):
+        obs = observation(enemies=[{
+            "id": "boss", "x": 30, "y": 0, "targetable": True,
+            "telegraph": {"active": True, "x": -20, "y": 0, "radius": 40, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.6},
+        }])
+        action = decide(obs)
+        self.assertEqual(action["type"], "move")
+        self.assertEqual(action["reason"], "evade_telegraph_early")
         self.assertGreater(action["x"], 0.0)
 
     def test_moves_out_of_telegraph_when_dodge_is_unavailable(self):
