@@ -2,6 +2,8 @@ extends Node
 ## Opt-in Godot runtime adapter for the API-free offline player agent.
 ## Attach only in an explicit QA run; never changes production combat or game scripts.
 
+const Navigator = preload("res://experiments/offline-agent/godot/offline_agent_navigator.gd")
+
 const SCHEMA_VERSION := 1
 const DECISION_INTERVAL := 0.10
 const ATTACK_RANGE := 64.0
@@ -126,6 +128,31 @@ func observe() -> Dictionary:
 			"distance": pickup_position.distance_to(ppos)
 		})
 
+	# Read the map's authored collision rectangles and actual exit areas. These
+	# are read-only navigation inputs; the agent still moves through Player.joy.
+	var wall_rows: Array = []
+	for wall in player.world.wall_rects:
+		wall_rows.append({
+			"x": wall.position.x,
+			"y": wall.position.y,
+			"w": wall.size.x,
+			"h": wall.size.y
+		})
+	var exit_rows: Array = []
+	for exit_area in get_tree().get_nodes_in_group("exits"):
+		if not is_instance_valid(exit_area) or exit_area.get_parent() != player.world or not exit_area.has_meta("rect"):
+			continue
+		var exit_rect: Variant = exit_area.get_meta("rect")
+		if not exit_rect is Rect2:
+			continue
+		exit_rows.append({
+			"to": str(exit_area.get_meta("to", "")),
+			"x": exit_rect.position.x,
+			"y": exit_rect.position.y,
+			"w": exit_rect.size.x,
+			"h": exit_rect.size.y
+		})
+
 	# Export the game's own compass destination rather than inventing a second
 	# quest-routing model. For cross-map targets this is the next real exit.
 	var objective: Dictionary = {}
@@ -137,7 +164,8 @@ func observe() -> Dictionary:
 			"kind": str(compass_target.get("kind", "")),
 			"x": target_pos.x,
 			"y": target_pos.y,
-			"map_key": str(compass_target.get("to", player.world.key))
+			"map_key": str(compass_target.get("to", player.world.key)),
+			"is_exit": bool(compass_target.get("exit", false))
 		}
 
 	var q1_state := Game.q(1)
@@ -173,6 +201,13 @@ func observe() -> Dictionary:
 			"min_y": 34.0,
 			"max_x": float(player.world.size.x) - 13.0,
 			"max_y": float(player.world.size.y)
+		},
+		"navigation": {
+			"map_key": str(player.world.key),
+			"map_width": float(player.world.size.x),
+			"map_height": float(player.world.size.y),
+			"walls": wall_rows,
+			"exits": exit_rows
 		},
 		"enemies": enemies,
 		"interactables": interactables,
@@ -368,6 +403,33 @@ static func _valid_observation(obs: Variant) -> bool:
 				return false
 		if pickup.has("distance") and not _finite_number(pickup.get("distance")):
 			return false
+	if obs.has("navigation"):
+		var navigation: Variant = obs.navigation
+		if not navigation is Dictionary:
+			return false
+		if typeof(navigation.get("map_key", "")) != TYPE_STRING:
+			return false
+		for key in ["map_width", "map_height"]:
+			if not _finite_number(navigation.get(key)) or float(navigation[key]) <= 0.0:
+				return false
+		if not navigation.get("walls", []) is Array or not navigation.get("exits", []) is Array:
+			return false
+		for wall in navigation.get("walls", []):
+			if not wall is Dictionary:
+				return false
+			for key in ["x", "y", "w", "h"]:
+				if not _finite_number(wall.get(key)):
+					return false
+			if float(wall.w) <= 0.0 or float(wall.h) <= 0.0:
+				return false
+		for exit_row in navigation.get("exits", []):
+			if not exit_row is Dictionary or typeof(exit_row.get("to", "")) != TYPE_STRING:
+				return false
+			for key in ["x", "y", "w", "h"]:
+				if not _finite_number(exit_row.get(key)):
+					return false
+			if float(exit_row.w) <= 0.0 or float(exit_row.h) <= 0.0:
+				return false
 	var bounds: Variant = obs.get("bounds")
 	if bounds != null:
 		if not bounds is Dictionary:
@@ -382,6 +444,44 @@ static func _valid_observation(obs: Variant) -> bool:
 static func _unit(dx: float, dy: float) -> Vector2:
 	var v := Vector2(dx, dy)
 	return v.normalized() if v.length_squared() > 0.000001 else Vector2.UP
+
+static func _navigation_move(observation: Dictionary, destination: Vector2, reason: String, intended_exit := "") -> Dictionary:
+	var current := Vector2(float(observation.player.x), float(observation.player.y))
+	var delta := destination - current
+	if delta.length() <= 2.0:
+		return {"type": "none", "reason": "navigation_target_reached"}
+
+	var navigation: Dictionary = observation.get("navigation", {})
+	if navigation.is_empty():
+		# Keep policy unit tests and older observation fixtures usable. Real
+		# runtime observations always include collision geometry.
+		var direct := _unit(delta.x, delta.y)
+		return {"type": "move", "x": direct.x, "y": direct.y, "reason": reason}
+
+	var map_size := Vector2(float(navigation.map_width), float(navigation.map_height))
+	var path := Navigator.plan(
+		map_size,
+		navigation.get("walls", []),
+		navigation.get("exits", []),
+		current,
+		destination,
+		intended_exit
+	)
+	if path.is_empty():
+		return {"type": "none", "reason": "navigation_no_safe_route", "goal": reason}
+
+	# Path[0] is the current position. Skip any waypoint already under the
+	# player's collision body so a fresh plan does not repeatedly point behind.
+	var waypoint_index := 1
+	while waypoint_index < path.size() - 1 and path[waypoint_index].distance_to(current) <= 12.0:
+		waypoint_index += 1
+	var waypoint: Vector2 = destination if path.size() == 1 else path[waypoint_index]
+	var step := waypoint - current
+	if step.length() <= 2.0:
+		return {"type": "none", "reason": "navigation_waypoint_reached", "goal": reason}
+	var direction := _unit(step.x, step.y)
+	return {"type": "move", "x": direction.x, "y": direction.y, "reason": reason + "_via_collision_route"}
+
 
 static func _safe_escape_vector(px: float, py: float, tele: Dictionary, p: Dictionary, bounds: Dictionary) -> Vector2:
 	var raw := _unit(float(tele.escape_x), float(tele.escape_y))
@@ -525,8 +625,11 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				return {"type": "attack", "target_id": target.id, "reason": "nearest_target_in_range"}
 			# Do not walk away and re-approach on every attack cooldown tick.
 			return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
-		var direction := _unit(delta.x, delta.y)
-		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
+		return _navigation_move(
+			observation,
+			Vector2(float(target.x), float(target.y)),
+			"approach_nearest_target"
+		)
 
 	# First interact with the current quest NPC/point when it is actually in
 	# range. Its coordinates come from Game.compass_point(), the same source
@@ -547,9 +650,11 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				objective_candidate_distance = distance_to_objective
 				objective_candidate = candidate
 		if not objective_candidate.is_empty():
-			var target_distance := Vector2(float(objective_candidate.x) - px, float(objective_candidate.y) - py).length()
+			var objective_position := Vector2(float(objective_candidate.x), float(objective_candidate.y))
+			var target_distance := objective_position.distance_to(Vector2(px, py))
 			if target_distance <= INTERACT_RANGE:
 				return {"type": "interact", "target_id": objective_candidate.id, "reason": "quest_objective_interaction"}
+			return _navigation_move(observation, objective_position, "approach_quest_objective")
 
 	# Items are opportunistic objectives: approach only nearby map pickups, then
 	# let the game's normal proximity collector update inventory and save state.
@@ -562,18 +667,22 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			nearest_pickup = pickup
 	if not nearest_pickup.is_empty() and nearest_pickup_distance <= PICKUP_SEEK_RANGE:
 		if nearest_pickup_distance > 26.0:
-			var item_direction := _unit(float(nearest_pickup.x) - px, float(nearest_pickup.y) - py)
-			return {"type": "move", "x": item_direction.x, "y": item_direction.y, "reason": "approach_item_pickup", "item_id": nearest_pickup.id}
+			return _navigation_move(
+				observation,
+				Vector2(float(nearest_pickup.x), float(nearest_pickup.y)),
+				"approach_item_pickup"
+			)
 		return {"type": "none", "reason": "item_collection_pending"}
 
 	# Follow the exact target selected by the game's quest compass. If the
 	# destination is a boss, enemy combat above takes over once it spawns.
 	if not objective.is_empty():
-		var objective_delta := Vector2(float(objective.x) - px, float(objective.y) - py)
+		var objective_position := Vector2(float(objective.x), float(objective.y))
+		var objective_delta := objective_position - Vector2(px, py)
 		if objective_delta.length() > 24.0:
-			var objective_direction := _unit(objective_delta.x, objective_delta.y)
 			var move_reason := "approach_quest_objective" if objective_kind in ["npc", "quest_point"] else "follow_quest_compass"
-			return {"type": "move", "x": objective_direction.x, "y": objective_direction.y, "reason": move_reason}
+			var target_exit := str(objective.get("map_key", "")) if bool(objective.get("is_exit", false)) else ""
+			return _navigation_move(observation, objective_position, move_reason, target_exit)
 
 	var nearby: Array = []
 	for item in observation.interactables:
