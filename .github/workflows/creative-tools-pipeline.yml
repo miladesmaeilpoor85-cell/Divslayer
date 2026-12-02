@@ -37,10 +37,14 @@ jobs:
         run: |
           echo "Runner disk space before installing creative tools:"
           df -h
-          # The region-local EC2 Ubuntu mirror repeatedly stalled while downloading
-          # blender-data. Use Ubuntu's public archive mirror for predictable package fetches.
+          # Ubuntu 24.04 uses mirror+file indirection; change the URIs themselves
+          # so apt cannot silently continue using a runner-region mirror.
           if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
-            sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' /etc/apt/sources.list.d/ubuntu.sources
+            sudo sed -i 's#^URIs: mirror+file:/etc/apt/apt-mirrors.txt$#URIs: https://archive.ubuntu.com/ubuntu/#' /etc/apt/sources.list.d/ubuntu.sources
+            if grep -Fq 'mirror+file:' /etc/apt/sources.list.d/ubuntu.sources; then
+              echo "::error::Ubuntu apt sources still use mirror+file indirection; public mirror override failed."
+              exit 1
+            fi
             grep -n '^URIs:' /etc/apt/sources.list.d/ubuntu.sources
           fi
           # Bound network stalls and retry transient package mirror failures.
