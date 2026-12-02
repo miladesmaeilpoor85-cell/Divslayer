@@ -180,12 +180,27 @@ func run(main: Node) -> void:
 			"actual_direction": actual_pickup_direction,
 			"direction_alignment": pickup_direction_alignment
 		})
+	# Exercise the real movement pipeline and World's normal _process pickup
+	# collector. Do not teleport the hero or invoke a collection helper directly.
+	var player_start_position: Vector2 = main.player.global_position
 	agent._apply(pickup_action, pickup_observation)
+	var pickup_wait_frames: int = 0
+	while int(Game.state.get("herbs", 0)) == herbs_before and pickup_wait_frames < 180:
+		await _frames(1)
+		pickup_wait_frames += 1
 	main.player.joy = Vector2.ZERO
-	main.player.global_position = pickup.global_position
-	await _frames(1)
-	main.world._items_tick()
 	await _frames(2)
+	var pickup_travel_distance: float = main.player.global_position.distance_to(player_start_position)
+	_check("agent_walks_to_and_collects_world_pickup",
+		int(Game.state.get("herbs", 0)) == herbs_before + 1 and pickup_travel_distance > 20.0,
+		{
+			"before": herbs_before,
+			"after": int(Game.state.get("herbs", 0)),
+			"frames": pickup_wait_frames,
+			"player_start": player_start_position,
+			"player_end": main.player.global_position,
+			"travel_distance": pickup_travel_distance
+		})
 	_check("normal_world_pickup_increments_herbs",
 		int(Game.state.get("herbs", 0)) == herbs_before + 1,
 		{"before": herbs_before, "after": int(Game.state.get("herbs", 0))})
