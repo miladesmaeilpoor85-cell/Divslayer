@@ -404,7 +404,7 @@ func run(_main: Node) -> void:
 		var target_hp_before: float = buffer_target.hp
 		var swings_before_flush: int = buffer_hero.swings
 		buffer_hero.attack_press()
-		var light_tap_queued := (
+		var light_tap_queued: bool = (
 			buffer_hero.charging and buffer_hero._attack_buffer_time > 0.0
 		)
 		buffer_hero.attack_release()
