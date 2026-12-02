@@ -564,6 +564,11 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 				return {"type": "attack", "target_id": target.id, "reason": "nearest_target_in_range"}
 			# Do not walk away and re-approach on every attack cooldown tick.
 			return {"type": "none", "reason": "hold_attack_range_during_cooldown"}
+		# Combat pursuit must use the same collision-aware route as quest travel.
+		# A direct enemy vector can point through authored walls and leave the
+		# agent issuing identical movement commands without making progress.
+		if navigation_active and navigation.has("map_width") and navigation.has("map_height"):
+			return _navigation_move(observation, Vector2(float(target.x), float(target.y)), "approach_nearest_target")
 		var direction := _unit(delta.x, delta.y)
 		return {"type": "move", "x": direction.x, "y": direction.y, "reason": "approach_nearest_target"}
 
