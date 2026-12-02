@@ -469,18 +469,20 @@ static func _navigation_move(observation: Dictionary, destination: Vector2, reas
 	)
 	if path.is_empty():
 		return {"type": "none", "reason": "navigation_no_safe_route", "goal": reason}
+	if path.size() == 1:
+		return {"type": "none", "reason": "navigation_staging_point_reached", "goal": reason}
 
 	# Path[0] is the current position. Skip any waypoint already under the
 	# player's collision body so a fresh plan does not repeatedly point behind.
 	var waypoint_index := 1
 	while waypoint_index < path.size() - 1 and path[waypoint_index].distance_to(current) <= 12.0:
 		waypoint_index += 1
-	var waypoint: Vector2 = destination if path.size() == 1 else path[waypoint_index]
+	var waypoint: Vector2 = path[waypoint_index]
 	var step := waypoint - current
 	if step.length() <= 2.0:
 		return {"type": "none", "reason": "navigation_waypoint_reached", "goal": reason}
 	var direction := _unit(step.x, step.y)
-	return {"type": "move", "x": direction.x, "y": direction.y, "reason": reason + "_via_collision_route"}
+	return {"type": "move", "x": direction.x, "y": direction.y, "reason": reason, "route": "astar"}
 
 
 static func _safe_escape_vector(px: float, py: float, tele: Dictionary, p: Dictionary, bounds: Dictionary) -> Vector2:
