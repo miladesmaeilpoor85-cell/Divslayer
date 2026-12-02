@@ -22,10 +22,14 @@ var last_action: Dictionary = {"type": "none", "reason": "not_started"}
 var finish_reason := ""
 var last_summary: Dictionary = {}
 var navigation_enabled := false
+var prepare_for_boss := false
+var preparation_done := false
 
-func start(hero: Node, max_seconds := 35.0, run_id := "", enable_navigation := false) -> void:
+func start(hero: Node, max_seconds := 35.0, run_id := "", enable_navigation := false, prepare_for_boss_run := false) -> void:
 	player = hero
 	navigation_enabled = enable_navigation
+	prepare_for_boss = prepare_for_boss_run
+	preparation_done = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
 	var root_dir := workspace.path_join("artifacts/offline-agent") if workspace != "" else "user://offline-agent"
@@ -220,6 +224,18 @@ func _observe_navigation(ppos: Vector2) -> Dictionary:
 		navigation["training_live"] = bool(player.world.training._live)
 		navigation["training_post_x"] = training_post.x
 		navigation["training_post_y"] = training_post.y
+	# After the tutorial, make the first visit to Sindokht's actual shop.
+	# The agent must interact with the live NPC and spend the real starting purse.
+	if prepare_for_boss and not preparation_done and current_map == "village" and not Game.Tut.drilling():
+		for npc in get_tree().get_nodes_in_group("npcs"):
+			if is_instance_valid(npc) and npc.is_inside_tree() and npc.get_parent() == player.world and str(npc.get_meta("id", "")) == "merchant":
+				navigation["target_map"] = current_map
+				navigation["target_kind"] = "npc"
+				navigation["has_target"] = true
+				navigation["target_x"] = npc.global_position.x
+				navigation["target_y"] = npc.global_position.y
+				navigation["objective"] = "resupply_at_sindokht"
+				break
 	return navigation
 
 func _advance_dialogue() -> void:
@@ -232,17 +248,35 @@ func _advance_dialogue() -> void:
 	if hud == null:
 		return
 	var dialogue: Variant = hud.get("dialogue")
-	if dialogue == null or not bool(dialogue.get("visible")):
+	if dialogue != null and bool(dialogue.get("visible")):
+		if dialogue.choosing():
+			var choices: Variant = dialogue.get("_choice_box")
+			if choices is VBoxContainer:
+				for child in choices.get_children():
+					if child is Button and not child.disabled:
+						_write_event({"event": "dialogue_choice", "label": child.text})
+						child.emit_signal("pressed")
+						return
+		dialogue.advance()
 		return
-	if dialogue.choosing():
-		var choices: Variant = dialogue.get("_choice_box")
-		if choices is VBoxContainer:
-			for child in choices.get_children():
-				if child is Button and not child.disabled:
-					_write_event({"event": "dialogue_choice", "label": child.text})
-					child.emit_signal("pressed")
-					return
-	dialogue.advance()
+	# Click the real HP-potion card in the live HUD shop; no direct stat grants.
+	if prepare_for_boss and not preparation_done:
+		var shop: Variant = hud.get("shop")
+		if shop != null and bool(shop.get("visible")) and str(shop.get("vendor", "")) == "merchant":
+			var desired_potions := 7
+			var current_potions := int(Game.state.get("potions", 0))
+			if current_potions < desired_potions and int(Game.state.get("gold", 0)) >= 8:
+				var catalog: Array = Game.shop_catalog("merchant")
+				for i in catalog.size():
+					if str(catalog[i].get("id", "")) == "hp_potion" and i < shop.grid.get_child_count():
+						var card: Variant = shop.grid.get_child(i)
+						if card is Button and not card.disabled:
+							_write_event({"event": "shop_purchase_attempt", "item_id": "hp_potion", "gold_before": int(Game.state.get("gold", 0)), "potions_before": current_potions})
+							card.emit_signal("pressed")
+							return
+			preparation_done = true
+			_write_event({"event": "shop_resupply_complete", "gold_remaining": int(Game.state.get("gold", 0)), "potions": int(Game.state.get("potions", 0))})
+			shop.close()
 
 func _observe_spell_slots() -> Array:
 	var slots: Array = []
@@ -435,6 +469,10 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 		var dx := px - float(tele.x)
 		var dy := py - float(tele.y)
 		if Vector2(dx, dy).length() <= float(tele.radius) + DODGE_MARGIN:
+			# The real player shield parries within its first 0.2 s. Raise it for
+			# imminent marked hits that are too close to safely roll away from.
+			if float(tele.get("remaining", 1.0)) <= 0.2 and bool(p.get("block_ready", false)):
+				return {"type": "block", "reason": "parry_imminent_boss_telegraph"}
 			var away := _unit(float(tele.escape_x), float(tele.escape_y))
 			if p.dodge_ready:
 				return {"type": "dodge", "x": away.x, "y": away.y, "reason": "leave_boss_telegraph"}
