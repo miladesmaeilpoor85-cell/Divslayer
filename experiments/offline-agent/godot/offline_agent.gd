@@ -472,12 +472,9 @@ static func _navigation_move(observation: Dictionary, destination: Vector2, reas
 	if path.size() == 1:
 		return {"type": "none", "reason": "navigation_staging_point_reached", "goal": reason}
 
-	# Path[0] is the current position. Skip any waypoint already under the
-	# player's collision body so a fresh plan does not repeatedly point behind.
-	var waypoint_index := 1
-	while waypoint_index < path.size() - 1 and path[waypoint_index].distance_to(current) <= 12.0:
-		waypoint_index += 1
-	var waypoint: Vector2 = path[waypoint_index]
+	# The navigator omits the start-cell center only when the direct first
+	# segment is clear, so path[1] is the next useful, safe waypoint.
+	var waypoint: Vector2 = path[1]
 	var step := waypoint - current
 	if step.length() <= 2.0:
 		return {"type": "none", "reason": "navigation_waypoint_reached", "goal": reason}
