@@ -140,7 +140,7 @@ export function validateVisionDecision(value) {
   if (typeof value.completion_evidence !== "string" || value.completion_evidence.length > 500) {
     fail("completion_evidence must be a string up to 500 characters");
   }
-  if (!Array.isArray(value.actions) || value.actions.length > 3) fail("actions must contain at most three entries");
+  if (!Array.isArray(value.actions) || value.actions.length > 1) fail("actions must contain at most one entry per screenshot");
 
   const discardedActionFields = [];
   const actions = value.actions.map((action, index) => {
