@@ -1,0 +1,307 @@
+name: LimboAI Godot 4.7.2 Android compatibility probe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/limboai-4.7.2/**"
+      - ".github/workflows/limboai-compatibility.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: limboai-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  godot-android-probe:
+    name: Godot 4.7.2 + LimboAI Android probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GODOT_VERSION: "4.7.2"
+      GODOT_RELEASE: "https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+      LIMBOAI_RELEASE: "https://github.com/limbonaut/limboai/releases/download/v1.8.1"
+      ANDROID_BUILD_TOOLS: "35.0.1"
+      ANDROID_PLATFORM: "35"
+    steps:
+      - name: Check out isolated probe fixtures
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-${ANDROID_PLATFORM}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "cmake;3.10.2.4988404" \
+            "ndk;28.1.13356709"
+
+      - name: Download and verify Godot 4.7.2 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --retry 5 --retry-all-errors --fail --location --silent --show-error \
+            "$GODOT_RELEASE/Godot_v4.7.2-stable_linux.x86_64.zip" --output godot.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip" | sha256sum --check -
+          curl --retry 5 --retry-all-errors --fail --location --silent --show-error \
+            "$GODOT_RELEASE/Godot_v4.7.2-stable_export_templates.tpz" --output templates.tpz
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/templates"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          sudo install -m 755 "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" /usr/local/bin/godot
+          template_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$template_dir"
+          unzip -q templates.tpz 'templates/*' -d "$RUNNER_TEMP/templates"
+          cp "$RUNNER_TEMP/templates/templates/"* "$template_dir/"
+          echo "4.7.2.stable" > "$template_dir/version.txt"
+          test -s "$template_dir/android_debug.apk"
+          godot --version
+
+      - name: Download and verify LimboAI v1.8.1 GDExtension package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --retry 5 --retry-all-errors --fail --location --silent --show-error \
+            "$LIMBOAI_RELEASE/limboai%2Bv1.8.1.gdextension-4.6.zip" --output limboai-gdextension.zip
+          echo "0910411f8dbc0da8920f6c8bbbb6397c347cd9f2f193942468a702dfb11d5f0e  limboai-gdextension.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/limboai-gdextension"
+          unzip -q limboai-gdextension.zip -d "$RUNNER_TEMP/limboai-gdextension"
+          echo "Extracted GDExtension package layout:"
+          find "$RUNNER_TEMP/limboai-gdextension" -maxdepth 5 -print | sort
+          extension_file="$(find "$RUNNER_TEMP/limboai-gdextension" -type f -name limboai.gdextension -print -quit)"
+          test -n "$extension_file"
+          addon_root="$(dirname "$extension_file")"
+          addon_dest="$GITHUB_WORKSPACE/experiments/limboai-4.7.2/probe/addons/limboai"
+          mkdir -p "$addon_dest"
+          # Copy the contents, not the directory itself; this remains correct
+          # whether upstream archives are rooted at addons/ or at the plugin.
+          cp -a "$addon_root"/. "$addon_dest"/
+          # Some release archive layouts place the native bin directory beside
+          # the extension descriptor rather than directly below it. Locate the
+          # actual shipped bin folder and put it at the path declared by
+          # limboai.gdextension (res://addons/limboai/bin).
+          if [ ! -d "$addon_dest/bin" ]; then
+            source_bin="$(find "$RUNNER_TEMP/limboai-gdextension" -type d -name bin -print -quit)"
+            if [ -n "$source_bin" ]; then
+              mkdir -p "$addon_dest/bin"
+              cp -a "$source_bin"/. "$addon_dest/bin"/
+            fi
+          fi
+          test -s "$addon_dest/limboai.gdextension"
+          bin_dir="$addon_dest/bin"
+          # The upstream merged artifact may also contain a second descriptor
+          # inside bin/. Godot discovers both descriptors and reports duplicate
+          # UIDs, so keep the authoritative top-level addon descriptor only.
+          rm -f "$bin_dir/limboai.gdextension" "$bin_dir/limboai.gdextension.uid"
+          echo "GDExtension files shipped in pinned release:"
+          find "$bin_dir" -maxdepth 1 -type f -printf '%f (%s bytes)\\n' | sort
+          echo "Android GDExtension libraries:"
+          find "$bin_dir" -maxdepth 1 -type f -name 'liblimboai.android.*.so' -printf '%f (%s bytes)\\n' | sort
+          test -s "$bin_dir/liblimboai.android.editor.arm64.so"
+          test -s "$bin_dir/liblimboai.android.editor.x86_64.so"
+          test -s "$bin_dir/liblimboai.android.template_release.arm64.so"
+          test -s "$bin_dir/liblimboai.android.template_release.x86_64.so"
+          du -sh "$RUNNER_TEMP/limboai-gdextension"
+      - name: Create isolated Android debug signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/limboai-probe-debug.keystore" \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=LimboAI Compatibility Probe,O=QA,C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/limboai-probe-debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+            # This temporary CI-only key is used only to sign the probe Release
+            # APK, so Godot selects the smaller template_release GDExtension libs.
+            # It is not a production or Play Store signing key.
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/.android/limboai-probe-debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
+      - name: Register GDExtension for headless runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          project="experiments/limboai-4.7.2/probe"
+          mkdir -p "$project/.godot"
+          # Godot's editor-generated extension_list.cfg is just the resource
+          # path list. Creating it explicitly lets the headless runtime load
+          # and register the GDExtension without launching the crashing editor
+          # UI in this Linux runner image.
+          echo "res://addons/limboai/limboai.gdextension" > "$project/.godot/extension_list.cfg"
+          cat "$project/.godot/extension_list.cfg"
+
+      - name: Run desktop Godot 4.7.2 behavior-tree smoke test
+        shell: bash
+        env:
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          project="experiments/limboai-4.7.2/probe"
+          mkdir -p artifacts/limboai
+          godot --headless --path "$project" --quit-after 3 2>&1 | tee artifacts/limboai/desktop-probe.log
+          grep -F "LIMBOAI_PROBE_OK version=1.8.1 godot=4.7.2 action=executed" artifacts/limboai/desktop-probe.log
+
+      - name: Create matching Android export presets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/limboai
+          write_preset() {
+            local dir="$1" package="$2" name="$3" apk="$4"
+            cat > "$dir/export_presets.cfg" <<EOF
+          [preset.0]
+          name="Android QA"
+          platform="Android"
+          runnable=true
+          advanced_options=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/limboai/$apk"
+          patches=PackedStringArray()
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=true
+          version/code=1
+          version/name="1.0-probe"
+          package/unique_name="$package"
+          package/name="$name"
+          package/signed=true
+          keystore/debug=""
+          keystore/debug_user=""
+          keystore/debug_password=""
+          EOF
+          }
+          write_preset "experiments/limboai-4.7.2/baseline" "org.divslayer.limboai.baseline" "LimboAI Baseline Probe" "baseline.apk"
+          write_preset "experiments/limboai-4.7.2/probe" "org.divslayer.limboai.probe" "LimboAI Probe" "limboai.apk"
+
+      - name: Export matching baseline and LimboAI Android APKs
+        shell: bash
+        env:
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          for variant in baseline probe; do
+            project="experiments/limboai-4.7.2/$variant"
+            godot --headless --editor --path "$project" --quit 2>&1 | tee "artifacts/limboai/$variant-import.log"
+            if [[ "$variant" == "probe" ]]; then
+              godot --headless --path "$project" --export-release "Android QA" "$GITHUB_WORKSPACE/build/limboai/limboai.apk" 2>&1 | tee artifacts/limboai/probe-export.log
+            else
+              godot --headless --path "$project" --export-release "Android QA" "$GITHUB_WORKSPACE/build/limboai/baseline.apk" 2>&1 | tee artifacts/limboai/baseline-export.log
+            fi
+          done
+          test -s build/limboai/baseline.apk
+          test -s build/limboai/limboai.apk
+          apksigner="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner"
+          aapt="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt"
+          for apk in build/limboai/baseline.apk build/limboai/limboai.apk; do
+            "$apksigner" verify --verbose "$apk"
+            "$aapt" dump badging "$apk" | tee "$apk.badging.txt"
+          done
+          unzip -Z1 build/limboai/limboai.apk | tee artifacts/limboai/limboai-apk-contents.txt
+          grep -F "liblimboai.android.template_release.arm64.so" artifacts/limboai/limboai-apk-contents.txt
+          grep -F "liblimboai.android.template_release.x86_64.so" artifacts/limboai/limboai-apk-contents.txt
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          baseline = Path("build/limboai/baseline.apk")
+          limbo = Path("build/limboai/limboai.apk")
+          baseline_bytes = baseline.stat().st_size
+          limbo_bytes = limbo.stat().st_size
+          delta = limbo_bytes - baseline_bytes
+          report = {
+              "godot_version": "4.7.2",
+              "limboai_version": "1.8.1",
+              "baseline_apk_bytes": baseline_bytes,
+              "limboai_apk_bytes": limbo_bytes,
+              "delta_bytes": delta,
+              "delta_percent": round(delta * 100.0 / baseline_bytes, 2),
+              "baseline_sha256": hashlib.sha256(baseline.read_bytes()).hexdigest(),
+              "limboai_sha256": hashlib.sha256(limbo.read_bytes()).hexdigest(),
+              "note": "The temporary CI-only signing key is not for production; these are Release export sizes measured from the APK files."
+          }
+          Path("artifacts/limboai/apk-size-report.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Install and verify LimboAI on Android emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Android Emulator 37 refuses -accel off unless software TCG is explicitly enabled.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-boot-timeout: 600
+          # This hosted runner has no /dev/kvm; force QEMU software CPU
+          # emulation instead of launching x86_64 with unavailable hardware accel.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          disable-spellchecker: true
+          disable-linux-hw-accel: true
+          script: |
+            set -euo pipefail
+            adb start-server
+            timeout 120s adb wait-for-device
+            timeout 240s adb install -r build/limboai/limboai.apk
+            adb logcat -c
+            timeout 60s adb shell am start -W -n org.divslayer.limboai.probe/com.godot.game.GodotAppLauncher
+            python3 tools/verify_limboai_android.py
+            timeout 30s adb shell dumpsys activity activities > artifacts/limboai/android-activity.txt || true
+            timeout 30s adb shell screencap -p /sdcard/limboai-probe.png || true
+            timeout 60s adb pull /sdcard/limboai-probe.png artifacts/limboai/android-probe.png || true
+
+      - name: Upload APKs, size comparison and emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LimboAI-Godot-4.7.2-Android-Probe
+          path: |
+            build/limboai/*.apk
+            artifacts/limboai/
+          if-no-files-found: warn
+          retention-days: 14
