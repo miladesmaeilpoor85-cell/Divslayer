@@ -95,6 +95,24 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     delete value.action;
     defaultsApplied.push("singular_action_wrapped");
   }
+  // Local vision models occasionally return a numeric duration outside the
+  // player proxy's one-second safety limit. Bound numeric values here; keep the
+  // strict validator unchanged so missing, string, or otherwise malformed values
+  // are still rejected and no control/key is ever synthesized.
+  if (Array.isArray(value.actions)) {
+    value.actions = value.actions.map((action, index) => {
+      if (!action || typeof action !== "object" || Array.isArray(action) ||
+          typeof action.duration_ms !== "number" || !Number.isFinite(action.duration_ms)) {
+        return action;
+      }
+      const boundedDuration = Math.max(80, Math.min(1000, Math.trunc(action.duration_ms)));
+      if (boundedDuration !== action.duration_ms) {
+        defaultsApplied.push("action_" + index + "_duration_ms_bounded");
+        return { ...action, duration_ms: boundedDuration };
+      }
+      return action;
+    });
+  }
   if (value.done === false && typeof value.completion_evidence === "string" &&
       value.completion_evidence.trim().length > 0) {
     value.completion_evidence = "";
