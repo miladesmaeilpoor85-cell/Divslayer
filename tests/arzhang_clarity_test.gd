@@ -71,6 +71,8 @@ func run(main: Node) -> void:
 	var last: Node = main.world.spawn_arena("gravepillar", Vector2(600, 500), {"hp": 60.0, "owner": b})
 	b.pillars = [first, last]
 	b.gcd = 999.0
+	# Start the collision fixture after the rehearsal's initial phase-transition grace.
+	b.inv = 0.0
 	b.set_physics_process(true)
 	bt.hold(b)
 	b.busy = 0.0

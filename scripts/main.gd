@@ -282,7 +282,9 @@ func _rematch() -> void:
 	var f: Dictionary = Game.fight
 	_lost = 0
 	player.revive()
-	Game.state["potions"] = max(int(Game.state.get("potions", 0)), int(f.get("potions", 0)))
+	for kind in ["potions", "mana_potions"]:
+		var current := int(Game.state.get(kind, 0))
+		Game.state[kind] = maxi(current, int(f.get(kind, current)))
 	quiet_until = clock + 4.0
 	goto_map(str(f["map"]), f["feet"])
 	_safe_arrival()
@@ -291,11 +293,17 @@ func _rematch() -> void:
 	hud.banner(Game.t("Again!", "دوباره!"), Game.boss_name(str(f["type"])), Game.boss_cfg(str(f["type"])).get("rgb", Color.WHITE), 1.2)
 	hud.refresh()
 
+func _fight_snapshot(boss_type: String, retries: int) -> Dictionary:
+	return {
+		"type": boss_type, "map": world.key, "feet": player.global_position, "retries": retries,
+		"potions": int(Game.state.get("potions", 0)), "mana_potions": int(Game.state.get("mana_potions", 0))
+	}
+
 ## the hero walks into a boss's arena (V18.engage): remember the fight for a rematch,
 ## play the name card the first time, otherwise a short banner
 func _on_engage(b: Node) -> void:
 	var again: int = int(Game.fight.get("retries", 0)) if Game.fight.get("type", "") == b.type else 0
-	Game.fight = {"type": b.type, "map": world.key, "feet": player.global_position, "potions": int(Game.state.get("potions", 0)), "retries": again}
+	Game.fight = _fight_snapshot(b.type, again)
 	hud.boss_ui.track(b)
 	Music.set_boss(true, b.type)
 	if clock < quiet_until:
@@ -356,7 +364,7 @@ func _on_victory(b: Node) -> void:
 	if not rush_run:
 		for o in get_tree().get_nodes_in_group("bosses"):
 			if o != b and is_instance_valid(o) and not o.dead and o.engaged and o.world == world:
-				Game.fight = {"type": o.type, "map": world.key, "feet": player.global_position, "potions": int(Game.state.get("potions", 0)), "retries": 0}
+				Game.fight = _fight_snapshot(o.type, 0)
 				hud.boss_ui.track(o)
 				Music.set_boss(true, o.type)
 				break

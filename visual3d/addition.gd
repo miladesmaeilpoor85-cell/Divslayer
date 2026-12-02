@@ -167,6 +167,12 @@ func _boss_visual(ref):
  var director=preload("res://visual3d/ward_duel.gd").new()
  director.name="WardDuel"
  b.add_child(director)
+ var game=get_node("/root/Game")
+ # Every spawn in this drill uses the same preset, including a rematch.
+ if game.rehearsal and game.practice_stage=="DuelQuickStart" and b.world.key=="dungeon" and not b.dead:
+  b.max_hp=minf(b.max_hp,480.)
+  b.hp=b.max_hp*.60
+  b._check_phase()
 
 func _duel(button,hero_class):
  var g=get_node("/root/Game")
@@ -179,12 +185,6 @@ func _duel(button,hero_class):
  g.set_q(1,"active")
  g.set_quest_step("q1","boss_ready")
  m.goto_map("dungeon",Vector2(715,670))
- await get_tree().process_frame
- var boss=m.world.ysort.get_node_or_null("Enemy_boss")
- if boss and not boss.dead:
-  boss.max_hp=minf(boss.max_hp,480.)
-  boss.hp=boss.max_hp*.60
-  boss._check_phase()
 
 func _relic(ref):
  var world=ref.get_ref()
