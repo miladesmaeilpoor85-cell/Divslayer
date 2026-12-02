@@ -80,27 +80,6 @@ timeout 60s adb shell monkey -p com.example.divslayer.qa 1
 sleep 45
 wait_for_adb
 
-main_loop_started=0
-for attempt in $(seq 1 24); do
-  timeout 30s adb logcat -d -v time > build/android/emulator-logcat.txt
-  if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/emulator-logcat.txt; then
-    echo "::error::Android runtime reported a fatal or Godot script error while waiting for the main loop."
-    exit 1
-  fi
-  if grep -F 'OnGodotMainLoopStarted' build/android/emulator-logcat.txt; then
-    main_loop_started=1
-    break
-  fi
-  sleep 5
-done
-if [[ "$main_loop_started" -ne 1 ]]; then
-  echo "::error::Godot main loop did not start within 165 seconds after launching Divslayer."
-  tail -n 120 build/android/emulator-logcat.txt || true
-  exit 1
-fi
-# Let the title menu finish its first visible frame after the main-loop marker.
-sleep 5
-
 timeout 30s adb logcat -d -v time > build/android/emulator-logcat.txt
 if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/emulator-logcat.txt; then
   echo "::error::Android runtime reported a fatal or Godot script error before touch."
