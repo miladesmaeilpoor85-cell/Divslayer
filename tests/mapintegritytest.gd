@@ -74,7 +74,9 @@ func run(m: Node) -> void:
 		npc_counts[map_key] = int(world.stats.get("npcs", 0))
 		boss_counts[map_key] = int(world.stats.get("enemies", 0))
 
-		var declared_exit_count := (graph.get(map_key, {}) as Dictionary).get("exits", []).size()
+		var graph_map: Dictionary = graph.get(map_key, {})
+		var declared_exits: Array = graph_map.get("exits", [])
+		var declared_exit_count: int = declared_exits.size()
 		if actual_exits.size() < declared_exit_count:
 			exit_failures.append("%s: built %d exits, registry declares %d" % [map_key, actual_exits.size(), declared_exit_count])
 		if actual_exits.size() != int(world.stats.get("exits", -1)):
