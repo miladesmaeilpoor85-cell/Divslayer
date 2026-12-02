@@ -42,6 +42,17 @@ func run(_main: Node) -> void:
 	check("escapes_telegraph_when_dodge_is_unavailable", action.type == "move" and float(action.x) > 0.0, action)
 
 	obs = base_observation()
+	obs.enemies = [{
+		"id": "boss", "x": 30.0, "y": 0.0, "targetable": true,
+		"telegraph": {"active": true, "x": -20.0, "y": 0.0, "radius": 40.0, "escape_x": 1.0, "escape_y": 0.0, "remaining": 0.1}
+	}]
+	action = Agent.decide(obs)
+	check("parries_imminent_telegraph_inside_real_guard_window", action.type == "block" and action.reason == "parry_imminent_boss_telegraph", action)
+	obs.player.block_ready = false
+	action = Agent.decide(obs)
+	check("does_not_attempt_parry_without_stamina", action.type == "dodge", action)
+
+	obs = base_observation()
 	obs.enemies = [{"id": "near", "x": 20.0, "y": 0.0}]
 	obs.player.attack_ready = false
 	action = Agent.decide(obs)
