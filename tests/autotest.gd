@@ -9,6 +9,19 @@ func frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
 
+func finish_autotest_dialogue() -> void:
+	var dialogue = main.hud.dialogue
+	var guard := 0
+	while dialogue.visible and not dialogue.choosing() and guard < 40:
+		if not dialogue.typing_done():
+			dialogue._block_until = 0
+			dialogue.advance()
+		dialogue._block_until = 0
+		dialogue.advance()
+		guard += 1
+		await frames(1)
+	await frames(2)
+
 func map_keys() -> Array:
 	var out := []
 	var d := DirAccess.open("res://data/Maps")
@@ -198,12 +211,8 @@ func run(m: Node) -> void:
 			elder = n
 	main._on_interact(elder)
 	var opened: bool = main.hud.dialogue.visible and get_tree().paused
-	var pages := 0
-	while main.hud.dialogue.visible and pages < 10:
-		await get_tree().create_timer(0.3, true, false, true).timeout
-		main.hud.dialogue.advance()
-		pages += 1
-	report["elder_talk"] = {"opened": opened, "pages": pages, "q1": Game.q(1), "unpaused": not get_tree().paused}
+	await finish_autotest_dialogue()
+	report["elder_talk"] = {"opened": opened, "q1": Game.q(1), "unpaused": not get_tree().paused}
 	report["quest_clue_stage_started"] = Game.quest_step("q1") == "forest_clues" and Game.quest_collection("q1", "forest_clues").is_empty()
 	main.goto_map("forest", Vector2(560, 470))
 	await frames(4)
@@ -214,9 +223,7 @@ func run(m: Node) -> void:
 	var wagon_visible: bool = wagon_point != null and wagon_point.visible
 	if wagon_point:
 		main._on_interact(wagon_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		await finish_autotest_dialogue()
 	var duplicate_clue: Dictionary = Game.quest_point_interact("forest", "forest_wagon")
 	var banner_point = null
 	for n in get_tree().get_nodes_in_group("quest_points"):
@@ -224,9 +231,7 @@ func run(m: Node) -> void:
 			banner_point = n
 	if banner_point:
 		main._on_interact(banner_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		await finish_autotest_dialogue()
 	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_clue.is_empty(),
 		"count": Game.quest_collection("q1", "forest_clues").size(), "next_step": Game.quest_step("q1")}
 	var forest_target := Game.quest_target()
@@ -349,6 +354,10 @@ func run(m: Node) -> void:
 	var autotest_failures: Array[String] = []
 	if not bool(report.get("map_tour_valid", false)):
 		autotest_failures.append("map_tour_valid")
+	if not bool(report.get("elder_talk", {}).get("unpaused", false)):
+		autotest_failures.append("elder_dialogue_unpaused")
+	if not bool(report.get("quest_clues", {}).get("duplicate_blocked", false)):
+		autotest_failures.append("duplicate_quest_clue_rejected")
 	if float(report.get("walk_px", 0.0)) <= 0.0:
 		autotest_failures.append("hero_movement")
 	if not bool(report.get("combat", {}).get("killed", false)):
