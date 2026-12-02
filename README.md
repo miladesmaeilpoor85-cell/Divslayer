@@ -18,6 +18,8 @@ On 18 November 2026, the `main` branch history was rewritten to remove an old sa
 
 ## Development documents / اسناد توسعه
 
+- [AAA implementation roadmap — 2 December 2026](docs/AAA_IMPLEMENTATION_ROADMAP_2026-12-02.md) — phased implementation tasks, current repository evidence, acceptance criteria, reusable-tool decisions and release blockers.
+
 - [Release readiness](docs/RELEASE_READINESS.md) — current Android, rights, legal, and security blockers.
 - [Development status — 30 November 2026](docs/DEVELOPMENT_STATUS_2026-11-30.md) — verified map/class coverage, natural-player journeys, Dialogue Manager routes, and remaining acceptance gates.
 - [Asset-rights evidence requirements](docs/ASSET_RIGHTS_EVIDENCE_REQUEST.md) — per-file proof needed for all image, music, CC0 audio, font, and icon records.
