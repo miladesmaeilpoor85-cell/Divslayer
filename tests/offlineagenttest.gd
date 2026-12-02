@@ -111,6 +111,31 @@ func run(_main: Node) -> void:
 	action = Agent.decide(obs)
 	check("interacts_when_no_targetable_enemies", action.type == "interact" and action.target_id == "villager", action)
 
+	obs = base_observation()
+	obs.objective = {"kind": "quest_point", "x": 50.0, "y": 0.0, "map_key": "forest"}
+	obs.interactables = [{"id": "forest_wagon", "kind": "quest_point", "point_id": "forest_wagon", "x": 50.0, "y": 0.0}]
+	action = Agent.decide(obs)
+	check("interacts_with_current_quest_point_in_range", action.type == "interact" and action.target_id == "forest_wagon" and action.reason == "quest_objective_interaction", action)
+
+	obs = base_observation()
+	obs.objective = {"kind": "npc", "x": 180.0, "y": 0.0, "map_key": "village"}
+	action = Agent.decide(obs)
+	check("follows_current_quest_npc_objective", action.type == "move" and action.reason == "approach_quest_objective" and float(action.x) > 0.0, action)
+
+	obs = base_observation()
+	obs.pickups = [{"id": "herb_node", "kind": "herb", "key": "forest:0", "x": 90.0, "y": 0.0, "distance": 90.0}]
+	action = Agent.decide(obs)
+	check("approaches_nearby_world_pickup", action.type == "move" and action.reason == "approach_item_pickup" and action.item_id == "herb_node" and float(action.x) > 0.0, action)
+
+	obs = base_observation()
+	obs.pickups = [{"id": "bad_pickup", "kind": "herb", "key": "forest:0", "x": NAN, "y": 0.0}]
+	check("non_finite_pickup_coordinates_are_rejected", Agent.decide(obs).reason == "invalid_observation")
+
+	obs = base_observation()
+	obs.objective = {"kind": "exit", "x": 240.0, "y": 0.0, "map_key": "dungeon"}
+	action = Agent.decide(obs)
+	check("follows_next_exit_from_quest_compass", action.type == "move" and action.reason == "follow_quest_compass" and float(action.x) > 0.0, action)
+
 	var wave := {"pos": Vector2.ZERO, "r": 50.0, "speed": 100.0, "hit": false}
 	var wave_mark: Dictionary = Agent.wave_telegraph(Vector2(75.0, 0.0), wave)
 	check("detects_expanding_shockwave_and_rolls_toward_center", not wave_mark.is_empty() and float(wave_mark.escape_x) < 0.0 and float(wave_mark.remaining) < 0.10, wave_mark)
