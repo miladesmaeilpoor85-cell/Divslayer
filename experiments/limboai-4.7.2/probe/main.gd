@@ -31,9 +31,10 @@ func _ready() -> void:
 	var player := BTPlayer.new()
 	player.name = "BTPlayer"
 	player.agent_node = NodePath("..")
+	player.set_scene_root_hint(self)
 	player.update_mode = BTPlayer.MANUAL
-	agent.add_child(player)
 	player.behavior_tree = tree
+	agent.add_child(player)
 	player.restart()
 	player.update(0.016)
 
