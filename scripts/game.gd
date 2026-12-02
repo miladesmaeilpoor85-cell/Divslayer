@@ -837,8 +837,13 @@ func elder_lines() -> Array:
 	elif q(1) == "complete":
 		# (v0.24, critic: Rostam slew the white elephant as a child — no one in Zabol was "quicker at your age")
 		lines = [t("Arzhang's echo is dust! Take this gold, ember-bearer. Sam himself would be glad of this news.", "پژواکِ ارژنگ خاک شد! این سکه‌ها را بگیر، اخگردار. سام هم اگر بود، از این خبر شاد می‌شد."),
-			t("Yet... as it fell, an ancient seal cracked with it.", "اما... با افتادنش، مُهری کهن هم ترک برداشت."),
-			t("Rest well. Come speak with me again soon.", "خوب بیاسا. به‌زودی دوباره نزدم بیا.")]
+			t("Yet... as it fell, an ancient seal cracked with it.", "اما... با افتادنش، مُهری کهن هم ترک برداشت.")]
+		# The HUD points to Jamshid immediately after Zal finishes paying the reward.
+		if q(2) != "complete" and q(3) != "complete" and brann_sync() == "core":
+			lines.append(t("The Warden Core is still warm. Take it to Jamshid here in Zabol; he'll know what to make of it.",
+				"هستهٔ نگهبان هنوز گرم است. آن را همین‌جا در زابل به جمشید برسان؛ او می‌داند با آن چه کند."))
+		else:
+			lines.append(t("Rest well. Come speak with me again soon.", "خوب بیاسا. به‌زودی دوباره نزدم بیا."))
 	elif q(2) == "not_started":
 		set_q(2, "active")
 		lines = [t("The seal east of the forest is broken. Ash chokes the wind.", "مُهرِ شرقِ جنگل شکسته است. خاکستر نفسِ باد را بند آورده."),
@@ -913,7 +918,10 @@ func boss_defeated(type: String) -> String:
 		msg = t("The echo of %s is dust again!" % no_the(str(enemy_def(type).get("name", type))), "پژواکِ %s به خاک برگشت!" % enemy_name(type))
 	if type == "boss" and brann() == "none":
 		brann_set("core")
-		msg += "\n" + Story.line("core_got")
+		if q(1) != "done" or q(2) == "complete" or q(3) == "complete":
+			msg += "\n" + t("Warden Core recovered. Report to Zal first.", "هستهٔ نگهبان به دست آمد. اول نزد زال برگرد.")
+		else:
+			msg += "\n" + Story.line("core_got")
 	elif type == "anvilward" and brann() == "anvil":
 		brann_set("anvil_done")
 		msg += "\n" + Story.line("o_anvil_back")

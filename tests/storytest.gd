@@ -106,6 +106,42 @@ func fresh() -> void:
 		Game.state.erase(k)
 	Game.state["gold"] = 0
 
+func verify_zal_handoff() -> void:
+	var previous: Dictionary = Game.state.duplicate(true)
+	var zal_target: Dictionary = Game.quest_target()
+	for locale in ["en", "fa"]:
+		Game.state = previous.duplicate(true)
+		Game.lang = locale
+		Game.set_q(1, "complete")
+		Game.brann_set("core")
+		var coins: int = int(Game.state.get("gold", 0))
+		talk("elder")
+		var dialogue = main.hud.dialogue
+		while dialogue.visible and dialogue.idx < dialogue.lines.size() - 1:
+			dialogue.skip_typing()
+			dialogue._block_until = 0
+			dialogue.advance()
+		dialogue.skip_typing()
+		var final_line: String = dialogue.text_l.text
+		check("zal_explains_core_before_reward_" + locale, dialogue.visible and Game.q(1) == "complete"
+			and final_line.contains(Game.t("Warden Core", "هستهٔ نگهبان"))
+			and final_line.contains(Game.t("Jamshid", "جمشید"))
+			and final_line.contains(Game.t("Zabol", "زابل")), final_line)
+		await finish_dialogue()
+		check("zal_reward_and_compass_handoff_" + locale, not dialogue.visible and Game.q(1) == "done"
+			and int(Game.state["gold"]) == coins + 100 and Game.objective() == Game.Story.line("o_core")
+			and main.hud.quest_l.text == Game.objective() and Game.quest_target() == Game.brann_target()
+			and Game.quest_target() != zal_target, Game.objective())
+		check("zal_handoff_survives_reload_" + locale, Game.load_game() and Game.q(1) == "done"
+			and Game.brann() == "core" and int(Game.state["gold"]) == coins + 100
+			and Game.objective() == Game.Story.line("o_core") and Game.elder_dialog_done() == "")
+	Game.state = previous.duplicate(true)
+	Game.lang = "en"
+	Game.brann_set("anvil")
+	check("zal_does_not_redirect_delivered_core", not "Jamshid" in str(Game.elder_lines().back()))
+	Game.state = previous.duplicate(true)
+	Game.save_game()
+
 func run(m: Node) -> void:
 	main = m
 	await get_tree().process_frame
@@ -137,10 +173,12 @@ func run(m: Node) -> void:
 	var msg := Game.boss_defeated("boss")
 	check("guardian_gives_core", Game.brann() == "core", Game.brann())
 	check("core_toast", msg.find("Warden Core") >= 0, msg)
+	check("boss_toast_matches_zal_first", msg.contains("Report to Zal first") and not msg.contains("bring it to Jamshid"), msg)
 	# (v0.24, playtest) Zal's reward leads; Jamshid's errand comes next
 	var q1_was: String = Game.q(1)
 	Game.set_q(1, "complete")
 	check("objective_zal_first", Game.objective() == Game.t("Return to Zal", "نزد زال برگرد"), Game.objective())
+	await verify_zal_handoff()
 	Game.set_q(1, q1_was if q1_was != "complete" else "done")
 	check("objective_return_core", Game.objective().find("Warden Core") >= 0, Game.objective())
 	check("compass_to_brann", Game.quest_target().get("map", "") == "village" and Game.quest_target().get("kind", "") == "npc", Game.quest_target())
