@@ -170,6 +170,20 @@ export function repeatedInteractionRecoveryHint(history) {
   return "NO-PROGRESS RECOVERY: You already pressed E once in the previous turn, but the latest visible screenshot still does not show readable dialogue or an interaction result. Do NOT press E again. Select one short WASD movement (about 160–220 ms) that brings the hero closer to the nearest clearly visible NPC, based only on this screenshot. Only try E again after a later screenshot visibly confirms the hero is within interaction range or a dialogue prompt appears. If no safe direction is clear, return an empty actions array.";
 }
 
+/** Hard guard against repeating E when the previous visible result showed no dialogue. */
+export function shouldBlockRepeatedInteraction(history, nextDecision) {
+  if (!repeatedInteractionRecoveryHint(history)) return false;
+  const action = nextDecision?.actions?.[0];
+  const isInteract = Array.isArray(nextDecision?.actions) && nextDecision.actions.length === 1 &&
+    Array.isArray(action?.keys) && action.keys.length === 1 && action.keys[0] === "e";
+  if (!isInteract) return false;
+  const description = String(nextDecision?.goal ?? "") + " " + String(nextDecision?.rationale ?? "");
+  // Repeated E is allowed only when the latest screenshot has clearly moved the
+  // task into reading/advancing an already-open dialogue or choosing an option.
+  const dialogueProgress = /dialog(?:ue)?|conversation|choice|continue|advance|read (?:the )?(?:line|text|dialog)/i.test(description);
+  return !dialogueProgress;
+}
+
 export function validateVisionDecision(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     fail("response must be an object");
