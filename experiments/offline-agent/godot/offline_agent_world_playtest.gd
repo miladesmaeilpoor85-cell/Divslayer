@@ -121,6 +121,7 @@ func run(main: Node) -> void:
 	Game.state["tut"] = {"step": "skipped", "hits": 0, "rolls": 0}
 	main.start_world()
 	await _frames(6)
+	await _clear_world_pickups(main)
 
 	var agent: Node = Agent.new()
 	agent.name = "OfflineAgentWorldProbe"
