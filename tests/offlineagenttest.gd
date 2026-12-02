@@ -189,6 +189,30 @@ func run(_main: Node) -> void:
 	check("dead_player_emits_no_action", Agent.decide(obs).reason == "player_dead")
 	check("invalid_threshold_emits_no_action", Agent.decide(base_observation(), 2.0).type == "none")
 
+	# Regression: combat pursuit must also route around real map walls.
+	var combat_origin := Vector2(753.9, 494.1)
+	var combat_boss := Vector2(420.0, 250.0)
+	var combat_walls := [{"x": 560.0, "y": 250.0, "w": 50.0, "h": 400.0}]
+	var combat_blockers := Navigator.blocker_rects(combat_walls, [])
+	obs = base_observation()
+	obs.player.x = combat_origin.x
+	obs.player.y = combat_origin.y
+	obs.enemies = [{"id": "boss", "x": combat_boss.x, "y": combat_boss.y, "targetable": true, "dead": false, "boss": true}]
+	obs.navigation = {
+		"enabled": true, "current_map": "forest", "target_map": "forest",
+		"target_kind": "boss", "has_target": true, "target_x": combat_boss.x, "target_y": combat_boss.y,
+		"has_waypoint": false, "waypoint_x": 0.0, "waypoint_y": 0.0,
+		"waypoint_kind": "", "next_map": "forest", "tutorial_step": "", "training_live": false,
+		"player_x": combat_origin.x, "player_y": combat_origin.y,
+		"map_width": 1100.0, "map_height": 850.0, "walls": combat_walls, "exits": []
+	}
+	action = Agent.decide(obs)
+	var combat_first_waypoint := Vector2(float(action.get("waypoint_x", -1.0)), float(action.get("waypoint_y", -1.0)))
+	check("combat_pursuit_routes_around_authored_wall",
+		action.type == "move" and action.get("route", "") == "astar"
+		and not Navigator.segment_clear(combat_origin, combat_boss, combat_blockers)
+		and Navigator.segment_clear(combat_origin, combat_first_waypoint, combat_blockers), action)
+
 	# Regression: the direct forest-to-quest-point vector crosses the optional
 	# Shrine of Embers exit. A* must route around this non-target portal.
 	var campaign_map_size := Vector2(1100.0, 850.0)
