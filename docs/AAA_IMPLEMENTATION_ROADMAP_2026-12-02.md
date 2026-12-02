@@ -236,3 +236,43 @@ This checkpoint records the work completed after the initial repository audit. I
 - No production addon was enabled and no third-party runtime dependency was promoted.
 - No changes were made to `main` by these experiments.
 - All four-class and human-facing acceptance gates remain separate from CI evidence. Physical-device touch/layout/performance, visual combat review and rights clearance are still required where applicable.
+
+
+---
+
+## ۱۰. Execution checkpoint — 2 December 2026 (continuation)
+
+این بخش وضعیت تازه را ثبت می‌کند. همهٔ PRها همچنان Draft می‌مانند و هیچ‌یک به main ادغام نشده‌اند.
+
+### ماتریس عامل بازیکن و نقشه‌ها — PR #92
+
+- سر فعلی شاخه: `5a41aa36af189866c4c42d680a57512adb931598`.
+- آزمون runtime در commit قبلی `05596cacf32b7c01f8f9727c29315e56ae629c9e` برای حرکت طبیعی تا NPC زال، آغاز Q1، تعامل با `forest_wagon` و جمع‌آوری واقعی herb از مسیر عادی World، **۱۶/۱۶** assertion را پاس کرد. این سناریو بازیکن را teleport نمی‌کند و مستقیماً inventory را تغییر نمی‌دهد.
+- ماتریس Anvil-Warden در Trial برای هر چهار کلاس قبلاً موفق بود؛ چهار کلاس زنده ماندند.
+- در scout کنترل‌شدهٔ هفت باس، گزارش‌های Warrior، Mage و Paladin هرکدام **۷/۷** شکست باس با زنده ماندن قهرمان را ثبت کردند. اجرای Rogue در آن run لغو شد؛ اجرای تازهٔ چهار کلاس در جریان است. این آزمون‌ها encounterهای جداگانه و مرحله‌بندی‌شده‌اند، نه اتمام طبیعی کمپین.
+- تست جدید `tests/mapintegritytest.gd` به `tools/run_all_tests.sh` افزوده شد. در head فعلی، Godot CI هر چهار shard را پاس کرد. تست از `Main.goto_map()` برای بارگذاری تک‌تک شناسه‌های ثبت‌شده استفاده می‌کند و ابعاد map-data/world-graph، تعداد exitهای ساخته‌شده، مقصدهای معتبر و bounds خروجی‌ها را کنترل می‌کند.
+- snapshot فعلی مخزن **۲۲ شناسهٔ نقشهٔ اجرایی** در `data/Maps` و `data/world_graph.json` دارد. این عدد با هدف ۸۸ محتوای نقشه که مالک پیش‌تر مطرح کرده یکسان نیست؛ ۸۸ مورد به شکل ۸۸ شناسهٔ مستقل در registry کنونی وجود ندارد و باید با سند طراحی/فهرست مقصد نهایی تطبیق داده شود. بارگذاری فنی ۲۲ شناسه به معنی playthrough طبیعی هر نقشه نیست.
+- Trial از تعامل با NPC میدان در روستا باز می‌شود؛ Peaks نیز یک خروجی runtime به Emberforge می‌سازد. بنابراین world_graph ایستا تمام مسیرهای دسترسی را نشان نمی‌دهد.
+- Godot CI، Multi-tool، Creative Tools و restricted MCP POC روی head فعلی موفق شدند. اجرای مجدد عامل/چهار کلاس و Android QA در آخرین بررسی هنوز در جریان بودند. Android QA قبلی روی emulator موفق شده بود، نه گوشی واقعی.
+
+### LimboAI — PR #107
+
+- گزینهٔ بررسی‌شده: LimboAI v1.8.1، مجوز MIT، GDExtension با کتابخانه‌های Android در release رسمی. این افزونه هنوز به پروژهٔ اصلی اضافه نشده است.
+- بستهٔ رسمی GDExtension دانلود و checksum آن تأیید شد؛ کتابخانه‌های native Android برای ABIهای تعریف‌شده در بسته پیدا شدند.
+- smoke test دسکتاپ در اجرای قبلی نشان `LIMBOAI_PROBE_OK` را ثبت کرد: `BTPlayer → BehaviorTree → BTSequence → custom GDScript BTAction` روی Godot 4.7.2 اجرا شد. آن job به‌علت نبودن پوشهٔ log پس از چاپ نشان موفقیت fail شد؛ workflow اصلاح شده تا پوشه را قبل از tee بسازد.
+- head فعلی PR #107: `d671fc9f30202ac0267665b4a3865ea1bb746401`. اجرای تازه برای تکرار smoke test و سپس export مقایسه‌ای APK و emulator هنوز در صف/اجراست. پس سازگاری نهایی Android، رشد واقعی APK و تست گوشی فیزیکی هنوز تأیید نشده‌اند.
+- تصمیم فعلی: تا سبز شدن کل POC و بررسی اندازه/ABIها، LimboAI وارد runtime بازی اصلی نشود.
+
+### عامل تصویری — PR #108
+
+- smoke test تصویری، بازی را در نقشهٔ Village اجرا کرد، پل local MCP و allowlist محدود را برقرار کرد و screenshot آغازین را ثبت کرد.
+- نخستین درخواست مدل با HTTP 429 به‌دلیل اتمام اعتبار حساب API متوقف شد؛ هیچ تصمیم مدل یا ورودی حرکتی اجرا نشد. صرف وجود secret با نام `OPENAI` به معنی اعتبار قابل‌استفاده نیست.
+- برای جلوگیری از هزینهٔ ناخواسته، اجرای PR-triggered به متغیر opt-in مخزن `DIVSLAYER_ENABLE_VISION_AGENT=true` محدود شده است؛ اجرای دستی مالک همچنان امکان‌پذیر است. تست‌های API-free قرارداد و امنیت جداگانه اجرا می‌شوند.
+- این نمونه فقط یک smoke محدود Village است؛ نه agent تکمیل‌کنندهٔ کمپین و نه اثبات پوشش ۸۸ نقشه.
+
+### سایر تغییرها و مرز انتشار
+
+- PR #101 و #102 روی commitهای بررسی‌شدهٔ خود، Godot CI، Android emulator QA و pipelineهای کمکی را موفق گذراندند؛ هر دو همچنان Draft هستند. بافر حملهٔ ۳۰۰ms هنوز نیازمند مقایسهٔ عملی با بازهٔ ۵۰–۱۲۰ms و تست حس لمسی روی گوشی واقعی است.
+- PR #58 طبق تصمیم مالک باز و ادغام‌نشده نگه داشته شد؛ دست‌نخورده باقی ماند.
+- main تغییر نکرد؛ هیچ PR merge نشد.
+- حقوق ۴۰۳ تصویر و ۳۰ ترک موسیقی هنوز UNVERIFIED/فاقد شواهد کامل‌اند؛ CLA/مجوز نهایی، Android production signing، آزمون گوشی واقعی و تأیید branch protection همچنان کارهای باز هستند.
