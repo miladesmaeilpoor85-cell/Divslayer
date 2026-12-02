@@ -13,8 +13,8 @@ capture_diagnostics() {
 trap capture_diagnostics EXIT
 
 wait_for_adb() {
-  local attempt state boot_completed
-  for attempt in $(seq 1 90); do
+  local attempt state boot_completed max_attempts="${1:-90}"
+  for attempt in $(seq 1 "$max_attempts"); do
     if (( attempt == 1 || attempt % 15 == 0 )); then
       adb start-server >/dev/null 2>&1 || true
       adb reconnect offline >/dev/null 2>&1 || true
@@ -33,9 +33,29 @@ wait_for_adb() {
   return 1
 }
 
+# ADB can briefly drop its transport while Android finishes first-run setup or
+# Godot opens its first GLES surface. Retry bounded commands instead of letting
+# one transient device-offline response abort the entire QA run.
+adb_retry() {
+  local attempt status max_attempts=3
+  for attempt in $(seq 1 "$max_attempts"); do
+    if "$@"; then
+      return 0
+    else
+      status=$?
+    fi
+    echo "::warning::ADB command failed (attempt \${attempt}/\${max_attempts}, exit=\${status}): $*" >&2
+    adb start-server >/dev/null 2>&1 || true
+    adb reconnect offline >/dev/null 2>&1 || true
+    wait_for_adb 20 || sleep 2
+  done
+  echo "::error::ADB command failed after \${max_attempts} attempts (exit=\${status}): $*" >&2
+  return "$status"
+}
+
 assert_game_window() {
   local activity_dump window_dump focus_lines
-  timeout 30s adb shell dumpsys activity activities > build/android/emulator-activity.txt
+  adb_retry timeout 30s adb shell dumpsys activity activities > build/android/emulator-activity.txt
   activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
   if [[ -z "$activity_dump" ]]; then
     echo "::error::Divslayer is not the resumed Android activity."
@@ -44,15 +64,15 @@ assert_game_window() {
   printf '%s\n' "$activity_dump"
 
   # Use global dumpsys window: API 35 images omit current focus from "windows".
-  window_dump="$(timeout 30s adb shell dumpsys window)"
+  window_dump="$(adb_retry timeout 30s adb shell dumpsys window)"
   focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
   if ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
     if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' \
        && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
       echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
-      adb shell input keyevent KEYCODE_BACK || true
+      adb_retry adb shell input keyevent KEYCODE_BACK || true
       sleep 3
-      window_dump="$(timeout 30s adb shell dumpsys window)"
+      window_dump="$(adb_retry timeout 30s adb shell dumpsys window)"
       focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
     fi
   fi
@@ -65,26 +85,30 @@ assert_game_window() {
   printf '%s\n' "$window_dump" > build/android/emulator-window.txt
 }
 
+echo "ANDROID_QA_STAGE=install"
 echo "Installing Divslayer QA APK"
 wait_for_adb
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb logcat -c
-timeout 240s adb install -r build/android/Divslayer-QA.apk
-adb shell pm path com.example.divslayer.qa | grep -F 'package:'
+adb_retry timeout 240s adb install -r build/android/Divslayer-QA.apk
+adb_retry adb shell pm path com.example.divslayer.qa | grep -F 'package:'
 
-launcher="$(timeout 30s adb shell cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.example.divslayer.qa | tr -d '\r')"
+launcher="$(adb_retry timeout 30s adb shell cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.example.divslayer.qa | tr -d '\r')"
 printf '%s\n' "$launcher" | grep -F 'com.example.divslayer.qa/'
 
-timeout 60s adb shell monkey -p com.example.divslayer.qa 1
+adb_retry timeout 60s adb shell monkey -p com.example.divslayer.qa 1
 # The title scene builds the procedural Zabol village behind the menu.
+echo "ANDROID_QA_STAGE=launch_wait_for_title_menu"
 sleep 45
-wait_for_adb
+wait_for_adb 45
+echo "ANDROID_QA_STAGE=title_menu_ready"
 
-timeout 30s adb logcat -d -v time > build/android/emulator-logcat.txt
+adb_retry timeout 45s adb logcat -d -v time > build/android/emulator-logcat.txt
 if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/emulator-logcat.txt; then
   echo "::error::Android runtime reported a fatal or Godot script error before touch."
   exit 1
 fi
+echo "ANDROID_QA_STAGE=verify_godot_logcat"
 grep -F 'Godot Engine v4.7.2.stable.official' build/android/emulator-logcat.txt
 grep -F 'OpenGL API OpenGL ES' build/android/emulator-logcat.txt
 app_pid="$(timeout 20s adb shell pidof com.example.divslayer.qa 2>/dev/null | tr -d '\r' || true)"
@@ -92,9 +116,10 @@ test -n "$app_pid"
 echo "Divslayer process is alive before touch: $app_pid"
 assert_game_window
 
+echo "ANDROID_QA_STAGE=capture_title_menu"
 # Save the actual title menu before sending input.
-timeout 30s adb shell screencap -p /sdcard/divslayer-qa-title-menu.png
-timeout 30s adb pull /sdcard/divslayer-qa-title-menu.png build/android/emulator-title-menu.png
+adb_retry timeout 30s adb shell screencap -p /sdcard/divslayer-qa-title-menu.png
+adb_retry timeout 30s adb pull /sdcard/divslayer-qa-title-menu.png build/android/emulator-title-menu.png
 test -s build/android/emulator-title-menu.png
 
 read -r screen_width screen_height < <(python3 - <<'PY'
@@ -114,12 +139,13 @@ test "$screen_height" -gt 0
 # ~68.5% height. (Previous 54.1% Y coordinate landed above the button.)
 tap_x=$((screen_width * 767 / 1000))
 tap_y=$((screen_height * 685 / 1000))
+echo "ANDROID_QA_STAGE=send_new_game_touch"
 echo "Sending Android ADB touch to New Game at ${tap_x},${tap_y} on ${screen_width}x${screen_height}"
-timeout 15s adb shell input tap "$tap_x" "$tap_y"
+adb_retry timeout 15s adb shell input tap "$tap_x" "$tap_y"
 sleep 8
 wait_for_adb
 
-timeout 30s adb logcat -d -v time > build/android/emulator-logcat.txt
+adb_retry timeout 45s adb logcat -d -v time > build/android/emulator-logcat.txt
 if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/emulator-logcat.txt; then
   echo "::error::Android runtime reported a fatal or Godot script error after the touch event."
   exit 1
@@ -128,10 +154,11 @@ app_pid="$(timeout 20s adb shell pidof com.example.divslayer.qa 2>/dev/null | tr
 test -n "$app_pid"
 assert_game_window
 
-timeout 30s adb shell screencap -p /sdcard/divslayer-qa-after-touch.png
-timeout 30s adb pull /sdcard/divslayer-qa-after-touch.png build/android/emulator-launch.png
+adb_retry timeout 30s adb shell screencap -p /sdcard/divslayer-qa-after-touch.png
+adb_retry timeout 30s adb pull /sdcard/divslayer-qa-after-touch.png build/android/emulator-launch.png
 test -s build/android/emulator-launch.png
 
+echo "ANDROID_QA_STAGE=capture_class_selection"
 # Assert the tap advanced from the title menu to the class-selection screen.
 # The class-selection "Start Adventure" button is a large gold control at 20–44%
 # screen width and 63–78% screen height; this region is empty on the title menu.
@@ -222,5 +249,6 @@ print("DIVSLAYER_CLASS_SELECT_VISUAL_PASS")
 PY
 
 sha256sum build/android/emulator-title-menu.png build/android/emulator-launch.png | tee build/android/screenshot-sha256.txt
+echo "ANDROID_QA_STAGE=complete"
 echo "DIVSLAYER_ANDROID_TOUCH_INPUT_SENT"
 echo 'Divslayer launched, accepted an Android ADB touch event, and remained the focused Android app.'
