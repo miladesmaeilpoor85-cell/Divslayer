@@ -170,6 +170,24 @@ export function repeatedInteractionRecoveryHint(history) {
   return "NO-PROGRESS RECOVERY: You already pressed E once in the previous turn, but the latest visible screenshot still does not show readable dialogue or an interaction result. Do NOT press E again. Select one short WASD movement (about 160–220 ms) that brings the hero closer to the nearest clearly visible NPC, based only on this screenshot. Only try E again after a later screenshot visibly confirms the hero is within interaction range or a dialogue prompt appears. If no safe direction is clear, return an empty actions array.";
 }
 
+/**
+ * Select a bounded recovery step after a failed NPC interaction.
+ * Prefer an explicit relative direction described by the vision model; when
+ * it cannot identify one, probe east briefly rather than idling forever.
+ * The direction is still a normal allowlisted player keyboard input.
+ */
+export function interactionRecoveryMovement(history) {
+  if (!repeatedInteractionRecoveryHint(history)) return null;
+  const latest = history[history.length - 1];
+  const description = String(latest?.goal ?? "") + " " + String(latest?.rationale ?? "");
+  let key = "d";
+  if (/\\b(left|west|to the left|on the left)\\b/i.test(description)) key = "a";
+  else if (/\\b(up|above|north|ahead)\\b/i.test(description)) key = "w";
+  else if (/\\b(down|below|south|beneath)\\b/i.test(description)) key = "s";
+  else if (/\\b(right|east|to the right|on the right)\\b/i.test(description)) key = "d";
+  return { keys: [key], duration_ms: 700 };
+}
+
 /** Hard guard against repeating E when the previous visible result showed no dialogue. */
 export function shouldBlockRepeatedInteraction(history, nextDecision) {
   if (!repeatedInteractionRecoveryHint(history)) return false;
