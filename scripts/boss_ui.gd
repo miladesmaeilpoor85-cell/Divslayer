@@ -138,7 +138,11 @@ func _process(_dt: float) -> void:
 			nm += Game.t("  · magma armour", "، زرهِ مذاب")
 	# (v0.23, playtest: "Shielded" and nobody knew why) the shield and what breaks it, on the bar itself
 	if int(boss.get("shield")) > 0:
-		nm += Game.t("  · shielded: break the pillars (%d)" % int(boss.shield), "، سپر دارد: ستون‌ها را بشکن (%s)" % Game.num(int(boss.shield)))
+		var pillars: int = int(boss.shield)
+		if boss.type == "boss" and Game.rehearsal and Game.practice_stage == "DuelQuickStart":
+			nm += Game.t("  · Bait into pillar (%d)" % pillars, "، یورش را به ستون بکشان (%s)" % Game.num(pillars))
+		else:
+			nm += Game.t("  · shielded: break the pillars (%d)" % pillars, "، سپر دارد: ستون‌ها را بشکن (%s)" % Game.num(pillars))
 	elif boss.type == "boss" and full:
 		nm += Game.t("  · Strike now", "، اکنون ضربه بزن")
 	elif boss.type == "zahhak" and boss.has_method("zh_chains") and boss.zh_chains() > 0:
