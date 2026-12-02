@@ -102,7 +102,7 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     value.actions = value.actions.map((action, index) => {
       if (!action || typeof action !== "object" || Array.isArray(action)) return action;
       let duration = action.duration_ms;
-      if (typeof duration === "string" && /^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(duration.trim())) {
+      if (typeof duration === "string" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(duration.trim())) {
         duration = Number(duration.trim());
         defaultsApplied.push("action_" + index + "_duration_ms_numeric_string_coerced");
       }
