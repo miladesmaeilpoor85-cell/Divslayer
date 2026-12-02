@@ -2,6 +2,7 @@ extends Node
 ## Unit tests for the Godot-native offline policy contract.
 
 const Agent = preload("res://experiments/offline-agent/godot/offline_agent.gd")
+const Navigator = preload("res://experiments/offline-agent/godot/offline_agent_navigator.gd")
 var fails: Array = []
 
 func check(label: String, ok: bool, info = null) -> void:
@@ -79,6 +80,58 @@ func run(_main: Node) -> void:
 	}]
 	action = Agent.decide(obs)
 	check("redirects_early_escape_away_from_map_boundary", action.type == "move" and float(action.x) > 0.0 and abs(float(action.y)) > 0.1, action)
+
+	# Collision-aware navigation must route around solid geometry rather than
+	# repeatedly pushing the Player directly into a wall.
+	var map_size := Vector2(400.0, 320.0)
+	var route_walls := [{"x": 150.0, "y": 80.0, "w": 40.0, "h": 160.0}]
+	var wall_blockers := Navigator.blocker_rects(route_walls, [])
+	var wall_path := Navigator.plan(map_size, route_walls, [], Vector2(60.0, 160.0), Vector2(340.0, 160.0))
+	check("route_planner_finds_path_around_wall", wall_path.size() >= 3 and Navigator.path_clear(wall_path, wall_blockers), wall_path)
+	check("route_planner_rejects_direct_wall_crossing",
+		not Navigator.segment_clear(Vector2(60.0, 160.0), Vector2(340.0, 160.0), wall_blockers))
+	check("route_planner_keeps_all_waypoints_inside_map",
+		wall_path.all(func(point: Vector2): return point.x >= 18.0 and point.x <= 382.0 and point.y >= 18.0 and point.y <= 302.0),
+		wall_path)
+
+	# Other exits are treated as blockers, while the exit selected by the live
+	# quest compass remains traversable.
+	var portal_rows := [{"to": "dungeon", "x": 170.0, "y": 80.0, "w": 60.0, "h": 160.0}]
+	var blocked_portal_rows := Navigator.blocker_rects([], portal_rows, "forest")
+	var detour_path := Navigator.plan(map_size, [], portal_rows, Vector2(60.0, 160.0), Vector2(340.0, 160.0), "forest")
+	check("route_planner_avoids_non_target_exit", detour_path.size() >= 3 and Navigator.path_clear(detour_path, blocked_portal_rows), detour_path)
+	var selected_exit_rows := Navigator.blocker_rects([], portal_rows, "dungeon")
+	var selected_exit_path := Navigator.plan(map_size, [], portal_rows, Vector2(60.0, 160.0), Vector2(200.0, 160.0), "dungeon")
+	check("route_planner_keeps_selected_exit_open",
+		Navigator.point_clear(Vector2(200.0, 160.0), selected_exit_rows)
+		and selected_exit_path.size() >= 2
+		and Navigator.path_clear(selected_exit_path, selected_exit_rows), selected_exit_path)
+
+	var impossible_path := Navigator.plan(map_size, [{"x": 0.0, "y": 0.0, "w": 400.0, "h": 320.0}], [],
+		Vector2(60.0, 160.0), Vector2(340.0, 160.0))
+	check("route_planner_fails_closed_when_no_safe_route_exists", impossible_path.is_empty())
+
+	# The deterministic decision policy should use the route's first waypoint
+	# for a real objective when navigation geometry is part of the observation.
+	obs = base_observation()
+	obs.player.x = 60.0
+	obs.player.y = 160.0
+	obs.objective = {"kind": "npc", "x": 340.0, "y": 160.0, "map_key": "village"}
+	obs.interactables = [{"id": "npc_target", "kind": "npc", "x": 340.0, "y": 160.0}]
+	obs.navigation = {
+		"map_key": "village",
+		"map_width": map_size.x,
+		"map_height": map_size.y,
+		"walls": route_walls,
+		"exits": []
+	}
+	action = Agent.decide(obs)
+	check("offline_agent_uses_collision_route_for_quest_npc",
+		action.type == "move" and action.reason == "approach_quest_objective_via_collision_route"
+		and abs(float(action.y)) > 0.1, action)
+
+	obs.navigation.walls = [{"x": NAN, "y": 80.0, "w": 40.0, "h": 160.0}]
+	check("invalid_navigation_geometry_is_rejected", Agent.decide(obs).reason == "invalid_observation")
 
 	obs = base_observation()
 	obs.enemies = [{"id": "near", "x": 20.0, "y": 0.0}]
