@@ -90,9 +90,11 @@ func run(_main: Node) -> void:
 	check("route_planner_finds_path_around_wall", wall_path.size() >= 3 and Navigator.path_clear(wall_path, wall_blockers), wall_path)
 	check("route_planner_rejects_direct_wall_crossing",
 		not Navigator.segment_clear(Vector2(60.0, 160.0), Vector2(340.0, 160.0), wall_blockers))
-	check("route_planner_keeps_all_waypoints_inside_map",
-		wall_path.all(func(point: Vector2): return point.x >= 18.0 and point.x <= 382.0 and point.y >= 18.0 and point.y <= 302.0),
-		wall_path)
+	var waypoints_in_bounds := true
+	for point in wall_path:
+		if point.x < 18.0 or point.x > 382.0 or point.y < 18.0 or point.y > 302.0:
+			waypoints_in_bounds = false
+	check("route_planner_keeps_all_waypoints_inside_map", waypoints_in_bounds, wall_path)
 
 	# Other exits are treated as blockers, while the exit selected by the live
 	# quest compass remains traversable.
