@@ -240,6 +240,14 @@ func run(_main: Node) -> void:
 		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, false, true, false))
 	check("attack_buffer_is_cleared_on_ultimate",
 		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, false, false, true))
+	check("attack_charge_cancels_when_scene_tree_pauses",
+		PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_PAUSED))
+	check("attack_charge_cancels_when_android_app_pauses",
+		PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_APPLICATION_PAUSED))
+	check("attack_charge_cancels_when_application_loses_focus",
+		PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_APPLICATION_FOCUS_OUT))
+	check("attack_charge_is_not_cancelled_when_application_regains_focus",
+		not PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_APPLICATION_FOCUS_IN))
 
 
 	# Direction changes must preserve normalized gait phase instead of snapping
