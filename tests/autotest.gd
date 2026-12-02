@@ -59,7 +59,7 @@ func run(m: Node) -> void:
 				img.save_png(shots_dir.path_join(key + ".png"))
 
 	report["map_count"] = report["maps"].size()
-	var map_tour_valid := report["map_count"] == map_keys().size()
+	var map_tour_valid: bool = int(report["map_count"]) == map_keys().size()
 	for map_key in report["maps"]:
 		var map_record: Dictionary = report["maps"][map_key]
 		map_tour_valid = map_tour_valid and int(map_record.get("free_dirs_at_start", 0)) >= 3
