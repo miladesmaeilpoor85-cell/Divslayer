@@ -707,11 +707,21 @@ func _finish(reason: String) -> void:
 				boss_max_hp = float(boss.max_hp)
 				boss_name = str(boss.type)
 				break
+	var picked_value: Variant = Game.state.get("picked", [])
+	var picked_count := picked_value.size() if picked_value is Array else 0
+	var quest_state := {
+		"q1": Game.q(1),
+		"q1_step": Game.quest_step("q1") if Game.q(1) != "not_started" else "",
+		"q2": Game.q(2),
+		"q3": Game.q(3)
+	}
 	var summary := {
 		"schema_version": SCHEMA_VERSION,
 		"finish_reason": reason,
 		"elapsed_seconds": elapsed,
 		"class": str(Game.cls),
+		"quest_state": quest_state,
+		"items_picked": picked_count,
 		"map": str(player.world.key) if is_instance_valid(player) and player.world != null else "",
 		"player_dead": bool(player.dead) if is_instance_valid(player) else true,
 		"player_hp": float(Game.hp),
