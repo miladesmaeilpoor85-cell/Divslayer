@@ -18,6 +18,7 @@ var spd := 60.0
 var xp := 5
 var gold := 1
 var boss := false
+var miniboss := false
 var box := Vector2(24, 24)
 var home := Vector2.ZERO
 var dead := false
@@ -122,6 +123,7 @@ func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 	var shd = Game.enemy_def(t).get("shoots", {})
 	shoots = shd if typeof(shd) == TYPE_DICTIONARY else {}
 	var enemy_data: Dictionary = Game.enemy_def(t)
+	miniboss = bool(enemy_data.get("miniboss", false))
 	can_leap = bool(enemy_data.get("canLeap", false))
 	can_teleport = bool(enemy_data.get("canTeleport", false))
 	leap_cooldown = randf_range(1.0, 1.8)
@@ -176,9 +178,9 @@ static func contact_attack_in_range(enemy_bounds: Rect2, target_bounds: Rect2, r
 	return enemy_bounds.grow(maxf(0.0, reach)).intersects(target_bounds)
 
 
-static func should_start_contact_attack(hit_cooldown: float, windup: float, is_boss: bool,
+static func should_start_contact_attack(hit_cooldown: float, windup: float, is_boss_or_miniboss: bool,
 		target_valid: bool, target_alive: bool, in_range: bool, another_move_active: bool) -> bool:
-	return hit_cooldown <= 0.0 and windup <= 0.0 and not is_boss and target_valid and target_alive and in_range and not another_move_active
+	return hit_cooldown <= 0.0 and windup <= 0.0 and not is_boss_or_miniboss and target_valid and target_alive and in_range and not another_move_active
 
 
 static func should_resolve_contact_attack(windup: float, target_valid: bool, target_alive: bool,
@@ -394,7 +396,7 @@ func _physics_process(dt: float) -> void:
 		# Ordinary enemies announce a short contact strike before it can hurt the hero.
 		# Bosses/minibosses keep their authored, fully telegraphed move sets.
 		var target_in_contact_range := contact_attack_in_range(hit_rect(), p.body_rect())
-		if chasing and should_start_contact_attack(hit_cd, contact_windup, boss,
+		if chasing and should_start_contact_attack(hit_cd, contact_windup, boss or miniboss,
 				is_instance_valid(p), not p.dead, target_in_contact_range, special_move):
 			_start_contact_attack(p)
 			special_move = true
