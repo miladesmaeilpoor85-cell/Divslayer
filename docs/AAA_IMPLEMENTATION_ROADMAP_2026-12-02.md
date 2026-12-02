@@ -343,3 +343,32 @@ This checkpoint records the work completed after the initial repository audit. I
 6. نقشه‌ها، art و انتشار: حفظ تفکیک QA و release؛ مدرک مجوز هر دارایی و تست روی گوشی فیزیکی همچنان gate است.
 
 **مرز ارتقا:** این checkpoint فقط واقعیت اجرای ابزارها و وضعیت PRها را ثبت می‌کند. هیچ یک از نتایج محدود به معنی تکمیل بازی، اثبات مجوز تجاری یا تأیید انتشار نیست.
+
+
+---
+
+## ۱۲. ممیزی جایگزین رفتار دشمن — Beehave (۲ دسامبر ۲۰۲۶)
+
+پس از ناموفق ماندن Android emulator gate در آزمایش LimboAI، مخزن Beehave به‌عنوان نامزد جایگزین بررسی شد. این بررسی از README، tag/release، LICENSE، workflow CI و سورس اصلی addon انجام شد؛ هنوز POC داخل Divslayer اجرا نشده است.
+
+- مخزن: [bitbrain/beehave](https://github.com/bitbrain/beehave)، شاخهٔ پیش‌فرض `godot-4.x`، فعال و غیر-archived؛ زبان اصلی GDScript، حدود **۳٬۳۳۸ Star** و **۱۷۶ Fork** در زمان بررسی. این اعداد فقط میزان توجه/استفاده احتمالی را نشان می‌دهند.
+- مجوز فایل `LICENSE` در tag بررسی‌شده MIT است؛ حفظ notice حق‌نشر در توزیع لازم است. این ارزیابی فقط دربارهٔ کد افزونه است و مجوز هر دارایی نمونه یا پروژهٔ همراه باید جدا بررسی شود.
+- آخرین Release رسمی مشاهده‌شده `v2.9.3` با تاریخ ۱۸ اوت ۲۰۲۶ است: [release notes](https://github.com/bitbrain/beehave/releases/tag/v2.9.3). خود release اعلام می‌کند با Godot 4.7 سازگار است؛ `project.godot` همان tag نیز feature نسخهٔ 4.7 را ثبت می‌کند.
+- آخرین push شاخهٔ `godot-4.x` در ۲۰ سپتامبر ۲۰۲۶، commit `fe589153fa780a3f88989578ceb5f539afffb7c2` است. CI آن commit در [run 35537492694](https://github.com/bitbrain/beehave/actions/runs/35537492694) با matrix نسخه‌های Godot 4.5.1، 4.6.3 و 4.7 موفق شده است. این run روی commit شاخهٔ توسعه است، نه الزاماً tag پایدار v2.9.3.
+- **ناسازگاری مستندات:** جدول README نسخهٔ `2.10+` را برای Godot 4.5+ پیشنهاد می‌کند، اما release v2.9.3 می‌گوید با Godot 4.7 سازگار است و پروژهٔ همان tag نیز Godot 4.7 را اعلام می‌کند. پیش از نصب باید نسخه دقیق pin و روی Godot 4.7.2 آزمایش شود؛ به عبارت README به‌تنهایی تکیه نمی‌کنیم.
+- سورس addon در مسیر `addons/beehave` از GDScript تشکیل شده و در فایل‌های اصلی بررسی‌شده GDExtension یا کتابخانهٔ native لازم ندارد؛ در نتیجه نسبت به LimboAI وابستگی native/ABI و ریسک اندازه APK کمتری *انتظار می‌رود*، ولی اندازه واقعی export و رفتار Android هنوز باید اندازه‌گیری شود.
+- فعال‌کردن افزونه از طریق EditorPlugin دو Autoload به نام‌های `BeehaveGlobalMetrics` و `BeehaveGlobalDebugger` ثبت می‌کند و debugger/custom type را اضافه می‌کند. نصب فقط کپی کردن یک فایل نیست؛ باید تغییرات project settings، Autoloadها و script_templates در پروژه آزمایشی کنترل و هنگام حذف پاک‌سازی شود.
+- `BeehaveTree` به‌طور پیش‌فرض روی physics tick اجرا می‌شود؛ `tick_rate` و حالت‌های IDLE/PHYSICS/MANUAL در API وجود دارند. برای تعداد زیاد دشمنان، نرخ tick باید پروفایل و محدود شود. README خود پروژه هم Behavior Tree را برای AI ساده overkill می‌داند.
+- CI upstream از GdUnit4 برای تست‌ها استفاده می‌کند؛ این وابستگی، وابستگی زمان اجرای addon نیست و در صورت ساخت fixture فقط باید در محیط آزمایش باقی بماند.
+
+### تصمیم
+
+**Beehave نامزد مناسب‌تری برای POC ایزوله نسبت به ادغام مستقیم LimboAI است، اما هنوز برای production پذیرفته نشده است.** گام بعدی پیشنهادی:
+
+1. tag `v2.9.3` را pin و فقط در پروژهٔ آزمایشی جداگانه نصب کنیم.
+2. یک دشمن موجود را با یک رفتار سادهٔ Patrol → Chase → Telegraph → Attack در Beehave پیاده کنیم؛ الگوریتم، hitbox، زمان‌بندی و combat balance را از سیستم فعلی کپی کنیم، نه اینکه هم‌زمان طراحی مبارزه را عوض کنیم.
+3. در Godot 4.7.2، import/editor، اجرا/حذف افزونه، tick rate، scene reload و آزادشدن Autoloadها را تست کنیم.
+4. APK آزمایشی baseline و Beehave را با تنظیمات برابر بسازیم؛ اندازه، startup، CPU/frame time، حافظه، تعداد دشمنان و پایداری emulator را مقایسه کنیم.
+5. اگر رفتار بهتر یا نگهداشت‌پذیری بالاتر بدون افت موبایل ثابت نشد، AI فعلی حفظ و افزونه رد شود.
+
+تا قبل از عبور این gate، هیچ dependency یا Autoload مربوط به Beehave به پروژهٔ اصلی اضافه نمی‌شود.
