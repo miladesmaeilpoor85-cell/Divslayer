@@ -35,6 +35,9 @@ func run(_main: Node) -> void:
 	}]
 	var action := Agent.decide(obs)
 	check("active_telegraph_prioritizes_dodge", action.type == "dodge" and float(action.x) > 0.0, action)
+	obs.enemies[0].targetable = false
+	action = Agent.decide(obs)
+	check("untargetable_boss_telegraph_still_prioritizes_dodge", action.type == "dodge" and float(action.x) > 0.0, action)
 
 	obs = base_observation()
 	obs.enemies = [{
