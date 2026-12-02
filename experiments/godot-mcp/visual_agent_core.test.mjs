@@ -157,9 +157,28 @@ test("bounds finite numeric vision durations to safe integer milliseconds", () =
   assert.deepEqual(fractional.decision.actions, [{ keys: ["d"], duration_ms: 240 }]);
 });
 
-test("does not coerce missing or non-numeric vision durations", () => {
-  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+test("coerces plain numeric-string vision durations and keeps them within safe bounds", () => {
+  const ordinary = normalizeVisionDecision(JSON.stringify({
     ...valid, actions: [{ keys: ["w"], duration_ms: "900" }],
+  }));
+  assert.deepEqual(ordinary.decision.actions, [{ keys: ["w"], duration_ms: 900 }]);
+  assert.ok(ordinary.defaults_applied.includes("action_0_duration_ms_numeric_string_coerced"));
+
+  const high = normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["d"], duration_ms: "5000" }],
+  }));
+  assert.deepEqual(high.decision.actions, [{ keys: ["d"], duration_ms: 1000 }]);
+  assert.ok(high.defaults_applied.includes("action_0_duration_ms_bounded"));
+
+  const fractional = normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["s"], duration_ms: "240.9" }],
+  }));
+  assert.deepEqual(fractional.decision.actions, [{ keys: ["s"], duration_ms: 240 }]);
+});
+
+test("still rejects missing and malformed vision durations", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    ...valid, actions: [{ keys: ["w"], duration_ms: "900ms" }],
   })), /duration_ms must be an integer/);
   assert.throws(() => normalizeVisionDecision(JSON.stringify({
     ...valid, actions: [{ keys: ["w"] }],
