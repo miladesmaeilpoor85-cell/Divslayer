@@ -108,6 +108,10 @@ jobs:
           fi
           test -s "$addon_dest/limboai.gdextension"
           bin_dir="$addon_dest/bin"
+          # The upstream merged artifact may also contain a second descriptor
+          # inside bin/. Godot discovers both descriptors and reports duplicate
+          # UIDs, so keep the authoritative top-level addon descriptor only.
+          rm -f "$bin_dir/limboai.gdextension" "$bin_dir/limboai.gdextension.uid"
           echo "GDExtension files shipped in pinned release:"
           find "$bin_dir" -maxdepth 1 -type f -printf '%f (%s bytes)\\n' | sort
           echo "Android GDExtension libraries:"
