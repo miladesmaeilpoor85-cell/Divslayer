@@ -115,11 +115,13 @@ jobs:
           marker = 'VisualPlaytest="*res://visual3d/addition.gd"'
           if marker not in text:
               raise SystemExit("Could not locate VisualPlaytest autoload insertion point")
-          replacement = marker + '\\nBeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"\\nBeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"'
+          replacement = marker + "\\nBeehaveGlobalMetrics=\"*res://addons/beehave/metrics/beehave_global_metrics.gd\"\\nBeehaveGlobalDebugger=\"*res://addons/beehave/debug/global_debugger.gd\""
           if "BeehaveGlobalMetrics=" not in text:
               text = text.replace(marker, replacement, 1)
           path.write_text(text, encoding="utf-8")
           PY
+          grep -F 'BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"' project.godot
+          grep -F 'BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"' project.godot
           mkdir -p artifacts/beehave/full-game
           godot --headless --editor --path . --quit 2>&1 | tee artifacts/beehave/full-game/editor-import.log
           if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" artifacts/beehave/full-game/editor-import.log; then
