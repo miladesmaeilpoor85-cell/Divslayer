@@ -14,6 +14,7 @@ on:
       - "experiment/beehave-real-enemy-parity"
     paths:
       - "experiments/beehave-4.7.2/**"
+      - "tests/beehave_enemy_parity.gd"
       - ".github/workflows/beehave-4.7.2-poc.yml"
       - ".github/scripts/run-beehave-emulator-qa.sh"
   workflow_dispatch:
