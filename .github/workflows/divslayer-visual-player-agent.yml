@@ -121,19 +121,19 @@ jobs:
           node --input-type=module -e 'import("./experiments/godot-mcp/visual_player_agent.mjs").then(() => console.log("Visual player agent imports its pinned MCP SDK successfully."))'
 
   autonomous-visual-play:
-    name: Vision-driven ${{ inputs.hero_class }} / ${{ inputs.stage }}
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
+    name: Vision-driven ${{ inputs.hero_class || 'warrior' }} / ${{ inputs.stage || 'village' }}
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call' || (github.event_name == 'pull_request' && vars.DIVSLAYER_ENABLE_VISION_AGENT == 'true')
     needs: [validate-agent-contract]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class }}
-      DIVSLAYER_AGENT_STAGE: ${{ inputs.stage }}
-      DIVSLAYER_AGENT_MAP: ${{ inputs.target_map }}
-      DIVSLAYER_AGENT_BOSS: ${{ inputs.target_boss }}
-      DIVSLAYER_VISION_MODEL: ${{ inputs.vision_model }}
-      DIVSLAYER_VISION_MAX_TURNS: ${{ inputs.max_turns }}
-      DIVSLAYER_AGENT_GOAL: "Play the selected Divslayer area as a human. Explore visible paths, speak with NPCs, fight enemies, collect reachable loot and pursue visible quest objectives. Confirm every outcome from screenshots. Requested stage: ${{ inputs.stage }}; selected map: ${{ inputs.target_map }}; selected boss: ${{ inputs.target_boss }}."
+      DIVSLAYER_AGENT_CLASS: ${{ inputs.hero_class || 'warrior' }}
+      DIVSLAYER_AGENT_STAGE: ${{ inputs.stage || 'village' }}
+      DIVSLAYER_AGENT_MAP: ${{ inputs.target_map || 'village' }}
+      DIVSLAYER_AGENT_BOSS: ${{ inputs.target_boss || '' }}
+      DIVSLAYER_VISION_MODEL: ${{ inputs.vision_model || 'gpt-4o-mini' }}
+      DIVSLAYER_VISION_MAX_TURNS: ${{ inputs.max_turns || 8 }}
+      DIVSLAYER_AGENT_GOAL: "Run a bounded visual smoke test in the village as a human player: inspect the visible screen, explore nearby space, and speak with one clearly visible NPC if reachable. Stop after the interaction or at the 8-cycle limit. Confirm any result only from screenshots. This is not a full campaign or quest-completion claim."
       GODOT_MCP_EXPECTED_VERSION: "4.3.0"
       GODOT_MCP_UPSTREAM_SHA: d25dfbb1684e890c4f24ec8e761126aa1e907c3d
     steps:
@@ -271,10 +271,21 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/upstream/godot-mcp/server/node_modules" "$agent_modules"
           node --input-type=module -e 'import("./experiments/godot-mcp/visual_player_agent.mjs").then(() => console.log("Visual player agent imports its pinned MCP SDK successfully."))'
 
+      - name: Confirm the owner-configured vision API key is available
+        shell: bash
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::Configure the OPENAI repository Actions secret before running this bounded visual test."
+            exit 1
+          fi
+
       - name: Run screenshot-driven visual player
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI || secrets.OPENAI_API_KEY || secrets.AI }}
           DIVSLAYER_VISION_API_BASE_URL: ${{ vars.DIVSLAYER_VISION_API_BASE_URL }}
         run: |
           set -euo pipefail
@@ -317,7 +328,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Divslayer-visual-agent-${{ inputs.hero_class }}-${{ inputs.stage }}
+          name: Divslayer-visual-agent-${{ inputs.hero_class || 'warrior' }}-${{ inputs.stage || 'village' }}
           path: |
             visual-agent-artifacts/
             ${{ runner.temp }}/visual-agent-import.log
