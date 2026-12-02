@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVisionDecision, validateVisionDecision, normalizeVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart } from "./visual_agent_core.mjs";
+import { parseVisionDecision, validateVisionDecision, normalizeVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint } from "./visual_agent_core.mjs";
 
 const valid = {
   goal: "Move toward the visible gate",
@@ -340,4 +340,24 @@ test("does not merge conflicting key sequences or ambiguous durations", () => {
     ...valid,
     actions: [{ keys: ["e"] }, { duration_ms: 180 }, { duration_ms: 300 }],
   })), /at most one entry per screenshot/);
+});
+
+test("detects repeated NPC interaction attempts and asks the player to approach instead", () => {
+  const hint = repeatedInteractionRecoveryHint([
+    { goal: "Talk to the NPC", actions: [{ keys: ["e"], duration_ms: 1000 }], done: false },
+    { goal: "Talk to the NPC", actions: [{ keys: ["e"], duration_ms: 1000 }], done: false },
+  ]);
+  assert.match(hint, /Do NOT press E again/);
+  assert.match(hint, /WASD movement/);
+});
+
+test("does not apply NPC recovery when a dialogue goal or repeated E action is absent", () => {
+  assert.equal(repeatedInteractionRecoveryHint([
+    { goal: "Fight the enemy", actions: [{ keys: ["j"], duration_ms: 160 }], done: false },
+    { goal: "Fight the enemy", actions: [{ keys: ["j"], duration_ms: 160 }], done: false },
+  ]), "");
+  assert.equal(repeatedInteractionRecoveryHint([
+    { goal: "Talk to the NPC", actions: [{ keys: ["e"], duration_ms: 160 }], done: false },
+    { goal: "Talk to the NPC", actions: [{ keys: ["w"], duration_ms: 160 }], done: false },
+  ]), "");
 });
