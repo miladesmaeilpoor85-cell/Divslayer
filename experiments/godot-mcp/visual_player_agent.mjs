@@ -25,7 +25,7 @@ const GOAL = process.env.DIVSLAYER_AGENT_GOAL ??
 const SYSTEM_PROMPT = [
   "You are an autonomous human-style player of Divslayer, a 2D fantasy action RPG inspired by Persian mythology.",
   "You are not a developer, debugger, game tester with hidden telemetry, or game master. You can only see the supplied screenshot.",
-  "Choose cautious, short real keyboard actions and verify their effects in the next screenshot.",
+  "Choose exactly one cautious, short real keyboard action per turn, then verify its effect in the next screenshot. Never batch repeated interactions or multiple movement steps.",
   "Navigate using W/A/S/D. Interact or talk to nearby people and collect nearby objects using E. Attack with J or Space; dodge with K; block with C or N; use a potion with Q; use class skills with Shift, X, R, or the other visible mapped controls.",
   "Read dialogue and visible quest text. Advance dialogue only after reading it. Choose a dialogue option only when its meaning is visible.",
   "Explore visible exits and paths. In combat, approach carefully, attack when in range, evade visible threats, and use skills/potions when the screen suggests they are useful.",
@@ -33,7 +33,7 @@ const SYSTEM_PROMPT = [
   "The screen is the only source of game state. Never invent health, inventory, enemy positions, quest flags, map coordinates, or hidden objectives.",
   "Return exactly one JSON object with every field present: goal, rationale, actions, done, completion_evidence. Never omit a field. If uncertain, done must be false and completion_evidence must be an empty string.",
   "Use the plural field actions as an array, not a singular action field. Example shape: {\"goal\":\"Move toward the visible gate\",\"rationale\":\"The path is open\",\"actions\":[{\"keys\":[\"w\"],\"duration_ms\":180}],\"done\":false,\"completion_evidence\":\"\"}.",
-  "actions is an array with zero to three items. Each action object must contain exactly two fields: keys (one or two lowercase allowed key names) and duration_ms (80 to 1000). Do not add explanation, confidence, labels, or other fields inside an action object. Allowed key names are w,a,s,d,space,j,k,c,n,e,q,shift,1,l,x,2,i,r,3,u,t,z,ctrl,b,f,h.",
+  "actions is an array with zero or one item only. Each turn may execute at most ONE action object. Each action object must contain exactly two fields: keys (one or two lowercase allowed key names) and duration_ms (80 to 1000). Never repeat E or any other key as a batch. Do not add explanation, confidence, labels, or other fields inside an action object. Allowed key names are w,a,s,d,space,j,k,c,n,e,q,shift,1,l,x,2,i,r,3,u,t,z,ctrl,b,f,h.",
   "When the screen is ambiguous, use a short observation-oriented movement or no action, then inspect the next screenshot. Never emit scripts, tool names, paths, code, or extra fields.",
   "Set done=true only if the screen explicitly shows the requested goal or a clear quest/game completion state. In that case actions must be empty and completion_evidence must describe visible text or a visible completion panel. When done=false, completion_evidence MUST be the empty string.",
 ].join(" ");
@@ -181,7 +181,7 @@ async function askVisionModel(screenshot, turn) {
         { type: "text", text: "Player goal: " + GOAL + "\nTurn: " + turn + " of " + MAX_TURNS +
           "\nRecent visual-action history: " + JSON.stringify(history) +
           "\nCurrent screenshot SHA-256: " + screenshot.sha256 +
-          "\nChoose the next bounded player action from what is visible now." },
+          "\nChoose at most ONE bounded player action from what is visible now. The game will be screenshotted again after that action." },
         createVisionImagePart(screenshot, VISION_CONFIG.provider),
       ],
     },
@@ -196,12 +196,12 @@ async function askVisionModel(screenshot, turn) {
         role: "user",
         content: "Your previous JSON did not satisfy the player-action schema. Correct the format only. " +
           "Return every required field: goal, rationale, actions, done, completion_evidence. " +
-          "actions must be an array of 0 to 3 objects. Each action object must contain exactly " +
+          "actions must be an array of 0 to 1 object. Do not batch repeated interactions. If no single safe action is clear, return an empty array. Each action object must contain exactly " +
           "keys (an array of one or two lowercase allowed Divslayer key names) and duration_ms " +
           "(an integer from 80 to 1000). Example: " +
           "{\"goal\":\"Move north\",\"rationale\":\"The path is open\",\"actions\":[{\"keys\":[\"w\"],\"duration_ms\":180}],\"done\":false,\"completion_evidence\":\"\"}. " +
           "Do not use a singular action field, key/press/direction aliases, extra action fields, or prose. " +
-          "If no safe action is clear, return actions as an empty array. Never claim completion without visible proof."
+          "Return at most one action. Never repeat the same key in a batch. If no single safe action is clear, return actions as an empty array. Never claim completion without visible proof."
       });
     }
 
@@ -214,7 +214,7 @@ async function askVisionModel(screenshot, turn) {
       body: JSON.stringify({
         model: MODEL,
         temperature: VISION_CONFIG.provider === "ollama-local" ? 0.1 : 0.15,
-        max_tokens: VISION_CONFIG.provider === "ollama-local" ? 640 : 320,
+        max_tokens: VISION_CONFIG.provider === "ollama-local" ? 256 : 320,
         // Ollama's OpenAI-compatible endpoint can route Qwen vision output into
         // its reasoning field while leaving message.content empty. Request a
         // final answer directly; never promote hidden reasoning into an action.
