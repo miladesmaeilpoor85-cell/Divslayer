@@ -15,6 +15,7 @@ ATTACK_RANGE = 64.0
 INTERACT_RANGE = 72.0
 DODGE_MARGIN = 28.0
 PARRY_WINDOW = 0.20
+DODGE_COMMIT_WINDOW = 0.28
 ESCAPE_LOOKAHEAD = 96.0
 
 
@@ -163,9 +164,13 @@ def decide(observation: Any, heal_threshold: float = DEFAULT_HEAL_THRESHOLD) -> 
         distance = math.hypot(dx, dy)
         if distance <= float(telegraph["radius"]) + DODGE_MARGIN:
             vx, vy = _safe_escape_vector(px, py, telegraph, player, observation.get("bounds"))
+            remaining = max(0.0, float(telegraph["remaining"]))
+            # Move out first and reserve dodge i-frames for the impact window.
+            if remaining > DODGE_COMMIT_WINDOW:
+                return {"type": "move", "x": vx, "y": vy, "reason": "evade_telegraph_early"}
             if player["dodge_ready"]:
                 return {"type": "dodge", "x": vx, "y": vy, "reason": "leave_boss_telegraph"}
-            if player["block_ready"] and float(telegraph["remaining"]) <= PARRY_WINDOW:
+            if player["block_ready"] and remaining <= PARRY_WINDOW:
                 return {"type": "block", "reason": "perfect_parry_window"}
             return {"type": "move", "x": vx, "y": vy, "reason": "escape_telegraph_without_dodge"}
 
