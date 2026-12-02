@@ -91,7 +91,9 @@ This is still an experimental bounded player, not a human-equivalent agent:
   physics simulation. Dynamic obstacles and every possible stuck state still
   need additional runtime validation.
 - It uses structured engine state, not screenshot-based visual perception.
-- The first campaign validation is a bounded Chapter I journey; it does not
-  claim full-game completion or prove optional quests / endings.
+- The current bounded Chapter I acceptance run verifies the live route from
+  village to forest to crypt, Arzhang defeat, the return to Zal, the Q1 reward
+  turn-in, and activation of Q2. It does not claim full-game completion or
+  prove later chapters, optional quests, or endings.
 - Navigation remains disabled by default. Existing boss-matrix tests continue
   to use the previous combat-only contract unless a runner explicitly opts in.
