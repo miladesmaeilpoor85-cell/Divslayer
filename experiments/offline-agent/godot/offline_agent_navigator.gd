@@ -18,7 +18,7 @@ static func plan(
 	body_radius := BODY_RADIUS,
 	exit_clearance := EXIT_CLEARANCE
 ) -> PackedVector2Array:
-	if map_size.x <= 0.0 or map_size.y <= 0.0 or intended_exit == null:
+	if map_size.x <= 0.0 or map_size.y <= 0.0:
 		return PackedVector2Array()
 	if not _finite_vector(map_size) or not _finite_vector(origin) or not _finite_vector(destination):
 		return PackedVector2Array()
