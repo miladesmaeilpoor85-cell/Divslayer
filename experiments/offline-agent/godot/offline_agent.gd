@@ -226,9 +226,9 @@ func _observe_navigation(ppos: Vector2) -> Dictionary:
 		navigation["training_post_y"] = training_post.y
 	# After the tutorial, make the first visit to Sindokht's actual shop.
 	# The agent must interact with the live NPC and spend the real starting purse.
-	if prepare_for_boss and not preparation_done and current_map == "village" and not Game.Tut.drilling():
+	if prepare_for_boss and not preparation_done and current_map == "village" and Game.Tut.step() in ["done", "skipped"]:
 		for npc in get_tree().get_nodes_in_group("npcs"):
-			if is_instance_valid(npc) and npc.is_inside_tree() and npc.get_parent() == player.world and str(npc.get_meta("id", "")) == "merchant":
+			if is_instance_valid(npc) and npc.is_inside_tree() and player.world.ysort.is_ancestor_of(npc) and str(npc.get_meta("id", "")) == "merchant":
 				navigation["target_map"] = current_map
 				navigation["target_kind"] = "npc"
 				navigation["has_target"] = true
