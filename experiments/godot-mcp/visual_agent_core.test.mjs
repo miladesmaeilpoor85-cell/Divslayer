@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVisionDecision, validateVisionDecision, normalizeVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint } from "./visual_agent_core.mjs";
+import { parseVisionDecision, validateVisionDecision, normalizeVisionDecision, extractScreenshot, resolveVisionConfig, createVisionImagePart, repeatedInteractionRecoveryHint, shouldBlockRepeatedInteraction } from "./visual_agent_core.mjs";
 
 const valid = {
   goal: "Move toward the visible gate",
