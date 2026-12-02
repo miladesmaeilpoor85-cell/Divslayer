@@ -32,9 +32,9 @@ export function parseVisionDecision(content) {
 }
 
 /**
- * Normalize only omitted explanatory metadata from a local vision model.
- * Never creates player actions, never infers task completion, and leaves
- * unknown or malformed fields for the strict validator to reject.
+ * Normalize omitted explanatory metadata and exact, bounded action wrappers from a local vision model.
+ * Never invents player controls, never infers task completion, and leaves unknown or malformed fields
+ * for the strict validator to reject.
  */
 export function normalizeVisionDecision(content, defaultGoal = "Observe the current game screen") {
   if (typeof content !== "string" || content.trim().length === 0) {
@@ -79,6 +79,21 @@ export function normalizeVisionDecision(content, defaultGoal = "Observe the curr
     delete value.keys;
     delete value.duration_ms;
     defaultsApplied.push("top_level_action_wrapped");
+  }
+  // Local vision models may wrap one otherwise-valid control in a singular action object.
+  // Accept only the exact {keys,duration_ms} shape; extra nested fields, unsafe keys,
+  // and invalid durations remain rejected by the strict validator.
+  const singularAction = value.action;
+  const singularActionKeys = singularAction && typeof singularAction === "object" && !Array.isArray(singularAction)
+    ? Object.keys(singularAction).sort()
+    : [];
+  if (!Object.prototype.hasOwnProperty.call(value, "actions") &&
+      singularActionKeys.length === 2 &&
+      singularActionKeys[0] === "duration_ms" &&
+      singularActionKeys[1] === "keys") {
+    value.actions = [{ keys: singularAction.keys, duration_ms: singularAction.duration_ms }];
+    delete value.action;
+    defaultsApplied.push("singular_action_wrapped");
   }
   if (value.done === false && typeof value.completion_evidence === "string" &&
       value.completion_evidence.trim().length > 0) {
