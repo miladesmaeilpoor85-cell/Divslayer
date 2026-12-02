@@ -125,9 +125,17 @@ func run(main: Node) -> void:
 	check("runtime_contact_attack_does_not_damage_before_warning_expires",
 		is_equal_approx(Game.hp, hp_before_warning), {"before": hp_before_warning, "after": Game.hp})
 
-	# Move beyond the warned reach while the wind-up is active.
-	hero.global_position = Vector2(700.0, 520.0)
+	# Use the actual player Dodge action to leave the warned reach before impact.
+	hero.stamina = 100.0
+	hero.dodge_cd = 0.0
+	hero.facing = "left"
+	var dodge_start: Vector2 = hero.global_position
+	hero.dodge()
 	await frames(24)
+	var dodge_left_marked_reach := not EnemyCombat.contact_attack_in_range(foe.hit_rect(), hero.body_rect())
+	check("runtime_contact_attack_uses_real_dodge_to_leave_warning_reach",
+		hero.global_position.distance_to(dodge_start) > 20.0 and dodge_left_marked_reach,
+		{"start": dodge_start, "end": hero.global_position, "outside_reach": dodge_left_marked_reach})
 	check("runtime_contact_attack_misses_after_real_player_evade",
 		is_equal_approx(Game.hp, hp_before_warning) and foe.contact_windup <= 0.0 and foe.contact_target == null,
 		{"before": hp_before_warning, "after": Game.hp, "windup": foe.contact_windup})
