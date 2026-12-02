@@ -135,6 +135,12 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/limboai-probe-debug.keystore"
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+            # This temporary CI-only key is used only to sign the probe Release
+            # APK, so Godot selects the smaller template_release GDExtension libs.
+            # It is not a production or Play Store signing key.
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/.android/limboai-probe-debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android"
           } >> "$GITHUB_ENV"
 
       - name: Register GDExtension for headless runtime
@@ -217,9 +223,9 @@ jobs:
             project="experiments/limboai-4.7.2/$variant"
             godot --headless --editor --path "$project" --quit 2>&1 | tee "artifacts/limboai/$variant-import.log"
             if [[ "$variant" == "probe" ]]; then
-              godot --headless --path "$project" --export-debug "Android QA" "$GITHUB_WORKSPACE/build/limboai/limboai.apk" 2>&1 | tee artifacts/limboai/probe-export.log
+              godot --headless --path "$project" --export-release "Android QA" "$GITHUB_WORKSPACE/build/limboai/limboai.apk" 2>&1 | tee artifacts/limboai/probe-export.log
             else
-              godot --headless --path "$project" --export-debug "Android QA" "$GITHUB_WORKSPACE/build/limboai/baseline.apk" 2>&1 | tee artifacts/limboai/baseline-export.log
+              godot --headless --path "$project" --export-release "Android QA" "$GITHUB_WORKSPACE/build/limboai/baseline.apk" 2>&1 | tee artifacts/limboai/baseline-export.log
             fi
           done
           test -s build/limboai/baseline.apk
@@ -250,7 +256,7 @@ jobs:
               "delta_percent": round(delta * 100.0 / baseline_bytes, 2),
               "baseline_sha256": hashlib.sha256(baseline.read_bytes()).hexdigest(),
               "limboai_sha256": hashlib.sha256(limbo.read_bytes()).hexdigest(),
-              "note": "The Android library ZIP size is not the APK delta; these are measured export sizes."
+              "note": "The temporary CI-only signing key is not for production; these are Release export sizes measured from the APK files."
           }
           Path("artifacts/limboai/apk-size-report.json").write_text(json.dumps(report, indent=2) + "\n")
           print(json.dumps(report, indent=2))
