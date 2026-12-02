@@ -11,9 +11,9 @@ func _ready() -> void:
 		"Blackboard"
 	]
 	var missing: Array[String] = []
-	for class_name in required_classes:
-		if not ClassDB.class_exists(class_name):
-			missing.append(class_name)
+	for required_class in required_classes:
+		if not ClassDB.class_exists(required_class):
+			missing.append(required_class)
 	if not missing.is_empty():
 		push_error("LIMBOAI_PROBE_MISSING_CLASSES " + ",".join(missing))
 		return
