@@ -181,10 +181,10 @@ export function interactionRecoveryMovement(history) {
   const latest = history[history.length - 1];
   const description = String(latest?.goal ?? "") + " " + String(latest?.rationale ?? "");
   let key = "d";
-  if (/\\b(left|west|to the left|on the left)\\b/i.test(description)) key = "a";
-  else if (/\\b(up|above|north|ahead)\\b/i.test(description)) key = "w";
-  else if (/\\b(down|below|south|beneath)\\b/i.test(description)) key = "s";
-  else if (/\\b(right|east|to the right|on the right)\\b/i.test(description)) key = "d";
+  if (/\b(left|west|to the left|on the left)\b/i.test(description)) key = "a";
+  else if (/\b(up|above|north|ahead)\b/i.test(description)) key = "w";
+  else if (/\b(down|below|south|beneath)\b/i.test(description)) key = "s";
+  else if (/\b(right|east|to the right|on the right)\b/i.test(description)) key = "d";
   return { keys: [key], duration_ms: 700 };
 }
 
