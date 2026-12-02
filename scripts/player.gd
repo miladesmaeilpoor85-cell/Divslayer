@@ -610,6 +610,12 @@ static func should_buffer_attack_input(is_dead: bool, is_blocking: bool, ultimat
 static func can_release_buffered_attack(buffer_time: float, cooldown: float, impact_pending: bool, is_dead: bool, is_blocking: bool, ultimate_active: bool) -> bool:
 	return buffer_time > 0.0 and cooldown <= 0.0 and not impact_pending and not is_dead and not is_blocking and not ultimate_active
 
+## Keep a queued input alive while its button is still held for a charged heavy attack.
+static func buffer_time_after_release(buffer_time: float, heavy: bool, buffer_window: float = ATTACK_BUFFER_WINDOW) -> float:
+	if buffer_time <= 0.0:
+		return 0.0
+	return buffer_window if heavy else buffer_time
+
 func attack_press() -> void:
 	if should_buffer_attack_input(dead, blocking, caster != null and bool(caster.ult_active()), atk_cd, not _pending_attack.is_empty()):
 		_attack_buffer_time = ATTACK_BUFFER_WINDOW
@@ -623,6 +629,7 @@ func attack_release() -> void:
 	if charging and charge >= HEAVY_AT:
 		if _attack_buffer_time > 0.0:
 			_attack_buffer_heavy = true
+			_attack_buffer_time = buffer_time_after_release(_attack_buffer_time, true)
 		else:
 			attack(true)
 	charging = false
@@ -644,7 +651,9 @@ func _clear_attack_buffer() -> void:
 	_attack_buffer_heavy = false
 
 func _tick_attack_buffer(dt: float) -> void:
-	if _attack_buffer_time <= 0.0:
+	if _attack_buffer_time <= 0.0 or charging:
+		# Do not expire or dispatch a queued tap while the player is still holding
+		# the button to choose a heavy attack. Start the post-release window then.
 		return
 	var ultimate_active: bool = caster != null and bool(caster.ult_active())
 	var impact_pending := not _pending_attack.is_empty()

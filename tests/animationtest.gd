@@ -217,6 +217,12 @@ func run(_main: Node) -> void:
 		not PlayerCombat.should_buffer_attack_input(false, false, true, 0.12, true))
 	check("attack_buffer_rejects_zero_or_negative_window",
 		not PlayerCombat.should_buffer_attack_input(false, false, false, 0.12, false, 0.0))
+	check("attack_buffer_keeps_heavy_hold_until_release",
+		PlayerCombat.buffer_time_after_release(0.001, true) == PlayerCombat.ATTACK_BUFFER_WINDOW)
+	check("attack_buffer_does_not_extend_light_tap_on_release",
+		is_equal_approx(PlayerCombat.buffer_time_after_release(0.12, false), 0.12))
+	check("attack_buffer_does_not_create_new_buffer_after_expiry",
+		is_equal_approx(PlayerCombat.buffer_time_after_release(0.0, true), 0.0))
 	check("attack_buffer_covers_standard_light_cooldown",
 		is_equal_approx(PlayerCombat.ATTACK_BUFFER_WINDOW, 0.30))
 
