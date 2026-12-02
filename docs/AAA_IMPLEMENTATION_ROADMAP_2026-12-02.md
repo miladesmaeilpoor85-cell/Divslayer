@@ -372,3 +372,67 @@ This checkpoint records the work completed after the initial repository audit. I
 5. اگر رفتار بهتر یا نگهداشت‌پذیری بالاتر بدون افت موبایل ثابت نشد، AI فعلی حفظ و افزونه رد شود.
 
 تا قبل از عبور این gate، هیچ dependency یا Autoload مربوط به Beehave به پروژهٔ اصلی اضافه نمی‌شود.
+
+
+---
+
+## ۱۳. اجرای ادامه‌دار و شواهد به‌روزشده — ۲ دسامبر ۲۰۲۶
+
+این checkpoint، وضعیت تازه‌تر اجراهای واقعی و آزمایش‌های مستقل را ثبت می‌کند. شمار jobها از API صفحه‌بندی‌شدهٔ GitHub خوانده شده است؛ صفحهٔ اول API به‌تنهایی همهٔ jobها را نشان نمی‌داد.
+
+### عامل ورودی روی نسخهٔ واقعیِ کپی‌شده از Divslayer
+
+- اجرای [#46904927517](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46904927517) روی شاخهٔ آزمایشی `experiment/godot-mcp-live-player-20261129` و commit `7d93b69a438d47e8adca53b965c66bbfed012d7a)، **۶/۶ job موفق** داشت.
+- شش سناریو: Warrior/Forest، Mage/Forest، Rogue/Forest، Paladin/Forest، Warrior/Village و Warrior/Boss Arena.
+- گزارش‌های artifact مجموعاً **۹۵/۹۵ assertion موفق** ثبت کردند؛ همهٔ کاراکترها در پایان سناریوهای محدود زنده ماندند.
+- این‌ها ورودی‌های کنترل‌شده در کپی کامل و disposable بازی هستند؛ به‌خودی‌خود اثبات عامل بصری خودمختار، اتمام مأموریت، تست انگشت روی گوشی یا تکمیل کمپین نیستند.
+
+### ماتریس تمام نقشه‌ها و باس‌ها — در حال اجرا
+
+- workflow [#46904927527](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46904927527) ابتدا manifest را با `data/world_graph.json` تطبیق می‌دهد و ماتریس چهارکلاسه می‌سازد.
+- manifest فعلی **۲۲ شناسهٔ نقشه** و **۱۳ باس** دارد. گسترش چهار کلاس، ۸۸ سناریوی نقشه + ۵۲ سناریوی باس + یک اعتبارسنجی manifest = **۱۴۱ job** می‌سازد.
+- در آخرین بررسی صفحه‌بندی‌شدهٔ ۲ دسامبر، از ۱۴۱ job، **۵۷ موفق، ۸ در حال اجرا و ۷۶ در صف** بودند؛ در آن snapshot هیچ job شکست‌خورده‌ای ثبت نشده بود.
+- بنابراین ماتریس هنوز کامل نشده است. عبور ۳۰ job اول به معنای عبور کل ماتریس ۱۴۱تایی نیست. گزارش نهایی باید پس از پایان صف، با شمار دقیق موفق/ناموفق و فهرست موارد fail ثبت شود.
+- این ماتریس نیز سناریوهای پوشش نقشه/باس روی کپی disposable و روش ورودی محدود است؛ نه playthrough طبیعی همهٔ مأموریت‌ها و نه تست Android فیزیکی.
+
+### کمپین Chapter I — نتیجهٔ واقعی و PR افزایشی
+
+- اجرای موفق [#46907007727](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46907007727) روی Godot 4.7.2، عامل آفلاین Warrior را از Village تا Forest و Dungeon برد، باس Arzhang را شکست داد، به Zal بازگرداند، Q1 را تحویل داد و Q2 را فعال کرد.
+- گزارش: `campaign_success=true`، `q1_state=done`، `q2_state=active`، پاداش turn-in برابر ۱۰۳ سکه، بازیکن زنده با ۷۰/۷۲ HP، ۱٬۰۹۰ تصمیم ثبت‌شده و ۱۱۵٫۷۶ ثانیه زمان کل.
+- محدودیت‌ها: فقط Warrior؛ Chapter I تا آغاز Q2؛ مشاهده از state ساختاری Godot به‌جای تصویر؛ شبکهٔ A* با سلول ۳۲ پیکسلی و دیوار/خروجی‌های ایستا. این تست، تکمیل کل کمپین یا تست سایر کلاس‌ها نیست.
+- برای جلوگیری از ادغام تاریخچهٔ واگرای PR #111، فقط هشت فایل افزایشی روی سرِ PR #92 کپی و روی شاخهٔ تمیز اجرا شد. [PR #113](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/113) اکنون Draft و به‌صورت stacked روی `agent/offline-player-baseline` است؛ اختلاف Git آن نسبت به پایه ۸ commit جلو و صفر commit عقب بود.
+- اجرای push شاخهٔ #113، [run #46908396529](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46908396529)، موفق شد. اجرای جداگانهٔ ناشی از PR event در زمان checkpoint هنوز در حال اجرا بود.
+- PR #111 همچنان باز و Draft و `mergeable=false` است؛ تا رفع divergence نباید merge یا به‌طور کورکورانه cherry-pick شود.
+
+### عامل بصری
+
+- [run #46904927498](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46904927498) تست قرارداد و safety را با موفقیت گذراند، اما job `Vision-driven` **Skipped** بود.
+- در نتیجه، آن اجرا هیچ تصمیم مدل، حرکت، تعامل یا تکمیل مأموریت تصویری را اثبات نمی‌کند. مسیر عامل آفلاین #92 و مسیر ورودی کنترل‌شده در کپی واقعی جداگانه باقی می‌مانند.
+
+### LimboAI روی دشمن واقعی Divslayer
+
+- [run #46904927588](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46904927588) دو APK همسان Godot 4.7.2 را export و در Android 35 x86_64 emulator نصب/اجرا کرد؛ یک اسکلت واقعی Dungeon در هر دو نسخه استفاده شد.
+- baseline: **179,173,120 bytes**؛ APK دارای LimboAI v1.8.1: **185,672,009 bytes**؛ اختلاف **6,498,889 bytes (حدود 6.20 MiB، 3.63%)**.
+- Behavior Tree تعداد ۴۸ tick ثبت کرد، اما جابه‌جایی دشمن با baseline عملاً یکسان بود: اختلاف فاصلهٔ بسته‌شده حدود 0.0000076 پیکسل بود. این آزمایش، بارگذاری و اجرا در ABI شبیه‌ساز x86_64 را نشان می‌دهد؛ اجرای ARM64 روی دستگاه واقعی در این run انجام نشد.
+- تصمیم: سازگاری اندروید در این کپی واقعی تا سطح smoke test تأیید شد، اما **مزیت گیم‌پلی ثابت نشد** و سربار APK اندازه‌گیری شد؛ LimboAI همچنان به پروژهٔ اصلی اضافه نمی‌شود. ابتدا باید use case واقعیِ بهتر و هزینهٔ tick قابل قبول اثبات شود.
+
+### Beehave v2.9.3 — POC و Android export
+
+- [PR #112](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/112) روی شاخهٔ مستقل و به‌صورت Draft باقی است. pinned upstream commit برابر `773a5f6dd9b3433cdb8735ab35e9043d4cd60674`، نسخهٔ addon برابر v2.9.3 و مجوز سورس MIT است.
+- [run #46907226253](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46907226253) روی Godot 4.7.2، import/editor و **۸ assertion** مربوط به priority، Sequence/Selector، Blackboard و چرخهٔ disable/enable را موفق گذراند.
+- اولین Android export comparison در [run #46909514158](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46909514158) به‌دلیل فعال نبودن تنظیم عمومی `rendering/textures/vram_compression/import_etc2_astc` در پروژه‌های حداقلی شکست خورد. این خطا از تنظیم Export Android بود، نه خطای parse یا runtime افزونه.
+- تنظیم ETC2/ASTC در هر دو پروژهٔ baseline و Beehave افزوده شد؛ اجرای تازه روی SHA `f5d85cdd74767f77050c7868235f738cf75a87f7` در صف قرار گرفت. تا عبور export، اندازهٔ APK و اجرای emulator **تأییدنشده** می‌ماند.
+- خروجی headless editor قبلی چهار پیام `Can't send message. No active debugger` ثبت کرد؛ چهار priority test، دو autoload و lifecycle assertions پاس شدند. این پیام‌ها به نبود debugger متصل در Godot editor binary مربوط‌اند؛ آزمایش Android export/runtime جداگانه برای بررسی رفتار غیر-editor لازم است.
+- این POC یک fixture سادهٔ تصمیم‌گیری است، نه AI دشمن واقعی Divslayer؛ حتی اگر Android export موفق شود، برای ادغام باید روی یک دشمن واقعی، چند دشمن هم‌زمان، هزینهٔ tick و پاک‌سازی Autoloadها مقایسه شود.
+
+### Combat PRs و مرز ادغام
+
+- PR #101 روی head `66a0ce236bada8b8c9a78a2e59b3de0a689e2cfd` همچنان Draft است. Godot 4/4، Android QA و workflowهای کمکی روی head ثبت‌شده موفق‌اند. پنجرهٔ ۳۰۰ms هنوز با بازهٔ ۵۰–۱۲۰ms پژوهش/حس لمس مقایسهٔ انسانی نشده است.
+- PR #102 روی head `11e7192c14b1ca7787dd079847e093c055a729d9` همچنان Draft است. تست `contactwinduptest` شامل ۳۲ assertion است: ۲۵ بررسی منطق/range و ۷ آزمون runtime واقعی Enemy/Player در Trial؛ شامل شروع هشدار، عدم آسیب زودهنگام، جاخالی واقعی، miss، لغو با ضربه و اصابت پس از ماندن در محدوده. طبقه‌بندی Captain/Ashkbus از Boss config و رفتار Anvil Warden نیز در همان شاخه پوشش داده شده است.
+- هیچ‌یک صرفاً بر اساس CI آمادهٔ merge اعلام نمی‌شوند؛ playtest چهار کلاس، خوانایی بصری، زمان‌بندی و لمس گوشی واقعی همچنان معیار پذیرش هستند.
+
+### کنترل تغییرات مخزن
+
+- `main` در این مرحله همچنان روی `afbf2f6ec2a677e7e9da33a1cc817fd21a0fb3b7` است؛ شاخهٔ اصلی تغییر نکرده و branch protection همچنان خاموش گزارش شده است.
+- PR #58 باز، Draft و ادغام‌نشده باقی می‌ماند.
+- PRهای #92، #101، #102، #107، #108، #111، #112 و #113 در این checkpoint ادغام نشده‌اند. Beehave و LimboAI هیچ dependency تولیدی ندارند.
