@@ -1,0 +1,12 @@
+; Standalone Beehave compatibility project. Never opened as the production game.
+config_version=5
+
+[application]
+
+config/name="Divslayer Beehave 4.7.2 POC"
+run/main_scene="res://probe.tscn"
+config/features=PackedStringArray("4.7")
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/beehave/plugin.cfg")
