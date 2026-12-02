@@ -163,8 +163,10 @@ func run(main: Node) -> void:
 	_check("normal_world_pickup_increments_herbs",
 		int(Game.state.get("herbs", 0)) == herbs_before + 1,
 		{"before": herbs_before, "after": int(Game.state.get("herbs", 0))})
+	var picked_after: Variant = Game.state.get("picked", [])
+	var pickup_key_saved := picked_after is Array and picked_after.has("qa:offline-agent-herb")
 	_check("normal_world_pickup_persists_pickup_key",
-		(Game.state.get("picked", []) as Array).has("qa:offline-agent-herb"),
+		pickup_key_saved,
 		Game.state.get("picked", []))
 
 	_write_evidence()
