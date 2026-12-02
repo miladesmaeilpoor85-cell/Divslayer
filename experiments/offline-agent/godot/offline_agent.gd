@@ -24,12 +24,28 @@ var last_summary: Dictionary = {}
 var navigation_enabled := false
 var prepare_for_boss := false
 var preparation_done := false
+var merchant_target_reported := false
+var merchant_purchase_pending := false
+var merchant_purchase_gold_before := 0
+var merchant_purchase_potions_before := 0
+var merchant_purchase_attempts := 0
+var merchant_purchase_verified := 0
+var merchant_initial_gold := 0
+var merchant_initial_potions := 0
 
 func start(hero: Node, max_seconds := 35.0, run_id := "", enable_navigation := false, prepare_for_boss_run := false) -> void:
 	player = hero
 	navigation_enabled = enable_navigation
 	prepare_for_boss = prepare_for_boss_run
 	preparation_done = false
+	merchant_target_reported = false
+	merchant_purchase_pending = false
+	merchant_purchase_gold_before = 0
+	merchant_purchase_potions_before = 0
+	merchant_purchase_attempts = 0
+	merchant_purchase_verified = 0
+	merchant_initial_gold = int(Game.state.get("gold", 0))
+	merchant_initial_potions = int(Game.state.get("potions", 0))
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
 	var root_dir := workspace.path_join("artifacts/offline-agent") if workspace != "" else "user://offline-agent"
@@ -139,7 +155,17 @@ func observe() -> Dictionary:
 		"interactables": interactables
 	}
 	if navigation_enabled:
-		result["navigation"] = _observe_navigation(ppos)
+		var nav := _observe_navigation(ppos)
+		result["navigation"] = nav
+		# During the resupply objective, don't interact with a different nearby
+		# villager just because their collider happens to be closer.
+		if str(nav.get("objective", "")) == "resupply_at_sindokht":
+			var merchant_id := str(nav.get("target_npc_id", ""))
+			var merchant_only: Array = []
+			for item in interactables:
+				if str(item.get("id", "")) == merchant_id:
+					merchant_only.append(item)
+			result["interactables"] = merchant_only
 	return result
 
 func _observe_navigation(ppos: Vector2) -> Dictionary:
@@ -234,7 +260,11 @@ func _observe_navigation(ppos: Vector2) -> Dictionary:
 				navigation["has_target"] = true
 				navigation["target_x"] = npc.global_position.x
 				navigation["target_y"] = npc.global_position.y
+				navigation["target_npc_id"] = str(npc.get_instance_id())
 				navigation["objective"] = "resupply_at_sindokht"
+				if not merchant_target_reported:
+					_write_event({"event": "merchant_target_selected", "npc_id": str(npc.get_instance_id()), "gold": int(Game.state.get("gold", 0)), "potions": int(Game.state.get("potions", 0))})
+					merchant_target_reported = true
 				break
 	return navigation
 
@@ -259,23 +289,53 @@ func _advance_dialogue() -> void:
 						return
 		dialogue.advance()
 		return
-	# Click the real HP-potion card in the live HUD shop; no direct stat grants.
+	# Buy only through the live shop's HP-potion button and verify the
+	# resulting inventory/gold change on the following paused frame.
 	if prepare_for_boss and not preparation_done:
 		var shop: Variant = hud.get("shop")
 		if shop != null and bool(shop.visible) and str(shop.vendor) == "merchant":
-			var desired_potions := 7
+			var current_gold := int(Game.state.get("gold", 0))
 			var current_potions := int(Game.state.get("potions", 0))
-			if current_potions < desired_potions and int(Game.state.get("gold", 0)) >= 8:
+			if merchant_purchase_pending:
+				if current_gold < merchant_purchase_gold_before and current_potions > merchant_purchase_potions_before:
+					merchant_purchase_verified += 1
+					_write_event({
+						"event": "shop_purchase_verified", "item_id": "hp_potion",
+						"gold_before": merchant_purchase_gold_before, "gold_after": current_gold,
+						"potions_before": merchant_purchase_potions_before, "potions_after": current_potions
+					})
+				else:
+					_write_event({
+						"event": "shop_purchase_not_verified", "item_id": "hp_potion",
+						"gold": current_gold, "potions": current_potions, "attempt": merchant_purchase_attempts
+					})
+				merchant_purchase_pending = false
+				if merchant_purchase_attempts >= 3 and merchant_purchase_verified == 0:
+					preparation_done = true
+					_write_event({"event": "shop_resupply_failed", "reason": "purchase_not_verified", "gold": current_gold, "potions": current_potions})
+					shop.close()
+					return
+			if current_potions < 7 and current_gold >= 8 and merchant_purchase_attempts < 9:
 				var catalog: Array = Game.shop_catalog("merchant")
 				for i in catalog.size():
 					if str(catalog[i].get("id", "")) == "hp_potion" and i < shop.grid.get_child_count():
 						var card: Variant = shop.grid.get_child(i)
 						if card is Button and not card.disabled:
-							_write_event({"event": "shop_purchase_attempt", "item_id": "hp_potion", "gold_before": int(Game.state.get("gold", 0)), "potions_before": current_potions})
+							merchant_purchase_attempts += 1
+							merchant_purchase_pending = true
+							merchant_purchase_gold_before = current_gold
+							merchant_purchase_potions_before = current_potions
+							_write_event({"event": "shop_purchase_attempt", "item_id": "hp_potion", "gold_before": current_gold, "potions_before": current_potions, "attempt": merchant_purchase_attempts})
 							card.emit_signal("pressed")
 							return
 			preparation_done = true
-			_write_event({"event": "shop_resupply_complete", "gold_remaining": int(Game.state.get("gold", 0)), "potions": int(Game.state.get("potions", 0))})
+			_write_event({
+				"event": "shop_resupply_complete", "gold_before": merchant_initial_gold,
+				"gold_remaining": current_gold, "gold_spent": merchant_initial_gold - current_gold,
+				"potions_before": merchant_initial_potions, "potions": current_potions,
+				"potion_gain": current_potions - merchant_initial_potions,
+				"verified_purchase_count": merchant_purchase_verified
+			})
 			shop.close()
 
 func _observe_spell_slots() -> Array:
