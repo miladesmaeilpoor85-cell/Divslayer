@@ -262,7 +262,7 @@ func _advance_dialogue() -> void:
 	# Click the real HP-potion card in the live HUD shop; no direct stat grants.
 	if prepare_for_boss and not preparation_done:
 		var shop: Variant = hud.get("shop")
-		if shop != null and bool(shop.get("visible")) and str(shop.get("vendor", "")) == "merchant":
+		if shop != null and bool(shop.visible) and str(shop.vendor) == "merchant":
 			var desired_potions := 7
 			var current_potions := int(Game.state.get("potions", 0))
 			if current_potions < desired_potions and int(Game.state.get("gold", 0)) >= 8:
