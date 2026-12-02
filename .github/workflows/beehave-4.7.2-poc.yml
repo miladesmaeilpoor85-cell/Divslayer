@@ -6,12 +6,14 @@ on:
     paths:
       - "experiments/beehave-4.7.2/**"
       - ".github/workflows/beehave-4.7.2-poc.yml"
+      - ".github/scripts/run-beehave-emulator-qa.sh"
   push:
     branches:
       - "experiment/beehave-2.9.3-godot-4.7.2-poc"
     paths:
       - "experiments/beehave-4.7.2/**"
       - ".github/workflows/beehave-4.7.2-poc.yml"
+      - ".github/scripts/run-beehave-emulator-qa.sh"
   workflow_dispatch:
 
 permissions:
@@ -327,27 +329,7 @@ jobs:
           disable-animations: true
           disable-spellchecker: true
           disable-linux-hw-accel: true
-          script: |
-            set -euo pipefail
-            mkdir -p artifacts/beehave/android
-            adb start-server
-            timeout 120s adb wait-for-device
-            for variant in baseline beehave; do
-              if [[ "$variant" == "baseline" ]]; then
-                package="org.divslayer.beehave.baseline"
-                marker="BEEHAVE_BASELINE_RESULT="
-              else
-                package="org.divslayer.beehave.probe"
-                marker="BEEHAVE_POC_RESULT="
-              fi
-              adb logcat -c
-              timeout 240s adb install -r "build/beehave/$variant.apk"
-              timeout 60s adb shell am start -W -n "$package/com.godot.game.GodotAppLauncher"
-              python3 tools/verify_beehave_android.py "$package" "$marker" "artifacts/beehave/android/$variant-logcat.txt"
-              timeout 30s adb shell dumpsys activity activities > "artifacts/beehave/android/$variant-activity.txt"
-              adb shell am force-stop "$package"
-              adb uninstall "$package"
-            done
+          script: bash .github/scripts/run-beehave-emulator-qa.sh
 
       - name: Upload matched APKs, size comparison and Android evidence
         if: always()
