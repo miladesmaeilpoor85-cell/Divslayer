@@ -202,6 +202,35 @@ test("still rejects unsafe keys and invalid durations in top-level action form",
   })), /between 80 and 1000/);
 });
 
+test("wraps a singular bounded action object from a local vision model", () => {
+  const normalized = normalizeVisionDecision(JSON.stringify({
+    action: { keys: ["w", "d"], duration_ms: 260 },
+  }), "Explore the village");
+  assert.deepEqual(normalized.decision.actions, [{ keys: ["w", "d"], duration_ms: 260 }]);
+  assert.ok(normalized.defaults_applied.includes("singular_action_wrapped"));
+});
+
+test("singular action wrapper still enforces the key allowlist and duration bounds", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    action: { keys: ["F12"], duration_ms: 260 },
+  })), /allowlist/);
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    action: { keys: ["w"], duration_ms: 5000 },
+  })), /between 80 and 1000/);
+});
+
+test("rejects singular action wrappers with extra nested fields", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    action: { keys: ["w"], duration_ms: 260, command: "not allowed" },
+  })), /unsupported fields: action/);
+});
+
+test("does not combine singular and plural action forms", () => {
+  assert.throws(() => normalizeVisionDecision(JSON.stringify({
+    actions: [], action: { keys: ["w"], duration_ms: 180 },
+  })), /unsupported fields: action/);
+});
+
 test("does not silently combine top-level and array action formats", () => {
   assert.throws(() => normalizeVisionDecision(JSON.stringify({
     actions: [], keys: ["w"], duration_ms: 180,
