@@ -93,7 +93,7 @@ func _run_class(main: Node, hero_class: String) -> Dictionary:
 	var agent: Node = Agent.new()
 	agent.name = "OfflinePlayerAgent"
 	hero.add_child(agent)
-	agent.start(hero, 35.0, hero_class)
+	agent.start(hero, 75.0, hero_class)
 
 	while agent.active:
 		await get_tree().process_frame
