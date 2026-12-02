@@ -708,7 +708,9 @@ func _finish(reason: String) -> void:
 				boss_name = str(boss.type)
 				break
 	var picked_value: Variant = Game.state.get("picked", [])
-	var picked_count := picked_value.size() if picked_value is Array else 0
+	var picked_count: int = 0
+	if picked_value is Array:
+		picked_count = picked_value.size()
 	var quest_state := {
 		"q1": Game.q(1),
 		"q1_step": Game.quest_step("q1") if Game.q(1) != "not_started" else "",
