@@ -114,7 +114,7 @@ func run(main: Node) -> void:
 	foe.hit_cd = 0.0
 	var rings_before: int = main.world.fx.rings.size()
 	await frames(2)
-	var warning_started := foe.contact_windup > 0.20 and foe.contact_target == hero
+	var warning_started: bool = foe.contact_windup > 0.20 and foe.contact_target == hero
 	check("runtime_contact_attack_starts_real_warning", warning_started,
 		{"windup": foe.contact_windup, "target_valid": foe.contact_target == hero})
 	check("runtime_contact_attack_emits_warning_ring",
@@ -141,7 +141,7 @@ func run(main: Node) -> void:
 	foe.calm = 0.0
 	foe.knock = Vector2.ZERO
 	await frames(2)
-	var interrupt_started := foe.contact_windup > 0.20
+	var interrupt_started: bool = foe.contact_windup > 0.20
 	var hp_before_interrupt: float = Game.hp
 	foe.hurt(1.0, false, Vector2.UP)
 	foe.calm = 99.0
@@ -162,7 +162,7 @@ func run(main: Node) -> void:
 	foe.calm = 0.0
 	foe.knock = Vector2.ZERO
 	await frames(2)
-	var landing_started := foe.contact_windup > 0.20
+	var landing_started: bool = foe.contact_windup > 0.20
 	var hp_before_landing: float = Game.hp
 	await frames(24)
 	check("runtime_contact_attack_hits_only_after_full_warning",
