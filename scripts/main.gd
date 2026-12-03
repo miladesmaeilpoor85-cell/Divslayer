@@ -172,9 +172,14 @@ func _on_exit(to: String, spawn: Vector2) -> void:
 
 ## a short fade to black between maps
 func _travel(to: String, spawn: Vector2) -> void:
+	var returning_from_binding: bool = world.key == "zahhakcave" and to == "damavand" and Game.is_defeated("zahhak")
 	hud.pad.release_all()
 	await hud.fade_out()
 	goto_map(to, spawn)
+	if returning_from_binding:
+		# Two guards can strike as control returns at the north gate.
+		# Cover the fade and the first input, without removing the guards.
+		player.invuln = maxf(player.invuln, 0.6)
 	hud.fade_in()
 
 ## Pause menu -> Save & quit: back to the title screen

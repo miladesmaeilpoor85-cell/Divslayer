@@ -135,4 +135,10 @@ func run(m: Node) -> void:
 	check("zahhak_live_victory_binds_and_saves", Game.load_game() and Game.is_defeated("zahhak")
 		and Game.Ch3.step() == "bound" and Game.quest_target().get("map") == "village",
 		[Game.Ch3.step(), Game.quest_target()])
+	if fails.is_empty() and OS.has_environment("ZAHHAK_VERIFY_RETURN"):
+		var epilogue := preload("res://tests/zahhak_epilogue_route_test.gd").new()
+		add_child(epilogue)
+		epilogue.main = main
+		await epilogue.verify_zahhak_return()
+		return
 	done()

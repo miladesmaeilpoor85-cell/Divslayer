@@ -161,6 +161,17 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(417.0, 119.0)
 		if Rect2(400.0, 110.0, 33.0, 400.0).has_point(feet):
 			return Vector2(417.0, 506.0)
+	# Return through the same west gallery; the direct north bearing
+	# points at the transverse wall on the arena side.
+	if map_key == "zahhakcave" and target.get("to") == "damavand":
+		if Rect2(436.0, 510.0, 413.0, 420.0).has_point(feet):
+			if feet.y < 550.0:
+				return Vector2(feet.x, 543.0)
+			return Vector2(417.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(398.0, 146.0, 38.0, 784.0).has_point(feet):
+			return Vector2(417.0, 118.0)
+		if Rect2(398.0, 103.0, 170.0, 43.0).has_point(feet):
+			return Vector2(586.0, 118.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:
