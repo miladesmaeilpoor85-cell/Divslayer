@@ -142,11 +142,11 @@ func verify_zal_handoff() -> void:
 	Game.state = previous.duplicate(true)
 	Game.save_game()
 
-func tap_jamshid() -> bool:
+func tap_npc(expected_id: String) -> bool:
 	var pad: Control = main.hud.pad
 	var button: Dictionary = pad.buttons().get("talk", {})
 	var npc: Node = main.player.near_npc
-	if button.is_empty() or not is_instance_valid(npc) or str(npc.get_meta("id", "")) != "brann":
+	if button.is_empty() or not is_instance_valid(npc) or str(npc.get_meta("id", "")) != expected_id:
 		return false
 	var position: Vector2 = pad.get_global_transform_with_canvas() * button["pos"]
 	for down in [true, false]:
@@ -175,7 +175,7 @@ func verify_jamshid_dialogue_priority() -> void:
 		await frames(6)
 		check("jamshid_compass_matches_with_two_other_conversations_" + locale,
 			target == Game.brann_target() and main.hud.quest_l.text == Game.Story.line("o_core"), target)
-		var opened := await tap_jamshid()
+		var opened := await tap_npc("brann")
 		var first: String = str(main.hud.dialogue.lines.front()) if opened else ""
 		check("jamshid_talk_opens_tracked_core_turn_in_" + locale,
 			opened and first == Game.Story.line("d_core1") and not Game.brann_key(), first)
@@ -186,15 +186,95 @@ func verify_jamshid_dialogue_priority() -> void:
 			[Game.brann(), Game.Ch2.st()["heart"], Game.state.get("gift_firewall", false)])
 		if Game.brann() == "anvil":
 			check("jamshid_key_persists_on_reload_" + locale, Game.load_game() and Game.brann_key())
-			await tap_jamshid()
+			await tap_npc("brann")
 			await finish_dialogue()
-			await tap_jamshid()
+			await tap_npc("brann")
 			await finish_dialogue()
 			check("jamshid_frost_heart_and_emberwall_remain_collectable_" + locale,
 				Game.Ch2.st()["heart"] == "forged" and bool(Game.state.get("gift_firewall", false))
 				and Game.brann() == "anvil")
 	Game.state = previous
 	Game.lang = "en"
+	Game.save_game()
+
+func walk_for(direction: Vector2, frame_limit: int) -> void:
+	var start_map: String = main.world.key
+	main.player.joy = direction
+	for i in frame_limit:
+		if main.switching or main.world.key != start_map:
+			break
+		await frames(1)
+	main.player.joy = Vector2.ZERO
+	await frames(24)
+
+func verify_peak_story_approach() -> void:
+	var previous: Dictionary = Game.state.duplicate(true)
+	Game.set_q(1, "done")
+	Game.set_q(2, "active")
+	Game.set_q(3, "not_started")
+	Game.state["brann"] = "anvil"
+	main.goto_map("forest", Vector2(1020, 440))
+	await frames(43)
+	clear_foes()
+	await frames(3)
+	await walk_for(Vector2.RIGHT, 100)
+	check("forest_exit_arrives_in_peaks", main.world.key == "peaks", main.world.key)
+	if main.world.key == "peaks":
+		var compass: Dictionary = Game.compass_point("peaks")
+		check("peak_story_compass_targets_the_king_with_forge_key",
+			Game.brann_key() and compass.get("kind") == "boss" and compass.get("pos", Vector2.ZERO).y < 400.0)
+		clear_foes()
+		await frames(43)
+		# The path up from the forest should not enter Jamshid's optional forge automatically.
+		var north: Vector2 = (compass.get("pos", Vector2.ZERO) - main.player.global_position).normalized()
+		await walk_for(north, 60)
+		check("following_king_compass_does_not_detour_into_forge",
+			main.world.key == "peaks" and main.player.global_position.y < 777.0,
+			[main.world.key, main.player.global_position])
+	Game.state = previous
+	Game.save_game()
+
+func verify_king_victory() -> void:
+	var previous: Dictionary = Game.state.duplicate(true)
+	Game.set_q(1, "done")
+	Game.set_q(2, "active")
+	Game.set_q(3, "not_started")
+	Game.state["brann"] = "anvil"
+	Game.state["defeated"] = {"boss": true}
+	main.goto_map("peaks", Vector2(650, 200))
+	await frames(9)
+	var king = main.world.ysort.get_node_or_null("Enemy_boss2")
+	check("king_present_for_post_victory_test", is_instance_valid(king))
+	if is_instance_valid(king):
+		var message := [""]
+		main.world.boss_down.connect(func(text: String): message[0] = text)
+		# Isolate the actual final-hit and quest handler; this is not a full boss fight.
+		king.inv = 0.0
+		king.hp = 1.0
+		king.hurt(9999.0, false, Vector2.RIGHT)
+		await frames(8)
+		check("king_victory_objective_to_zal", Game.q(2) == "complete"
+			and message[0].contains(Game.t("Return to Zal.", "نزد زال برگرد."))
+			and main.hud.quest_l.text == Game.objective() and Game.quest_target().get("map") == "village",
+			[Game.objective(), message[0]])
+		check("king_victory_compass_routes_back_through_forest",
+			Game.compass_point("peaks").get("to") == "forest"
+			and Game.compass_point("forest").get("to") == "village")
+		var elder_pos: Vector2 = Game.quest_target().get("pos", Vector2(443, 334))
+		main.goto_map("village", elder_pos + Vector2(0, 24))
+		await frames(6)
+		var gold_before: int = int(Game.state.get("gold", 0))
+		var opened := await tap_npc("elder")
+		await finish_dialogue()
+		check("zal_king_turn_in_awards_300_once", opened and Game.q(2) == "done"
+			and int(Game.state.get("gold", 0)) == gold_before + 300)
+		var next_opened := await tap_npc("elder")
+		await finish_dialogue()
+		check("zal_opens_shadowfen_without_a_duplicate_reward", next_opened and Game.q(3) == "active"
+			and Game.quest_target().get("map") == "shadowfen" and int(Game.state.get("gold", 0)) == gold_before + 300)
+		check("king_turn_in_and_next_quest_survive_reload", Game.load_game() and Game.q(2) == "done"
+			and Game.q(3) == "active" and Game.is_defeated("boss2") and int(Game.state.get("gold", 0)) == gold_before + 300)
+	Game.state = previous
 	Game.save_game()
 
 func run(m: Node) -> void:
@@ -257,6 +337,9 @@ func run(m: Node) -> void:
 
 	await verify_jamshid_dialogue_priority()
 
+	await verify_peak_story_approach()
+	await verify_king_victory()
+
 	# ---- Jamshid takes the core and hands over the key
 	main.goto_map("village", Vector2(300, 400))
 	await frames(5)
@@ -282,13 +365,13 @@ func run(m: Node) -> void:
 	var forest_hop: Dictionary = Game.compass_point("forest")
 	check("forge_compass_guides_from_village_through_forest_and_peaks",
 		village_hop.get("to") == "forest" and forest_hop.get("to") == "peaks", [village_hop, forest_hop])
-	main.goto_map("peaks", Vector2(575, 852))
+	var peak_hop: Dictionary = Game.compass_point("peaks")
+	main.goto_map("peaks", peak_hop.get("pos", Vector2(575, 798)) + Vector2(0, 54))
 	await frames(45)
 	var forge_door: Area2D
 	for exit in get_tree().get_nodes_in_group("exits"):
 		if exit.get_parent() == main.world and exit.get_meta("to") == "emberforge":
 			forge_door = exit
-	var peak_hop: Dictionary = Game.compass_point("peaks")
 	check("forge_compass_matches_real_door",
 		is_instance_valid(forge_door) and peak_hop.get("to") == "emberforge"
 			and peak_hop.get("pos") == forge_door.get_meta("rect").get_center(), peak_hop)
@@ -305,6 +388,14 @@ func run(m: Node) -> void:
 		main.world.key == "emberforge" and str(Game.state["map"]) == "emberforge", main.world.key)
 	check("forge_compass_targets_boss_after_travel",
 		Game.compass_point("emberforge").get("kind") == "boss" and Game.brann_key())
+	await walk_for(Vector2.LEFT, 70)
+	var door_pos: Vector2 = peak_hop.get("pos", Vector2.ZERO)
+	check("forge_return_arrives_beside_its_own_door_without_bouncing",
+		main.world.key == "peaks" and absf(main.player.global_position.x - door_pos.x) < 3.0
+		and main.player.global_position.y > door_pos.y + 35.0, [main.world.key, main.player.global_position])
+	await frames(45)
+	await walk_for(Vector2.UP, 70)
+	check("side_door_can_be_reentered", main.world.key == "emberforge", main.world.key)
 	var warden = null
 	for e in main.world.camp_foes():
 		if e.type == "anvilward":
