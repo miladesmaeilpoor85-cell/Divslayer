@@ -16,6 +16,11 @@ const PEAKS_NORTH_PASS_ROCK := Vector2(615.0, 368.0)
 const PEAKS_NORTH_PASS_LAVA := Vector2(528.0, 367.0)
 const PEAKS_NORTH_CLEAR_LAVA := Vector2(530.0, 170.0)
 
+# Akvan's direct line from the Vale entrance runs through the west rock and
+# central ice. Keep the arrow on the clear bank, not on the frozen crossing.
+const VALE_BANK_APPROACH := Rect2(25.0, 450.0, 890.0, 190.0)
+const VALE_BANK_EAST := Vector2(930.0, 474.0)
+
 var world: Node = null
 var point := {}
 var _t := 0.0
@@ -38,6 +43,10 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 				return PEAKS_NORTH_PASS_LAVA
 			if feet.y <= 394.0 and feet.x <= 544.0:
 				return PEAKS_NORTH_CLEAR_LAVA
+	if map_key == "frostvale" and target.get("kind") == "boss" and VALE_BANK_APPROACH.has_point(feet):
+		if feet.y > 499.0:
+			return Vector2(maxf(feet.x, 350.0), VALE_BANK_EAST.y)
+		return VALE_BANK_EAST
 	return target["pos"]
 
 func _process(dt: float) -> void:
@@ -59,7 +68,7 @@ func _process(dt: float) -> void:
 		if point["exit"]:
 			want = 1.0 if guide != point["pos"] or d > 80.0 else 0.0
 		else:
-			want = 1.0 if d > 140.0 and not on_screen else 0.0
+			want = 1.0 if guide != point["pos"] or (d > 140.0 and not on_screen) else 0.0
 		position = c
 		rotation = to.angle()
 	_a = move_toward(_a, want, dt * 3.0)
