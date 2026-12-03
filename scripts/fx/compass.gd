@@ -30,6 +30,11 @@ const HERO_ARROW_RISE := 17.0
 const SANCTUM_WYRM_LANE_X := 760.0
 const SANCTUM_WYRM_LANE_TOP := Vector2(760.0, 159.0)
 
+# The Hollow's center is solid rock. Lead from the entry through the west
+# grotto instead of pointing through the pillars and central wall.
+const HOLLOW_WEST_ENTRY_X := 470.0
+const HOLLOW_GROTTO_X := 320.0
+
 var world: Node = null
 var point := {}
 var _t := 0.0
@@ -68,6 +73,17 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(SANCTUM_WYRM_LANE_X, feet.y - HERO_ARROW_RISE)
 		if Rect2(752.0, 193.0, 23.0, 397.0).has_point(feet):
 			return SANCTUM_WYRM_LANE_TOP
+	if map_key == "wyrmhollow" and target.get("kind") == "boss" and feet.x <= 675.0:
+		if feet.y < 164.0 and feet.x >= 551.0:
+			return Vector2(585.0, 174.0)
+		if feet.y < 204.0 and feet.x > 474.0:
+			return Vector2(HOLLOW_WEST_ENTRY_X, 160.0)
+		if feet.y < 327.0 and feet.x > 447.0:
+			return Vector2(HOLLOW_WEST_ENTRY_X, 349.0)
+		if feet.y >= 318.0 and feet.y < 340.0 and feet.x > 327.0:
+			return Vector2(HOLLOW_GROTTO_X, 313.0)
+		if feet.x <= 335.0 and feet.y >= 298.0 and feet.y < 767.0:
+			return Vector2(HOLLOW_GROTTO_X, 800.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:

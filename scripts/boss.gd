@@ -252,12 +252,19 @@ func _is_story_arbiter() -> bool:
 func _is_story_akvan() -> bool:
 	return type == "glaciertitan" and world.key == "frostvale" and not Game.rehearsal and Game.rush.is_empty()
 
+const WYRM_LAIR_NORTH_EDGE := 750.0
+
+func _is_story_wyrm() -> bool:
+	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
+
 func _wait_for_story_approach() -> bool:
 	match type:
 		"arbiter":
 			return _is_story_arbiter()
 		"glaciertitan":
 			return _is_story_akvan()
+		"ancientwyrm":
+			return _is_story_wyrm()
 		"boss":
 			return world.key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
 		"matriarch":
@@ -373,8 +380,18 @@ func _physics_process(dt: float) -> void:
 		# Approach the arena or deliberately hit the chapter-two boss. The
 		# fights should not begin by themselves along Sorush's and Hom's routes.
 		var radius := 260.0 if mini or sanctum_arbiter else 330.0
-		if (p.global_position + Vector2(0, -17)).distance_to(center()) < radius or ((sanctum_arbiter or _is_story_akvan()) and hp < max_hp):
+		# The central rock puts the approach corridor within the nominal
+		# radius. Wait for the hero to reach the lair beyond its south edge.
+		var story_wyrm := _is_story_wyrm()
+		var in_lair: bool = not story_wyrm or p.global_position.y >= WYRM_LAIR_NORTH_EDGE
+		var in_range: bool = (p.global_position + Vector2(0, -17)).distance_to(center()) < radius
+		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or story_wyrm)
+		if in_lair and (in_range or took_hit):
 			_engage()
+			if story_wyrm and get_tree().paused:
+				# The intro owns this frame; do not wind up behind the card.
+				velocity = Vector2.ZERO
+				return
 	# Don't let these story bosses chase or begin an attack before their fight intro.
 	# Their rehearsal/Rush encounters use their own spawn and engagement rules.
 	if not engaged and not Game.rehearsal and Game.rush.is_empty() and _wait_for_story_approach():
@@ -1583,9 +1600,9 @@ func die() -> void:
 		for member in get_tree().get_nodes_in_group("enemies"):
 			if member.world == world and member.get_meta("arena_summoner_id", 0) == owner_id:
 				member.dismiss_arena_summon()
-	# Akvan's icelings are tracked by the summoner; ordinary Vale icelings
-	# remain in play. Dismissal is not a kill and does not award loot or XP.
-	if _is_story_akvan():
+	# Akvan's icelings and the Wyrm's brood are tracked by their summoner;
+	# authored foes remain. Dismissal is not a kill and grants no loot or XP.
+	if _is_story_akvan() or _is_story_wyrm():
 		for member in minions:
 			if is_instance_valid(member) and not member.dead:
 				member.dismiss_arena_summon()
