@@ -98,7 +98,9 @@ func _hatch() -> void:
 	for i in kids.size():
 		if near >= 5:
 			break
-		world.spawn_enemy(str(kids[i]), global_position + Vector2(i * 14 - 7, 0))
+		var child: Node = world.spawn_enemy(str(kids[i]), global_position + Vector2(i * 14 - 7, 0))
+		if is_instance_valid(owner_boss):
+			child.set_meta("arena_summoner_id", owner_boss.get_instance_id())
 		near += 1
 	queue_free()
 

@@ -1562,6 +1562,13 @@ func die() -> void:
 	if dead:
 		return
 	bfx.clear()
+	# Eggs that already hatched are enemies, not arena objects. Retire only
+	# this boss's summons; ordinary marsh inhabitants stay in the world.
+	if type == "matriarch":
+		var owner_id := get_instance_id()
+		for member in get_tree().get_nodes_in_group("enemies"):
+			if member.world == world and member.get_meta("arena_summoner_id", 0) == owner_id:
+				member.dismiss_arena_summon()
 	for a in get_tree().get_nodes_in_group("arena"):
 		if not a.dead:
 			a.vanish()
