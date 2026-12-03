@@ -240,6 +240,9 @@ jobs:
             build/android/emulator-title-menu.png
             build/android/emulator-checkpoint-title.png
             build/android/emulator-matriarch-encounter.png
+            build/android/emulator-matriarch-dodge-first.png
+            build/android/emulator-matriarch-dodge-second.png
+            build/android/emulator-matriarch-dodge-recovered.png
             build/android/fixture-checkpoint.txt
           if-no-files-found: warn
           retention-days: 7
@@ -256,6 +259,9 @@ jobs:
             build/android/emulator-title-menu.png
             build/android/emulator-checkpoint-title.png
             build/android/emulator-matriarch-encounter.png
+            build/android/emulator-matriarch-dodge-first.png
+            build/android/emulator-matriarch-dodge-second.png
+            build/android/emulator-matriarch-dodge-recovered.png
             build/android/fixture-checkpoint.txt
             build/android/emulator-launch.png
             build/android/emulator-window.txt

@@ -220,3 +220,22 @@ if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERRO
 fi
 sha256sum "$title_checkpoint" "$boss_checkpoint" >> build/android/screenshot-sha256.txt
 echo "DIVSLAYER_ANDROID_MATRIARCH_CONTINUE_PASS"
+
+# Deliver the touch through Android, at the Dodge control rendered by the
+# known QA profile. Take two device-side captures before stamina regeneration.
+read -r battle_width battle_height < <(python3 "$img" size "$boss_checkpoint")
+assert_game_window
+dodge_x=$((battle_width * 806 / 1000))
+dodge_y=$((battle_height * 890 / 1000))
+echo "Sending Android ADB touch to Dodge at ${dodge_x},${dodge_y}."
+timeout 20s adb shell -T "input tap $dodge_x $dodge_y && sleep 0.12 && screencap -p /data/local/tmp/divslayer-dodge-first.png && sleep 0.18 && screencap -p /data/local/tmp/divslayer-dodge-second.png"
+sleep 2
+capture_checkpoint_frame emulator-matriarch-dodge-recovered
+for frame in first second; do
+  timeout 20s adb exec-out cat "/data/local/tmp/divslayer-dodge-$frame.png" > "build/android/emulator-matriarch-dodge-$frame.png"
+done
+assert_game_window
+python3 "$img" boss "$title_checkpoint" build/android/emulator-matriarch-dodge-recovered.png
+python3 "$img" roll "$boss_checkpoint" build/android/emulator-matriarch-dodge-first.png \
+  build/android/emulator-matriarch-dodge-second.png build/android/emulator-matriarch-dodge-recovered.png
+sha256sum build/android/emulator-matriarch-dodge-{first,second,recovered}.png >> build/android/screenshot-sha256.txt

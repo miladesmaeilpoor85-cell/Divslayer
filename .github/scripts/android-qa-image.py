@@ -122,6 +122,35 @@ def check_boss(before, after):
     print("DIVSLAYER_ANDROID_MATRIARCH_ENCOUNTER_VISIBLE")
 
 
+def stamina_run(path):
+    # The green 180x5 stamina bar sits below HP and mana in the QA HUD.
+    # Measure its longest contiguous run, not the surrounding swamp colors.
+    width, height, channels, rows = decode_rgba(path)
+    longest = 0
+    for y in range(int(height * 0.126), int(height * 0.176)):
+        current = 0
+        row = rows[y]
+        for x in range(int(width * 0.06), int(width * 0.34)):
+            i = x * channels
+            r, g, b = row[i], row[i + 1], row[i + 2]
+            current = current + 1 if g >= 155 and g - r >= 45 and g - b >= 42 else 0
+            longest = max(longest, current)
+    return longest / width
+
+
+def check_roll(before, immediate, next_frame, recovered):
+    base = stamina_run(before)
+    early = [stamina_run(immediate), stamina_run(next_frame)]
+    later = stamina_run(recovered)
+    # A missing HUD is not a successful roll. Use either early frame if
+    # Android delivered the touch after the first capture.
+    seen = [value for value in early if 0.60 * base <= value <= 0.90 * base]
+    print(f"ANDROID_MATRIARCH_DODGE_STAMINA before={base:.4f} early={early[0]:.4f}/{early[1]:.4f} recovered={later:.4f}")
+    if not (0.155 <= base <= 0.24 and seen and 0.92 * base <= later <= 1.05 * base):
+        raise SystemExit("No bounded stamina drop and recovery were visible after the Dodge touch.")
+    print("DIVSLAYER_ANDROID_MATRIARCH_DODGE_PASS")
+
+
 if __name__ == "__main__":
     import sys
 
@@ -132,8 +161,10 @@ if __name__ == "__main__":
             check_continue(path)
         case ["boss", before, after]:
             check_boss(before, after)
+        case ["roll", before, immediate, next_frame, recovered]:
+            check_roll(before, immediate, next_frame, recovered)
         case ["size", path]:
             width, height, _, _ = decode_rgba(path)
             print(width, height)
         case _:
-            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | size PNG")
+            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | roll BEFORE EARLY1 EARLY2 RECOVERED | size PNG")

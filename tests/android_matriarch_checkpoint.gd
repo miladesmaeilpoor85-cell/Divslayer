@@ -96,5 +96,32 @@ func run(main: Node) -> void:
 	var hp_fill: Rect2 = main.hud.boss_ui.hp.get_global_rect()
 	print("ANDROID_MATRIARCH_BOSS_BAR ", hp_fill, " / ", vp.get_visible_rect().size, " intro ", seen_intro)
 	await shot(folder, "arena.png")
+	var pad: Control = main.hud.pad
+	var button: Dictionary = pad.buttons().get("dodge", {})
+	if button.is_empty():
+		printerr("ANDROID_MATRIARCH_FIXTURE_NO_DODGE_CONTROL")
+		get_tree().quit(1)
+		return
+	var touch: Vector2 = pad.get_global_transform_with_canvas() * button["pos"]
+	var st_before: float = main.player.stamina
+	var count: int = main.player.rolls_n
+	for down in [true, false]:
+		var evt := InputEventScreenTouch.new()
+		evt.index = 3
+		evt.position = touch
+		evt.pressed = down
+		get_viewport().push_input(evt, true)
+		await frames(1)
+	await frames(7)
+	var lost: float = st_before - main.player.stamina
+	if main.player.rolls_n != count + 1 or lost < 15.0:
+		printerr("ANDROID_MATRIARCH_FIXTURE_DODGE_NOT_REGISTERED")
+		get_tree().quit(1)
+		return
+	print("ANDROID_MATRIARCH_DODGE_LOCAL normalized ", touch / vp.get_visible_rect().size,
+		" stamina before ", st_before, " cost_remaining ", lost)
+	await shot(folder, "arena-roll.png")
+	await frames(100)
+	await shot(folder, "arena-recovered.png")
 	print("DIVSLAYER_MATRIARCH_CHECKPOINT_CONTINUE_PASS")
 	get_tree().quit()
