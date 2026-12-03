@@ -2,7 +2,7 @@ extends CharacterBody2D
 
 const Gear = preload("res://scripts/gear.gd")
 ## A basic enemy: stats from ENEMY_TYPES with region/boss scaling, chases the hero when close,
-## contact damage (+ its poison/freeze/burn), knockback, hit flash, health bar, XP and gold on death.
+## strikes or contact damage (+ poison/freeze/burn), knockback, hit flash, health bar, XP and gold on death.
 ## Bosses and minibosses extend this in boss.gd; arena objects (pillars, eggs, echoes) in arena_obj.gd.
 
 const Sheets = preload("res://scripts/sheets.gd")
@@ -74,8 +74,18 @@ var regional_attack_pending := false
 var elite_attack_cooldown := 0.0
 var elite_attack_pending := false
 var elite_attack_trap_next := true
+var _telegraphs_melee := false
+var _melee_warning: Dictionary = {}
+var _melee_recovery := 0.0
 const LEAP_WINDUP := 0.42
 const LEAP_DURATION := 0.34
+const MELEE_START_RANGE := 44.0
+const MELEE_REACH := 56.0
+const MELEE_HALF_ANGLE := PI / 3.0
+const MELEE_WINDUP := 0.34
+const MELEE_COOLDOWN := 0.56
+const MELEE_RECOVERY := 0.22
+const MELEE_WARNING_COLOR := Color(1.0, 0.62, 0.27)
 
 
 ## Regional signature moves are restricted to the maps and creatures that teach them.
@@ -94,6 +104,7 @@ static func regional_skill_for(area: String, enemy_type: String) -> String:
 
 func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 	type = t
+	_telegraphs_melee = t in ["skeleton", "bandit"]
 	region_key = area
 	regional_skill = regional_skill_for(area, t)
 	world = w
@@ -229,8 +240,10 @@ func hit_rect() -> Rect2:
 
 func _physics_process(dt: float) -> void:
 	if dead:
+		_cancel_melee()
 		return
 	hit_cd = max(0.0, hit_cd - dt)
+	_melee_recovery = maxf(0.0, _melee_recovery - dt)
 	calm = max(0.0, calm - dt)
 	leap_cooldown = maxf(0.0, leap_cooldown - dt)
 	teleport_cooldown = maxf(0.0, teleport_cooldown - dt)
@@ -243,6 +256,7 @@ func _physics_process(dt: float) -> void:
 	_hover(dt)
 	if _estatus(dt):
 		# A hard interrupt cancels a committed movement attack cleanly.
+		_cancel_melee()
 		leap_windup = 0.0
 		leap_time = 0.0
 		teleport_windup = 0.0
@@ -260,6 +274,7 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		return
 	if parley:
+		_cancel_melee()
 		velocity = knock * 0.3
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
 		move_and_slide()
@@ -322,6 +337,8 @@ func _physics_process(dt: float) -> void:
 			special_move = _venom_attack_step(p, d)
 		if chasing and not special_move and regional_skill != "":
 			special_move = _regional_attack_step(p, d)
+		if _telegraphs_melee and not special_move:
+			special_move = _melee_step(p, chasing)
 		if special_move:
 			v = special_velocity if leap_time > 0.0 else Vector2.ZERO
 		elif chasing and not shoots.is_empty():
@@ -338,17 +355,71 @@ func _physics_process(dt: float) -> void:
 		elif not chasing:
 			v = _wander(dt)
 		# contact damage (+ the enemy's status: poison, freeze, burn …)
-		if hit_cd <= 0.0 and hit_rect().intersects(p.body_rect()):
+		if not _telegraphs_melee and hit_cd <= 0.0 and hit_rect().intersects(p.body_rect()):
 			_contact(p)
 			hit_cd = 0.9
-		if anim and abs(to.x) > 2.0 and chasing:
+		if anim and abs(to.x) > 2.0 and chasing and _melee_warning.is_empty():
 			anim.flip_h = to.x < 0
+	else:
+		_cancel_melee()
 	if knock.length() > 1.0:
 		v += knock
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
 	velocity = v
 	move_and_slide()
 	global_position = global_position.clamp(Vector2(box.x * 0.5, box.y), world.size - Vector2(box.x * 0.5, 0))
+
+## Keep the marked direction through the wind-up. The same cone is used for the hit.
+func _melee_step(hero: Node, chasing: bool) -> bool:
+	if hero.world != world or parley or world.is_queued_for_deletion():
+		_cancel_melee()
+		return false
+	var effects: Node = world.bossfx
+	if not _melee_warning.is_empty():
+		if effects.tele.has(_melee_warning):
+			return true
+		# Encounter resets can clear the world effects before the callback runs.
+		_melee_warning = {}
+	if _melee_recovery > 0.0:
+		return true
+	var toward: Vector2 = hero.global_position - global_position
+	if not chasing or hit_cd > 0.0 or toward.length_squared() > MELEE_START_RANGE * MELEE_START_RANGE:
+		return false
+	if not _melee_path_open(global_position, hero.global_position):
+		return false
+	_melee_warning = effects.cone(global_position, MELEE_REACH, toward.angle(), MELEE_HALF_ANGLE,
+		MELEE_WINDUP, MELEE_WARNING_COLOR, _finish_melee, self)
+	if anim and absf(toward.x) > 2.0:
+		anim.flip_h = toward.x < 0.0
+	Sfx.play("clank", -10.0, 0.08)
+	return true
+
+func _finish_melee(shape: Dictionary) -> void:
+	_melee_warning = {}
+	hit_cd = MELEE_COOLDOWN
+	_melee_recovery = MELEE_RECOVERY
+	var effects: Node = world.bossfx
+	var hero: Node = effects.player()
+	if dead or parley or est.has("stun") or est.has("freeze") or world.is_queued_for_deletion() \
+			or hero == null or hero.dead or hero.world != world:
+		return
+	Sfx.play("swing", -7.0)
+	if effects.cone_contains(shape, hero.global_position) and _melee_path_open(shape["pos"], hero.global_position):
+		_contact(hero)
+
+func _melee_path_open(from: Vector2, to: Vector2) -> bool:
+	if from.is_equal_approx(to):
+		return true
+	var query := PhysicsRayQueryParameters2D.create(from, to, world.WALL_LAYER)
+	query.hit_from_inside = true
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func _cancel_melee() -> void:
+	if _melee_warning.is_empty():
+		return
+	world.bossfx.cancel_telegraph(_melee_warning)
+	_melee_warning = {}
+	hit_cd = maxf(hit_cd, MELEE_RECOVERY)
 
 # ---------------------------------------------------------------- creature movement archetypes
 func _leap_step(dt: float, to: Vector2, d: float) -> bool:
@@ -558,6 +629,8 @@ func _blink_effect(old_pos: Vector2, new_pos: Vector2) -> void:
 func apply_status(kind: String, sec: float, potency := 1.0) -> void:
 	if dead:
 		return
+	if kind == "freeze" or kind == "stun":
+		_cancel_melee()
 	if est.has(kind):
 		est[kind]["t"] = max(float(est[kind]["t"]), sec)
 		est[kind]["p"] = max(float(est[kind]["p"]), potency)
@@ -698,11 +771,14 @@ func _process(dt: float) -> void:
 		sy *= 1.0 - pop * 0.78
 	anim.scale = Vector2(sx, sy) * Sheets.SCALE
 	anim.rotation = clamp(-knock.x / Game.PXS * 0.035, -0.16, 0.16) if knock.length() > 1.0 else 0.0
+	if not _melee_warning.is_empty():
+		anim.rotation -= cos(float(_melee_warning["a"])) * 0.13
 
 func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
 	calm = 0.0
 	if dead:
 		return
+	_cancel_melee()
 	# Taking a hit interrupts a committed leap before the knockback is applied.
 	leap_windup = 0.0
 	leap_time = 0.0
@@ -790,6 +866,7 @@ func _voice(dying: bool) -> void:
 const ARMORED := {"frostknight": 1, "moltencore": 1, "captain": 1, "anvilward": 1, "boss2": 1, "kondrow": 1, "zahhak": 1}
 
 func die() -> void:
+	_cancel_melee()
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0

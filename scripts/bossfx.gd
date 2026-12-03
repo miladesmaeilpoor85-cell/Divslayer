@@ -58,6 +58,10 @@ func cone(pos: Vector2, r: float, ang: float, half: float, sec: float, rgb: Colo
 	counts["tele"] += 1
 	return t
 
+func cancel_telegraph(shape: Dictionary) -> void:
+	shape["done"] = true
+	tele.erase(shape)
+
 ## which boss move made this effect (for the damage breakdown in balance reports)
 func _src(en) -> String:
 	if typeof(en) != TYPE_NIL and is_instance_valid(en) and "last_move" in en:
@@ -81,12 +85,15 @@ func in_lane(t: Dictionary) -> bool:
 	return p.distance_to(a + v * k) < float(t["w"]) * 0.5 + 8.0
 
 func in_cone(t: Dictionary) -> bool:
-	var p := pc()
-	var d: float = p.distance_to(t["pos"])
-	if d > float(t["r"]) + 8.0:
+	return cone_contains(t, pc(), 8.0, 26.0)
+
+func cone_contains(t: Dictionary, point: Vector2, padding := 0.0, inner_radius := 0.0) -> bool:
+	var offset: Vector2 = point - t["pos"]
+	var d := offset.length()
+	if d > float(t["r"]) + padding:
 		return false
-	var da: float = abs(angle_difference((p - t["pos"]).angle(), float(t["a"])))
-	return da < float(t["half"]) or d < 26.0
+	var da := absf(angle_difference(offset.angle(), float(t["a"])))
+	return d == 0.0 or d < inner_radius or da < float(t["half"])
 
 func inside(t: Dictionary) -> bool:
 	match str(t["kind"]):
