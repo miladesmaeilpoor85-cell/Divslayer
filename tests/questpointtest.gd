@@ -30,12 +30,12 @@ func quest_point(id: String) -> Node:
 			return node
 	return null
 
-func live_arzhang_count() -> int:
-	var count := 0
+func live_arzhangs() -> Array[Node]:
+	var bosses: Array[Node] = []
 	for enemy in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(enemy) and enemy.world == main.world and enemy.type == "boss" and not enemy.dead:
-			count += 1
-	return count
+			bosses.append(enemy)
+	return bosses
 
 func finish_dialogue() -> void:
 	var dialogue = main.hud.dialogue
@@ -49,6 +49,27 @@ func finish_dialogue() -> void:
 		guard += 1
 		await frames(1)
 	await frames(2)
+
+func read_inscription(inscription: Node, locale: String, cues: Array[String]) -> void:
+	Game.lang = locale
+	if not is_instance_valid(inscription):
+		check("arzhang_counter_visible_before_engagement_" + locale, false, "Inscription is missing")
+		return
+	main.player.global_position = inscription.global_position + Vector2(0, 24)
+	main._on_interact(inscription)
+	var dialogue = main.hud.dialogue
+	dialogue.skip_typing()
+	await frames(2)
+	var displayed: String = dialogue.text_l.text.to_lower()
+	var shows_counter := true
+	for cue in cues:
+		shows_counter = shows_counter and displayed.contains(cue)
+	var bosses := live_arzhangs()
+	check("arzhang_counter_visible_before_engagement_" + locale,
+		dialogue.text_l.is_visible_in_tree() and dialogue.typing_done() and dialogue.lines.size() == 1
+		and get_tree().paused and shows_counter and bosses.size() == 1 and not bosses[0].engaged,
+		{"text": displayed, "bosses": bosses.size()})
+	await finish_dialogue()
 
 func run(m: Node) -> void:
 	main = m
@@ -133,25 +154,22 @@ func run(m: Node) -> void:
 		Game.quest_step("q1") == "crypt_inscription"
 		and inscription != null and inscription.visible,
 		{"step": Game.quest_step("q1"), "inscription": inscription != null})
-	check("arzhang_is_locked_before_inscription", live_arzhang_count() == 0, live_arzhang_count())
+	check("arzhang_is_locked_before_inscription", live_arzhangs().is_empty())
 
-	# Reading the inscription unlocks exactly one existing Arzhang boss.
-	if inscription != null:
-		main.player.global_position = inscription.global_position + Vector2(0, 24)
-		main._on_interact(inscription)
-		await frames(2)
-		await finish_dialogue()
+	# Replay the inscription from a fresh crypt scene for the other locale.
+	await read_inscription(inscription, "fa", ["دیوار را پشت", "به پهلو جاخالی", "گیج است ضربه"])
+	Game.set_quest_step("q1", "crypt_inscription")
+	main.goto_map("dungeon", Vector2(470, 700))
+	await frames(5)
+	await read_inscription(quest_point("crypt_inscription"), "en", ["wall behind you", "dodge sideways", "strike while he reels"])
 	await frames(3)
 	check("inscription_unlocks_single_arzhang",
-		Game.quest_step("q1") == "boss_ready" and live_arzhang_count() == 1,
-		{"step": Game.quest_step("q1"), "bosses": live_arzhang_count()})
+		Game.quest_step("q1") == "boss_ready" and live_arzhangs().size() == 1,
+		{"step": Game.quest_step("q1"), "bosses": live_arzhangs().size()})
 
 	# Defeating the existing boss completes q1 and points back to Zal.
-	var arzhang: Node = null
-	for enemy in get_tree().get_nodes_in_group("bosses"):
-		if is_instance_valid(enemy) and enemy.world == main.world and enemy.type == "boss" and not enemy.dead:
-			arzhang = enemy
-			break
+	var bosses := live_arzhangs()
+	var arzhang: Node = bosses.front() if not bosses.is_empty() else null
 	var found_arzhang := is_instance_valid(arzhang)
 	if found_arzhang:
 		main.player.global_position = Vector2(350, 725)
@@ -183,7 +201,7 @@ func run(m: Node) -> void:
 	main.goto_map("dungeon", Vector2(470, 700))
 	await frames(5)
 	check("legacy_save_spawns_exactly_one_arzhang",
-		live_arzhang_count() == 1, live_arzhang_count())
+		live_arzhangs().size() == 1, live_arzhangs().size())
 
 	printerr("QUESTPOINTTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit(1 if not fails.is_empty() else 0)
