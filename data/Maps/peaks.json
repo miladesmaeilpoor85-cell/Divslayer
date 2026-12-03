@@ -130,6 +130,16 @@
         "spawnX": 1260,
         "spawnY": 520,
         "dir": "up"
+      },
+      {
+        "x": 520,
+        "y": 790,
+        "w": 110,
+        "h": 16,
+        "to": "emberforge",
+        "spawnX": 30,
+        "spawnY": 500,
+        "dir": "up"
       }
     ],
     "hazards": [

@@ -100,6 +100,20 @@ func run(m: Node) -> void:
 	check("schema_invalid_save_rejected", Game.read_game_save(schema_path) == null)
 	DirAccess.remove_absolute(schema_path)
 
+	# Save after loading a recovery file, then suffer another interrupted write.
+	var broken := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	broken.store_string('{"v":2,"cls":"rogue","state":[]}')
+	broken.close()
+	check("recover_before_resave", Game.load_game() and int(Game.state.get("gold", 0)) == 777)
+	Game.state["gold"] = 779
+	Game.save_game()
+	check("new_progress_saved_after_recovery", Game.load_game() and int(Game.state.get("gold", 0)) == 779)
+	broken = FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	broken.store_string('{"v":2')
+	broken.close()
+	check("resave_does_not_rotate_invalid_hero_into_backup", Game.load_game()
+		and int(Game.state.get("gold", 0)) == 777)
+
 	# a profile cut in half keeps the last good one too
 	Game.Ach.p()["stats"]["probe"] = 5
 	Game.Ach.save()
@@ -225,14 +239,38 @@ func run(m: Node) -> void:
 	var stuck := []
 	for mk in ["zahhakcave", "wyrmhollow", "frostvale", "damavand", "sanctum"]:
 		main.goto_map(mk, Vector2(-1, -1))
-		await frames(4)
 		for e in get_tree().get_nodes_in_group("enemies"):
-			if e.world != main.world or e.boss:
+			if e.world != main.world or Game.BOSS_CFG.has(e.type):
 				continue
-			for w in main.world.data.get("walls", []):
-				if Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"])).has_point(e.global_position + Vector2(0, -3)):
-					stuck.append([mk, e.type, e.global_position])
+			for child in e.get_children():
+				if not (child is CollisionShape2D and child.shape is RectangleShape2D):
+					continue
+				var half: Vector2 = child.shape.size * 0.5
+				var floor_rect := Rect2(child.global_position - half, child.shape.size)
+				for wall in main.world.wall_rects:
+					if wall.intersects(floor_rect):
+						stuck.append([mk, e.type, e.global_position])
+						break
+		await frames(4)
 	check("no_foe_in_a_wall", stuck.is_empty(), stuck.slice(0, 5))
+
+	main.goto_map("peaks", Vector2(560, 850))
+	await frames(4)
+	for quest in [1, 2, 3]:
+		Game.set_q(quest, "done")
+	Game.Ch2.set_step("done")
+	Game.Ch3.set_step("done")
+	Game.Ch4.set_step("done")
+	Game.state["defeated"] = {"alborzwarden": true}
+	Game.brann_set("anvil")
+	var pointer := Game.compass_point("peaks")
+	var forge_doors := []
+	for area in get_tree().get_nodes_in_group("exits"):
+		if area.get_parent() == main.world and area.get_meta("to") == "emberforge":
+			forge_doors.append(area)
+	check("compass_routes_to_actual_emberforge_door", forge_doors.size() == 1
+		and pointer.get("to") == "emberforge" and pointer.get("pos") == forge_doors[0].get_meta("rect").get_center(),
+		pointer)
 
 	print("V27FIXTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit()

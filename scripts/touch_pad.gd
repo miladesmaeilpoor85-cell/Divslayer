@@ -169,11 +169,11 @@ func _input(event: InputEvent) -> void:
 		return
 	# while the game is paused (talk, shop, boss intro, death) presses go to that UI, but a finger
 	# lifted during the pause must still let go of the stick / attack button, or the hero walks on alone
-	if get_tree().paused and not (event is InputEventScreenTouch and not event.pressed):
+	if get_tree().paused and not (event is InputEventScreenTouch and (not event.pressed or event.canceled)):
 		return
 	if event is InputEventScreenTouch:
 		var pos := _local(event.position)
-		if event.pressed:
+		if event.pressed and not event.canceled:
 			var bs := buttons()
 			var best := _button_at(pos, bs)
 			if best != "":
@@ -197,7 +197,10 @@ func _input(event: InputEvent) -> void:
 			if held.has(event.index):
 				if held[event.index] == "attack":
 					player.hold_attack = false
-					player.attack_release()
+					if event.canceled:
+						player.cancel_attack_charge()
+					else:
+						player.attack_release()
 				elif held[event.index] == "block":
 					player.hold_block = false
 					player.block_end()
@@ -214,6 +217,10 @@ func _input(event: InputEvent) -> void:
 		joy_knob = joy_origin + d
 		player.joy = d / JOY_R
 		get_viewport().set_input_as_handled()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		release_all()
 
 ## let go of everything (used when the hero dies or a menu opens under the player's fingers)
 func release_all() -> void:

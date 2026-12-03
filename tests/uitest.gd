@@ -29,12 +29,23 @@ func click(c: Control) -> void:
 		get_viewport().push_input(ev, true)
 		await frames(2)
 
-func touch(i: int, pos: Vector2, down: bool) -> void:
+func touch(i: int, pos: Vector2, down: bool, canceled := false) -> void:
 	var ev := InputEventScreenTouch.new()
 	ev.index = i
 	ev.position = pos
 	ev.pressed = down
+	ev.canceled = canceled
 	get_viewport().push_input(ev, true)
+
+func key_tap(key: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await get_tree().physics_frame
+	await get_tree().physics_frame
 
 func run(m: Node) -> void:
 	main = m
@@ -60,11 +71,26 @@ func run(m: Node) -> void:
 	await frames(10)
 	var cont: Control = main.menu.find_child("Continue", true, false)
 	check("title_offers_continue", cont != null and cont.visible)
+	var window := get_tree().root
+	var window_size := window.size
+	if DisplayServer.get_name() == "headless":
+		window.size = Vector2i(960, 432)
+		await frames(4)
 	await click(main.menu.find_child("NewGame", true, false))
 	await frames(4)
 	var card: Control = main.menu.find_child("Card_paladin", true, false)
 	check("class_cards_shown", card != null)
+	var overflowing := []
+	for class_id in Game.HEROES:
+		var class_card: Control = main.menu.find_child("Card_" + class_id, true, false)
+		for row in class_card.get_child(0).get_children():
+			if row.visible and not class_card.get_global_rect().grow(0.5).encloses(row.get_global_rect()):
+				overflowing.append(class_id)
+				break
+	check("class_card_content_stays_inside_the_cards", overflowing.is_empty(), overflowing)
 	await click(card)
+	if DisplayServer.get_name() == "headless":
+		window.size = window_size
 	await frames(4)
 	await click(main.menu.find_child("Begin", true, false))
 	await frames(30)
@@ -132,6 +158,35 @@ func run(m: Node) -> void:
 		and not touch_player.charge_fx.visible and touch_player.joy == Vector2.ZERO
 		and is_zero_approx(touch_player.atk_cd),
 		[touch_player.hold_attack, touch_player.charging, touch_player.charge, touch_player.atk_cd])
+
+	var pad: Control = hud.pad
+	var attack_center: Vector2 = pad.get_global_transform_with_canvas() * pad.buttons()["attack"]["pos"]
+	var stick_center: Vector2 = pad.get_global_transform_with_canvas() * Vector2(100, 260)
+	touch(1, stick_center, true)
+	touch(2, attack_center, true)
+	check("multitouch_attack_and_stick_both_captured", pad.joy_id == 1 and touch_player.hold_attack)
+	touch_player.charge = 1.0
+	var swings: int = touch_player.swings
+	touch(2, attack_center, false, true)
+	check("canceled_touch_does_not_release_heavy", touch_player.swings == swings and not touch_player.charging
+		and not touch_player.hold_attack and pad.joy_id == 1)
+	touch(2, attack_center, true)
+	touch_player.joy = Vector2.RIGHT
+	pad.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check("focus_loss_releases_touch_ownership", pad.joy_id == -1 and pad.held.is_empty()
+		and touch_player.joy == Vector2.ZERO and not touch_player.hold_attack and not touch_player.hold_block)
+	touch(3, stick_center, true)
+	check("new_touch_can_move_after_focus_returns", pad.joy_id == 3)
+	pad.release_all()
+
+	Game.state["scrolls"] = {"regen": 2}
+	touch_player.dodge_cd = 0.0
+	var rolls: int = touch_player.rolls_n
+	await key_tap(KEY_V)
+	check("dodge_key_does_not_spend_scroll", touch_player.rolls_n == rolls + 1 and Game.scroll_count("regen") == 2)
+	await key_tap(KEY_B)
+	check("scroll_key_spends_only_one_scroll", touch_player.rolls_n == rolls + 1 and Game.scroll_count("regen") == 1)
+	Game.state.erase("scrolls")
 
 	# ---- pause menu through the menu button, settings
 	await click(hud.menu_btn)

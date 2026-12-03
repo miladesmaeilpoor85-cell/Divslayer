@@ -140,7 +140,7 @@ func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 	collision_mask = 1
 	var cs := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
-	shape.size = Vector2(box.x * 0.8, min(box.y, 18.0))
+	shape.size = floor_body_size(box)
 	cs.shape = shape
 	cs.position = Vector2(0, -shape.size.y * 0.5)
 	add_child(cs)
@@ -167,6 +167,9 @@ func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 		Fx.lift_shadow(drop_shadow, float(hover[0]))
 	_health_bar()
 	_after_setup()
+
+static func floor_body_size(body_box: Vector2) -> Vector2:
+	return Vector2(body_box.x * 0.8, minf(body_box.y, 18.0))
 
 ## hooks for boss.gd / arena_obj.gd
 func _after_setup() -> void:

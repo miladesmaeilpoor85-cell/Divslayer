@@ -350,10 +350,18 @@ func _physics_process(dt: float) -> void:
 		if dead:
 			return
 	var p := player()
+	var crypt_quest: bool = type == "boss" and world.key == "dungeon" and not world.rush and Game.q(1) == "active"
 	if not engaged and p and not p.dead:
-		if (p.global_position + Vector2(0, -17)).distance_to(center()) < (260.0 if mini else 330.0):
+		var engage_range := 260.0 if mini else 330.0
+		if crypt_quest:
+			engage_range = 150.0
+		if (p.global_position + Vector2(0, -17)).distance_to(center()) < engage_range or (crypt_quest and hp < max_hp):
 			_engage()
 	over.queue_redraw()
+	# Reading the crypt inscription spawns Arzhang while the hero is still in the approach.
+	if crypt_quest and not engaged:
+		velocity = Vector2.ZERO
+		return
 	if staggered > 0.0 or inv > 0.0:
 		if staggered > 0.0:
 			staggered -= dt

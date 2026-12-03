@@ -1788,12 +1788,12 @@ const INT_KEYS := ["level", "xp", "xp_next", "gold", "potions", "mana_potions", 
 	"obsidian", "elites", "ng"]
 
 func save_game() -> void:
-	write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}))
+	write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}), _is_hero_save)
 	Ach.save_if_dirty()
 
 ## (v0.27, engineering: "Android kills the app while the save is written: the file is left empty, Continue starts a new
 ## game and saves over it") written to a side file first, then put in place; the last good file is kept as .bak
-static func write_safe(path: String, text: String) -> bool:
+static func write_safe(path: String, text: String, validate := Callable()) -> bool:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -1802,19 +1802,26 @@ static func write_safe(path: String, text: String) -> bool:
 	f.close()
 	if FileAccess.get_file_as_string(tmp) != text:
 		return false
-	if FileAccess.file_exists(path) and typeof(_parse_quiet(FileAccess.get_file_as_string(path))) == TYPE_DICTIONARY:
-		DirAccess.remove_absolute(path + ".bak")
-		DirAccess.rename_absolute(path, path + ".bak")
+	if _read_save_file(path, validate) != null:
+		if DirAccess.rename_absolute(path, path + ".bak") != OK:
+			return false
 	return DirAccess.rename_absolute(tmp, path) == OK
 
 ## the file's JSON, or its .bak's when the file is damaged
-static func read_safe(path: String) -> Variant:
+static func read_safe(path: String, validate := Callable()) -> Variant:
 	for p in [path, path + ".bak"]:
-		if FileAccess.file_exists(p):
-			var d = _parse_quiet(FileAccess.get_file_as_string(p))
-			if typeof(d) == TYPE_DICTIONARY:
-				return d
+		var data = _read_save_file(p, validate)
+		if data != null:
+			return data
 	return null
+
+static func _read_save_file(path: String, validate: Callable) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var data = _parse_quiet(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or (validate.is_valid() and not validate.call(data)):
+		return null
+	return data
 
 ## JSON without an error in the log when the text is broken (a cut save is expected, not an engine error)
 static func _parse_quiet(text: String) -> Variant:
@@ -1823,17 +1830,11 @@ static func _parse_quiet(text: String) -> Variant:
 
 ## Return the newest structurally usable hero save. A parseable but malformed main file must not hide a good backup.
 static func read_game_save(path: String) -> Variant:
-	for p in [path, path + ".bak"]:
-		if not FileAccess.file_exists(p):
-			continue
-		var d = _parse_quiet(FileAccess.get_file_as_string(p))
-		if typeof(d) != TYPE_DICTIONARY or typeof(d.get("state")) != TYPE_DICTIONARY:
-			continue
-		var saved_class = d.get("cls", "warrior")
-		if typeof(saved_class) != TYPE_STRING or not HEROES.has(saved_class):
-			continue
-		return d
-	return null
+	return read_safe(path, _is_hero_save)
+
+static func _is_hero_save(data: Dictionary) -> bool:
+	var saved_class = data.get("cls", "warrior")
+	return typeof(data.get("state")) == TYPE_DICTIONARY and typeof(saved_class) == TYPE_STRING and HEROES.has(saved_class)
 
 func has_save() -> bool:
 	return typeof(read_game_save(SAVE_PATH)) == TYPE_DICTIONARY
@@ -1914,7 +1915,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
 		"attack": [KEY_SPACE, KEY_J], "dodge": [KEY_V, KEY_K], "potion": [KEY_Q], "interact": [KEY_E],
-		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_V, KEY_B], "shove": [KEY_F, KEY_H],
+		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_B], "shove": [KEY_F, KEY_H],
 	}
 	for a in keys:
 		if not InputMap.has_action(a):

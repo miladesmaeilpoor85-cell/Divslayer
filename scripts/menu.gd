@@ -260,7 +260,9 @@ func _card(c: String, mx: Dictionary) -> Control:
 	var face := TextureRect.new()
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.custom_minimum_size = Vector2(0, 84)
+	# Let the portrait fit the remaining space so both move names stay inside the card.
+	face.custom_minimum_size.y = 54
+	face.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(face)
 	face.texture = CLASS_CARD_ART[c]

@@ -182,8 +182,6 @@ func build(map_key: String) -> void:
 	if key == "sanctum" and not rush:
 		_ch2_sanctum()
 	if key == "peaks" and not rush:
-		# the Kindling door (v0.13): the road to the Emberforge, sealed until Jamshid hands over the key
-		_exit({"x": 520, "y": 790, "w": 110, "h": 16, "to": "emberforge", "spawnX": 30, "spawnY": 500, "dir": "up"})
 		_door_visual()
 		_ch3_rubble()
 	if key == "damavand" and not rush:
@@ -203,9 +201,10 @@ func build(map_key: String) -> void:
 		if not rush and Game.is_boss_type(str(s["type"])) and Game.is_defeated(str(s["type"])):
 			continue
 		var d := Game.enemy_def(str(s["type"]))
-		var feet := Vector2(float(s["x"]) + float(d.get("w", 24)) * 0.5, float(s["y"]) + float(d.get("h", 24)))
+		var body_box := Vector2(float(d.get("w", 24)), float(d.get("h", 24)))
+		var feet := Vector2(float(s["x"]) + body_box.x * 0.5, float(s["y"]) + body_box.y)
 		if not Game.BOSS_CFG.has(str(s["type"])):
-			feet = _clear_feet(feet, float(d.get("w", 24)) * 0.5)
+			feet = _clear_feet(feet, body_box)
 		var se: Node = spawn_enemy(str(s["type"]), feet)
 		if not Game.testing and Game.lvl() >= 3 and not Game.BOSS_CFG.has(str(s["type"])) and key != "village" and randf() < Game.elite_chance():
 			var elite_pool: Array[String] = Game.elite_pool(key)
@@ -628,14 +627,15 @@ func _ensure_q1_boss() -> void:
 
 ## (v0.27, level design: "16 foes are spawned inside a wall; one cannot be reached") a common foe whose place in the map
 ## data lies in a wall stands on the nearest clear ground instead
-func _clear_feet(feet: Vector2, hw: float) -> Vector2:
-	var walls: Array = _arr(data.get("walls"))
+func _clear_feet(feet: Vector2, body_box: Vector2) -> Vector2:
+	var half_width := body_box.x * 0.5 + 2.0
+	var depth := maxf(12.0, Enemy.floor_body_size(body_box).y)
 	var blocked := func(p: Vector2) -> bool:
-		var r := Rect2(p.x - hw - 2.0, p.y - 12.0, hw * 2.0 + 4.0, 14.0)
-		if r.position.x < 0.0 or r.position.y < 0.0 or r.end.x > float(data.get("w", 9999)) or r.end.y > float(data.get("h", 9999)):
+		var r := Rect2(p.x - half_width, p.y - depth, half_width * 2.0, depth + 2.0)
+		if not Rect2(Vector2.ZERO, size).encloses(r):
 			return true
-		for w in walls:
-			if r.intersects(Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"]))):
+		for wall in wall_rects:
+			if r.intersects(wall):
 				return true
 		return false
 	if not blocked.call(feet):

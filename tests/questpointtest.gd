@@ -152,11 +152,21 @@ func run(m: Node) -> void:
 		if is_instance_valid(enemy) and enemy.world == main.world and enemy.type == "boss" and not enemy.dead:
 			arzhang = enemy
 			break
-	if arzhang != null:
+	var found_arzhang := is_instance_valid(arzhang)
+	if found_arzhang:
+		main.player.global_position = Vector2(350, 725)
+		main.player.invuln = 3.0
+		await frames(60)
+		check("arzhang_stays_at_his_spawn_before_the_encounter", not arzhang.engaged
+			and arzhang.global_position.is_equal_approx(arzhang.home), [arzhang.global_position, arzhang.home])
+		Game.v18()["seen"]["boss"] = true
+		main.player.global_position = arzhang.home - Vector2(120, 0)
+		await frames(12)
+		check("arzhang_engages_when_the_hero_reaches_the_hall", arzhang.engaged and main.hud.boss_ui.showing())
 		arzhang.hurt(1e9, false, Vector2.RIGHT)
 	await frames(35)
 	check("arzhang_defeat_completes_q1",
-		arzhang != null and Game.is_defeated("boss")
+		found_arzhang and Game.is_defeated("boss")
 		and Game.q(1) == "complete" and Game.quest_step("q1") == "complete",
 		{"defeated": Game.is_defeated("boss"), "q1": Game.q(1), "step": Game.quest_step("q1")})
 	check("completed_quest_points_back_to_zal",
