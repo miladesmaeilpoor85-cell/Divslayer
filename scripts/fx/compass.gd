@@ -24,6 +24,12 @@ const VALE_RETURN_BANK := Rect2(310.0, 450.0, 870.0, 165.0)
 const VALE_RETURN_JOIN := Vector2(895.0, 470.0)
 const VALE_BANK_WEST := Vector2(294.0, 474.0)
 
+# From Sorush, use the clear east lane between the inner ice and the column.
+# The Wyrm Door remains the minimap target.
+const HERO_ARROW_RISE := 17.0
+const SANCTUM_WYRM_LANE_X := 760.0
+const SANCTUM_WYRM_LANE_TOP := Vector2(760.0, 159.0)
+
 var world: Node = null
 var point := {}
 var _t := 0.0
@@ -57,6 +63,11 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 		if feet.y > 499.0:
 			return Vector2(feet.x, VALE_RETURN_JOIN.y)
 		return VALE_BANK_WEST
+	if map_key == "sanctum" and target.get("to") == "wyrmhollow":
+		if Rect2(560.0, 485.0, 196.0, 105.0).has_point(feet):
+			return Vector2(SANCTUM_WYRM_LANE_X, feet.y - HERO_ARROW_RISE)
+		if Rect2(752.0, 193.0, 23.0, 397.0).has_point(feet):
+			return SANCTUM_WYRM_LANE_TOP
 	return target["pos"]
 
 func _process(dt: float) -> void:
@@ -67,7 +78,7 @@ func _process(dt: float) -> void:
 	var p = world.get_tree().get_first_node_in_group("player")
 	var want := 0.0
 	if p != null and p.world == world and not p.dead and not point.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
-		var c: Vector2 = p.global_position + Vector2(0, -17)
+		var c: Vector2 = p.global_position + Vector2(0, -HERO_ARROW_RISE)
 		var guide := guidance_position(world.key, p.global_position, point)
 		var to: Vector2 = guide - c
 		var d := to.length()
