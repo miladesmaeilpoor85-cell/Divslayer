@@ -123,6 +123,12 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(maxf(feet.x, 417.0), 254.0)
 		if Rect2(332.0, 239.0, 166.0, 53.0).has_point(feet):
 			return Vector2(322.0, 261.0)
+	# From the west road to the Peaks, pass north of the plane tree.
+	if map_key == "forest" and target.get("to") == "peaks":
+		if Rect2(657.0, 392.0, 88.0, 102.0).has_point(feet):
+			return Vector2(minf(feet.x, 723.0), 365.0)
+		if Rect2(657.0, 349.0, 151.0, 43.0).has_point(feet):
+			return Vector2(817.0, 365.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:
