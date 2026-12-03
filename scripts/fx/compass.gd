@@ -149,6 +149,11 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(1014.0, 650.0)
 		if Rect2(380.0, 630.0, 645.0, 52.0).has_point(feet):
 			return Vector2(374.0, 650.0)
+	# From the west road to the Gate, pass south of the ruined terrace
+	# before turning north. The Gate's map marker and collider stay put.
+	if map_key == "damavand" and target.get("to") == "zahhakcave":
+		if Rect2(205.0, 437.0, 435.0, 63.0).has_point(feet):
+			return Vector2(665.0, feet.y - HERO_ARROW_RISE)
 	return target["pos"]
 
 func _process(dt: float) -> void:
