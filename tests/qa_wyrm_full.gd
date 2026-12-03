@@ -144,4 +144,10 @@ func run(m: Node) -> void:
 		check("wyrm_live_victory_and_relic_persist", Game.load_game() and Game.is_defeated("ancientwyrm")
 			and Game.Ch2.step() == "slain" and Game.Gear.has_relic("vengeance") and Game.quest_target().get("map") == "village",
 			[Game.Ch2.step(), Game.quest_target()])
+	if won and fails.is_empty() and OS.get_environment("WYRM_VERIFY_EPILOGUE") == "1":
+		var epilogue := preload("res://tests/wyrm_epilogue_route_test.gd").new()
+		add_child(epilogue)
+		epilogue.main = main
+		await epilogue.verify_return()
+		return
 	done()

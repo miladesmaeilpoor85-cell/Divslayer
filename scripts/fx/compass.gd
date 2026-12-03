@@ -84,6 +84,45 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(HOLLOW_GROTTO_X, 313.0)
 		if feet.x <= 335.0 and feet.y >= 298.0 and feet.y < 767.0:
 			return Vector2(HOLLOW_GROTTO_X, 800.0)
+	# After victory, reverse the west grotto route. Clearing the lower rock
+	# before turning north also works from the east half of the lair.
+	if map_key == "wyrmhollow" and target.get("to") == "sanctum":
+		if feet.y >= 750.0 and feet.x > 332.0:
+			if feet.y < 790.0:
+				return Vector2(feet.x, 799.0)
+			return Vector2(HOLLOW_GROTTO_X, feet.y - HERO_ARROW_RISE)
+		if feet.x <= 336.0 and feet.y > 335.0:
+			return Vector2(HOLLOW_GROTTO_X, 305.0)
+		if feet.y >= 312.0 and feet.x < 466.0:
+			return Vector2(HOLLOW_WEST_ENTRY_X, 313.0)
+		if feet.y > 189.0 and feet.x <= 520.0:
+			return Vector2(HOLLOW_WEST_ENTRY_X, 157.0)
+		if feet.y >= 145.0 and feet.x < 575.0:
+			return Vector2(585.0, 164.0)
+	# From the Hollow's stairs, pass above the west columns, then down
+	# between the permanent ice and the west shrine.
+	if map_key == "sanctum" and target.get("to") == "peaks":
+		if feet.y < 115.0 and feet.x > 281.0:
+			return Vector2(276.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(260.0, 60.0, 33.0, 452.0).has_point(feet):
+			return Vector2(276.0, 512.0)
+		if Rect2(214.0, 506.0, 78.0, 29.0).has_point(feet):
+			return Vector2(214.0, 501.0)
+	# Reverse the north approach: skirt lava on the west and the rock
+	# below it on the east instead of steering straight down the middle.
+	if map_key == "peaks" and target.get("to") == "forest":
+		if Rect2(490.0, 60.0, 145.0, 304.0).has_point(feet):
+			return Vector2(530.0, 365.0)
+		if Rect2(490.0, 364.0, 111.0, 29.0).has_point(feet):
+			return Vector2(615.0, 352.0)
+		if Rect2(600.0, 360.0, 54.0, 178.0).has_point(feet):
+			return Vector2(615.0, 543.0)
+	# Cut above the pine on the forest road, not through its trunk.
+	if map_key == "forest" and target.get("to") == "village":
+		if Rect2(397.0, 291.0, 101.0, 118.0).has_point(feet):
+			return Vector2(maxf(feet.x, 417.0), 254.0)
+		if Rect2(332.0, 239.0, 166.0, 53.0).has_point(feet):
+			return Vector2(322.0, 261.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:
