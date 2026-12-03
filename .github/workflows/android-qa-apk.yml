@@ -9,6 +9,8 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/android-qa-image.py"
+      - "tests/android_matriarch_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -23,6 +25,8 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/android-qa-image.py"
+      - "tests/android_matriarch_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -181,6 +185,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Generate the isolated Shadowfen QA checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/divslayer-shadowfen-qa"
+          data="$RUNNER_TEMP/divslayer-shadowfen-xdg"
+          mkdir -p "$fixture" "$data"
+          export DIVSLAYER_ANDROID_FIXTURE_DIR="$fixture"
+          XDG_DATA_HOME="$data" timeout 65s godot --headless --fixed-fps 60 --path . -- --test res://tests/android_matriarch_checkpoint.gd 2>&1 | tee build/android/fixture-checkpoint.txt
+          grep -Fx 'DIVSLAYER_MATRIARCH_CHECKPOINT_CONTINUE_PASS' build/android/fixture-checkpoint.txt
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-checkpoint.txt
+          test -s "$fixture/save.json"
+          test -s "$fixture/settings.json"
+          echo "DIVSLAYER_ANDROID_FIXTURE_DIR=$fixture" >> "$GITHUB_ENV"
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -219,6 +238,9 @@ jobs:
             build/android/emulator-activity.txt
             build/android/emulator-window.txt
             build/android/emulator-title-menu.png
+            build/android/emulator-checkpoint-title.png
+            build/android/emulator-matriarch-encounter.png
+            build/android/fixture-checkpoint.txt
           if-no-files-found: warn
           retention-days: 7
 
@@ -232,6 +254,9 @@ jobs:
             build/android/apk-badging.txt
             build/android/emulator-logcat.txt
             build/android/emulator-title-menu.png
+            build/android/emulator-checkpoint-title.png
+            build/android/emulator-matriarch-encounter.png
+            build/android/fixture-checkpoint.txt
             build/android/emulator-launch.png
             build/android/emulator-window.txt
             build/android/screenshot-sha256.txt

@@ -137,92 +137,86 @@ test -s build/android/emulator-launch.png
 # Assert the tap advanced from the title menu to the class-selection screen.
 # The class-selection "Start Adventure" button is a large gold control at 20–44%
 # screen width and 63–78% screen height; this region is empty on the title menu.
-python3 - <<'PY'
-from pathlib import Path
-import struct
-import zlib
-
-PNG = b"\x89PNG\r\n\x1a\n"
-
-def decode_rgba(path):
-    data = Path(path).read_bytes()
-    if data[:8] != PNG:
-        raise SystemExit(f"{path}: invalid PNG signature")
-    pos = 8
-    width = height = bit_depth = color_type = interlace = None
-    compressed = bytearray()
-    while pos < len(data):
-        length = struct.unpack(">I", data[pos:pos + 4])[0]
-        kind = data[pos + 4:pos + 8]
-        payload = data[pos + 8:pos + 8 + length]
-        pos += 12 + length
-        if kind == b"IHDR":
-            width, height, bit_depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
-        elif kind == b"IDAT":
-            compressed.extend(payload)
-        elif kind == b"IEND":
-            break
-    if bit_depth != 8 or color_type not in (2, 6) or interlace != 0:
-        raise SystemExit(f"{path}: unsupported screenshot PNG format")
-    channels = 4 if color_type == 6 else 3
-    stride = width * channels
-    raw = zlib.decompress(compressed)
-    previous = bytearray(stride)
-    rows = []
-    offset = 0
-
-    def paeth(a, b, c):
-        p = a + b - c
-        pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
-        return a if pa <= pb and pa <= pc else b if pb <= pc else c
-
-    for _ in range(height):
-        filter_type = raw[offset]
-        row = bytearray(raw[offset + 1:offset + 1 + stride])
-        offset += stride + 1
-        for i in range(stride):
-            left = row[i - channels] if i >= channels else 0
-            up = previous[i]
-            upper_left = previous[i - channels] if i >= channels else 0
-            if filter_type == 1:
-                row[i] = (row[i] + left) & 255
-            elif filter_type == 2:
-                row[i] = (row[i] + up) & 255
-            elif filter_type == 3:
-                row[i] = (row[i] + ((left + up) // 2)) & 255
-            elif filter_type == 4:
-                row[i] = (row[i] + paeth(left, up, upper_left)) & 255
-            elif filter_type != 0:
-                raise SystemExit(f"{path}: unknown PNG filter {filter_type}")
-        rows.append(row)
-        previous = row
-    return width, height, channels, rows
-
-def gold_ratio(path):
-    width, height, channels, rows = decode_rgba(path)
-    x1, x2 = int(width * 0.20), int(width * 0.44)
-    y1, y2 = int(height * 0.63), int(height * 0.78)
-    count = 0
-    for y in range(y1, y2):
-        row = rows[y]
-        for x in range(x1, x2):
-            i = x * channels
-            r, g, b = row[i], row[i+1], row[i+2]
-            if r > 170 and g > 110 and b < 150 and r > g > b:
-                count += 1
-    area = (x2-x1) * (y2-y1)
-    return count, count / area
-
-before_count, before_ratio = gold_ratio("build/android/emulator-title-menu.png")
-after_count, after_ratio = gold_ratio("build/android/emulator-launch.png")
-print(f"ANDROID_CLASS_SELECT_GOLD_PIXELS before={before_count} ({before_ratio:.4%}) after={after_count} ({after_ratio:.4%})")
-if before_ratio >= 0.005:
-    raise SystemExit("Title-menu baseline unexpectedly contains the class-selection gold button.")
-if after_ratio < 0.015:
-    raise SystemExit("Touch did not reveal the class-selection Start Adventure button.")
-print("DIVSLAYER_CLASS_SELECT_VISUAL_PASS")
-PY
+python3 .github/scripts/android-qa-image.py class-select build/android/emulator-title-menu.png build/android/emulator-launch.png
 
 sha256sum build/android/emulator-title-menu.png build/android/emulator-launch.png | tee build/android/screenshot-sha256.txt
 echo "DIVSLAYER_ANDROID_TOUCH_INPUT_SENT"
 echo 'Divslayer launched, accepted an Android ADB touch event, and remained the focused Android app.'
+
+# Separate encounter check: only the freshly installed .qa copy on the CI emulator.
+# Production gameplay and player saves are not involved.
+fixture=${DIVSLAYER_ANDROID_FIXTURE_DIR:?set by the Android QA workflow}
+package=com.example.divslayer.qa
+img=.github/scripts/android-qa-image.py
+test "${GITHUB_ACTIONS:-}" = true
+test -s "$fixture/save.json"
+test -s "$fixture/settings.json"
+serial="$(timeout 10s adb get-serialno | tr -d '\r')"
+case "$serial" in
+  emulator-*) ;;
+  *) echo "::error::Checkpoint injection is limited to the disposable CI emulator."; exit 1 ;;
+esac
+wait_for_adb
+timeout 15s adb shell am force-stop "$package"
+timeout 20s adb shell -T "run-as $package sh -c 'mkdir -p files && test ! -e files/save.json && test ! -e files/save.json.bak'"
+for file in save.json settings.json; do
+  timeout 20s adb shell -T "run-as $package sh -c 'cat > files/$file'" < "$fixture/$file"
+  timeout 20s adb exec-out run-as "$package" cat "files/$file" | cmp "$fixture/$file" -
+done
+echo "DIVSLAYER_ANDROID_SYNTHETIC_CHECKPOINT_INSTALLED"
+
+timeout 25s adb shell monkey -p "$package" 1
+sleep 14
+wait_for_adb
+assert_game_window yes
+
+capture_checkpoint_frame() {
+  local name="$1"
+  timeout 30s adb exec-out screencap -p > "build/android/$name.png"
+  test -s "build/android/$name.png"
+}
+title_checkpoint=build/android/emulator-checkpoint-title.png
+boss_checkpoint=build/android/emulator-matriarch-encounter.png
+checkpoint_ready=false
+for attempt in 1 2 3 4 5; do
+  capture_checkpoint_frame emulator-checkpoint-title
+  if python3 "$img" continue "$title_checkpoint"; then
+    checkpoint_ready=true
+    break
+  fi
+  sleep 2
+done
+if [[ "$checkpoint_ready" != true ]]; then
+  echo "::error::The disposable QA save did not produce the expected Continue button."
+  exit 1
+fi
+
+read -r checkpoint_width checkpoint_height < <(python3 "$img" size "$title_checkpoint")
+assert_game_window
+echo "Sending Android ADB touch to Continue on the synthetic Shadowfen checkpoint."
+timeout 15s adb shell input tap "$((checkpoint_width * 760 / 1000))" "$((checkpoint_height * 605 / 1000))"
+
+# The encounter's title card can briefly cover the live HUD. Try bounded
+# captures, and require a positive change relative to the Continue screen.
+sleep 5
+visible=false
+for attempt in 1 2 3 4 5 6; do
+  capture_checkpoint_frame emulator-matriarch-encounter
+  if python3 "$img" boss "$title_checkpoint" "$boss_checkpoint"; then
+    visible=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$visible" != true ]]; then
+  echo "::error::Continue did not reach a visible live boss HUD on the checkpoint."
+  exit 1
+fi
+assert_game_window
+timeout 30s adb logcat -d -v time > build/android/emulator-logcat.txt
+if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/emulator-logcat.txt; then
+  echo "::error::Android runtime reported a fatal or Godot script error during the checkpoint."
+  exit 1
+fi
+sha256sum "$title_checkpoint" "$boss_checkpoint" >> build/android/screenshot-sha256.txt
+echo "DIVSLAYER_ANDROID_MATRIARCH_CONTINUE_PASS"
