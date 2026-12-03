@@ -128,9 +128,9 @@ func _banner_clear() -> void:
 		banner_box.offset_bottom = 70.0 + dy
 
 ## Read the native warning and its own geometry; no extra timer or damage logic.
-func _arzhang_lane_threatens_player() -> bool:
+func _boss_lane_threatens_player(source: String) -> bool:
 	for cue in boss.bfx.tele:
-		if cue.get("en") == boss and cue.get("kind") == "lane" and cue.get("src") == "charge" \
+		if cue.get("en") == boss and cue.get("kind") == "lane" and cue.get("src") == source \
 				and not cue.get("done", false) and boss.bfx.in_lane(cue):
 			return true
 	return false
@@ -150,9 +150,16 @@ func _process(_dt: float) -> void:
 	var nm := Game.boss_name(boss.type)
 	var action := ""
 	var cue_color := UI.GOLD_HI
-	if boss.type == "boss" and _arzhang_lane_threatens_player():
+	if boss.type == "boss" and _boss_lane_threatens_player("charge"):
 		action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
 		cue_color = Color8(255, 195, 115)
+	elif boss.type == "matriarch":
+		if _boss_lane_threatens_player("tongue"):
+			action = Game.t("Dodge the tongue lash", "از مسیر زبان جاخالی بده")
+			cue_color = Color8(255, 195, 115)
+		elif boss.dazed > 0.0 and not boss.cloaked and boss.inv <= 0.0:
+			action = Game.t("Strike while she is dazed", "تا گیج است، ضربه بزن")
+			cue_color = Color8(202, 249, 203)
 	elif boss.type == "boss2" and boss.heat >= 0.0:
 		match boss.bfx.move_cue(boss, "erupt"):
 			"windup":

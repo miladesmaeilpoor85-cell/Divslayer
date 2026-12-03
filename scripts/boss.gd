@@ -825,7 +825,7 @@ func _fire_surface(t: Dictionary) -> void:
 		bfx.hit(self, 1.3, ["poison", 4.5, 3])
 	dazed = 1.6
 	busy = 0.6
-	world.tip("dazed", "She is dazed after surfacing — strike while she shakes off the mud!", "بعد از بیرون آمدن گیج است — تا لجن را می‌تکاند بزنش!")
+	# The boss bar reads this live window; a queued hint can outlast it.
 
 func _fire_tongue(t: Dictionary, a: float, c: Vector2) -> void:
 	Sfx.play("whisper")
