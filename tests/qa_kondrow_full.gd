@@ -90,4 +90,10 @@ func verify_kondrow() -> void:
 		check("kondrow_victory_clears_live_boss_effects", not bfx.busy() and bfx.laters.is_empty())
 		check("kondrow_first_jewel_persists_after_reload", Game.load_game() and Game.is_defeated("kondrow")
 			and Game.Ch3.jewels_have() == 1 and Game.Ch3.next_jewel() == "temple" and not Game.Ch3.gate_open())
+	if won and fails.is_empty() and OS.get_environment("KONDROW_VERIFY_TEMPLE") == "1":
+		var temple := preload("res://tests/damavand_temple_route_test.gd").new()
+		add_child(temple)
+		temple.main = main
+		await temple.verify_temple()
+		return
 	done()

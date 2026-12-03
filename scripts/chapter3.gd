@@ -33,7 +33,8 @@ const L := {
 	"o_kaveh": ["Speak with Kavian the Smith — his forge-fire burns black", "با کاویانِ آهنگر صحبت کن — آتشِ کوره‌اش سیاه شده"],
 	"o_jewels": ["Find the banner's three jewels on Damavand (%d/3)", "سه گوهرِ درفش را در دماوند پیدا کن (%d/۳)"],
 	"o_kondrow": [": Kondrow, on the north-west terrace", ": کُندرو، در ایوانِ شمال‌غرب"],
-	"o_temple": [": the fire temple's three altars (south-east)", ": سه آتشدانِ آتشکده (جنوب‌شرق)"],
+	"o_temple": [": light all three south-east altars together", ": سه آتشدانِ جنوب‌شرق را هم‌زمان روشن کن"],
+	"o_temple_chest": [": open the fire temple chest", ": صندوقِ آتشکده را باز کن"],
 	"o_qaren_meet": [": speak with Qaren at the camp", ": با قارن در اردوگاه صحبت کن"],
 	"o_qaren": [": Qaren's task — serpent guards %d/%d", ": کارِ قارن — روزبانانِ ضحاک %d/%d"],
 	"o_qaren_back": [": return to Qaren", ": نزدِ قارن برگرد"],
@@ -189,7 +190,7 @@ static func objective() -> String:
 				"kondrow":
 					return o + line("o_kondrow")
 				"temple":
-					return o + line("o_temple")
+					return o + line("o_temple_chest" if bool(st()["altars_lit"]) else "o_temple")
 				"qaren":
 					var q := qaren()
 					if not bool(q["met"]):
@@ -370,7 +371,7 @@ static func temple_open() -> Array:
 	if bool(s["altars_done"]):
 		return []
 	s["altars_done"] = true
-	var out := [line("t_temple")]
+	var out := []
 	var g := int(round(180.0 * Game.gold_mul()))
 	Game.state["gold"] = int(Game.state.get("gold", 0)) + g
 	Game.Gear.grant(Game.Gear.roll("epic"))

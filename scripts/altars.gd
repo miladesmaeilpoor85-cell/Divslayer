@@ -158,6 +158,7 @@ func _solve() -> void:
 		world.fx.flash_light(chest["rect"].get_center(), 220.0, 1.0, Color(1, 0.75, 0.4), 0.9)
 	world.notice.emit(Game.Ch3.line("t_temple"), "flame")
 	_chest_look()
+	Game.stats_changed.emit()
 
 func _process(dt: float) -> void:
 	clock += dt

@@ -131,7 +131,7 @@ func goto_map(key: String, feet: Vector2) -> void:
 	world.build(key)
 	world.exit_reached.connect(_on_exit)
 	world.message.connect(func(t): hud.toast(t, "lock"))
-	world.notice.connect(func(t, ic): hud.toast(t, ic, UI.GOLD_HI))
+	world.notice.connect(_on_world_notice)
 	world.lore.connect(_on_lore.bind(""))
 	world.lore_sheet.connect(_on_lore)
 	world.boss_down.connect(_on_boss_down)
@@ -756,6 +756,12 @@ func _chapter_end(ch := 2) -> void:
 		return
 	Sfx.play("victory")
 	hud.ending.open(ch)
+
+func _on_world_notice(line: String, icon: String) -> void:
+	if world.key == "damavand" and line == Game.Ch3.line("t_temple"):
+		# Do not keep saying "light the others" after the chest unlocks.
+		hud.notify.discard_texts([Game.Ch3.fmt("t_altar", [1]), Game.Ch3.fmt("t_altar", [2])])
+	hud.toast(line, icon, UI.GOLD_HI)
 
 func _on_boss_down(text: String) -> void:
 	hud.refresh()

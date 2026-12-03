@@ -129,6 +129,17 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(minf(feet.x, 723.0), 365.0)
 		if Rect2(657.0, 349.0, 151.0, 43.0).has_point(feet):
 			return Vector2(817.0, 365.0)
+	# After Kondrow, the straight line from the west can hit the camp's
+	# southern rocks. Use the clear band north of the camp and the lava.
+	if map_key == "damavand" and target.get("pos") == Vector2(1145.0, 830.0):
+		if Rect2(395.0, 698.0, 79.0, 210.0).has_point(feet):
+			return Vector2(374.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(333.0, 687.0, 62.0, 221.0).has_point(feet):
+			return Vector2(374.0, 650.0)
+		if Rect2(333.0, 629.0, 671.0, 58.0).has_point(feet):
+			return Vector2(1014.0, 650.0)
+		if Rect2(1004.0, 629.0, 39.0, 124.0).has_point(feet):
+			return Vector2(1014.0, 748.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:
