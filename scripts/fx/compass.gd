@@ -48,6 +48,13 @@ func setup(w: Node, parent: Node) -> void:
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
 	if map_key == "peaks":
 		var exit_key: String = target.get("to", "")
+		# The north-east pass has a clear eastern lane. The diagonal from
+		# the Forest cuts the last lava pool even if it avoids the rocks.
+		if exit_key == "alborz" or target.get("pos") == Vector2(990.0, 10.0):
+			if Rect2(565.0, 679.0, 70.0, 230.0).has_point(feet):
+				return Vector2(599.0, 650.0)
+			if Rect2(565.0, 642.0, 410.0, 37.0).has_point(feet):
+				return Vector2(983.0, 652.0)
 		if exit_key == "shadowfen" and PEAKS_SOUTH_APPROACH.has_point(feet):
 			return PEAKS_WEST_DETOUR
 		if exit_key == "sanctum" and PEAKS_NORTH_APPROACH.has_point(feet):
