@@ -109,6 +109,12 @@ func run(m: Node) -> void:
 	check("scout_live_no_repeat_payout", int(Game.state["gold"]) == purse and Game.Ch4.step() == "return")
 	check("scout_live_rescue_and_objective_survive_reload", Game.load_game() and Game.Ch4.step() == "return"
 		and Game.Ch4.st()["scout_rescued"] and Game.objective() == Game.Ch4.line("o_return"))
+	if fails.is_empty() and OS.has_environment("SCOUT_VERIFY_REPORT"):
+		var report := preload("res://tests/alborz_report_route_test.gd").new()
+		add_child(report)
+		report.main = main
+		await report.verify_report()
+		return
 	# Independent stationary probes after the continuous combat/dialogue. Start
 	# points isolate the physical wind at the center of the authored shelter
 	# and on open ground; only the real map and physics move the player.

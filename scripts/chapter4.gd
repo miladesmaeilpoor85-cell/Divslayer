@@ -67,6 +67,9 @@ static func open() -> bool:
 static func path_open() -> bool:
 	return open() and step() in ["pass", "rescue", "return", "done"]
 
+static func eyrie_open() -> bool:
+	return open() and step() == "done"
+
 static func set_step(value: String) -> void:
 	st()["step"] = value
 	Game.save_game()
@@ -124,9 +127,7 @@ static func has_news(id: String) -> bool:
 
 static func exit_block(to: String) -> String:
 	if to == "alborz_eyrie":
-		if step() not in ["return", "done"]:
-			return line("g_eyrie_locked")
-		return ""
+		return "" if eyrie_open() else line("g_eyrie_locked")
 	if to != "alborz":
 		return ""
 	if not open():
@@ -160,10 +161,10 @@ static func elder_done() -> String:
 		set_step("pass")
 		return line("t_open")
 	if spoken == "return":
-		set_step("done")
 		var gold := 180
 		Game.state["gold"] = int(Game.state.get("gold", 0)) + gold
-		Game.save_game()
+		# Save the reward and completion together, before refreshing the HUD.
+		set_step("done")
 		return fmt("t_gold", [gold]) + "\n" + line("t_done")
 	return ""
 

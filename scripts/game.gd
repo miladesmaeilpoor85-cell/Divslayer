@@ -1091,7 +1091,7 @@ func region_open(map_key: String) -> bool:
 		"alborz":
 			return Ch4.path_open()
 		"alborz_eyrie":
-			return Ch4.step() in ["return", "done"]
+			return Ch4.eyrie_open()
 	return true
 
 ## where the compass points for the shrines: the altar inside an unfinished shrine, else the nearest unfinished
