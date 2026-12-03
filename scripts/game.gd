@@ -884,20 +884,24 @@ func elder_lines() -> Array:
 	save_game()
 	return lines
 
+## Some older saves recorded a Sorceress victory before the King's turn-in.
+## Keep that victory, but don't advertise or pay it until Zal finishes the King.
+func _sorceress_reward_ready() -> bool:
+	return q(2) == "done" and q(3) == "complete"
+
 ## does Zal have something new to say (a quest to give, a reward to pay)? -> the "!" marker
 func elder_has_news() -> bool:
 	if q(1) == "not_started":
 		return true
-	for n in [1, 2, 3]:
-		if q(n) == "complete":
-			return true
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
+		return true
 	return (q(1) == "done" and q(2) == "not_started") or (q(2) == "done" and q(3) == "not_started") or Ch2.has_news("elder") or Ch3.has_news("elder") or Ch4.has_news("elder")
 
 ## rewards are paid when the conversation ends; returns a message to show, or ""
 func elder_dialog_done() -> String:
 	var rewards := {1: 100, 2: 300, 3: 500}
 	for n in [1, 2, 3]:
-		if q(n) == "complete":
+		if q(n) == "complete" and (n != 3 or _sorceress_reward_ready()):
 			set_q(n, "done")
 			state["gold"] = int(state.get("gold", 0)) + rewards[n]
 			save_game()
@@ -918,7 +922,7 @@ func boss_defeated(type: String) -> String:
 		msg = t("The echo of %s is dust again!" % no_the(str(enemy_def(type).get("name", type))), "پژواکِ %s به خاک برگشت!" % enemy_name(type))
 	if type == "boss" and brann() == "none":
 		brann_set("core")
-		if q(1) != "done" or q(2) == "complete" or q(3) == "complete":
+		if q(1) != "done" or q(2) == "complete" or _sorceress_reward_ready():
 			msg += "\n" + t("Warden Core recovered. Report to Zal first.", "هستهٔ نگهبان به دست آمد. اول نزد زال برگرد.")
 		else:
 			msg += "\n" + Story.line("core_got")
@@ -972,7 +976,7 @@ func objective() -> String:
 	if c4o != "":
 		return c4o
 	# (v0.24, playtest: after Arzhang the compass sent the hero to Jamshid first) Zal's reward and the tale lead
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
 	var bo := brann_objective()
 	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()):
@@ -981,7 +985,7 @@ func objective() -> String:
 		return t("Speak with Zal in the village", "با زال در دهکده صحبت کن")
 	if q(1) == "active":
 		return _q1_objective()
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
 	if q(2) == "not_started":
 		return t("Speak with Zal", "با زال صحبت کن")
@@ -1663,11 +1667,11 @@ func quest_target() -> Dictionary:
 		return c4t
 	var g := world_graph()
 	var elder := {"map": "village", "pos": _v(g.get("village", {}).get("npcs", {}).get("elder", [443, 334])), "kind": "npc"}
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder            # (v0.24) as the objective: Zal's reward first
 	if ["core", "anvil_done", "ignarok_done"].has(brann_sync()):
 		return brann_target()
-	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder
 	if q(1) == "active":
 		return _q1_target(g)

@@ -64,6 +64,10 @@ func arena(t: String, intro_seen := true, html_stats := true) -> Node:
 	Game.test_hp = float(s[5]) if html_stats and float(s[5]) > 0.0 else -1.0
 	Game.test_atk = float(s[6]) if html_stats and float(s[6]) > 0.0 else -1.0
 	Game.hp = Game.max_hp()
+	if t == "matriarch":
+		Game.set_q(1, "done")
+		Game.set_q(2, "done")
+		Game.set_q(3, "active")
 	if t == "zahhak":
 		Game.Ch3.st()["banner"] = true
 	if intro_seen:

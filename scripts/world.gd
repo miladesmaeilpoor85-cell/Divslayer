@@ -202,6 +202,9 @@ func build(map_key: String) -> void:
 			continue
 		if not rush and str(s["type"]) == "boss" and key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") != "boss_ready":
 			continue
+		# The bog is a free detour, but its main echo belongs to Zal's assigned hunt.
+		if not rush and key == "shadowfen" and str(s["type"]) == "matriarch" and Game.q(3) != "active":
+			continue
 		if not rush and Game.is_boss_type(str(s["type"])) and Game.is_defeated(str(s["type"])):
 			continue
 		var d := Game.enemy_def(str(s["type"]))
