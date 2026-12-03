@@ -127,6 +127,14 @@ func _banner_clear() -> void:
 		banner_box.offset_top = dy
 		banner_box.offset_bottom = 70.0 + dy
 
+## Read the native warning and its own geometry; no extra timer or damage logic.
+func _arzhang_lane_threatens_player() -> bool:
+	for cue in boss.bfx.tele:
+		if cue.get("en") == boss and cue.get("kind") == "lane" and cue.get("src") == "charge" \
+				and not cue.get("done", false) and boss.bfx.in_lane(cue):
+			return true
+	return false
+
 func _process(_dt: float) -> void:
 	_banner_clear()
 	if boss == null or not is_instance_valid(boss) or boss.dead:
@@ -142,7 +150,10 @@ func _process(_dt: float) -> void:
 	var nm := Game.boss_name(boss.type)
 	var action := ""
 	var cue_color := UI.GOLD_HI
-	if boss.type == "boss2" and boss.heat >= 0.0:
+	if boss.type == "boss" and _arzhang_lane_threatens_player():
+		action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
+		cue_color = Color8(255, 195, 115)
+	elif boss.type == "boss2" and boss.heat >= 0.0:
 		match boss.bfx.move_cue(boss, "erupt"):
 			"windup":
 				action = Game.t("Eruption incoming", "فوران نزدیک است")
@@ -163,7 +174,7 @@ func _process(_dt: float) -> void:
 			nm += Game.t("  · Bait into pillar (%d)" % pillars, "، یورش را به ستون بکشان (%s)" % Game.num(pillars))
 		else:
 			nm += Game.t("  · shielded: break the pillars (%d)" % pillars, "، سپر دارد: ستون‌ها را بشکن (%s)" % Game.num(pillars))
-	elif boss.type == "boss" and full:
+	elif boss.type == "boss" and full and action.is_empty():
 		nm += Game.t("  · Strike now", "، اکنون ضربه بزن")
 	elif boss.type == "zahhak" and boss.has_method("zh_chains") and boss.zh_chains() > 0:
 		nm += Game.t("  · chains %d" % boss.zh_chains(), "، زنجیرها %s" % Game.num(boss.zh_chains()))
