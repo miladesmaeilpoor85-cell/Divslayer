@@ -115,6 +115,9 @@ func _draw() -> void:
 				draw_set_transform(c, 0.0, Vector2(1.0, r.size.y / r.size.x))
 				draw_circle(Vector2.ZERO, r.size.x * 0.85, Color(1, 0.47, 0.12, 0.06 + 0.05 * pulse))
 				draw_set_transform(Vector2.ZERO)
+				if world != null and world.key == "peaks":
+					# The molten silhouette is decorative, not the damage edge.
+					_draw_static_edge(r, Color8(37, 24, 21), Color8(233, 199, 157))
 			"ice":
 				var ring := _scaled(poly, c, 1.04)
 				draw_colored_polygon(ring, Color(0.63, 0.84, 0.96, 0.75))
@@ -169,8 +172,11 @@ func _draw() -> void:
 ## The bubbly silhouette is decorative. The dark edge and pale brackets use
 ## the actual damage rect so the corners read in low FX and without relying on green.
 func _draw_poison_edge(r: Rect2) -> void:
-	draw_rect(r, Color8(20, 28, 17, 220), false, 4.0)
-	draw_rect(r, Color8(207, 220, 164, 170), false, 1.5)
+	_draw_static_edge(r, Color8(20, 28, 17), Color8(231, 236, 190), Color8(207, 220, 164))
+
+func _draw_static_edge(r: Rect2, dark: Color, mark_light: Color, rail_light := Color8(171, 122, 85)) -> void:
+	draw_rect(r, Color(dark, 220.0 / 255.0), false, 4.0)
+	draw_rect(r, Color(rail_light, 170.0 / 255.0), false, 1.5)
 	var leg := minf(12.0, minf(r.size.x, r.size.y) * 0.25)
 	for sx in [1.0, -1.0]:
 		for sy in [1.0, -1.0]:
@@ -178,5 +184,5 @@ func _draw_poison_edge(r: Rect2) -> void:
 				r.position.y if sy > 0 else r.end.y)
 			var mark := PackedVector2Array([corner + Vector2(leg * sx, 0.0), corner,
 				corner + Vector2(0.0, leg * sy)])
-			draw_polyline(mark, Color8(20, 28, 17), 6.0, true)
-			draw_polyline(mark, Color8(231, 236, 190), 3.0, true)
+			draw_polyline(mark, dark, 6.0, true)
+			draw_polyline(mark, mark_light, 3.0, true)
