@@ -92,13 +92,13 @@ func block(id: String) -> String:
 		return "mana"
 	return ""
 
-func cast_slot(i: int) -> bool:
+func cast_slot(i: int, direction := Vector2.ZERO) -> bool:
 	var s: Array = Game.slots()
 	if i < 0 or i >= s.size():
 		return false
-	return cast(str(s[i]))
+	return cast(str(s[i]), direction)
 
-func cast(id: String) -> bool:
+func cast(id: String, direction := Vector2.ZERO) -> bool:
 	var why := block(id)
 	if why != "":
 		if why == "mana" and _nomana_t <= 0.0:
@@ -115,7 +115,7 @@ func cast(id: String) -> bool:
 	if Game.mp < c:
 		return false
 	var d := Skills.spell(id)
-	if not _do(id, d):
+	if not _do(id, d, direction):
 		return false
 	Game.mp -= c
 	cds[id] = Skills.cooldown(id) * (0.9 if Game.cls == "mage" else 1.0)
@@ -124,7 +124,7 @@ func cast(id: String) -> bool:
 	cast_done.emit(id)
 	return true
 
-func _do(id: String, d: Dictionary) -> bool:
+func _do(id: String, d: Dictionary, direction := Vector2.ZERO) -> bool:
 	var w = world()
 	var sp = spells()
 	var c: Vector2 = player.global_position + Vector2(0, -17)
@@ -134,7 +134,7 @@ func _do(id: String, d: Dictionary) -> bool:
 		"shot":
 			if sp == null:
 				return false
-			var dir := aim_dir(float(d.get("range", 400.0)) * 0.8)
+			var dir := direction.normalized() if not direction.is_zero_approx() else aim_dir(float(d.get("range", 400.0)) * 0.8)
 			player.facing = player._dir_name(dir)
 			sp.shoot(id, c + dir * 14.0, dir, d, dmg)
 			Sfx.play("ice" if id == "icelance" else "bolt", -4.0)
@@ -143,7 +143,7 @@ func _do(id: String, d: Dictionary) -> bool:
 		"fan":
 			if sp == null:
 				return false
-			var dir2 := aim_dir(float(d.get("range", 380.0)) * 0.8)
+			var dir2 := direction.normalized() if not direction.is_zero_approx() else aim_dir(float(d.get("range", 380.0)) * 0.8)
 			player.facing = player._dir_name(dir2)
 			var n := int(d.get("n", 7))
 			var spread := float(d.get("spread", 0.6))

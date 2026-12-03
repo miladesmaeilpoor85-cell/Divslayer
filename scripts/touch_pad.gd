@@ -15,6 +15,15 @@ var held := {}            # touch index -> button name
 var _press_t := {}        # button -> time of the last press (for the squash animation)
 var _talk_k := 0.0
 const JOY_R := 52.0
+const SPELL_AIM_DEADZONE := 20.0
+const SPELL_AIM_GUIDE_LENGTH := 132.0
+
+var _aim_finger := -1
+var _aim_spell := ""
+var _aim_world: Node
+var _aim_origin := Vector2.ZERO
+var _aim_dir := Vector2.ZERO
+var _aim_dragged := false
 
 const BTN := {
 	"attack": {"icon": "sword", "r": 46.0, "col": Color(0.88, 0.33, 0.25), "en": "Attack", "fa": "حمله"},
@@ -177,8 +186,9 @@ func _input(event: InputEvent) -> void:
 			var bs := buttons()
 			var best := _button_at(pos, bs)
 			if best != "":
-				held[event.index] = best
-				_press(best)
+				if not _begin_spell_aim(event.index, best, pos):
+					held[event.index] = best
+					_press(best)
 				get_viewport().set_input_as_handled()
 				return
 			var mid := size.x * 0.5
@@ -194,7 +204,10 @@ func _input(event: InputEvent) -> void:
 			if event.index == joy_id:
 				joy_id = -1
 				player.joy = Vector2.ZERO
-			if held.has(event.index):
+			if event.index == _aim_finger:
+				_release_spell_aim(pos, event.canceled)
+				get_viewport().set_input_as_handled()
+			elif held.has(event.index):
 				if held[event.index] == "attack":
 					player.hold_attack = false
 					if event.canceled:
@@ -205,6 +218,9 @@ func _input(event: InputEvent) -> void:
 					player.hold_block = false
 					player.block_end()
 				held.erase(event.index)
+	elif event is InputEventScreenDrag and event.index == _aim_finger:
+		_update_spell_aim(_local(event.position))
+		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == joy_id:
 		var fp: Vector2 = _local(event.position)
 		var d: Vector2 = fp - joy_origin
@@ -218,6 +234,49 @@ func _input(event: InputEvent) -> void:
 		player.joy = d / JOY_R
 		get_viewport().set_input_as_handled()
 
+func _begin_spell_aim(finger: int, button: String, pos: Vector2) -> bool:
+	if button != "skill1" and button != "skill2":
+		return false
+	var spell := spell_of(button)
+	if str(Skills.SPELL.get(spell, {}).get("kind", "")) not in ["shot", "fan"]:
+		return false
+	if _aim_finger == -1:
+		held[finger] = button
+		_aim_finger = finger
+		_aim_spell = spell
+		_aim_world = player.world
+		_aim_origin = pos
+		_press_t[button] = Time.get_ticks_msec()
+	return true
+
+func _update_spell_aim(pos: Vector2) -> void:
+	var offset := pos - _aim_origin
+	_aim_dir = offset.normalized() if offset.length_squared() >= SPELL_AIM_DEADZONE * SPELL_AIM_DEADZONE else Vector2.ZERO
+	_aim_dragged = _aim_dragged or not _aim_dir.is_zero_approx()
+
+func _release_spell_aim(pos: Vector2, canceled: bool) -> void:
+	var button := str(held[_aim_finger])
+	_update_spell_aim(pos)
+	var direction := _aim_dir
+	var cast_now := not canceled and _spell_aim_active() and (not _aim_dragged or not direction.is_zero_approx())
+	_clear_spell_aim()
+	if cast_now:
+		_press(button, direction)
+
+func _spell_aim_active() -> bool:
+	return _aim_finger != -1 and is_visible_in_tree() and not get_tree().paused and is_instance_valid(player) \
+		and not player.dead and is_instance_valid(_aim_world) \
+		and player.world == _aim_world and spell_of(str(held[_aim_finger])) == _aim_spell
+
+func _clear_spell_aim() -> void:
+	held.erase(_aim_finger)
+	_aim_finger = -1
+	_aim_spell = ""
+	_aim_world = null
+	_aim_dir = Vector2.ZERO
+	_aim_dragged = false
+	queue_redraw()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		release_all()
@@ -225,6 +284,7 @@ func _notification(what: int) -> void:
 ## let go of everything (used when the hero dies or a menu opens under the player's fingers)
 func release_all() -> void:
 	joy_id = -1
+	_clear_spell_aim()
 	held.clear()
 	if player:
 		player.joy = Vector2.ZERO
@@ -233,7 +293,7 @@ func release_all() -> void:
 		player.hold_block = false
 		player.block_end()
 
-func _press(b: String) -> void:
+func _press(b: String, direction := Vector2.ZERO) -> void:
 	_press_t[b] = Time.get_ticks_msec()
 	var used: Dictionary = _used()
 	used[b] = int(used.get(b, 0)) + 1
@@ -258,9 +318,9 @@ func _press(b: String) -> void:
 		"potion":
 			player.drink()
 		"skill1":
-			player.caster.cast_slot(0)
+			player.caster.cast_slot(0, direction)
 		"skill2":
-			player.caster.cast_slot(1)
+			player.caster.cast_slot(1, direction)
 		"ult":
 			player.caster.ultimate()
 
@@ -270,6 +330,8 @@ func _press(b: String) -> void:
 var _redraw_t := 0.0
 var _odd := false
 func _process(dt: float) -> void:
+	if _aim_finger != -1 and not _spell_aim_active():
+		_clear_spell_aim()
 	var want := 1.0 if (player != null and player.near_npc != null) else 0.0
 	var talk_moving := not is_equal_approx(_talk_k, want)
 	_talk_k = move_toward(_talk_k, want, dt * 6.0)
@@ -303,9 +365,31 @@ func _ticking() -> bool:
 	return false
 
 # ---------------------------------------------------------------- drawing
+func _draw_spell_aim() -> void:
+	if _aim_dir.is_zero_approx() or not _spell_aim_active():
+		return
+	var canvas: Transform2D = _aim_world.get_canvas_transform()
+	var feet: Vector2 = player.global_position
+	var start := _local(canvas * (feet + _aim_dir * 18.0))
+	var end := _local(canvas * (feet + _aim_dir * SPELL_AIM_GUIDE_LENGTH))
+	var axis := (end - start).normalized()
+	var head := PackedVector2Array([end - axis.rotated(-0.55) * 13.0, end, end - axis.rotated(0.55) * 13.0])
+	var color := Skills.spell_col(_aim_spell).lightened(0.3)
+	var shadow := Color(0.07, 0.04, 0.12, 0.82)
+	draw_line(start, end, shadow, 5.0, true)
+	draw_polyline(head, shadow, 5.0, true)
+	draw_line(start, end, color, 2.0, true)
+	draw_polyline(head, color, 2.0, true)
+	var spread := float(Skills.SPELL[_aim_spell].get("spread", 0.0))
+	if spread > 0.0:
+		for angle in [-spread, spread]:
+			var edge := _local(canvas * (feet + _aim_dir.rotated(angle) * SPELL_AIM_GUIDE_LENGTH))
+			draw_line(start, edge, Color(color, 0.65), 1.5, true)
+
 func _draw() -> void:
 	if player == null or get_tree().paused:
 		return
+	_draw_spell_aim()
 	var s := size
 	if joy_id != -1:
 		var dv: Vector2 = joy_knob - joy_origin
