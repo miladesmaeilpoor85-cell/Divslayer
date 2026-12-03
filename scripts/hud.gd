@@ -418,6 +418,7 @@ var _status_key := ""
 func _process(_dt: float) -> void:
 	if player == null or st_bar == null:
 		return
+	notify.clear_boss_action(boss_ui.action_bottom())
 	if _pending_level >= 0 and not boss_ui.banner_showing():
 		_show_level_up()
 	st_bar.set_value(player.stamina / Game.max_stamina())

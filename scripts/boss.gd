@@ -676,7 +676,6 @@ func _ai_colossus(dt: float, d: float, to: Vector2) -> void:
 		if _ready_move("erupt") and d < 360.0:
 			_use("erupt", 12.0 if ph >= 3 else 15.0)
 			busy = 1.85
-			world.float_text(global_position + Vector2(0, -box.y - 24), Game.t("The mountain stirs…", "کوه می‌جنبد…"), Color(1, 0.69, 0.38), true)
 			bfx.circle(c + Vector2(0, 10), 70.0, 1.25, Color8(255, 200, 80), _fire_erupt.bind(c, ph), self)
 			return
 		if d < 170.0 and _ready_move("fist"):
@@ -726,9 +725,7 @@ func _fire_erupt(_t: Dictionary, c: Vector2, phase: int) -> void:
 	vent = 6.0
 	heat = 0.0
 	armor = false
-	world.float_text(global_position + Vector2(0, -box.y - 30), Game.t("CORE EXPOSED!", "هسته‌اش باز شد!"), Color(1, 0.94, 0.63), true)
-	world.tip("core", "Roll through the shockwave, then hit the exposed core. Ice also cools his armour.",
-		"از موج ضربه با غلت رد شو، بعد هستهٔ بازش را بزن. یخ هم زره‌اش را خنک می‌کند.")
+	world.tip("core", "Ice cools the King's magma armour.", "یخ زرهِ مذابِ شاه را خنک می‌کند.")
 
 func _second_wave(c: Vector2) -> void:
 	bfx.wave(c + Vector2(0, 10), 320.0, 6.5, self, 1.0)

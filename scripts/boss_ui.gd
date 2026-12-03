@@ -9,6 +9,7 @@ const W := 320.0
 var boss: Node = null
 var bar: PanelContainer
 var name_l: Label
+var action_l: Label
 var hp: Control
 var stag: Control
 var pips: Control
@@ -67,6 +68,10 @@ func _ready() -> void:
 	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pips.draw.connect(_draw_pips)
 	low.add_child(pips)
+	action_l = UI.label("", 13, UI.GOLD_HI, 3)
+	action_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	action_l.hide()
+	v.add_child(action_l)
 
 	banner_box = VBoxContainer.new()
 	banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -106,6 +111,10 @@ func track(b: Node) -> void:
 	name_l.add_theme_font_override("font", UI.display_font())
 	bar.visible = true
 
+## A temporary action row is taller than the default boss bar; keep toasts below it.
+func action_bottom() -> float:
+	return bar.position.y + bar.size.y if bar.visible and action_l.visible else 0.0
+
 ## (v0.26, the critic: "«سطح ۱۵!» shows through the victory message") a banner is never under a tall toast: it sits just
 ## below whatever the message bar is showing
 func _banner_clear() -> void:
@@ -131,11 +140,22 @@ func _process(_dt: float) -> void:
 	stag.glow = 1.0 if full else 0.0
 	pips.queue_redraw()
 	var nm := Game.boss_name(boss.type)
+	var action := ""
+	var cue_color := UI.GOLD_HI
 	if boss.type == "boss2" and boss.heat >= 0.0:
-		if boss.vent > 0.0:
-			nm += Game.t("  · core exposed", "، هستهٔ باز")
-		elif boss.armor:
-			nm += Game.t("  · magma armour", "، زرهِ مذاب")
+		match boss.bfx.move_cue(boss, "erupt"):
+			"windup":
+				action = Game.t("Eruption incoming", "فوران نزدیک است")
+				cue_color = Color8(255, 195, 115)
+			"waves":
+				action = Game.t("Dodge the shockwaves", "از موج‌ها جاخالی بده")
+				cue_color = Color8(255, 171, 130)
+			_:
+				if boss.vent > 0.0 and boss.inv <= 0.0:
+					action = Game.t("Strike the core", "هسته را بزن")
+					cue_color = Color8(202, 249, 203)
+				elif boss.armor:
+					nm += Game.t("  · magma armour", "، زرهِ مذاب")
 	# (v0.23, playtest: "Shielded" and nobody knew why) the shield and what breaks it, on the bar itself
 	if int(boss.get("shield")) > 0:
 		var pillars: int = int(boss.shield)
@@ -152,6 +172,10 @@ func _process(_dt: float) -> void:
 		nm += Game.sep() + "%s/%s" % [Game.num(int(Game.rush.get("i", 0)) + 1), Game.num(Game.Rush.ORDER.size())] + Game.sep() + Game.Rush.clock(float(Game.rush.get("elapsed", 0.0)))
 	if name_l.text != nm:
 		name_l.text = nm
+	if action_l.text != action:
+		action_l.text = action
+		action_l.visible = not action.is_empty()
+		action_l.add_theme_color_override("font_color", cue_color)
 
 func _draw_pips() -> void:
 	if boss == null or not is_instance_valid(boss):

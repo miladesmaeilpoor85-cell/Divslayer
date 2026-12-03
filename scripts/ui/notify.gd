@@ -32,6 +32,10 @@ func _ready() -> void:
 	text_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(text_l)
 
+func clear_boss_action(bottom: float) -> void:
+	# Leave room for the toast's entrance animation as well as a visual gap.
+	position.y = maxf(0.0, bottom + 14.0 - Y0)
+
 ## text, an icon name from data/icons.json, accent colour, seconds on screen
 func push(text: String, icon := "info", col := UI.GOLD, sec := 2.4) -> void:
 	if text == "":

@@ -11,7 +11,7 @@ var waves: Array = []     # {pos, r, max, speed, en, mult, rgb, hit, bot}
 var lobs: Array = []      # {from, to, t, total, r, en, mult, rgb, img, vol, done}
 var shots: Array = []     # {pos, v, life, dmg, col, applies}
 var pools: Array = []     # {rect, life, max, type}
-var laters: Array = []    # {t, en, fn}
+var laters: Array = []    # {t, en, fn, src}
 var air: Node2D
 var clock := 0.0
 var _pd_until := 0.0
@@ -169,7 +169,20 @@ func pool_at(feet: Vector2) -> String:
 
 ## game-time delay that dies with its boss and waits while the game is paused (V18.later)
 func later(en: Node, sec: float, fn: Callable) -> void:
-	laters.append({"t": sec, "en": en, "fn": fn})
+	laters.append({"t": sec, "en": en, "fn": fn, "src": _src(en)})
+
+## What the player should react to now, using live effects rather than a second timer.
+func move_cue(en: Node, source: String) -> String:
+	for effect in tele:
+		if effect["en"] == en and effect["src"] == source and not effect["done"]:
+			return "windup"
+	for effect in waves:
+		if effect["en"] == en and effect["src"] == source:
+			return "waves"
+	for effect in laters:
+		if effect["en"] == en and effect["src"] == source:
+			return "waves"
+	return ""
 
 ## remove every transient effect owned by this boss encounter.
 ## Phase changes and boss death must not leave bolts or damaging pools behind.
