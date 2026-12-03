@@ -249,10 +249,15 @@ func _check_phase() -> void:
 func _is_story_arbiter() -> bool:
 	return type == "arbiter" and world.key == "sanctum" and not Game.rehearsal and Game.rush.is_empty()
 
+func _is_story_akvan() -> bool:
+	return type == "glaciertitan" and world.key == "frostvale" and not Game.rehearsal and Game.rush.is_empty()
+
 func _wait_for_story_approach() -> bool:
 	match type:
 		"arbiter":
 			return _is_story_arbiter()
+		"glaciertitan":
+			return _is_story_akvan()
 		"boss":
 			return world.key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
 		"matriarch":
@@ -365,10 +370,10 @@ func _physics_process(dt: float) -> void:
 	var p := player()
 	if not engaged and p and not p.dead:
 		var sanctum_arbiter := _is_story_arbiter()
-		# Sorush's conversation takes place south of the arena. Approach the
-		# northern hall (or land a deliberate hit) to start this fight.
+		# Approach the arena or deliberately hit the chapter-two boss. The
+		# fights should not begin by themselves along Sorush's and Hom's routes.
 		var radius := 260.0 if mini or sanctum_arbiter else 330.0
-		if (p.global_position + Vector2(0, -17)).distance_to(center()) < radius or (sanctum_arbiter and hp < max_hp):
+		if (p.global_position + Vector2(0, -17)).distance_to(center()) < radius or ((sanctum_arbiter or _is_story_akvan()) and hp < max_hp):
 			_engage()
 	# Don't let these story bosses chase or begin an attack before their fight intro.
 	# Their rehearsal/Rush encounters use their own spawn and engagement rules.
