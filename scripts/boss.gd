@@ -246,6 +246,14 @@ func _check_phase() -> void:
 			bfx.knock(off.normalized() * 55.0)
 	world.banner.emit(Game.t("Phase II", "مرحلهٔ دوم") if ph == 2 else Game.t("Final phase", "واپسین مرحله"), Game.boss_name(type), rgb, 1.8)
 
+func _wait_for_story_approach() -> bool:
+	match type:
+		"boss":
+			return world.key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
+		"matriarch":
+			return world.key == "shadowfen" and Game.q(3) == "active"
+	return false
+
 func _engage() -> void:
 	engaged = true
 	world.boss_engaged.emit(self)
@@ -353,10 +361,9 @@ func _physics_process(dt: float) -> void:
 	if not engaged and p and not p.dead:
 		if (p.global_position + Vector2(0, -17)).distance_to(center()) < (260.0 if mini else 330.0):
 			_engage()
-	# The newly unlocked story encounter waits for its existing engagement radius.
-	# Without this guard, the chase AI reaches the entrance before the fight starts.
-	if (not engaged and type == "boss" and world.key == "dungeon" and not Game.rehearsal
-			and Game.rush.is_empty() and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"):
+	# Don't let these story bosses chase or begin an attack before their fight intro.
+	# Their rehearsal/Rush encounters use their own spawn and engagement rules.
+	if not engaged and not Game.rehearsal and Game.rush.is_empty() and _wait_for_story_approach():
 		velocity = Vector2.ZERO
 		return
 	over.queue_redraw()

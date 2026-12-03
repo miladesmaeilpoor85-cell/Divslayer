@@ -97,8 +97,8 @@
         "w": 120,
         "h": 20,
         "to": "sanctum",
-        "spawnX": 560,
-        "spawnY": 940,
+        "spawnX": 52,
+        "spawnY": 523,
         "dir": "up"
       },
       {

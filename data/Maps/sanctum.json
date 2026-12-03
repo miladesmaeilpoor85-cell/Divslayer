@@ -105,8 +105,8 @@
     "w": 20,
     "h": 120,
     "to": "peaks",
-    "spawnX": 1080,
-    "spawnY": 540,
+    "spawnX": 547,
+    "spawnY": 46,
     "dir": "left"
    },
    {
