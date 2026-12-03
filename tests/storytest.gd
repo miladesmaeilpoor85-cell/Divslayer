@@ -277,16 +277,34 @@ func run(m: Node) -> void:
 	await finish_dialogue()
 	check("reminder_does_not_advance", Game.brann() == "anvil")
 
-	# ---- the door opens
-	main.goto_map("peaks", Vector2(560, 700))
-	await frames(8)
-	main.world.exits_armed = true
-	went[0] = ""
-	main.world.exit_reached.connect(func(to, _s): went[0] = to)
-	main.world._on_exit_body(main.player, "emberforge", Vector2(40, 520))
-	check("open_door_leads_to_emberforge", went[0] == "emberforge", went[0])
-	main.goto_map("emberforge", Vector2(80, 520))
-	await frames(6)
+	# ---- the tracked forge quest must lead through the actual door, not just name the boss.
+	var village_hop: Dictionary = Game.compass_point("village")
+	var forest_hop: Dictionary = Game.compass_point("forest")
+	check("forge_compass_guides_from_village_through_forest_and_peaks",
+		village_hop.get("to") == "forest" and forest_hop.get("to") == "peaks", [village_hop, forest_hop])
+	main.goto_map("peaks", Vector2(575, 852))
+	await frames(45)
+	var forge_door: Area2D
+	for exit in get_tree().get_nodes_in_group("exits"):
+		if exit.get_parent() == main.world and exit.get_meta("to") == "emberforge":
+			forge_door = exit
+	var peak_hop: Dictionary = Game.compass_point("peaks")
+	check("forge_compass_matches_real_door",
+		is_instance_valid(forge_door) and peak_hop.get("to") == "emberforge"
+			and peak_hop.get("pos") == forge_door.get_meta("rect").get_center(), peak_hop)
+	clear_foes()
+	await frames(3)
+	main.player.joy = Vector2.UP
+	var steps := 0
+	while main.world.key == "peaks" and not main.switching and steps < 80:
+		await frames(1)
+		steps += 1
+	main.player.joy = Vector2.ZERO
+	await frames(45)
+	check("walking_through_open_door_arrives_at_emberforge",
+		main.world.key == "emberforge" and str(Game.state["map"]) == "emberforge", main.world.key)
+	check("forge_compass_targets_boss_after_travel",
+		Game.compass_point("emberforge").get("kind") == "boss" and Game.brann_key())
 	var warden = null
 	for e in main.world.camp_foes():
 		if e.type == "anvilward":

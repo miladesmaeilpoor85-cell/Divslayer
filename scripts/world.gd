@@ -163,9 +163,14 @@ func build(map_key: String) -> void:
 	hazard_layer = hz_layer
 	stats["vents"] = hz_layer.vents.size()
 	for ex in _arr(data.get("exits")):
+		if rush and bool(ex.get("hideInRush", false)):
+			continue
 		_exit(ex)
-		if not rush and str(ex.get("to", "")).begins_with("shrine_") and not Game.shrine_def(str(ex["to"])).is_empty():
+		var dest := str(ex.get("to", ""))
+		if not rush and dest.begins_with("shrine_") and not Game.shrine_def(dest).is_empty():
 			_shrine_gate(ex)
+		if not rush and dest == "emberforge":
+			_door_visual(ex)
 	if rush:
 		var cm := CanvasModulate.new()
 		cm.name = "Memory"
@@ -182,9 +187,6 @@ func build(map_key: String) -> void:
 	if key == "sanctum" and not rush:
 		_ch2_sanctum()
 	if key == "peaks" and not rush:
-		# the Kindling door (v0.13): the road to the Emberforge, sealed until Jamshid hands over the key
-		_exit({"x": 520, "y": 790, "w": 110, "h": 16, "to": "emberforge", "spawnX": 30, "spawnY": 500, "dir": "up"})
-		_door_visual()
 		_ch3_rubble()
 	if key == "damavand" and not rush:
 		_ch3_damavand()
@@ -1181,9 +1183,9 @@ func _shrine_gate(ex: Dictionary) -> void:
 	tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
 
 ## the stone door in the Ashen Peaks: dark while sealed, ember-bright once Jamshid's key is yours
-func _door_visual() -> void:
+func _door_visual(ex: Dictionary) -> void:
 	var d := Node2D.new()
-	d.position = Vector2(515, 768)
+	d.position = Vector2(float(ex["x"]) + float(ex["w"]) * 0.5 - 60.0, float(ex["y"]) - 22.0)
 	d.z_index = 1
 	d.draw.connect(func():
 		var open: bool = Game.brann_key()
