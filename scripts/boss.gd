@@ -1583,6 +1583,12 @@ func die() -> void:
 		for member in get_tree().get_nodes_in_group("enemies"):
 			if member.world == world and member.get_meta("arena_summoner_id", 0) == owner_id:
 				member.dismiss_arena_summon()
+	# Akvan's icelings are tracked by the summoner; ordinary Vale icelings
+	# remain in play. Dismissal is not a kill and does not award loot or XP.
+	if _is_story_akvan():
+		for member in minions:
+			if is_instance_valid(member) and not member.dead:
+				member.dismiss_arena_summon()
 	for a in get_tree().get_nodes_in_group("arena"):
 		if not a.dead:
 			a.vanish()
