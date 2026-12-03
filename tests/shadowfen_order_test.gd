@@ -4,6 +4,7 @@ extends Node
 
 var main: Node
 var failures := 0
+var zal_first_line := ""
 
 func frames(n: int) -> void:
 	for i in n:
@@ -35,6 +36,7 @@ func walk_west_into_bog() -> void:
 	await frames(55)
 
 func zal_talk() -> bool:
+	zal_first_line = ""
 	var zal: Node2D
 	for node in get_tree().get_nodes_in_group("npcs"):
 		if node.get_meta("id", "") == "elder":
@@ -60,6 +62,7 @@ func zal_talk() -> bool:
 	var dialog: Control = main.hud.dialogue
 	if not dialog.visible:
 		return false
+	zal_first_line = str(dialog.lines[0]) if not dialog.lines.is_empty() else ""
 	for i in 22:
 		if not dialog.visible:
 			break
@@ -129,18 +132,39 @@ func run(m: Node) -> void:
 	check("legacy_reward_cannot_be_claimed_again_after_reload", await zal_talk()
 		and Game.q(3) == "done" and int(Game.state.get("gold", 0)) == gold + 800)
 
-	# Current normal route: accept hunt through the real NPC, then reuse the same west road.
-	reset_story()
-	Game.set_q(2, "done")
-	Game.state["defeated"]["boss2"] = true
-	main.goto_map("village", Vector2(430, 365))
-	await frames(7)
-	check("zal_authorizes_the_hunt", await zal_talk() and Game.q(3) == "active"
-		and Game.quest_target().get("map") == "shadowfen")
-	await walk_west_into_bog()
-	var assigned := foe("matriarch")
-	check("the_same_west_route_now_spawns_the_story_boss", main.world.key == "shadowfen" and assigned != null)
-	await kill_sorceress(assigned)
-	check("assigned_hunt_victory_returns_to_zal", Game.q(3) == "complete" and Game.is_defeated("matriarch")
-		and Game.quest_target().get("map") == "village")
+	# Exercise the real route in both locales, each with a fresh quest fixture.
+	for language in ["fa", "en"]:
+		reset_story()
+		Game.set_lang(language)
+		Game.set_q(2, "done")
+		Game.state["defeated"]["boss2"] = true
+		main.goto_map("village", Vector2(430, 365))
+		await frames(7)
+		check("zal_authorizes_the_hunt_" + language, await zal_talk() and Game.q(3) == "active"
+			and Game.quest_target().get("map") == "shadowfen")
+		await walk_west_into_bog()
+		var assigned := foe("matriarch")
+		check("the_same_west_route_now_spawns_the_story_boss_" + language, main.world.key == "shadowfen" and assigned != null)
+		await kill_sorceress(assigned)
+		check("assigned_hunt_victory_returns_to_zal_" + language, Game.q(3) == "complete"
+			and Game.is_defeated("matriarch") and Game.quest_target().get("map") == "village")
+
+		main.goto_map("village", Vector2(430, 365))
+		await frames(7)
+		var gold_before := int(Game.state.get("gold", 0))
+		check("zal_turn_in_preserves_reward_" + language, await zal_talk() and Game.q(3) == "done"
+			and int(Game.state.get("gold", 0)) == gold_before + 500)
+		var warns_of_poison := zal_first_line.contains("هنوز زهرآگین") if language == "fa" else zal_first_line.contains("still poisonous")
+		var reward_line := zal_first_line
+		await walk_west_into_bog()
+		var poison_remains := false
+		for pool in main.world.hazards:
+			if pool["type"] == "poison":
+				var rect: Rect2 = pool["rect"]
+				pool["tick"] = 0.0
+				poison_remains = main.world.hazard_hits(Rect2(rect.get_center(), Vector2.ONE), 0.0).has("poison")
+				break
+		check("revisited_bog_has_live_poison_and_no_story_boss_" + language, main.world.key == "shadowfen"
+			and poison_remains and foe("matriarch") == null)
+		check("zal_warns_about_remaining_poison_" + language, poison_remains and warns_of_poison, reward_line)
 	get_tree().quit(1 if failures else 0)

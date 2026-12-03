@@ -864,7 +864,7 @@ func elder_lines() -> Array:
 	elif q(3) == "active":
 		lines = [t("The Shadowfen lies west through the Ashen Peaks. Beware its poison.", "مردابِ سایه در غرب است، از میانِ قله‌های خاکستر. از زهرش بپرهیز.")]
 	elif q(3) == "complete":
-		lines = [t("The Sorceress's echo is dust! The bog is cleansed.", "پژواکِ زنِ جادو خاک شد! مرداب پاک شد."),
+		lines = [t("The Sorceress's echo is dust. If you return to the bog, tread carefully: the pools are still poisonous.", "پژواکِ زنِ جادو خاک شد. اگر به مرداب برگشتی، مراقب باش: آبگیرها هنوز زهرآگین‌اند."),
 			t("The ember burns hotter on your hand. Whatever you are, it has not let you go. Take this last reward!", "اخگر روی دستت داغ‌تر می‌سوزد. هر که باشی، رهایت نکرده است. این پاداشِ آخر را بگیر!")]
 	else:
 		# (v0.19) chapter 2 speaks through the Elder once his three quests are done
