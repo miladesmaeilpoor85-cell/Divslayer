@@ -163,6 +163,11 @@ func shoot(en: Node, n: int, speed: float, mult: float, col: Color, applies := "
 		var a := float(i) / n * TAU + off
 		shots.append({"pos": c, "v": Vector2.from_angle(a) * speed * Game.PXS, "life": 1.8, "dmg": dmg, "col": col, "applies": applies, "src": _src(en) + ":bolt"})
 
+## Fixed path laid out by a ground mark, with the tip stopping at the marked endpoint.
+func arrow(from: Vector2, to: Vector2, speed: float, damage: float, col: Color, source: String) -> void:
+	shots.append({"pos": from, "end": to, "v": from.direction_to(to) * speed, "life": from.distance_to(to) / speed,
+		"dmg": damage, "col": col, "applies": "", "src": source})
+
 func pool(center: Vector2, size: float, life: float, type := "poison", en: Node = null, mult := 0.0, status: Array = []) -> void:
 	var damaging := en != null and mult > 0.0
 	pools.append({"rect": Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size)), "life": life, "max": life,
@@ -246,11 +251,22 @@ func _physics_process(dt: float) -> void:
 		var pl := player()
 		var body: Rect2 = pl.body_rect() if pl else Rect2()
 		for s in shots:
-			s["pos"] = s["pos"] + s["v"] * dt
-			s["life"] = float(s["life"]) - dt
-			if float(s["life"]) <= 0.0:
-				continue
+			var previous: Vector2 = s["pos"]
+			var step: Vector2 = s["v"] * dt
+			var bounded: bool = s.has("end")
+			if bounded:
+				var end: Vector2 = s["end"]
+				var next := previous.move_toward(end, step.length())
+				s["pos"] = next
+				s["life"] = next.distance_to(end) / step.length() * dt
+			else:
+				s["pos"] = previous + step
+				s["life"] = float(s["life"]) - dt
+				if float(s["life"]) <= 0.0:
+					continue
 			var box := Rect2(s["pos"] - Vector2(3, 3), Vector2(6, 6))
+			if bounded:
+				box = box.merge(Rect2(previous - Vector2(3, 3), Vector2(6, 6)))
 			if world.wall_hit(box):
 				s["life"] = 0.0
 				world.burst(s["pos"], s["col"], 3, 60.0)
@@ -371,18 +387,25 @@ func _draw_air() -> void:
 		if b["img"] == "ice":
 			air.draw_colored_polygon(PackedVector2Array([pos + Vector2(0, -9), pos + Vector2(6, 0), pos + Vector2(0, 9), pos + Vector2(-6, 0)]), Color(0.81, 0.94, 1.0))
 		elif b["img"] == "arrow":
-			air.draw_set_transform(pos, PI * 0.5)
-			air.draw_line(Vector2(-14, 0), Vector2(8, 0), Color8(112, 73, 43), 2.6, true)
-			air.draw_colored_polygon(PackedVector2Array([Vector2(7, -4), Vector2(16, 0), Vector2(7, 4)]), Color8(215, 211, 192))
-			air.draw_line(Vector2(-12, -3), Vector2(-8, 0), Color8(174, 104, 52), 1.4, true)
-			air.draw_line(Vector2(-12, 3), Vector2(-8, 0), Color8(174, 104, 52), 1.4, true)
-			air.draw_set_transform(Vector2.ZERO)
+			_draw_arrow(pos, PI * 0.5)
 		else:
 			air.draw_circle(pos, 11.0, Color(0.36, 0.28, 0.23))
 			air.draw_circle(pos + Vector2(-3, -3), 7.0, Color(0.6, 0.54, 0.48))
 			air.draw_circle(pos + Vector2(3, 2), 3.5, Color(1.0, 0.55, 0.2, 0.85))
 	for s in shots:
+		if s.has("end"):
+			var direction: Vector2 = s["v"].normalized()
+			_draw_arrow(s["pos"] - direction * 16.0, direction.angle())
+			continue
 		var c: Color = s["col"]
 		air.draw_circle(s["pos"], 6.0, Color(c, 0.3))
 		air.draw_circle(s["pos"], 3.5, c)
 		air.draw_circle(s["pos"], 1.5, Color(1, 1, 1, 0.9))
+
+func _draw_arrow(pos: Vector2, angle: float) -> void:
+	air.draw_set_transform(pos, angle)
+	air.draw_line(Vector2(-14, 0), Vector2(8, 0), Color8(112, 73, 43), 2.6, true)
+	air.draw_colored_polygon(PackedVector2Array([Vector2(7, -4), Vector2(16, 0), Vector2(7, 4)]), Color8(215, 211, 192))
+	air.draw_line(Vector2(-12, -3), Vector2(-8, 0), Color8(174, 104, 52), 1.4, true)
+	air.draw_line(Vector2(-12, 3), Vector2(-8, 0), Color8(174, 104, 52), 1.4, true)
+	air.draw_set_transform(Vector2.ZERO)

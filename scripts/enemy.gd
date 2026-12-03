@@ -77,6 +77,8 @@ var elite_attack_trap_next := true
 var _telegraphs_melee := false
 var _melee_warning: Dictionary = {}
 var _melee_recovery := 0.0
+var _crypt_archer := false
+var _arrow_warning: Dictionary = {}
 const LEAP_WINDUP := 0.42
 const LEAP_DURATION := 0.34
 const MELEE_START_RANGE := 44.0
@@ -86,6 +88,13 @@ const MELEE_WINDUP := 0.34
 const MELEE_COOLDOWN := 0.56
 const MELEE_RECOVERY := 0.22
 const MELEE_WARNING_COLOR := Color(1.0, 0.62, 0.27)
+const ARCHER_AIM_RANGE := 200.0
+const ARCHER_SHOT_RANGE := 235.0
+const ARCHER_KEEP := 105.0
+const ARCHER_WINDUP := 0.8
+const ARCHER_RELOAD := 2.8
+const ARCHER_SPEED := 225.0
+const ARCHER_COLOR := Color(1.0, 0.84, 0.48)
 
 
 ## Regional signature moves are restricted to the maps and creatures that teach them.
@@ -105,6 +114,7 @@ static func regional_skill_for(area: String, enemy_type: String) -> String:
 func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 	type = t
 	_telegraphs_melee = t in ["skeleton", "bandit"]
+	_crypt_archer = t == "archer" and area == "dungeon"
 	region_key = area
 	regional_skill = regional_skill_for(area, t)
 	world = w
@@ -134,6 +144,8 @@ func setup(t: String, area: String, feet: Vector2, w: Node) -> void:
 	teleport_cooldown = randf_range(2.2, 3.2)
 	regional_cooldown = randf_range(2.0, 3.2) if regional_skill != "" else 0.0
 	shoot_t = randf_range(1.0, 2.2)
+	if _crypt_archer:
+		shoot_t = 0.3
 	position = feet
 	home = feet
 	collision_layer = 4
@@ -243,7 +255,7 @@ func hit_rect() -> Rect2:
 
 func _physics_process(dt: float) -> void:
 	if dead:
-		_cancel_melee()
+		_cancel_attack_warnings()
 		return
 	hit_cd = max(0.0, hit_cd - dt)
 	_melee_recovery = maxf(0.0, _melee_recovery - dt)
@@ -259,7 +271,7 @@ func _physics_process(dt: float) -> void:
 	_hover(dt)
 	if _estatus(dt):
 		# A hard interrupt cancels a committed movement attack cleanly.
-		_cancel_melee()
+		_cancel_attack_warnings()
 		leap_windup = 0.0
 		leap_time = 0.0
 		teleport_windup = 0.0
@@ -277,7 +289,7 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		return
 	if parley:
-		_cancel_melee()
+		_cancel_attack_warnings()
 		velocity = knock * 0.3
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
 		move_and_slide()
@@ -336,7 +348,7 @@ func _physics_process(dt: float) -> void:
 		# Boars of the marsh (toads) pause to telegraph a short, avoidable leap.
 		if chasing and not special_move and can_leap:
 			special_move = _leap_step(dt, to, d)
-		if chasing and not special_move and elite == "venom":
+		if chasing and not special_move and elite == "venom" and _arrow_warning.is_empty():
 			special_move = _venom_attack_step(p, d)
 		if chasing and not special_move and regional_skill != "":
 			special_move = _regional_attack_step(p, d)
@@ -344,6 +356,8 @@ func _physics_process(dt: float) -> void:
 			special_move = _melee_step(p, chasing)
 		if special_move:
 			v = special_velocity if leap_time > 0.0 else Vector2.ZERO
+		elif _crypt_archer:
+			v = _crypt_archer_step(dt, to, d, p, chasing)
 		elif chasing and not shoots.is_empty():
 			v = _shooter(dt, to, d, p)
 		elif chasing and d > 4.0:
@@ -358,13 +372,13 @@ func _physics_process(dt: float) -> void:
 		elif not chasing:
 			v = _wander(dt)
 		# contact damage (+ the enemy's status: poison, freeze, burn …)
-		if not _telegraphs_melee and hit_cd <= 0.0 and hit_rect().intersects(p.body_rect()):
+		if not _telegraphs_melee and not _crypt_archer and hit_cd <= 0.0 and hit_rect().intersects(p.body_rect()):
 			_contact(p)
 			hit_cd = 0.9
-		if anim and abs(to.x) > 2.0 and chasing and _melee_warning.is_empty():
+		if anim and abs(to.x) > 2.0 and chasing and _melee_warning.is_empty() and _arrow_warning.is_empty():
 			anim.flip_h = to.x < 0
 	else:
-		_cancel_melee()
+		_cancel_attack_warnings()
 	if knock.length() > 1.0:
 		v += knock
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
@@ -413,9 +427,12 @@ func _finish_melee(shape: Dictionary) -> void:
 func _melee_path_open(from: Vector2, to: Vector2) -> bool:
 	if from.is_equal_approx(to):
 		return true
+	return _wall_on_attack_path(from, to).is_empty()
+
+func _wall_on_attack_path(from: Vector2, to: Vector2) -> Dictionary:
 	var query := PhysicsRayQueryParameters2D.create(from, to, world.WALL_LAYER)
 	query.hit_from_inside = true
-	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+	return get_world_2d().direct_space_state.intersect_ray(query)
 
 func _cancel_melee() -> void:
 	if _melee_warning.is_empty():
@@ -423,6 +440,66 @@ func _cancel_melee() -> void:
 	world.bossfx.cancel_telegraph(_melee_warning)
 	_melee_warning = {}
 	hit_cd = maxf(hit_cd, MELEE_RECOVERY)
+
+func _cancel_attack_warnings() -> void:
+	_cancel_melee()
+	_cancel_aimed_arrow()
+
+func _crypt_archer_step(dt: float, toward: Vector2, distance: float, hero: Node, chasing: bool) -> Vector2:
+	if hero.world != world or world.is_queued_for_deletion():
+		_cancel_aimed_arrow()
+		return Vector2.ZERO
+	var effects: Node = world.bossfx
+	if not _arrow_warning.is_empty():
+		if effects.tele.has(_arrow_warning):
+			return Vector2.ZERO
+		# A phase or encounter reset can remove the mark before its callback runs.
+		_cancel_aimed_arrow()
+	if not chasing:
+		return _wander(dt)
+	var axis := toward.normalized()
+	shoot_t = maxf(0.0, shoot_t - dt)
+	if distance > ARCHER_AIM_RANGE:
+		return axis * spd
+	if shoot_t <= 0.0 and distance >= 35.0 and knock.length_squared() <= 1.0:
+		var origin := center()
+		var end := origin + axis * ARCHER_SHOT_RANGE
+		var wall := _wall_on_attack_path(origin, end)
+		if not wall.is_empty():
+			end = wall["position"]
+			if origin.distance_to(end) <= distance:
+				return axis * spd
+		# Project the hero's body and the 6 px projectile onto the lane's normal.
+		var body_size: Vector2 = hero.body_rect().size + Vector2(6.0, 6.0)
+		var normal := axis.orthogonal().abs()
+		var width := normal.dot(body_size)
+		_arrow_warning = effects.lane(origin, end, width, ARCHER_WINDUP, ARCHER_COLOR, _fire_aimed_arrow, self)
+		if anim and absf(axis.x) > 0.02:
+			anim.flip_h = axis.x < 0.0
+		Sfx.play("charge", -12.0, 0.06)
+		return Vector2.ZERO
+	if distance < ARCHER_KEEP:
+		return -axis * spd * 0.7
+	return Vector2.ZERO
+
+func _fire_aimed_arrow(lane: Dictionary) -> void:
+	_arrow_warning = {}
+	shoot_t = ARCHER_RELOAD
+	var effects: Node = world.bossfx
+	var hero: Node = effects.player()
+	if not effects.tele.has(lane) or dead or parley or est.has("stun") or est.has("freeze") or world.is_queued_for_deletion() \
+			or hero == null or hero.dead or hero.world != world:
+		return
+	effects.arrow(lane["pos"], lane["b"], ARCHER_SPEED, dmg, ARCHER_COLOR, "archer:arrow")
+	Sfx.play("swing2", -9.0, 0.09)
+	flash = 0.08
+
+func _cancel_aimed_arrow() -> void:
+	if _arrow_warning.is_empty():
+		return
+	world.bossfx.cancel_telegraph(_arrow_warning)
+	_arrow_warning = {}
+	shoot_t = maxf(shoot_t, 0.55)
 
 # ---------------------------------------------------------------- creature movement archetypes
 func _leap_step(dt: float, to: Vector2, d: float) -> bool:
@@ -633,7 +710,7 @@ func apply_status(kind: String, sec: float, potency := 1.0) -> void:
 	if dead:
 		return
 	if kind == "freeze" or kind == "stun":
-		_cancel_melee()
+		_cancel_attack_warnings()
 	if est.has(kind):
 		est[kind]["t"] = max(float(est[kind]["t"]), sec)
 		est[kind]["p"] = max(float(est[kind]["p"]), potency)
@@ -776,12 +853,15 @@ func _process(dt: float) -> void:
 	anim.rotation = clamp(-knock.x / Game.PXS * 0.035, -0.16, 0.16) if knock.length() > 1.0 else 0.0
 	if not _melee_warning.is_empty():
 		anim.rotation -= cos(float(_melee_warning["a"])) * 0.13
+	elif not _arrow_warning.is_empty():
+		var aim: Vector2 = _arrow_warning["b"] - _arrow_warning["pos"]
+		anim.rotation += aim.normalized().x * 0.1
 
 func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
 	calm = 0.0
 	if dead:
 		return
-	_cancel_melee()
+	_cancel_attack_warnings()
 	# Taking a hit interrupts a committed leap before the knockback is applied.
 	leap_windup = 0.0
 	leap_time = 0.0
@@ -869,7 +949,7 @@ func _voice(dying: bool) -> void:
 const ARMORED := {"frostknight": 1, "moltencore": 1, "captain": 1, "anvilward": 1, "boss2": 1, "kondrow": 1, "zahhak": 1}
 
 func die() -> void:
-	_cancel_melee()
+	_cancel_attack_warnings()
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0
