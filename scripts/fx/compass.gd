@@ -20,6 +20,9 @@ const PEAKS_NORTH_CLEAR_LAVA := Vector2(530.0, 170.0)
 # central ice. Keep the arrow on the clear bank, not on the frozen crossing.
 const VALE_BANK_APPROACH := Rect2(25.0, 450.0, 890.0, 190.0)
 const VALE_BANK_EAST := Vector2(930.0, 474.0)
+const VALE_RETURN_BANK := Rect2(310.0, 450.0, 870.0, 165.0)
+const VALE_RETURN_JOIN := Vector2(895.0, 470.0)
+const VALE_BANK_WEST := Vector2(294.0, 474.0)
 
 var world: Node = null
 var point := {}
@@ -47,6 +50,13 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 		if feet.y > 499.0:
 			return Vector2(maxf(feet.x, 350.0), VALE_BANK_EAST.y)
 		return VALE_BANK_EAST
+	# After Akvan, lead back over the same bank before pointing to the west exit.
+	if map_key == "frostvale" and target.get("to") == "sanctum" and VALE_RETURN_BANK.has_point(feet):
+		if feet.x >= 915.0:
+			return VALE_RETURN_JOIN
+		if feet.y > 499.0:
+			return Vector2(feet.x, VALE_RETURN_JOIN.y)
+		return VALE_BANK_WEST
 	return target["pos"]
 
 func _process(dt: float) -> void:
