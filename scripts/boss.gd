@@ -246,8 +246,13 @@ func _check_phase() -> void:
 			bfx.knock(off.normalized() * 55.0)
 	world.banner.emit(Game.t("Phase II", "مرحلهٔ دوم") if ph == 2 else Game.t("Final phase", "واپسین مرحله"), Game.boss_name(type), rgb, 1.8)
 
+func _is_story_arbiter() -> bool:
+	return type == "arbiter" and world.key == "sanctum" and not Game.rehearsal and Game.rush.is_empty()
+
 func _wait_for_story_approach() -> bool:
 	match type:
+		"arbiter":
+			return _is_story_arbiter()
 		"boss":
 			return world.key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
 		"matriarch":
@@ -359,7 +364,11 @@ func _physics_process(dt: float) -> void:
 			return
 	var p := player()
 	if not engaged and p and not p.dead:
-		if (p.global_position + Vector2(0, -17)).distance_to(center()) < (260.0 if mini else 330.0):
+		var sanctum_arbiter := _is_story_arbiter()
+		# Sorush's conversation takes place south of the arena. Approach the
+		# northern hall (or land a deliberate hit) to start this fight.
+		var radius := 260.0 if mini or sanctum_arbiter else 330.0
+		if (p.global_position + Vector2(0, -17)).distance_to(center()) < radius or (sanctum_arbiter and hp < max_hp):
 			_engage()
 	# Don't let these story bosses chase or begin an attack before their fight intro.
 	# Their rehearsal/Rush encounters use their own spawn and engagement rules.
