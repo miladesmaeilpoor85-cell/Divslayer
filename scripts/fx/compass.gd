@@ -9,6 +9,13 @@ extends Node2D
 const PEAKS_SOUTH_APPROACH := Rect2(125.0, 770.0, 510.0, 150.0)
 const PEAKS_WEST_DETOUR := Vector2(103.0, 790.0)
 
+# The Sanctum's direct north bearing from the Forest intersects a rock and
+# then lava. Go right of the rock, cross the clear gap, then keep left of lava.
+const PEAKS_NORTH_APPROACH := Rect2(490.0, 190.0, 155.0, 730.0)
+const PEAKS_NORTH_PASS_ROCK := Vector2(615.0, 368.0)
+const PEAKS_NORTH_PASS_LAVA := Vector2(528.0, 367.0)
+const PEAKS_NORTH_CLEAR_LAVA := Vector2(530.0, 170.0)
+
 var world: Node = null
 var point := {}
 var _t := 0.0
@@ -20,8 +27,17 @@ func setup(w: Node, parent: Node) -> void:
 	parent.add_child(self)
 
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
-	if map_key == "peaks" and target.get("to", "") == "shadowfen" and PEAKS_SOUTH_APPROACH.has_point(feet):
-		return PEAKS_WEST_DETOUR
+	if map_key == "peaks":
+		var exit_key: String = target.get("to", "")
+		if exit_key == "shadowfen" and PEAKS_SOUTH_APPROACH.has_point(feet):
+			return PEAKS_WEST_DETOUR
+		if exit_key == "sanctum" and PEAKS_NORTH_APPROACH.has_point(feet):
+			if feet.y > 394.0 and feet.x > 544.0:
+				return PEAKS_NORTH_PASS_ROCK
+			if feet.y >= 354.0 and feet.y <= 394.0 and feet.x > 544.0:
+				return PEAKS_NORTH_PASS_LAVA
+			if feet.y <= 394.0 and feet.x <= 544.0:
+				return PEAKS_NORTH_CLEAR_LAVA
 	return target["pos"]
 
 func _process(dt: float) -> void:
