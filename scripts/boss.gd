@@ -763,7 +763,7 @@ func _throw_boulders(target: Vector2, n: int) -> void:
 	for i in n:
 		var r := 0.0 if i == 0 else 50.0 + randf() * 70.0
 		var a := randf() * TAU
-		bfx.lob(from, target + Vector2(cos(a) * r, sin(a) * r * 0.7), 1.05 + i * 0.14, 48.0, self, 0.9, Color8(255, 150, 70), "", v)
+		bfx.lob(from, target + Vector2(cos(a) * r, sin(a) * r * 0.7), 1.05 + i * 0.14, 48.0, self, 0.9, Color8(255, 150, 70), "", v, true)
 
 # ================================================================ 3) THE MARSH MATRIARCH
 func _ai_matriarch(dt: float, d: float, to: Vector2) -> void:

@@ -148,8 +148,17 @@ func knock(v: Vector2) -> void:
 func wave(pos: Vector2, max_r: float, speed: float, en: Node, mult: float, rgb := Color8(255, 140, 60)) -> void:
 	waves.append({"pos": pos, "r": 8.0, "max": max_r, "speed": speed * Game.PXS, "en": en, "mult": mult, "rgb": rgb, "hit": false, "src": _src(en)})
 
-func lob(from: Vector2, to: Vector2, sec: float, r: float, en: Node, mult: float, rgb: Color, img := "", v: Dictionary = {}) -> void:
-	lobs.append({"from": from, "to": to, "t": sec, "total": sec, "r": r, "en": en, "mult": mult, "rgb": rgb, "img": img, "vol": v, "done": false, "src": _src(en)})
+func lob(from: Vector2, to: Vector2, sec: float, r: float, en: Node, mult: float, rgb: Color, img := "", v: Dictionary = {},
+		mark_full_hit := false) -> void:
+	lobs.append({"from": from, "to": to, "t": sec, "total": sec, "r": r, "en": en, "mult": mult, "rgb": rgb,
+		"img": img, "vol": v, "done": false, "src": _src(en), "mark_full_hit": mark_full_hit})
+
+func _lob_impact_radius(rock: Dictionary) -> float:
+	return float(rock["r"]) + 8.0
+
+## Keep the visible warning tied to the same radius used for damage when opted in.
+func _lob_warning_radius(rock: Dictionary) -> float:
+	return _lob_impact_radius(rock) if rock.get("mark_full_hit", false) else float(rock["r"])
 
 func shoot(en: Node, n: int, speed: float, mult: float, col: Color, applies := "", off := 0.0, at = null) -> void:
 	var c: Vector2 = at if at != null else en.center()
@@ -245,7 +254,7 @@ func _physics_process(dt: float) -> void:
 				world.burst(b["to"], b["rgb"], 14, 140.0)
 				world.shake(4.0)
 				Sfx.play("trap", -4.0)
-				if pc().distance_to(b["to"]) < float(b["r"]) + 8.0 and _alive(b["en"]):
+				if pc().distance_to(b["to"]) < _lob_impact_radius(b) and _alive(b["en"]):
 					cur_src = b["src"]
 					hit_v(b["vol"], b["en"], float(b["mult"]))
 					cur_src = ""
@@ -354,7 +363,7 @@ func _draw() -> void:
 	for b in lobs:
 		var k: float = 1.0 - float(b["t"]) / float(b["total"])
 		var c: Color = b["rgb"]
-		var r: float = b["r"]
+		var r := _lob_warning_radius(b)
 		draw_circle(b["to"], r, Color(c, 0.13))
 		draw_circle(b["to"], max(1.0, r * k), Color(c, 0.28))
 		_ring_dashed(b["to"], r, Color(c, 0.55 + 0.4 * k), 2.0)
