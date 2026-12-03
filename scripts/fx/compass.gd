@@ -3,6 +3,12 @@ extends Node2D
 ## Zal, the boss to hunt, or the exit that leads towards them (the shortest walk over the
 ## regions' exits). It hides when the target is on screen or close, and during boss fights.
 
+# From the south entrance, the direct bearing to the west door crosses the
+# southwest lava. Aim below it until the hero is clear of its western edge.
+# These anchors only guide the on-character arrow; the map still marks the exit.
+const PEAKS_SOUTH_APPROACH := Rect2(125.0, 770.0, 510.0, 150.0)
+const PEAKS_WEST_DETOUR := Vector2(103.0, 790.0)
+
 var world: Node = null
 var point := {}
 var _t := 0.0
@@ -13,6 +19,11 @@ func setup(w: Node, parent: Node) -> void:
 	name = "Compass"
 	parent.add_child(self)
 
+static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	if map_key == "peaks" and target.get("to", "") == "shadowfen" and PEAKS_SOUTH_APPROACH.has_point(feet):
+		return PEAKS_WEST_DETOUR
+	return target["pos"]
+
 func _process(dt: float) -> void:
 	_t -= dt
 	if _t <= 0.0:
@@ -22,14 +33,15 @@ func _process(dt: float) -> void:
 	var want := 0.0
 	if p != null and p.world == world and not p.dead and not point.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
 		var c: Vector2 = p.global_position + Vector2(0, -17)
-		var to: Vector2 = point["pos"] - c
+		var guide := guidance_position(world.key, p.global_position, point)
+		var to: Vector2 = guide - c
 		var d := to.length()
 		var vp := get_viewport()
 		var ct := vp.get_canvas_transform()
-		var sp: Vector2 = ct * point["pos"]
+		var sp: Vector2 = ct * guide
 		var on_screen := Rect2(Vector2(40, 40), vp.get_visible_rect().size - Vector2(80, 80)).has_point(sp)
 		if point["exit"]:
-			want = 1.0 if d > 80.0 else 0.0
+			want = 1.0 if guide != point["pos"] or d > 80.0 else 0.0
 		else:
 			want = 1.0 if d > 140.0 and not on_screen else 0.0
 		position = c
