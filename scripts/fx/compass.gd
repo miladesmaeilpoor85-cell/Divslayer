@@ -154,6 +154,13 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	if map_key == "damavand" and target.get("to") == "zahhakcave":
 		if Rect2(205.0, 437.0, 435.0, 63.0).has_point(feet):
 			return Vector2(665.0, feet.y - HERO_ARROW_RISE)
+	# In the Cave of Chains the central rock divides the entry. Take
+	# the west gallery until the hero clears the last interior wall.
+	if map_key == "zahhakcave" and target.get("kind") == "boss":
+		if Rect2(426.0, 60.0, 245.0, 119.0).has_point(feet):
+			return Vector2(417.0, 119.0)
+		if Rect2(400.0, 110.0, 33.0, 400.0).has_point(feet):
+			return Vector2(417.0, 506.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:
