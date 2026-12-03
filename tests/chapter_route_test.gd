@@ -70,6 +70,64 @@ func check_base_map_arrivals() -> void:
 	check("authored_arrivals_clear_base_map_walls_hazards_and_other_exits",
 		maps.size() >= 22 and doors >= 41 and collisions.is_empty(), [maps.size(), doors, collisions])
 
+func finish_dialogue() -> void:
+	var d = main.hud.dialogue
+	var guard := 0
+	while d.visible and guard < 20:
+		d.skip_typing()
+		d._block_until = 0
+		d.advance()
+		guard += 1
+	await frames(2)
+
+func tap_npc(expected_id: String) -> bool:
+	var pad: Control = main.hud.pad
+	var button: Dictionary = pad.buttons().get("talk", {})
+	var npc: Node = main.player.near_npc
+	if button.is_empty() or not is_instance_valid(npc) or str(npc.get_meta("id", "")) != expected_id:
+		return false
+	var position: Vector2 = pad.get_global_transform_with_canvas() * button["pos"]
+	for down in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.index = 4
+		event.position = position
+		event.pressed = down
+		get_viewport().push_input(event, true)
+		await get_tree().process_frame
+	return main.hud.dialogue.visible
+
+func verify_shadowfen_preparation_is_optional() -> void:
+	var previous: Dictionary = Game.state.duplicate(true)
+	var previous_lang: String = Game.lang
+	for locale in ["en", "fa"]:
+		Game.state = previous.duplicate(true)
+		Game.lang = locale
+		Game.set_q(1, "done")
+		Game.set_q(2, "done")
+		Game.set_q(3, "not_started")
+		Game.brann_set("anvil")
+		Game.state["defeated"] = {"boss": true, "boss2": true}
+		Game.state["miri_met"] = false
+		var zal_pos: Vector2 = Game.quest_target().get("pos", Vector2(443, 334))
+		main.goto_map("village", zal_pos + Vector2(0, 24))
+		await frames(6)
+		var opened := await tap_npc("elder")
+		var lines: Array = main.hud.dialogue.lines if opened else []
+		var brief: String = str(lines.back()) if not lines.is_empty() else ""
+		check("zal_separates_shadowfen_hunt_from_optional_brewing_" + locale, opened
+			and brief.begins_with(Game.t("Hunt the Sorceress", "زنِ جادو را شکار کن"))
+			and brief.contains(Game.t("If you'd like to brew", "اگر خواستی"))
+			and brief.contains(Game.t("Rudabeh", "رودابه"))
+			and brief.contains(Game.t("Simorgh", "سیمرغ")), brief)
+		await finish_dialogue()
+		check("shadowfen_hud_and_compass_work_without_meeting_rudabeh_" + locale,
+			Game.q(3) == "active" and not bool(Game.state.get("miri_met", false))
+			and main.hud.quest_l.text == Game.objective() and Game.quest_target().get("map") == "shadowfen"
+			and Game.compass_point("peaks").get("to") == "shadowfen", Game.quest_target())
+	Game.state = previous
+	Game.lang = previous_lang
+	Game.save_game()
+
 func run(m: Node) -> void:
 	main = m
 	check_base_map_arrivals()
@@ -83,6 +141,7 @@ func run(m: Node) -> void:
 	Game.state["defeated"] = {"boss": true, "boss2": true}
 	main.start_world()
 	await frames(6)
+	await verify_shadowfen_preparation_is_optional()
 	main.goto_map("peaks", Vector2(70, 660))
 	keep_only("")
 	await frames(45)

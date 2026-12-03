@@ -234,6 +234,55 @@ func verify_peak_story_approach() -> void:
 	Game.state = previous
 	Game.save_game()
 
+func verify_shadowfen_story_approach() -> void:
+	var previous: Dictionary = Game.state.duplicate(true)
+	Game.set_q(1, "done")
+	Game.set_q(2, "done")
+	Game.set_q(3, "active")
+	Game.brann_set("anvil")
+	Game.state["defeated"] = {"boss": true, "boss2": true}
+	main.goto_map("forest", Vector2(1020, 440))
+	clear_foes()
+	await frames(45)
+	await walk_for(Vector2.RIGHT, 100)
+	check("shadowfen_route_uses_live_forest_to_peaks_arrival", main.world.key == "peaks", main.world.key)
+	if main.world.key == "peaks":
+		clear_foes()
+		await frames(45)
+		var compass: Dictionary = Game.compass_point("peaks")
+		check("shadowfen_route_targets_west_even_with_forge_key",
+			Game.brann_key() and compass.get("to") == "shadowfen", compass)
+		var target: Vector2 = compass.get("pos", Vector2.ZERO)
+		# Steer from the real Forest arrival, not from beside the west door.
+		for i in 300:
+			if main.switching or main.world.key != "peaks":
+				break
+			var center: Vector2 = main.player.global_position + Vector2(0, -17)
+			main.player.joy = (target - center).normalized()
+			await frames(1)
+		main.player.joy = Vector2.ZERO
+		await frames(55)
+		check("following_shadowfen_compass_does_not_detour_into_forge",
+			main.world.key == "shadowfen", [main.world.key, main.player.global_position])
+	Game.state = previous
+	Game.save_game()
+
+func verify_rush_omits_forge_door() -> void:
+	var previous: Dictionary = Game.state.duplicate(true)
+	var previous_rush: Dictionary = Game.rush.duplicate(true)
+	Game.brann_set("anvil")
+	Game.rush = {"map": "peaks", "type": "boss2"}
+	main.goto_map("peaks", Vector2(900, 850))
+	await frames(45)
+	var found := false
+	for exit in get_tree().get_nodes_in_group("exits"):
+		if exit.get_parent() == main.world and exit.get_meta("to") == "emberforge":
+			found = true
+	check("rush_omits_forge_even_with_a_key", not found and main.world.rush and not main.world.exits_armed)
+	Game.rush = previous_rush
+	Game.state = previous
+	Game.save_game()
+
 func verify_king_victory() -> void:
 	var previous: Dictionary = Game.state.duplicate(true)
 	Game.set_q(1, "done")
@@ -338,6 +387,8 @@ func run(m: Node) -> void:
 	await verify_jamshid_dialogue_priority()
 
 	await verify_peak_story_approach()
+	await verify_shadowfen_story_approach()
+	await verify_rush_omits_forge_door()
 	await verify_king_victory()
 
 	# ---- Jamshid takes the core and hands over the key

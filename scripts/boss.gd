@@ -678,7 +678,7 @@ func _ai_colossus(dt: float, d: float, to: Vector2) -> void:
 			var p: Vector2 = bfx.pc()
 			for i in 2:
 				var pos := p + Vector2((randf() - 0.5) * 160.0, (randf() - 0.5) * 120.0)
-				bfx.circle(pos, 52.0, 0.95, col, _fire_vent, self)
+				bfx.circle(pos, 52.0, 0.95, col, _fire_vent, self, "vent")
 	if gcd <= 0.0:
 		if _ready_move("erupt") and d < 360.0:
 			_use("erupt", 12.0 if ph >= 3 else 15.0)

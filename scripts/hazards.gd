@@ -139,6 +139,8 @@ func _draw() -> void:
 					var ph := fmod(clock / 1.3 + i * 0.37 + r.position.x * 0.003, 1.0)
 					var b := c + Vector2(sin(i * 2.3 + r.position.y) * r.size.x * 0.3, cos(i * 1.7 + r.position.x) * r.size.y * 0.25)
 					draw_arc(b, 1.0 + ph * 5.0, 0, TAU, 12, Color(0.78, 1, 0.56, 1.0 - ph), 1.0, true)
+				if str(s["kind"]) == "poison":
+					_draw_poison_edge(r)
 	for v in vents:
 		var r: Rect2 = v["rect"]
 		draw_rect(r.grow(5), Color8(36, 20, 14))
@@ -162,3 +164,19 @@ func _draw() -> void:
 			if warn:
 				draw_rect(r.grow(-1), Color(0.8, 0.27, 0.12, 0.18 + 0.22 * p2))
 				draw_rect(r.grow(3), Color(1, 0.67, 0.27, 0.4 + 0.5 * p2), false, 2.0)
+
+
+## The bubbly silhouette is decorative. The dark edge and pale brackets use
+## the actual damage rect so the corners read in low FX and without relying on green.
+func _draw_poison_edge(r: Rect2) -> void:
+	draw_rect(r, Color8(20, 28, 17, 220), false, 4.0)
+	draw_rect(r, Color8(207, 220, 164, 170), false, 1.5)
+	var leg := minf(12.0, minf(r.size.x, r.size.y) * 0.25)
+	for sx in [1.0, -1.0]:
+		for sy in [1.0, -1.0]:
+			var corner := Vector2(r.position.x if sx > 0 else r.end.x,
+				r.position.y if sy > 0 else r.end.y)
+			var mark := PackedVector2Array([corner + Vector2(leg * sx, 0.0), corner,
+				corner + Vector2(0.0, leg * sy)])
+			draw_polyline(mark, Color8(20, 28, 17), 6.0, true)
+			draw_polyline(mark, Color8(231, 236, 190), 3.0, true)

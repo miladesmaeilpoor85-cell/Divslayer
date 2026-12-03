@@ -40,8 +40,10 @@ func busy() -> bool:
 	return not (tele.is_empty() and waves.is_empty() and lobs.is_empty() and shots.is_empty())
 
 # ---------------------------------------------------------------- shapes
-func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: Node = null) -> Dictionary:
-	var t := {"kind": "circle", "pos": pos, "r": r, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en, "done": false, "src": _src(en)}
+## Independent timers can name their effect instead of borrowing the owner's last move.
+func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: Node = null, source := "") -> Dictionary:
+	var t := {"kind": "circle", "pos": pos, "r": r, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en,
+		"done": false, "src": source if source != "" else _src(en)}
 	tele.append(t)
 	counts["tele"] += 1
 	return t

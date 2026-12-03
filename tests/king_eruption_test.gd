@@ -87,5 +87,24 @@ func run(m: Node) -> void:
 		await get_tree().process_frame
 		check("strike_prompt_expires_with_exposed_core_" + locale, b.vent <= 0.0 and b.armor and not bar.action_l.visible
 			and bar.name_l.text.ends_with(Game.t("magma armour", "زرهِ مذاب")), bar.name_l.text)
+		if locale == "fa":
+			# The final-phase ground vents have an independent timer and can be
+			# spawned while the last full attack is still recorded as an eruption.
+			fx.clear()
+			b.last_move = "erupt"
+			b.vent = 4.0
+			b.vent_t = 0.0
+			b.busy = 0.0
+			b.gcd = 2.0
+			await frames(6)
+			await get_tree().process_frame
+			var tags: Array = []
+			for t in fx.tele:
+				if t["kind"] == "circle" and t["r"] == 52.0:
+					tags.append(t["src"])
+			check("phase_three_ground_vents_keep_their_own_source", tags == ["vent", "vent"], tags)
+			check("phase_three_ground_vents_do_not_fake_an_eruption", fx.waves.is_empty()
+				and fx.move_cue(b, "erupt") == "" and bar.action_l.visible and bar.action_l.text == "هسته را بزن",
+				[fx.move_cue(b, "erupt"), bar.action_l.text])
 	print("KING_ERUPTION_FAILURES ", failures)
 	get_tree().quit(0 if failures == 0 else 1)

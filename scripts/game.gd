@@ -859,8 +859,8 @@ func elder_lines() -> Array:
 		set_q(3, "active")
 		lines = [t("Whispers spread of a deeper darkness — the Shadowfen Bog west of the peaks.", "زمزمهٔ تاریکیِ ژرف‌تری پیچیده — مردابِ سایه، غربِ قله‌ها."),
 			t("The Sorceress's echo poisons the land, and Bid the Div haunts the bog in the shape of a toad.", "پژواکِ زنِ جادو زمین را زهرآگین می‌کند، و دیو بید به پیکرِ وزغ در مرداب می‌گردد."),
-			t("Rudabeh, my wife, brews potions and scrolls from herbs. The day Rostam was born, a feather of the Simorgh saved her life — she has known the herbs ever since. Speak with her! Then hunt the Sorceress.",
-				"رودابه، همسرم، از گیاه معجون و طومار دم می‌کند. روزی که رستم زاده شد، پرِ سیمرغ جانش را خرید و از آن روز گیاهان را می‌شناسد. با او سخن بگو! بعد زنِ جادو را شکار کن.")]
+			t("Hunt the Sorceress. If you'd like to brew potions or scrolls, ask my wife Rudabeh about her herbs. She learned their secrets when a feather of the Simorgh saved her life at Rostam's birth.",
+				"زنِ جادو را شکار کن. اگر خواستی معجون یا طوماری بسازی، با همسرم رودابه دربارهٔ گیاهان دارویی سخن بگو. از روزی که پرِ سیمرغ هنگام زاده‌شدنِ رستم جانش را نجات داد، رازِ آن گیاهان را می‌داند.")]
 	elif q(3) == "active":
 		lines = [t("The Shadowfen lies west through the Ashen Peaks. Beware its poison.", "مردابِ سایه در غرب است، از میانِ قله‌های خاکستر. از زهرش بپرهیز.")]
 	elif q(3) == "complete":
