@@ -3,15 +3,11 @@
 # The emulator-runner shell is sh; it must invoke this file through bash.
 set -euo pipefail
 
-mkdir -p build/android
-
 capture_diagnostics() {
   timeout 20s adb logcat -d -v time > build/android/emulator-logcat.txt 2>&1 || true
   timeout 20s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true
   timeout 20s adb shell dumpsys window > build/android/emulator-window.txt 2>&1 || true
 }
-trap capture_diagnostics EXIT
-
 wait_for_adb() {
   local attempt state boot_completed
   for attempt in $(seq 1 90); do
@@ -34,36 +30,40 @@ wait_for_adb() {
 }
 
 assert_game_window() {
-  local activity_dump window_dump focus_lines
-  timeout 30s adb shell dumpsys activity activities > build/android/emulator-activity.txt
-  activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
-  if [[ -z "$activity_dump" ]]; then
-    echo "::error::Divslayer is not the resumed Android activity."
-    return 1
-  fi
-  printf '%s\n' "$activity_dump"
-
-  # Use global dumpsys window: API 35 images omit current focus from "windows".
-  window_dump="$(timeout 30s adb shell dumpsys window)"
-  focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-  if ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
-    if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' \
-       && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
-      echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
-      adb shell input keyevent KEYCODE_BACK || true
-      sleep 3
-      window_dump="$(timeout 30s adb shell dumpsys window)"
-      focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
+  local allow_recovery="${1:-no}" recovered=no attempt activity_dump window_dump focus
+  for attempt in 1 2 3 4 5 6; do
+    # mFocusedApp can already say Divslayer while an ANR dialog owns the input.
+    # Require the actual focused window, not the nominal focused app.
+    window_dump="$(timeout 10s adb shell dumpsys window 2>/dev/null || true)"
+    focus="$(awk '/^[[:space:]]*mCurrentFocus=/{print; exit}' <<< "$window_dump" | tr -d '\r')"
+    printf '%s\n' "$window_dump" > build/android/emulator-window.txt
+    if [[ "$focus" == *'mCurrentFocus=Window{'* && "$focus" == *' com.example.divslayer.qa/'* \
+          && "$focus" != *'Application Not Responding'* ]]; then
+      timeout 10s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true
+      activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
+      if [[ -n "$activity_dump" ]]; then
+        printf '%s\n' "$activity_dump" "$focus"
+        return 0
+      fi
+    elif [[ "$allow_recovery" == yes && "$recovered" == no \
+           && "$focus" == *'Application Not Responding: com.google.android.apps.nexuslauncher}' ]]; then
+      recovered=yes
+      echo "::warning::Pixel Launcher ANR owns the test emulator window; restarting the QA activity once."
+      timeout 15s adb shell am force-stop com.google.android.apps.nexuslauncher || true
+      timeout 25s adb shell monkey -p com.example.divslayer.qa 1 || true
     fi
-  fi
-  printf '%s\n' "$focus_lines"
-  if ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
-    echo "::error::Android window focus is not Divslayer."
-    printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
-    return 1
-  fi
-  printf '%s\n' "$window_dump" > build/android/emulator-window.txt
+    if (( attempt < 6 )); then sleep 2; fi
+  done
+  echo "::error::Divslayer does not own the active Android window; input will not be sent."
+  printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
+  return 1
 }
+
+# Allow the focus guard to be sourced by the local regression test without using ADB.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
+
+mkdir -p build/android
+trap capture_diagnostics EXIT
 
 echo "Installing Divslayer QA APK"
 wait_for_adb
@@ -90,7 +90,7 @@ grep -F 'OpenGL API OpenGL ES' build/android/emulator-logcat.txt
 app_pid="$(timeout 20s adb shell pidof com.example.divslayer.qa 2>/dev/null | tr -d '\r' || true)"
 test -n "$app_pid"
 echo "Divslayer process is alive before touch: $app_pid"
-assert_game_window
+assert_game_window yes
 
 # Save the actual title menu before sending input.
 timeout 30s adb shell screencap -p /sdcard/divslayer-qa-title-menu.png
@@ -114,6 +114,8 @@ test "$screen_height" -gt 0
 # ~68.5% height. (Previous 54.1% Y coordinate landed above the button.)
 tap_x=$((screen_width * 767 / 1000))
 tap_y=$((screen_height * 685 / 1000))
+# Recheck after the screenshot: a dialog may have taken focus in the interim.
+assert_game_window
 echo "Sending Android ADB touch to New Game at ${tap_x},${tap_y} on ${screen_width}x${screen_height}"
 timeout 15s adb shell input tap "$tap_x" "$tap_y"
 sleep 8

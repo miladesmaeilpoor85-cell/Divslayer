@@ -24,6 +24,12 @@ out="/tmp/ei_tests/${label}.log"
 : > "$out"
 failed=0
 
+if (( shard_index == 0 )); then
+  if ! bash tools/test_android_qa_focus.sh 2>&1 | tee -a "$out"; then
+    failed=1
+  fi
+fi
+
 run_godot() {
   if [[ -n "$pre" ]]; then
     LD_PRELOAD="$pre" timeout --signal=TERM --kill-after=10 "${test_timeout}s" godot --headless --fixed-fps 60 --path . "$@"
