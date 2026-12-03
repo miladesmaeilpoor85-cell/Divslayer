@@ -606,6 +606,41 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 	stats["npcs"] += 1
 	return node
 
+## Keep text beside its clue rather than underneath touch controls. The glyph and
+## interaction never move. With no nearby clear slot, the contextual button still names the clue.
+func layout_quest_point_labels(pad: Control) -> void:
+	var points := get_tree().get_nodes_in_group("quest_points")
+	if points.is_empty():
+		return
+	var blockers: Array[Rect2] = pad.clue_label_blockers()
+	var safe := get_viewport().get_visible_rect().grow(-4.0)
+	for clue: Node2D in points:
+		if clue.get_parent() != ysort or not clue.visible:
+			continue
+		var plate := clue.get_node("NamePlate") as Label
+		var preferred := Vector2(-plate.size.x * 0.5, -62.0)
+		var xform := clue.get_global_transform_with_canvas()
+		var base := xform * Rect2(preferred, plate.size)
+		if not base.intersects(safe):
+			plate.visible = false
+			continue
+		var found := false
+		for offset: Vector2 in [Vector2.ZERO, Vector2(0, -30), Vector2(-48, -22), Vector2(48, -22),
+				Vector2(0, -55), Vector2(-62, -44), Vector2(62, -44), Vector2(0, -78)]:
+			var candidate := Rect2(base.position + offset, base.size)
+			if not safe.encloses(candidate):
+				continue
+			var covered := false
+			for r in blockers:
+				if candidate.intersects(r):
+					covered = true
+					break
+			if not covered:
+				plate.position = preferred + xform.affine_inverse().basis_xform(offset)
+				found = true
+				break
+		plate.visible = found
+
 func _draw_quest_point(glyph: Node2D) -> void:
 	var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 280.0)
 	glyph.draw_circle(Vector2(0, 1.5), 12.0, Color(0, 0, 0, 0.4))

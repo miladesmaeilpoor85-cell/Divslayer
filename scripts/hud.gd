@@ -418,6 +418,8 @@ var _status_key := ""
 func _process(_dt: float) -> void:
 	if player == null or st_bar == null:
 		return
+	if is_instance_valid(player.world) and is_instance_valid(pad):
+		player.world.layout_quest_point_labels(pad)
 	notify.clear_boss_action(boss_ui.action_bottom())
 	if _pending_level >= 0 and not boss_ui.banner_showing():
 		_show_level_up()

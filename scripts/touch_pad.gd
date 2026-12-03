@@ -357,6 +357,18 @@ func _draw() -> void:
 			var nm := _talk_target_label(player.near_npc)
 			_label(t["pos"] + Vector2(0, -t["r"] - 10), nm, 11, UI.GOLD_HI)
 
+## Visible touch buttons can obscure labels drawn in the world below this canvas.
+func clue_label_blockers() -> Array[Rect2]:
+	var blockers: Array[Rect2] = []
+	if not is_visible_in_tree():
+		return blockers
+	var to_screen := get_global_transform_with_canvas()
+	for spec in buttons().values():
+		var extent := Vector2.ONE * (float(spec["r"]) + 7.0)
+		var center: Vector2 = spec["pos"]
+		blockers.append(to_screen * Rect2(center - extent, extent * 2.0))
+	return blockers
+
 func _talk_target_label(target: Node) -> String:
 	var name_en := str(target.get_meta("name_en", ""))
 	return Game.t(name_en, str(target.get_meta("title_fa", "")))

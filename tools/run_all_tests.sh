@@ -39,7 +39,7 @@ run_godot() {
 }
 
 test_index=0
-for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest skilltest animationtest warriorreviewtest caravanambushtest cryptecho_test arzhang_clarity_test arzhang_charge_equivalence_test arzhang_offscreen_cue_test arzhang_entry_test arzhang_retry_test king_eruption_test king_boulder_boundary_test chapter_route_test poison_boundary_test; do
+for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest clue_touch_layout_test texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest skilltest animationtest warriorreviewtest caravanambushtest cryptecho_test arzhang_clarity_test arzhang_charge_equivalence_test arzhang_offscreen_cue_test arzhang_entry_test arzhang_retry_test king_eruption_test king_boulder_boundary_test chapter_route_test poison_boundary_test; do
   current_index=$test_index
   test_index=$((test_index + 1))
   if (( current_index % shard_count != shard_index )); then
