@@ -257,6 +257,9 @@ const WYRM_LAIR_NORTH_EDGE := 750.0
 func _is_story_wyrm() -> bool:
 	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
 
+func _is_story_kondrow() -> bool:
+	return type == "kondrow" and world.key == "damavand" and not Game.rehearsal and Game.rush.is_empty()
+
 func _wait_for_story_approach() -> bool:
 	match type:
 		"arbiter":
@@ -265,6 +268,8 @@ func _wait_for_story_approach() -> bool:
 			return _is_story_akvan()
 		"ancientwyrm":
 			return _is_story_wyrm()
+		"kondrow":
+			return _is_story_kondrow()
 		"boss":
 			return world.key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
 		"matriarch":
@@ -385,7 +390,7 @@ func _physics_process(dt: float) -> void:
 		var story_wyrm := _is_story_wyrm()
 		var in_lair: bool = not story_wyrm or p.global_position.y >= WYRM_LAIR_NORTH_EDGE
 		var in_range: bool = (p.global_position + Vector2(0, -17)).distance_to(center()) < radius
-		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or story_wyrm)
+		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm)
 		if in_lair and (in_range or took_hit):
 			_engage()
 			if story_wyrm and get_tree().paused:
