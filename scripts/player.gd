@@ -36,7 +36,9 @@ var charging := false
 var near_npc: Node = null
 var charge_fx: Node2D
 const HEAVY_AT := 0.45
+const LIGHT_ATTACK_BUFFER := 0.10
 var atk_cd := 0.0
+var _light_attack_remaining := 0.0
 var attacking := 0.0
 var _attack_visual_facing := ""
 var _pending_attack: Dictionary = {}
@@ -348,6 +350,7 @@ func _physics_process(dt: float) -> void:
 		caster.ultimate()
 	if Input.is_action_just_pressed("mana"):
 		caster.drink_mana()
+	_tick_light_attack_buffer(dt)
 	_animate(dir)
 	_look_tick(dt)
 	_over_bosses()
@@ -598,26 +601,51 @@ func _find_npc() -> void:
 
 # ---------------------------------------------------------------- actions
 func attack_press() -> void:
-	attack()
+	if not attack() and _can_buffer_light_attack():
+		_light_attack_remaining = LIGHT_ATTACK_BUFFER
 	charging = true
 	charge = 0.0
 
 func attack_release() -> void:
 	if charging and charge >= HEAVY_AT:
 		attack(true)
-	cancel_attack_charge()
+	_clear_attack_charge()
 
-## Cancel a held charge when input is interrupted by a pause, focus loss, or another system action.
+## Discard queued attack input when combat is interrupted by a pause, focus loss, or another action.
 ## Unlike attack_release(), this never turns an interrupted hold into a heavy attack.
 func cancel_attack_charge() -> void:
+	_light_attack_remaining = 0.0
+	_clear_attack_charge()
+
+func _clear_attack_charge() -> void:
 	charging = false
 	charge = 0.0
 	if charge_fx:
 		charge_fx.visible = false
 
-func attack(heavy := false) -> void:
-	if dead or not _pending_attack.is_empty() or (atk_cd > 0.0 and not heavy) or caster.ult_active() or blocking:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		cancel_attack_charge()
+
+func _can_buffer_light_attack() -> bool:
+	return world != null and not dead and not blocking and dash_t <= 0.0 \
+		and not caster.busy() and not caster.ult_active() and not get_tree().paused
+
+## Run a queued tap after this tick's defensive and casting inputs. A tap can
+## survive its own release, but it never survives an interruption or repeats.
+func _tick_light_attack_buffer(dt: float) -> void:
+	if _light_attack_remaining <= 0.0:
 		return
+	_light_attack_remaining = maxf(0.0, _light_attack_remaining - dt)
+	if not _can_buffer_light_attack():
+		_light_attack_remaining = 0.0
+	elif _light_attack_remaining > 0.0:
+		attack()
+
+func attack(heavy := false) -> bool:
+	if dead or world == null or not _pending_attack.is_empty() or (atk_cd > 0.0 and not heavy) or caster.ult_active() or blocking:
+		return false
+	_light_attack_remaining = 0.0
 	atk_cd = (0.28 if not heavy else 0.45) * Game.atk_speed_mul()
 	combo = combo + 1 if combo_t > 0.0 and not heavy else 0
 	combo_t = 0.9
@@ -673,6 +701,7 @@ func attack(heavy := false) -> void:
 	else:
 		_pending_attack = attack_data
 		_attack_impact_remaining = impact_delay
+	return true
 
 ## Resolves the gameplay hit on the configured impact frame. Animation wind-up is visual only;
 ## legacy one-frame attacks have impact_frame 0 and therefore keep their immediate hit timing.
@@ -767,6 +796,7 @@ func _tick_attack_impact(dt: float) -> void:
 		_resolve_attack_impact(data)
 
 func _cancel_pending_attack() -> void:
+	_light_attack_remaining = 0.0
 	if world != null and world.fx != null:
 		world.fx.cancel_attack_windup(self)
 	if _pending_attack.is_empty():
