@@ -515,7 +515,7 @@ func _motion_step(dt: float) -> bool:
 			m["t"] = float(m["t"]) - dt
 			if float(m["t"]) > 0.0:
 				return false
-			bfx.circle(shadow, 80.0, 0.56 if int(m["ph"]) >= 3 else 0.68, rgb, _fire_surface, self)
+			bfx.circle(shadow, 80.0, 0.56 if int(m["ph"]) >= 3 else 0.68, rgb, _fire_surface, self, "", true)
 			busy = 0.9
 			return true
 		"fly":

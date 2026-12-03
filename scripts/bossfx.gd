@@ -5,6 +5,8 @@ extends Node2D
 ## Ground marks draw under everything; rocks in flight and bolts draw above.
 ## Times are seconds, distances logical pixels; HTML "px per frame" speeds are multiplied by Game.PXS.
 
+const CIRCLE_CONTACT_PAD := 8.0
+
 var world: Node = null
 var tele: Array = []      # {kind, pos, r | b, w | a, half, t, total, rgb, fire, en, done}
 var waves: Array = []     # {pos, r, max, speed, en, mult, rgb, hit, bot}
@@ -41,9 +43,11 @@ func busy() -> bool:
 
 # ---------------------------------------------------------------- shapes
 ## Independent timers can name their effect instead of borrowing the owner's last move.
-func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: Node = null, source := "") -> Dictionary:
+func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: Node = null, source := "", show_contact_pad := false) -> Dictionary:
 	var t := {"kind": "circle", "pos": pos, "r": r, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en,
 		"done": false, "src": source if source != "" else _src(en)}
+	if show_contact_pad:
+		t["show_contact_pad"] = true
 	tele.append(t)
 	counts["tele"] += 1
 	return t
@@ -71,7 +75,7 @@ func _book(amount: float) -> void:
 		var k := cur_src if cur_src != "" else "?"
 		dmg_by[k] = float(dmg_by.get(k, 0.0)) + amount
 
-func in_circle(t: Dictionary, pad := 8.0) -> bool:
+func in_circle(t: Dictionary, pad := CIRCLE_CONTACT_PAD) -> bool:
 	return pc().distance_to(t["pos"]) < float(t["r"]) + pad
 
 func in_lane(t: Dictionary) -> bool:
@@ -300,6 +304,10 @@ func _ring_dashed(c: Vector2, r: float, col: Color, width: float) -> void:
 		var a0 := off + TAU * i / n
 		draw_arc(c, r, a0, a0 + TAU / n * 0.6, 6, col, width, true)
 
+## Opt-in only: some circle impacts use the default body/contact margin.
+func _circle_warning_radius(t: Dictionary) -> float:
+	return float(t["r"]) + (CIRCLE_CONTACT_PAD if t.get("show_contact_pad", false) else 0.0)
+
 func _draw() -> void:
 	for p in pools:
 		var k: float = clamp(float(p["life"]) / 0.6, 0.0, 1.0) * clamp((float(p["max"]) - float(p["life"])) / 0.4, 0.0, 1.0)
@@ -325,7 +333,7 @@ func _draw() -> void:
 		match str(t["kind"]):
 			"circle":
 				var p: Vector2 = t["pos"]
-				var r: float = t["r"]
+				var r := _circle_warning_radius(t)
 				draw_circle(p, r, Color(c, 0.13))
 				var rk: float = max(1.0, r * k)
 				draw_circle(p, rk, Color(c, 0.12))
