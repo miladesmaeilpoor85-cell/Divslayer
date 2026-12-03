@@ -81,7 +81,7 @@ func run(m: Node) -> void:
 	check("gale_localized_hud_keeps_optional_fight_nonmodal", boss_ui.boss == b and boss_ui.showing()
 		and boss_ui.name_l.text.begins_with(Game.boss_name("alborzwarden"))
 		and not main.hud.intro.on and not get_tree().paused)
-		# Hold mid-range before attacking; the late-game weapon otherwise skips
+	# Hold mid-range before attacking; the late-game weapon otherwise skips
 	# the earliest wind attack by pushing through phases too quickly.
 	for i in 145:
 		if b.moves.has("crosswind") or p.dead:
@@ -96,6 +96,9 @@ func run(m: Node) -> void:
 	var t := 0.0
 	var low: float = Game.hp
 	var active := 0
+	var fan_case := OS.get_environment("GALE_FAN_CASE")
+	var fan_setup_frames := 0
+	var fan_checked := false
 	var before := int(Game.state["gold"])
 	var reward := int(round(float(b.gold) * Game.gold_mul()))
 	var stats := [Game.lvl(), Game.max_hp(), Game.atk(), Game.defense(), b.max_hp]
@@ -107,8 +110,20 @@ func run(m: Node) -> void:
 		if main.world.wind_drift(p.global_position, false).length() > 0.0:
 			active += 1
 		if i % 6 == 0:
-			_bot_step(b, p, bfx, st, t)
+			if not fan_case.is_empty() and b.ph == 3 and not fan_checked and fan_setup_frames < 300:
+				fan_setup_frames += 6
+				var away: Vector2 = p.pc() - b.center()
+				p.joy = away.normalized() if away.length() < 195.0 else Vector2.ZERO
+			else:
+				_bot_step(b, p, bfx, st, t)
 		await frames(1)
+		if not fan_case.is_empty() and not fan_checked and b.moves.has("gale_fan"):
+			fan_checked = true
+			var fan_start: float = b.fight_t
+			await _exercise_native_fan(b, p, bfx, fan_case == "escape")
+			t += b.fight_t - fan_start
+	if not fan_case.is_empty():
+		check("gale_phase_three_fan_exercised_at_mid_range", fan_checked, [b.phase_at, b.moves])
 	p.joy = Vector2.ZERO
 	var won: bool = b.dead and not p.dead
 	check("gale_full_hp_single_life_win", won and b.ph == 3 and b.phase_at.has(3),
@@ -129,3 +144,25 @@ func run(m: Node) -> void:
 			and get_tree().get_nodes_in_group("bosses").all(func(other):
 				return other.world != main.world or other.type != "alborzwarden" or other.dead))
 	done()
+
+## Both branches reach a real phase-III fan, with no phase, HP or cooldown overrides.
+func _exercise_native_fan(b: Node, p: Node, bfx: Node, escape: bool) -> void:
+	var cues: Array = bfx.tele.filter(func(cue): return cue.get("src") == "gale_fan" and cue.get("kind") == "cone")
+	check("gale_fan_marks_the_player_before_damage", b.ph == 3 and cues.size() == 1
+		and bfx.in_cone(cues[0]) and float(cues[0]["t"]) > 0.7
+		and not bfx.dmg_by.has("gale_fan"), [p.pc(), b.center(), bfx.dmg_by])
+	if cues.size() != 1:
+		return
+	var cue: Dictionary = cues[0]
+	var lateral := Vector2.from_angle(float(cue["a"])).orthogonal()
+	# Walk out of the side of the wind arc; this does not rely on invulnerability.
+	for i in 75:
+		if bool(cue["done"]) or p.dead:
+			break
+		p.joy = lateral if escape and bfx.in_cone(cue) else Vector2.ZERO
+		await frames(1)
+	p.joy = Vector2.ZERO
+	var fan_damage := float(bfx.dmg_by.get("gale_fan", 0.0))
+	check("gale_fan_resolves_and_rewards_leaving_arc" if escape else "gale_fan_resolves_and_hits_inside_arc",
+		bool(cue["done"]) and not p.dead and (fan_damage == 0.0 and not bfx.in_cone(cue) if escape else fan_damage > 0.0),
+		[fan_damage, p.pc(), bfx.in_cone(cue), cue["done"]])

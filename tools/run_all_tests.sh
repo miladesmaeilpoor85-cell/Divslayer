@@ -55,6 +55,14 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
     modest=$(GALE_MODEST_GEAR=1 GALE_LANG=en GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
     status=$?
     r+=$'\n'"$modest"
+    for fan_case in stand escape; do
+      if [[ $status -ne 0 ]]; then
+        break
+      fi
+      fan=$(GALE_FAN_CASE="$fan_case" GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
+      status=$?
+      r+=$'\n'"$fan"
+    done
   fi
   passes=$(printf '%s\n' "$r" | grep -cE '^PASS' || true)
   fails=$(printf '%s\n' "$r" | grep -cE '^FAIL' || true)
