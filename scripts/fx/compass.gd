@@ -186,6 +186,12 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(1045.0, 439.0)
 		if Rect2(816.0, 431.0, 280.0, 41.0).has_point(feet):
 			return Vector2(810.0, 444.0)
+	# Hold south of the west pillar before pointing into the Warden arena.
+	if map_key == "alborz_eyrie" and target.get("kind") == "boss":
+		if Rect2(260.0, 272.0, 59.0, 170.0).has_point(feet):
+			return Vector2(feet.x, 452.0)
+		if Rect2(205.0, 440.0, 162.0, 50.0).has_point(feet):
+			return Vector2(388.0, 456.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:
