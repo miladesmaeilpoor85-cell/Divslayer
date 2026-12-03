@@ -305,13 +305,19 @@ func _draw() -> void:
 		var k: float = clamp(float(p["life"]) / 0.6, 0.0, 1.0) * clamp((float(p["max"]) - float(p["life"])) / 0.4, 0.0, 1.0)
 		var r: Rect2 = p["rect"]
 		var c := r.get_center()
+		var marked: bool = world != null and world.key == "shadowfen" and p["type"] == "poison"
 		draw_set_transform(c, 0.0, Vector2(1.0, 0.62))
-		draw_circle(Vector2.ZERO, r.size.x * 0.55, Color(0.35, 0.7, 0.25, 0.32 * k))
+		draw_circle(Vector2.ZERO, r.size.x * (0.48 if marked else 0.55), Color(0.35, 0.7, 0.25, 0.32 * k))
 		draw_circle(Vector2.ZERO, r.size.x * 0.4, Color(0.45, 0.85, 0.3, 0.3 * k))
 		for i in 3:
 			var bx := Vector2(cos(clock * 1.3 + i * 2.1), sin(clock * 1.7 + i * 1.3)) * r.size.x * 0.28
 			draw_circle(bx, 3.0 + 1.5 * sin(clock * 5.0 + i), Color(0.75, 1.0, 0.55, 0.55 * k))
 		draw_set_transform(Vector2.ZERO)
+		if marked:
+			# The decorative liquid can fade, but the live hazard stays legible
+			# through its last frame. Unlike static pools, it has no L brackets.
+			draw_rect(r, Color8(20, 29, 21), false, 5.0)
+			draw_rect(r, Color8(204, 229, 194), false, 2.5)
 	_draw_boss_ground()
 	for t in tele:
 		var k: float = clamp(1.0 - float(t["t"]) / max(0.001, float(t["total"])), 0.0, 1.0)
