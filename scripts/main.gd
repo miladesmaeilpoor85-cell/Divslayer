@@ -718,7 +718,7 @@ func _after_qaren() -> void:
 		hud.toast(str(line), "gem", UI.GOLD_HI)
 		Sfx.play("coin")
 		Sfx.play("quest", -4.0)
-	if first:
+	if first and Game.Ch3.qaren()["st"] == "active":
 		hud.toast(Game.Ch3.fmt("t_qtask", [int(Game.Ch3.qaren()["kills"]), Game.Ch3.GUARDS_NEED]), "scroll-text", UI.GOLD_HI)
 		Sfx.play("quest", -2.0)
 	hud.refresh()

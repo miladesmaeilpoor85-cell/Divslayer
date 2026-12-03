@@ -140,6 +140,15 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(1014.0, 650.0)
 		if Rect2(1004.0, 629.0, 39.0, 124.0).has_point(feet):
 			return Vector2(1014.0, 748.0)
+	# Return from the temple to Qaren on the same clear band. The
+	# southern direct bearing points into a rock beside a lava pool.
+	if map_key == "damavand" and target.get("pos") == Vector2(390.0, 830.0):
+		if Rect2(1025.0, 748.0, 200.0, 110.0).has_point(feet):
+			return Vector2(1014.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(990.0, 682.0, 35.0, 176.0).has_point(feet):
+			return Vector2(1014.0, 650.0)
+		if Rect2(380.0, 630.0, 645.0, 52.0).has_point(feet):
+			return Vector2(374.0, 650.0)
 	return target["pos"]
 
 func _process(dt: float) -> void:

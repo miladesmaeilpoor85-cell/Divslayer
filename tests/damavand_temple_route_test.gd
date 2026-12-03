@@ -85,12 +85,17 @@ func verify_temple() -> void:
 		temple_notices.count(Game.Ch3.line("t_temple")))
 	check("temple_saved_then_reentry_cannot_duplicate_reward", Game.load_game() and Game.Ch3.st()["altars_lit"] and Game.Ch3.st()["altars_done"]
 		and Game.Ch3.jewels_have() == 2 and Game.Ch3.next_jewel() == "qaren")
+	if await continue_after_temple():
+		return
 	main.goto_map("damavand", Vector2(1150, 857))
 	await clear_roamers()
 	await walk(chest_center)
 	check("temple_reentry_preserves_open_chest_and_gold", main.world.altars.is_open() and Game.Ch3.jewels_have() == 2
 		and int(Game.state["gold"]) - before_gold == expected_gold and accessory_count() == bag + 1)
 	done()
+
+func continue_after_temple() -> bool:
+	return false
 
 func accessory_count() -> int:
 	var n: int = Game.Gear.bag().size()

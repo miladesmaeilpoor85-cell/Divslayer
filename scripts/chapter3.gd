@@ -79,6 +79,7 @@ const L := {
 	"q4": ["The third lies in the old fire temple to the south-east. Its three altars have been cold for a thousand years — light them together, and the temple may give it up.", "سومی در آتشکدهٔ کهنِ جنوب‌شرق است. سه آتشدانش هزار سال است سردند — هر سه را با هم روشن کن، شاید آتشکده آن را پس بدهد."],
 	"qp": ["Serpent guards: %d of %d. Keep at it.", "روزبانانِ ضحاک: %d از %d. ادامه بده."],
 	"qdone": ["Ten! The slopes will sleep tonight. Here — the jewel, as I promised.", "ده‌تا! امشب دامنه آرام می‌خوابد. بگیر — گوهر، همان‌طور که قول دادم."],
+	"q_early_done": ["You have already brought down ten of Zahhak's guards. Take this jewel of the banner: I found it in the ash.", "ده تن از روزبانانِ ضحاک را پیش از رسیدن به من از پا درآورده‌ای. این گوهرِ درفش را بگیر؛ آن را در خاکستر یافتم."],
 	"q_after": ["The Gate of Damavand opens only for the banner. Make it whole.", "دروازهٔ دماوند فقط برای درفش باز می‌شود. کاملش کن."],
 	"q_bound": ["The mountain is quiet at last. My father Kaveh would have made songs of you.", "کوه سرانجام آرام شد. پدرم کاوه اگر بود برایت سرود می‌ساخت."],
 	# ---- Sorush, when Zahhak falls
@@ -306,7 +307,13 @@ static func take_jewel(k: String) -> String:
 static func qaren_lines() -> Array:
 	var q := qaren()
 	if not bool(q["met"]):
-		return [line("q1"), line("q1b"), line("q2"), line("q3"), line("q4")]
+		var pages := [line("q1"), line("q1b")]
+		pages.append(line("q_early_done" if int(q["kills"]) >= GUARDS_NEED else "q2"))
+		if not bool(st()["jewels"]["kondrow"]):
+			pages.append(line("q3"))
+		if not bool(st()["jewels"]["temple"]):
+			pages.append(line("q4"))
+		return pages
 	if q["st"] == "ready":
 		return [line("qdone")]
 	if at_least("bound"):
@@ -322,7 +329,7 @@ static func qaren_done() -> Array:
 		q["met"] = true
 		if q["st"] == "none":
 			q["st"] = "active" if int(q["kills"]) < GUARDS_NEED else "ready"
-	elif q["st"] == "ready":
+	if q["st"] == "ready":
 		q["st"] = "done"
 		var g := int(round(200.0 * Game.gold_mul()))
 		Game.state["gold"] = int(Game.state.get("gold", 0)) + g
