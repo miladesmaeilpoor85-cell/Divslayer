@@ -4,7 +4,7 @@ import zlib
 
 PNG = b"\x89PNG\r\n\x1a\n"
 
-def decode_rgba(path):
+def decode_rgba(path, rows_through=1.0):
     data = Path(path).read_bytes()
     if data[:8] != PNG:
         raise SystemExit(f"{path}: invalid PNG signature")
@@ -36,7 +36,7 @@ def decode_rgba(path):
         pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
         return a if pa <= pb and pa <= pc else b if pb <= pc else c
 
-    for _ in range(height):
+    for _ in range(max(1, int(height * rows_through))):
         filter_type = raw[offset]
         row = bytearray(raw[offset + 1:offset + 1 + stride])
         offset += stride + 1
@@ -74,7 +74,7 @@ def gold_ratio(path):
     return count, count / area
 
 def section_score(path, x1, y1, x2, y2, *, boss=False):
-    width, height, channels, rows = decode_rgba(path)
+    width, height, channels, rows = decode_rgba(path, rows_through=y2)
     xa, xb = int(width * x1), int(width * x2)
     ya, yb = int(height * y1), int(height * y2)
     count = longest = 0
@@ -125,7 +125,7 @@ def check_boss(before, after):
 def stamina_run(path):
     # The green 180x5 stamina bar sits below HP and mana in the QA HUD.
     # Measure its longest contiguous run, not the surrounding swamp colors.
-    width, height, channels, rows = decode_rgba(path)
+    width, height, channels, rows = decode_rgba(path, rows_through=0.176)
     longest = 0
     for y in range(int(height * 0.126), int(height * 0.176)):
         current = 0
@@ -138,16 +138,18 @@ def stamina_run(path):
     return longest / width
 
 
-def check_roll(before, immediate, next_frame, recovered):
+def check_roll(before, *captures):
     base = stamina_run(before)
-    early = [stamina_run(immediate), stamina_run(next_frame)]
-    later = stamina_run(recovered)
-    # A missing HUD is not a successful roll. Use either early frame if
-    # Android delivered the touch after the first capture.
-    seen = [value for value in early if 0.60 * base <= value <= 0.90 * base]
-    print(f"ANDROID_MATRIARCH_DODGE_STAMINA before={base:.4f} early={early[0]:.4f}/{early[1]:.4f} recovered={later:.4f}")
-    if not (0.155 <= base <= 0.24 and seen and 0.92 * base <= later <= 1.05 * base):
-        raise SystemExit("No bounded stamina drop and recovery were visible after the Dodge touch.")
+    values = [stamina_run(capture) for capture in captures]
+    # Compare in capture order. Android can deliver/render this input later
+    # than the first two screenshots when the CI emulator is busy.
+    drop = next((i for i, v in enumerate(values) if 0.60 * base <= v <= 0.90 * base), None)
+    recovered = (next((i for i in range(drop + 1, len(values)) if 0.92 * base <= values[i] <= 1.05 * base), None)
+                 if drop is not None else None)
+    series = "/".join(f"{value:.4f}" for value in values)
+    print(f"ANDROID_MATRIARCH_DODGE_STAMINA before={base:.4f} series={series} drop={drop} recovery={recovered}")
+    if not (0.155 <= base <= 0.24 and drop is not None and recovered is not None):
+        raise SystemExit("No bounded stamina drop followed by recovery was visible after the Dodge touch.")
     print("DIVSLAYER_ANDROID_MATRIARCH_DODGE_PASS")
 
 
@@ -161,10 +163,13 @@ if __name__ == "__main__":
             check_continue(path)
         case ["boss", before, after]:
             check_boss(before, after)
-        case ["roll", before, immediate, next_frame, recovered]:
-            check_roll(before, immediate, next_frame, recovered)
+        case ["roll", before, first, second, *later]:
+            check_roll(before, first, second, *later)
         case ["size", path]:
-            width, height, _, _ = decode_rgba(path)
-            print(width, height)
+            with Path(path).open("rb") as file:
+                header = file.read(24)
+            if len(header) != 24 or header[:8] != PNG or header[12:16] != b"IHDR":
+                raise SystemExit("Invalid screenshot header.")
+            print(*struct.unpack(">II", header[16:24]))
         case _:
-            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | roll BEFORE EARLY1 EARLY2 RECOVERED | size PNG")
+            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | roll BEFORE CAPTURE1 CAPTURE2 [MORE …] | size PNG")

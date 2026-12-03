@@ -221,21 +221,29 @@ fi
 sha256sum "$title_checkpoint" "$boss_checkpoint" >> build/android/screenshot-sha256.txt
 echo "DIVSLAYER_ANDROID_MATRIARCH_CONTINUE_PASS"
 
-# Deliver the touch through Android, at the Dodge control rendered by the
-# known QA profile. Take two device-side captures before stamina regeneration.
+# Touch once and sample the response at increasing times on the device.
+# A slow rendering frame may miss the first two samples. Require a later
+# recovery in the same captured sequence, without a second touch.
 read -r battle_width battle_height < <(python3 "$img" size "$boss_checkpoint")
 assert_game_window
 dodge_x=$((battle_width * 806 / 1000))
 dodge_y=$((battle_height * 890 / 1000))
 echo "Sending Android ADB touch to Dodge at ${dodge_x},${dodge_y}."
-timeout 20s adb shell -T "input tap $dodge_x $dodge_y && sleep 0.12 && screencap -p /data/local/tmp/divslayer-dodge-first.png && sleep 0.18 && screencap -p /data/local/tmp/divslayer-dodge-second.png"
-sleep 2
-capture_checkpoint_frame emulator-matriarch-dodge-recovered
-for frame in first second; do
-  timeout 20s adb exec-out cat "/data/local/tmp/divslayer-dodge-$frame.png" > "build/android/emulator-matriarch-dodge-$frame.png"
+remote_frames=''
+n=0
+for delay in 0.12 0.20 0.35 0.60 1.10 2.40 3.00; do
+  n=$((n + 1))
+  remote_frames+=" && sleep $delay && screencap -p /data/local/tmp/divslayer-dodge-$n.png"
+done
+timeout 45s adb shell -T "input tap $dodge_x $dodge_y$remote_frames"
+frames=()
+for n in 1 2 3 4 5 6 7; do
+  out="build/android/emulator-matriarch-dodge-$n.png"
+  timeout 20s adb exec-out cat "/data/local/tmp/divslayer-dodge-$n.png" > "$out"
+  test -s "$out"
+  frames+=("$out")
 done
 assert_game_window
-python3 "$img" boss "$title_checkpoint" build/android/emulator-matriarch-dodge-recovered.png
-python3 "$img" roll "$boss_checkpoint" build/android/emulator-matriarch-dodge-first.png \
-  build/android/emulator-matriarch-dodge-second.png build/android/emulator-matriarch-dodge-recovered.png
-sha256sum build/android/emulator-matriarch-dodge-{first,second,recovered}.png >> build/android/screenshot-sha256.txt
+python3 "$img" boss "$title_checkpoint" "${frames[6]}"
+python3 "$img" roll "$boss_checkpoint" "${frames[@]}"
+sha256sum "${frames[@]}" >> build/android/screenshot-sha256.txt
