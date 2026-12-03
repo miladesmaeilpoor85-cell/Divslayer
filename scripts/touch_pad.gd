@@ -354,8 +354,12 @@ func _draw() -> void:
 	if _talk_k > 0.5 and player.near_npc:
 		var t: Dictionary = bs.get("talk", {})
 		if not t.is_empty():
-			var nm := Game.t(str(player.near_npc.get_meta("name_en", "")))
+			var nm := _talk_target_label(player.near_npc)
 			_label(t["pos"] + Vector2(0, -t["r"] - 10), nm, 11, UI.GOLD_HI)
+
+func _talk_target_label(target: Node) -> String:
+	var name_en := str(target.get_meta("name_en", ""))
+	return Game.t(name_en, str(target.get_meta("title_fa", "")))
 
 ## (v0.23, playtest: "nine buttons and no names") each button wears its name under it until it has been used a few
 ## times (or the hero reaches level 5) — the first minutes teach the controls without a tutorial screen

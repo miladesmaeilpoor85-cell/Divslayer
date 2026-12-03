@@ -41,5 +41,18 @@ func run(main: Node) -> void:
 	await frames(6)
 	check("entering_encounter_activates_existing_fight_and_hud", boss.engaged
 		and Game.fight.get("type", "") == "boss" and main.hud.boss_ui.showing())
+	# A fresh entry in engagement range can pause the tree before the skin's
+	# first physics tick. Neither that frame nor the intro should show two bodies.
+	Game.v18()["seen"].erase("boss")
+	main.goto_map("dungeon", Vector2(693, 685))
+	await frames(12)
+	boss = main.world.ysort.get_node_or_null("Enemy_boss")
+	var skin: Node = boss.get_node_or_null("Arzhang3D") if is_instance_valid(boss) else null
+	var sprite_alpha: float = boss.anim.self_modulate.a if is_instance_valid(boss) else -1.0
+	check("arzhang_intro_uses_one_visible_body_before_first_physics",
+		main.hud.intro.on and get_tree().paused and is_instance_valid(skin) and skin.visible
+			and is_zero_approx(sprite_alpha), [main.hud.intro.on, sprite_alpha])
+	if main.hud.intro.on:
+		main.hud.intro.finish()
 	print("ARZHANG_ENTRY_FAILURES ", failed)
 	get_tree().quit(0 if failed == 0 else 1)

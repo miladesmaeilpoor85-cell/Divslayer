@@ -54,6 +54,8 @@ func link(root,a,c,r1,r2,col):
 func _ready():
  b=get_parent()
  studio(Vector2i(160,160),3.65,Vector3(0,1.17,0),2.8)
+ # The intro can pause physics before our first tick. Hide the fallback immediately.
+ if is_instance_valid(b.anim):b.anim.self_modulate.a=0
  scale=Vector2.ONE*.60
  position=Vector2(0,-30)
  stage.add_child(body)

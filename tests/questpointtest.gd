@@ -87,6 +87,15 @@ func run(m: Node) -> void:
 		wagon != null and banner != null and stone != null
 		and wagon.visible and banner.visible and stone.visible)
 
+	# The contextual phone button and in-world cue refer to the same clue.
+	if wagon != null:
+		Game.lang = "fa"
+		check("phone_talk_label_uses_persian_quest_point_title",
+			main.hud.pad._talk_target_label(wagon) == "کاروان شکسته")
+		Game.lang = "en"
+		check("phone_talk_label_keeps_english_quest_point_title",
+			main.hud.pad._talk_target_label(wagon) == "Broken Caravan")
+
 	# Collect the first clue through the same interaction path used by the game.
 	if wagon != null:
 		main.player.global_position = wagon.global_position + Vector2(0, 24)
