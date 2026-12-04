@@ -3,13 +3,15 @@ extends "res://tests/crypt_inscription_handoff_test.gd"
 ## choice controls. Setup stages the chapter and removes ordinary enemies.
 ## Page pickup, after-reading logic, rewards and saved states are production.
 
+var large_choices := false
+
 func run(m: Node) -> void:
 	main = m
-	get_tree().root.size = Vector2i(1280, 576)
+	get_tree().root.size = Vector2i(960, 432) if large_choices else Vector2i(1280, 576)
 	Game.new_game("warrior")
 	for k in ["sound", "music", "shake"]:
 		Game.set_setting(k, false)
-	Game.set_setting("ui", 1)
+	Game.set_setting("ui", 2 if large_choices else 1)
 	Game.set_setting("fx", 0)
 	main.start_world()
 	await frames(9)
@@ -96,9 +98,19 @@ func _expedition(loc: String) -> void:
 	var widest := 0.0
 	if d.choosing():
 		for btn in d._choice_box.get_children():
-			choices_ok = choices_ok and frame.encloses(btn.get_global_rect())
+			if large_choices:
+				d._choice_scroll.ensure_control_visible(btn)
+				await frames(2)
+			choices_ok = choices_ok and frame.encloses(btn.get_global_rect()) \
+				and d._choice_scroll.get_global_rect().grow(1.0).encloses(btn.get_global_rect())
 			widest = maxf(widest, btn.get_global_rect().size.x)
-	check("expedition_all_choices_are_visible_on_narrow_screen_" + loc, choices_ok, [frame, widest])
+		d._choice_scroll.scroll_vertical = 0
+		await frames(2)
+		if large_choices:
+			await _scroll_with_wheel(loc, d._choice_scroll)
+		else:
+			check("normal_layout_does_not_need_scrolling_" + loc, not d._choice_scroll.get_v_scroll_bar().visible)
+	check("expedition_all_choices_are_reachable_in_the_viewport_" + loc, choices_ok, [frame, widest])
 	check("expedition_choice_does_not_show_an_unusable_advance_arrow_" + loc, not d.arrow.visible)
 	check("no_page_marks_in_the_answer_choices_" + loc, not d.page_badge.visible)
 	await _shot(loc + "_choice")
@@ -182,6 +194,8 @@ func _click_choice(index: int) -> bool:
 	if not d.choosing() or d._choice_box.get_child_count() != 5:
 		return false
 	var button: Button = d._choice_box.get_child(index)
+	d._choice_scroll.ensure_control_visible(button)
+	await frames(2)
 	var position: Vector2 = button.get_global_transform_with_canvas() * (button.size / 2.0)
 	d._block_until = 0
 	for pressed in [true, false]:
@@ -192,6 +206,21 @@ func _click_choice(index: int) -> bool:
 		get_viewport().push_input(event, true)
 		await frames(2)
 	return true
+
+func _scroll_with_wheel(loc: String, scroll: ScrollContainer) -> void:
+	var point := scroll.get_global_transform_with_canvas() * (scroll.size * 0.5)
+	for pressed in [true, false]:
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		mouse.position = point
+		mouse.pressed = pressed
+		get_viewport().push_input(mouse, true)
+	await frames(3)
+	check("wheel_scrolls_large_font_" + loc, scroll.scroll_vertical > 0 and scroll.get_v_scroll_bar().visible)
+	await _shot(loc + "_choice_scrolled")
+	await get_tree().create_timer(0.4, true).timeout
+	scroll.scroll_vertical = 0
+	await frames(2)
 
 func _shot(key: String) -> void:
 	var dir := OS.get_environment("EXPEDITION_SHOTS")

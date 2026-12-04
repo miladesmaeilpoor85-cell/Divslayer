@@ -25,6 +25,7 @@ var hint_l: Label               # page counter "2 / 5"
 var arrow: Control
 var _block_until := 0
 var _choice_box: VBoxContainer
+var _choice_scroll: ScrollContainer
 var _chars := 0.0
 const CPS := 55.0               # characters per second
 
@@ -105,8 +106,8 @@ func _ready() -> void:
 func open(who: String, ls: Array, sheet := "", page_ids := PackedInt32Array()) -> void:
 	if ls.is_empty():
 		return
-	if _choice_box:
-		_choice_box.visible = false
+	if _choice_scroll:
+		_choice_scroll.hide()
 	speaker = who
 	look = sheet
 	lines = ls
@@ -162,6 +163,7 @@ func _place_tab() -> void:
 	var pr := panel.get_rect()
 	var x: float = pr.end.x - name_tab.size.x - 24.0 if Game.lang == "fa" else pr.position.x + 24.0
 	name_tab.position = Vector2(x, pr.position.y - name_tab.size.y * 0.6)
+	_layout_choices()
 
 func _process(dt: float) -> void:
 	if not visible:
@@ -199,18 +201,26 @@ func choose(who: String, text: String, options: Array, sheet := "") -> void:
 	_chars = 99999.0
 	text_l.visible_characters = -1
 	if _choice_box == null:
+		_choice_scroll = ScrollContainer.new()
+		_choice_scroll.name = "DialogueChoices"
+		_choice_scroll.anchor_left = 0.06
+		_choice_scroll.anchor_right = 0.94
+		_choice_scroll.anchor_top = 1.0
+		_choice_scroll.anchor_bottom = 1.0
+		_choice_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_choice_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		_choice_scroll.follow_focus = true
+		_choice_scroll.scroll_deadzone = 10
+		add_child(_choice_scroll)
 		_choice_box = VBoxContainer.new()
+		_choice_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_choice_box.add_theme_constant_override("separation", 5)
-		_choice_box.anchor_left = 0.06
-		_choice_box.anchor_right = 0.94
-		_choice_box.anchor_top = 1.0
-		_choice_box.anchor_bottom = 1.0
-		_choice_box.offset_bottom = -164        # (v0.27, UX) above the speaker's name tab, not over it
-		_choice_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		add_child(_choice_box)
+		_choice_scroll.add_child(_choice_box)
+		resized.connect(_layout_choices)
 	for c in _choice_box.get_children():
+		_choice_box.remove_child(c)
 		c.queue_free()
-	_choice_box.layout_direction = Control.LAYOUT_DIRECTION_RTL if Game.lang == "fa" else Control.LAYOUT_DIRECTION_LTR
+	_choice_scroll.layout_direction = Control.LAYOUT_DIRECTION_RTL if Game.lang == "fa" else Control.LAYOUT_DIRECTION_LTR
 	for i in options.size():
 		var o: Dictionary = options[i]
 		var b := Button.new()
@@ -227,20 +237,31 @@ func choose(who: String, text: String, options: Array, sheet := "") -> void:
 		b.add_theme_color_override("font_disabled_color", UI.MUTED)
 		b.pressed.connect(_pick.bind(i))
 		_choice_box.add_child(b)
-	_choice_box.visible = true
+	_choice_scroll.show()
+	_layout_choices()
+	_choice_scroll.set_deferred("scroll_vertical", 0)
 	arrow.visible = false
+
+## Preserve the touch-target size. Only a list that cannot fit above the prompt scrolls.
+func _layout_choices() -> void:
+	if not choosing():
+		return
+	var bottom := minf(size.y - 164.0, name_tab.position.y - 6.0)
+	var height := minf(_choice_box.get_combined_minimum_size().y, maxf(0.0, bottom - 8.0))
+	_choice_scroll.offset_top = bottom - height - size.y
+	_choice_scroll.offset_bottom = bottom - size.y
 
 func _pick(i: int) -> void:
 	if Time.get_ticks_msec() < _block_until:
 		return
-	_choice_box.visible = false
+	_choice_scroll.hide()
 	visible = false
 	get_tree().paused = false
 	Sfx.play("ui")
 	chosen.emit(i)
 
 func choosing() -> bool:
-	return _choice_box != null and _choice_box.visible
+	return _choice_scroll != null and _choice_scroll.visible
 
 func advance() -> void:
 	if choosing():
