@@ -158,6 +158,14 @@ func _process(_dt: float) -> void:
 		elif _boss_warning_threatens_player("cone", "sweep"):
 			action = Game.t("Step out of the sweep", "از محدودهٔ ضربه بیرون برو")
 		cue_color = Color8(255, 195, 115)
+	elif boss.type == "anvilward" and boss.world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty():
+		if _boss_warning_threatens_player("lane", "furrows"):
+			action = Game.t("Step between the fire lanes", "به فاصلهٔ میان شیارهای آتش برو")
+			cue_color = Color8(255, 195, 115)
+			# The entrance title can still be fading when the first lanes
+			# appear; clear it so the hero and the safe gap stay unobstructed.
+			if banner_a.text == nm and banner_showing():
+				clear_msgs()
 	elif boss.type == "matriarch":
 		if _boss_warning_threatens_player("lane", "tongue"):
 			action = Game.t("Dodge the tongue lash", "از مسیر زبان جاخالی بده")

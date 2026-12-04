@@ -264,6 +264,9 @@ func _is_story_arzhang() -> bool:
 	return type == "boss" and world.key == "dungeon" and not Game.rehearsal and Game.rush.is_empty() \
 		and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
 
+func _is_story_pulad() -> bool:
+	return type == "anvilward" and world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty()
+
 func _is_story_wyrm() -> bool:
 	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
 
@@ -292,6 +295,8 @@ func _wait_for_story_approach() -> bool:
 			return _is_story_gale_warden()
 		"boss":
 			return _is_story_arzhang()
+		"anvilward":
+			return _is_story_pulad()
 		"matriarch":
 			return world.key == "shadowfen" and Game.q(3) == "active"
 	return false
@@ -1466,9 +1471,11 @@ func _ai_generic(dt: float, d: float, to: Vector2) -> void:
 				var lane_a: Vector2 = target - axis * 210.0 + shift
 				var lane_b: Vector2 = target + axis * 210.0 + shift
 				bfx.lane(lane_a, lane_b, 48.0, 0.9, Color8(255, 145, 54), _fire_anvil_furrow.bind(vol), self)
-			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("FORGE FURROWS!", "شیارهای آهنگری!"), Color(1.0, 0.62, 0.28), true)
-			world.tip("anvil_furrows", "Three forge lanes are marked. Roll sideways into a gap before they ignite.",
-				"سه مسیرِ آتشین مشخص شده‌اند. پیش از شعله‌ور شدن، به شکاف میانشان جاخالی بده.")
+			# The live story HUD owns this cue without the extra floating text and toast.
+			if not _is_story_pulad():
+				world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("FORGE FURROWS!", "شیارهای آهنگری!"), Color(1.0, 0.62, 0.28), true)
+				world.tip("anvil_furrows", "Three forge lanes are marked. Roll sideways into a gap before they ignite.",
+					"سه مسیرِ آتشین مشخص شده‌اند. پیش از شعله‌ور شدن، به شکاف میانشان جاخالی بده.")
 			Sfx.play("trap", -4.0)
 			return
 		# Ashkbus calls a Turanian arrowfall over the hero's last position. Three marks

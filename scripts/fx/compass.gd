@@ -73,6 +73,13 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(260.0, 443.0)
 		if Rect2(404.0, 349.0, 421.0, 115.0).has_point(feet):
 			return Vector2(830.0, 360.0)
+	# Pulad's approach passes above the western buttress and below the
+	# central one. The two solid walls sit on the straight bearing.
+	if map_key == "emberforge" and target.get("kind") == "boss" and target.get("pos") == Vector2(643.0, 950.0):
+		if Rect2(31.0, 505.0, 176.0, 123.0).has_point(feet):
+			return Vector2(227.0, 574.0)
+		if Rect2(207.0, 550.0, 307.0, 232.0).has_point(feet):
+			return Vector2(403.0, 797.0)
 	if map_key == "peaks":
 		var exit_key: String = target.get("to", "")
 		# From the Forest arrival, clear the southern rock before turning
