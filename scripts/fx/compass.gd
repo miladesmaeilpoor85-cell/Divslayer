@@ -64,8 +64,21 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	if map_key == "village" and target.get("kind") == "npc" and target.get("pos") == Vector2(213.0, 504.0):
 		if Rect2(394.0, 306.0, 131.0, 89.0).has_point(feet):
 			return Vector2(385.0, 347.0)
+	# From Jamshid, get above the village well before turning east.
+	if map_key == "village" and target.get("to") == "forest" and Rect2(225.0, 386.0, 180.0, 164.0).has_point(feet):
+		return Vector2(379.0, 356.0)
+	# Pass south of the shrine entrance and first Forest tree, then north of the second.
+	if map_key == "forest" and target.get("to") == "peaks":
+		if Rect2(41.0, 295.0, 363.0, 159.0).has_point(feet):
+			return Vector2(260.0, 443.0)
+		if Rect2(404.0, 349.0, 421.0, 115.0).has_point(feet):
+			return Vector2(830.0, 360.0)
 	if map_key == "peaks":
 		var exit_key: String = target.get("to", "")
+		# From the Forest arrival, clear the southern rock before turning
+		# up to the Forge door. Keep the optional entrance on the minimap.
+		if exit_key == "emberforge" and Rect2(520.0, 855.0, 199.0, 63.0).has_point(feet):
+			return Vector2(724.0, 867.0)
 		# The north-east pass has a clear eastern lane. The diagonal from
 		# the Forest cuts the last lava pool even if it avoids the rocks.
 		if exit_key == "alborz" or target.get("pos") == Vector2(990.0, 10.0):

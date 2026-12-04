@@ -1373,6 +1373,8 @@ func brann_lines() -> Array:
 	match brann_sync():
 		"core":
 			ids = ["d_core1", "d_core2", "d_core3", "d_core4"]
+			if q(2) == "not_started":
+				ids.insert(3, "d_core_road")
 		"anvil":
 			ids = ["d_anvil"]
 		"anvil_done":

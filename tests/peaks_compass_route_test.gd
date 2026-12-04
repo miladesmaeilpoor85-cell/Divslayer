@@ -65,6 +65,6 @@ func run(m: Node) -> void:
 		check("compass_does_not_route_the_hero_across_lava_" + locale, danger == 0 and is_equal_approx(hp, lowest), [danger, hp - lowest])
 	var west := {"pos": Vector2(10, 660), "to": "shadowfen"}
 	check("near_the_west_door_the_arrow_points_at_the_door", Compass.guidance_position("peaks", Vector2(73, 666), west) == west["pos"])
-	var forge := {"pos": Vector2(935, 798), "to": "emberforge"}
-	check("a_different_destination_keeps_its_bearing", Compass.guidance_position("peaks", Vector2(573, 890), forge) == forge["pos"])
+	var shrine := {"pos": Vector2(110, 288), "to": "shrine_fuse"}
+	check("an_unrelated_destination_keeps_its_bearing", Compass.guidance_position("peaks", Vector2(573, 890), shrine) == shrine["pos"])
 	get_tree().quit(1 if failures else 0)
