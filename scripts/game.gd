@@ -1952,7 +1952,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
 		"attack": [KEY_SPACE, KEY_J], "dodge": [KEY_V, KEY_K], "potion": [KEY_Q], "interact": [KEY_E],
-		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_V, KEY_B], "shove": [KEY_F, KEY_H],
+		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_B], "shove": [KEY_F, KEY_H],
 	}
 	for a in keys:
 		if not InputMap.has_action(a):
