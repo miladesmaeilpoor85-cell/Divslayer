@@ -1198,13 +1198,24 @@ func signature() -> void:
 ## Rostam's lasso: the nearest foe ahead (within 230) is dragged to the hero's feet and stunned; a boss only staggers
 func _lasso(c: Vector2, col: Color) -> void:
 	var steer := _signature_touch_aim()
-	var dir: Vector2 = caster.aim_dir(230.0) if steer == Vector2.ZERO else steer
+	# Query the same wall layer that controls movement. A foe behind
+	# cover must neither take the stun nor steal automatic aim.
+	var space := get_world_2d().direct_space_state
+	var cover := {}
+	var ray := PhysicsRayQueryParameters2D.create(c, c, 1)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.dead or not e.targetable() or c.distance_to(e.center()) - max(e.box.x, e.box.y) * 0.5 >= 240.0:
+			continue
+		ray.to = e.center()
+		if not space.intersect_ray(ray).is_empty():
+			cover[e.get_instance_id()] = true
+	var dir: Vector2 = caster.aim_dir(230.0, cover) if steer == Vector2.ZERO else steer
 	facing = _dir_name(dir)
 	attacking = 0.15
 	var best: Node = null
 	var best_d := 240.0
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.dead or not e.targetable():
+		if e.dead or not e.targetable() or cover.has(e.get_instance_id()):
 			continue
 		var to: Vector2 = e.center() - c
 		var d: float = to.length() - max(e.box.x, e.box.y) * 0.4
@@ -1214,7 +1225,9 @@ func _lasso(c: Vector2, col: Color) -> void:
 	Sfx.play("swing", -2.0, 0.1)
 	if best == null:
 		if world.get("spells") and world.spells:
-			world.spells.tether(c, c + dir * 200.0, col, 0.25)
+			ray.to = c + dir * 200.0
+			var stop := space.intersect_ray(ray)
+			world.spells.tether(c, stop.get("position", ray.to), col, 0.25)
 		return
 	if world.get("spells") and world.spells:
 		world.spells.tether(c, best.center(), col, 0.4)

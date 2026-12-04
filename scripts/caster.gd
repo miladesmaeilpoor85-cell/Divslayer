@@ -323,9 +323,9 @@ func nearest(p: Vector2, reach: float, skip := {}) -> Node:
 	return best
 
 ## where a shot goes: at the nearest foe in range (phone-friendly aim), else where the hero is moving or facing
-func aim_dir(reach: float) -> Vector2:
+func aim_dir(reach: float, skip := {}) -> Vector2:
 	var c: Vector2 = player.global_position + Vector2(0, -17)
-	var e := nearest(c, reach)
+	var e := nearest(c, reach, skip)
 	if e:
 		return (e.center() - c).normalized()
 	if player.joy.length() > 0.12:
