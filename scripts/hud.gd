@@ -36,6 +36,9 @@ var pot_chip: HBoxContainer
 var status_row: HBoxContainer
 var quest: PanelContainer
 var quest_l: Label
+var _roll_key_hint: HBoxContainer
+var _roll_key_text: Label
+var _keyboard_was_used := false
 var objective_l: Label          # kept for older callers: the quest text
 var menu_btn: Button
 var minimap: Control
@@ -307,7 +310,31 @@ func _build_quest() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quest.add_child(h)
+	set_process_input(OS.has_feature("pc"))
+	if OS.has_feature("pc"):
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 4)
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		quest.add_child(column)
+		column.add_child(h)
+		_roll_key_hint = HBoxContainer.new()
+		_roll_key_hint.name = "RostamRollKeyboardHint"
+		_roll_key_hint.add_theme_constant_override("separation", 6)
+		_roll_key_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll_key_hint.hide()
+		column.add_child(_roll_key_hint)
+		var keycap := TextureRect.new()
+		keycap.texture = preload("res://assets/art/UI/rostam-keyboard-k.png")
+		keycap.custom_minimum_size = Vector2(26, 26)
+		keycap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		keycap.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		keycap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll_key_hint.add_child(keycap)
+		_roll_key_text = UI.label("", 12, UI.CREAM)
+		_roll_key_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll_key_hint.add_child(_roll_key_text)
+	else:
+		quest.add_child(h)
 	h.add_child(UI.icon_rect("scroll-text", 14, UI.GOLD))
 	quest_l = UI.label("", 12, UI.CREAM)
 	quest_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -315,6 +342,29 @@ func _build_quest() -> void:
 	quest_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Game.lang == "fa" else HORIZONTAL_ALIGNMENT_LEFT
 	h.add_child(quest_l)
 	objective_l = quest_l
+
+## Mode switching changes only the optional desktop copy, never event handling.
+func _input(event: InputEvent) -> void:
+	if _roll_key_hint == null:
+		return
+	var keyboard := _keyboard_was_used
+	if event is InputEventKey and event.pressed and not event.echo:
+		keyboard = true
+	elif (event is InputEventScreenTouch or event is InputEventMouseButton
+			or event is InputEventJoypadButton) and event.is_pressed():
+		keyboard = false
+	if keyboard != _keyboard_was_used:
+		_keyboard_was_used = keyboard
+		_refresh_roll_key_hint()
+		quest.reset_size()
+
+func _refresh_roll_key_hint() -> void:
+	if _roll_key_hint == null:
+		return
+	_roll_key_hint.layout_direction = Control.LAYOUT_DIRECTION_RTL if Game.lang == "fa" else Control.LAYOUT_DIRECTION_LTR
+	_roll_key_text.text_direction = Control.TEXT_DIRECTION_RTL if Game.lang == "fa" else Control.TEXT_DIRECTION_LTR
+	_roll_key_text.text = Game.t("Roll (keyboard)", "غلت با صفحه‌کلید")
+	_roll_key_hint.visible = _keyboard_was_used and Game.Tut.teaches() == "dodge"
 
 func _build_title() -> void:
 	title = Control.new()
@@ -402,6 +452,7 @@ func refresh() -> void:
 	pot_chip.get_node("Value").text = Game.num(int(Game.state.get("potions", 0)))
 	quest_l.text = Game.objective()
 	quest_l.text_direction = Control.TEXT_DIRECTION_RTL if Game.lang == "fa" else Control.TEXT_DIRECTION_LTR
+	_refresh_roll_key_hint()
 	quest.reset_size()
 	if player and player.sheet != _sheet:
 		_sheet = player.sheet
