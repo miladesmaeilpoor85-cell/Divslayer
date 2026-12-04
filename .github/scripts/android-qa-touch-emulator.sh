@@ -63,6 +63,8 @@ assert_game_window() {
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
 
 mkdir -p build/android
+set -E
+trap 'printf "DIVSLAYER_ANDROID_COMMAND_FAILED rc=%s line=%s\n" "$?" "$LINENO" >&2' ERR
 trap capture_diagnostics EXIT
 
 echo "Installing Divslayer QA APK"

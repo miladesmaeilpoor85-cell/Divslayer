@@ -9,6 +9,7 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
       - "tests/android_matriarch_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
@@ -25,6 +26,7 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
       - "tests/android_matriarch_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
@@ -225,7 +227,7 @@ jobs:
           disable-spellchecker: true
           disable-linux-hw-accel: false
           script: >-
-            bash .github/scripts/android-qa-touch-emulator.sh
+            bash .github/scripts/android-qa-touch-with-recovery.sh
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
@@ -242,6 +244,8 @@ jobs:
             build/android/emulator-matriarch-encounter.png
             build/android/emulator-matriarch-dodge-*.png
             build/android/fixture-checkpoint.txt
+            build/android/transport-attempt-*.log
+            build/android/transport-first-evidence/
           if-no-files-found: warn
           retention-days: 7
 
@@ -262,5 +266,6 @@ jobs:
             build/android/emulator-launch.png
             build/android/emulator-window.txt
             build/android/screenshot-sha256.txt
+            build/android/transport-attempt-*.log
           if-no-files-found: warn
           retention-days: 14
