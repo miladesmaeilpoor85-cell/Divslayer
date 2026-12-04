@@ -41,8 +41,10 @@ func setup(w: Node, hazards: Array, ch_lava: Array) -> void:
 				p = (p + Vector2(cos(a), sin(a)) * (6 + rng.randf() * 8)).clamp(r.position + Vector2(2, 2), r.end - Vector2(2, 2))
 				pts.append(p)
 			cracks.append(pts)
+		var until_defeated := str(v.get("until_defeated", ""))
 		vents.append({"rect": r, "period": float(v.get("period", 3200)) / 1000.0, "offset": float(v.get("offset", 0)) / 1000.0,
-			"hot": false, "warn": false, "tick": 0.0, "cracks": cracks})
+			"hot": false, "warn": false, "tick": 0.0, "cracks": cracks, "until_defeated": until_defeated,
+			"quenched": until_defeated != "" and Game.is_defeated(until_defeated)})
 
 ## an irregular closed blob around c with radii rad (V15.blob)
 static func _blob(c: Vector2, rad: Vector2, rng: RandomNumberGenerator, n: int, jitter: float) -> PackedVector2Array:
@@ -66,7 +68,17 @@ func _physics_process(dt: float) -> void:
 		return
 	lava_t += dt
 	var p = get_tree().get_first_node_in_group("player")
+	if p != null and p.world != world:
+		p = null
 	for v in vents:
+		if v["quenched"]:
+			continue
+		if v["until_defeated"] != "" and Game.is_defeated(v["until_defeated"]):
+			v["quenched"] = true
+			v["hot"] = false
+			v["warn"] = false
+			v["tick"] = 0.0
+			continue
 		var ph: float = fmod(lava_t + float(v["offset"]), float(v["period"])) / float(v["period"])
 		v["hot"] = ph > 0.72
 		v["warn"] = ph > 0.55 and ph <= 0.72
@@ -142,7 +154,11 @@ func _draw() -> void:
 	for v in vents:
 		var r: Rect2 = v["rect"]
 		draw_rect(r.grow(5), Color8(36, 20, 14))
-		if v["hot"]:
+		if v["quenched"]:
+			draw_rect(r, Color8(55, 51, 49))
+			for pts in v["cracks"]:
+				draw_polyline(pts, Color8(99, 90, 83), 1.4, true)
+		elif v["hot"]:
 			var p := 0.55 + 0.45 * sin(clock * 11.0)
 			draw_rect(r, Color(1, 0.43, 0.12, 0.55 + 0.3 * p))
 			draw_rect(r.grow(-4), Color(1, 0.86, 0.47, 0.25 * p + 0.15))

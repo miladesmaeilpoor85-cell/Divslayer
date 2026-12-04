@@ -71,5 +71,37 @@
       "completion_en": "The seal answers the ember. Something stirs in the far hall.",
       "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالار دوردست به جنبش درآمد."
     }
+  ],
+  "peaks": [
+    {
+      "id": "peaks_waystone",
+      "quest_id": "q2",
+      "step": "peaks_approach",
+      "kind": "advance",
+      "next_step": "peaks_crossing",
+      "x": 486,
+      "y": 800,
+      "show_glyph": false,
+      "title_en": "Caravan Stone",
+      "title_fa": "سنگِ کاروان",
+      "text_en": "A carver left Rostam's likeness here, bearing the stone to Kay Kavus's pavilion. At its foot, a carter has scratched a warning: When the crack shines, wait. Cross on dark stone. Rest on the stone shelf beyond it.",
+      "text_fa": "سنگ‌تراش نقشِ رستم را کنده که سنگ را به سراپردهٔ کی‌کاووس می‌برد. چارواداری پای نقش نوشته: ترک که درخشید، درنگ کن. از روی سنگِ تیره بگذر. آن سوی شکاف، کنار سنگ‌چین بیاسا."
+    },
+    {
+      "id": "peaks_stone_gate",
+      "quest_id": "q2",
+      "step": "peaks_ridge",
+      "kind": "advance",
+      "next_step": "boss_ready",
+      "x": 528,
+      "y": 289,
+      "show_glyph": false,
+      "title_en": "Stone Gate",
+      "title_fa": "سنگ‌بندِ سراپرده",
+      "text_en": "When Rostam threatened to break the stone, the king came out before Kay Kavus. You lift the stone latch and feel the mountain answer. Roll through the echo's shockwave, then strike while its core is bare.",
+      "text_fa": "رستم گفت سنگ را می‌شکند. شاه پیشِ روی کی‌کاووس از سنگ بیرون آمد. چفت سنگی را بالا می‌کشی و کوه می‌جنبد. از موجِ پژواک با غلت رد شو و تا هسته‌اش پیداست ضربه بزن.",
+      "completion_en": "The echo waits beyond the lava pool. Keep to the dry bank.",
+      "completion_fa": "پژواک آن سوی حوضِ گدازه منتظر است. از کنارهٔ خشک برو."
+    }
   ]
 }

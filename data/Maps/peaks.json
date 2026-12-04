@@ -172,6 +172,12 @@
         "tick": -66.59999999999945
       }
     ],
+    "peaksShelter": [446, 670, 80, 28],
+    "chLava": [
+      { "x": 467, "y": 712, "w": 76, "h": 42, "period": 4800, "until_defeated": "boss2" },
+      { "x": 445, "y": 551, "w": 80, "h": 40, "period": 4400, "until_defeated": "boss2" },
+      { "x": 430, "y": 455, "w": 80, "h": 45, "period": 4400, "offset": 2200, "until_defeated": "boss2" }
+    ],
     "npcs": [],
     "enemySpawns": [
       {
@@ -191,8 +197,8 @@
       },
       {
         "type": "imp",
-        "x": 350,
-        "y": 600
+        "x": 344,
+        "y": 486
       },
       {
         "type": "imp",

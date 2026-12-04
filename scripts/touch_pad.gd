@@ -445,7 +445,7 @@ func _draw() -> void:
 	if _talk_k > 0.5 and player.near_npc:
 		var t: Dictionary = bs.get("talk", {})
 		if not t.is_empty():
-			var nm := Game.t(str(player.near_npc.get_meta("name_en", "")))
+			var nm := Game.t(str(player.near_npc.get_meta("name_en", "")), str(player.near_npc.get_meta("title_fa", "")))
 			_label(t["pos"] + Vector2(0, -t["r"] - 10), nm, 11, UI.GOLD_HI)
 
 ## (v0.23, playtest: "nine buttons and no names") each button wears its name under it until it has been used a few

@@ -36,6 +36,7 @@ const Compass = preload("res://scripts/fx/compass.gd")
 const Spells = preload("res://scripts/fx/spells.gd")
 const Shrine = preload("res://scripts/shrine.gd")
 const ShrineArt = preload("res://scripts/fx/shrine_art.gd")
+const PeaksWaystones = preload("res://scripts/fx/peaks_waystones.gd")
 var shrine: Node = null          # (v0.18) the puzzle of a shrine map
 const Vault = preload("res://scripts/vault.gd")
 var vault: Node = null           # (v0.19) Sorush's rimeglass vault (Crystal Sanctum)
@@ -158,7 +159,8 @@ func build(map_key: String) -> void:
 		hazards.append({"rect": Rect2(float(hz["x"]), float(hz["y"]), float(hz["w"]), float(hz["h"])), "type": ht if ht != "" else "lava", "tick": 0.0})
 	stats["hazards"] = hazards.size()
 	var hz_layer := Hazards.new()
-	hz_layer.setup(self, hazards, _arr(data.get("chLava")))
+	var vents := [] if key == "peaks" and rush else _arr(data.get("chLava"))
+	hz_layer.setup(self, hazards, vents)
 	add_child(hz_layer)
 	hazard_layer = hz_layer
 	stats["vents"] = hz_layer.vents.size()
@@ -184,6 +186,7 @@ func build(map_key: String) -> void:
 	if key == "peaks" and not rush:
 		_door_visual()
 		_ch3_rubble()
+		_build_peaks_route()
 	if key == "damavand" and not rush:
 		_ch3_damavand()
 	if key == "zahhakcave":
@@ -194,23 +197,25 @@ func build(map_key: String) -> void:
 	if not rush:
 		_refresh_quest_points()
 	for s in _arr(data.get("enemySpawns")):
-		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
+		var type := str(s["type"])
+		if rush and type != str(Game.rush.get("type", "")):
 			continue
-		# The campaign guardian is spawned only by the inscription's quest state.
-		if not rush and key == "dungeon" and str(s["type"]) == "boss":
+		# Staged campaign bosses wait for their quest interaction. Older Peaks saves keep their route.
+		if not rush and ((key == "dungeon" and type == "boss") \
+				or (key == "peaks" and type == "boss2" and Game.ashen_peaks_active())):
 			continue
-		if not rush and Game.is_boss_type(str(s["type"])) and Game.is_defeated(str(s["type"])):
+		if not rush and Game.is_boss_type(type) and Game.is_defeated(type):
 			continue
-		var d := Game.enemy_def(str(s["type"]))
+		var d := Game.enemy_def(type)
 		var body_box := Vector2(float(d.get("w", 24)), float(d.get("h", 24)))
 		var feet := Vector2(float(s["x"]) + body_box.x * 0.5, float(s["y"]) + body_box.y)
-		if not Game.BOSS_CFG.has(str(s["type"])):
+		if not Game.BOSS_CFG.has(type):
 			feet = _clear_feet(feet, body_box)
-		var se: Node = spawn_enemy(str(s["type"]), feet)
-		if not Game.testing and Game.lvl() >= 3 and not Game.BOSS_CFG.has(str(s["type"])) and key != "village" and randf() < Game.elite_chance():
+		var se: Node = spawn_enemy(type, feet)
+		if not Game.testing and Game.lvl() >= 3 and not Game.BOSS_CFG.has(type) and key != "village" and randf() < Game.elite_chance():
 			var elite_pool: Array[String] = Game.elite_pool(key)
 			se.make_elite(elite_pool[randi() % elite_pool.size()])
-	_ensure_q1_boss()
+	ensure_quest_boss()
 	if key == "trial":
 		trial = Trial.new()
 		trial.world = self
@@ -589,6 +594,7 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 	glyph.name = "QuestGlyph"
 	glyph.position = Vector2(0, -18)
 	glyph.z_index = 4
+	glyph.visible = bool(point.get("show_glyph", true))
 	glyph.draw.connect(_draw_quest_point.bind(glyph))
 	node.add_child(glyph)
 	var label := Label.new()
@@ -627,19 +633,77 @@ func _draw_quest_point(glyph: Node2D) -> void:
 	glyph.draw_arc(Vector2.ZERO, 10.5, 0.0, TAU, 32, Color(UI.GOLD, pulse), 2.0, true)
 	glyph.draw_colored_polygon(PackedVector2Array([Vector2(0, -6), Vector2(5, 0), Vector2(0, 6), Vector2(-5, 0)]), Color(UI.GOLD_HI, pulse))
 
-## Once an inscription unlocks the encounter, create the existing boss at its authored map spawn.
-func _ensure_q1_boss() -> void:
-	if rush or key != "dungeon" or Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready" or Game.is_defeated("boss"):
+## The shelter marks the end of the first crossing, including a longer route around the vent.
+func _build_peaks_route() -> void:
+	var bounds := Game.peaks_shelter()
+	if not bounds.has_area():
+		return
+	var entry := Game.quest_point_definition(key, "peaks_waystone")
+	var gate := Game.quest_point_definition(key, "peaks_stone_gate")
+	var gate_at := Vector2(float(gate["x"]), float(gate["y"]))
+	var art := PeaksWaystones.new()
+	art.setup(Vector2(float(entry["x"]), float(entry["y"])), bounds.get_center(), gate_at)
+	add_child(art)
+
+	var stone_gate := StaticBody2D.new()
+	stone_gate.name = "PeaksStoneGate"
+	stone_gate.position = gate_at + Vector2(-4, 0)
+	stone_gate.collision_layer = WALL_LAYER
+	stone_gate.collision_mask = 0
+	var bar := CollisionShape2D.new()
+	var bar_shape := RectangleShape2D.new()
+	bar_shape.size = Vector2(41, 12)
+	bar.shape = bar_shape
+	stone_gate.add_child(bar)
+	add_child(stone_gate)
+	Game.stats_changed.connect(_update_peaks_gate.bind(bar, art))
+	_update_peaks_gate(bar, art)
+
+	var shelter := Area2D.new()
+	shelter.name = "PeaksShelter"
+	shelter.position = bounds.get_center()
+	shelter.collision_layer = 0
+	shelter.collision_mask = 2
+	var collision := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = bounds.size
+	collision.shape = shape
+	shelter.add_child(collision)
+	shelter.body_entered.connect(_reached_peaks_shelter)
+	add_child(shelter)
+
+func _update_peaks_gate(bar: CollisionShape2D, art: Node2D) -> void:
+	var latched := Game.ashen_peaks_active() and Game.quest_step("q2") != "boss_ready"
+	bar.set_deferred("disabled", not latched)
+	art.set_gate_latched(latched)
+
+func _reached_peaks_shelter(body: Node2D) -> void:
+	if not is_queued_for_deletion() and body.is_in_group("player") and body.world == self and not body.dead \
+			and Game.q(2) == "active" and Game.quest_step("q2") == "peaks_crossing":
+		Game.set_quest_step("q2", "peaks_ridge")
+		notice.emit(Game.t("Stone shelter. The two fissures ahead take turns erupting.",
+			"پناهگاهِ سنگی. دو شکافِ پیش رو یکی‌درمیان فوران می‌کنند."), "info")
+
+## Once the relevant quest interaction opens the arena, use its authored boss spawn.
+func ensure_quest_boss() -> void:
+	if rush:
+		return
+	var type := ""
+	if key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready":
+		type = "boss"
+	elif key == "peaks" and Game.q(2) == "active" and Game.quest_step("q2") == "boss_ready":
+		type = "boss2"
+	if type.is_empty() or Game.is_defeated(type):
 		return
 	for enemy in get_tree().get_nodes_in_group("bosses"):
-		if is_instance_valid(enemy) and enemy.world == self and enemy.type == "boss" and not enemy.dead:
+		if is_instance_valid(enemy) and enemy.world == self and enemy.type == type and not enemy.dead:
 			return
 	for spawn in _arr(data.get("enemySpawns")):
-		if str(spawn.get("type", "")) != "boss":
+		if str(spawn.get("type", "")) != type:
 			continue
-		var def := Game.enemy_def("boss")
+		var def := Game.enemy_def(type)
 		var feet := Vector2(float(spawn["x"]) + float(def.get("w", 48)) * 0.5, float(spawn["y"]) + float(def.get("h", 58)))
-		spawn_enemy("boss", feet)
+		spawn_enemy(type, feet)
 		return
 
 ## (v0.27, level design: "16 foes are spawned inside a wall; one cannot be reached") a common foe whose place in the map

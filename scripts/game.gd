@@ -626,6 +626,7 @@ func set_q(n: int, v: String) -> void:
 
 # ---------------------------------------------------------------- reusable quest progress and world points
 var _quest_point_db := {}
+var _peaks_shelter := Rect2()
 
 func quest_point_database() -> Dictionary:
 	if _quest_point_db.is_empty():
@@ -739,17 +740,16 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 			if next_step != "":
 				progress["step"] = next_step
 			advanced = true
-			var completion := t(str(point.get("completion_en", "")), str(point.get("completion_fa", "")))
-			if completion != "":
-				message += "\n" + completion
 	else:
 		var next_step := str(point.get("next_step", ""))
 		if next_step != "":
 			progress["step"] = next_step
 		advanced = true
-		var completion := t(str(point.get("completion_en", "")), str(point.get("completion_fa", "")))
-		if completion != "":
-			message += "\n" + completion
+	if advanced:
+		var completion_en := str(point.get("completion_en", ""))
+		var completion_fa := str(point.get("completion_fa", ""))
+		if not completion_en.is_empty() or (lang == "fa" and not completion_fa.is_empty()):
+			message += "\n" + t(completion_en, completion_fa)
 	save_game()
 	stats_changed.emit()
 	return {"title": title, "text": message, "advanced": advanced}
@@ -799,6 +799,35 @@ func _q1_target(g: Dictionary) -> Dictionary:
 			return {"map": "dungeon", "pos": _v(g.get("dungeon", {}).get("bosses", {}).get("boss", [874, 708])), "kind": "boss"}
 	return {}
 
+func ashen_peaks_active() -> bool:
+	return q(2) == "active" and not quest_step("q2").is_empty()
+
+func peaks_shelter() -> Rect2:
+	if not _peaks_shelter.has_area():
+		var bounds: Array = map_data("peaks").get("data", {}).get("peaksShelter", [])
+		if bounds.size() == 4:
+			_peaks_shelter = Rect2(float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3]))
+	return _peaks_shelter
+
+func _q2_objective() -> String:
+	match quest_step("q2"):
+		"peaks_approach":
+			return t("Find the caravan stone at the foot of the Ashen Peaks", "سنگِ کاروان را در پای قله‌های خاکستر پیدا کن")
+		"peaks_crossing":
+			return t("Cross the cooled fissure and reach the stone shelter", "از شکافِ سرد بگذر و به پناهگاهِ سنگی برس")
+		"peaks_ridge":
+			return t("Climb past the two fissures and release the Stone Gate", "از دو شکافِ گردنه بگذر و سنگ‌بند را آزاد کن")
+	return t("Defeat the echo of the King of Mazandaran in the Ashen Peaks (east of the forest)", "پژواکِ شاهِ مازندران را در قله‌های خاکستر شکست بده (شرقِ جنگل)")
+
+func _q2_target(g: Dictionary) -> Dictionary:
+	var step := quest_step("q2")
+	match step:
+		"peaks_approach", "peaks_ridge":
+			return quest_point_target("q2", step)
+		"peaks_crossing":
+			return {"map": "peaks", "pos": peaks_shelter().get_center(), "kind": "quest_point"}
+	return {"map": "peaks", "pos": _v(g.get("peaks", {}).get("bosses", {}).get("boss2", [588, 186])), "kind": "boss"}
+
 func is_defeated(type: String) -> bool:
 	return state.get("defeated", {}).has(type)
 
@@ -841,14 +870,16 @@ func elder_lines() -> Array:
 			t("Rest well. Come speak with me again soon.", "خوب بیاسا. به‌زودی دوباره نزدم بیا.")]
 	elif q(2) == "not_started":
 		set_q(2, "active")
+		begin_quest_progress("q2", "peaks_approach")
 		lines = [t("The seal east of the forest is broken. Ash chokes the wind.", "مُهرِ شرقِ جنگل شکسته است. خاکستر نفسِ باد را بند آورده."),
-			t("The echo of the King of Mazandaran has risen in the Ashen Peaks.", "پژواکِ شاهِ مازندران در قله‌های خاکستر سر برآورده است."),
-			t("Before Rostam's eyes that sorcerer-king once turned himself to stone; his echo is stone and fire. Kavian's armour may save your life. Go!",
-				"آن شاهِ جادوگر روزی پیشِ چشمِ رستم خود را سنگ کرد؛ پژواکش سنگ و آتش است. شاید زرهِ کاویان جانت را نجات دهد. برو!")]
+			t("The echo of the King of Mazandaran has risen in the Ashen Peaks. The caravans are stranded below the pass.",
+				"پژواکِ شاهِ مازندران در قله‌های خاکستر سر برآورده. کاروان‌ها پای گردنه مانده‌اند."),
+			t("Enter the peaks from the east of the forest. The caravans marked a stone at the foot of the pass. It will show you where to begin.",
+				"از شرق جنگل به قله‌ها برو. کاروانیان پای گردنه سنگی نشان کرده‌اند. از همان‌جا راه را بگیر.")]
 	elif q(2) == "active":
-		lines = [t("The eastern path through the forest leads to the Ashen Peaks.", "راهِ شرقیِ جنگل به قله‌های خاکستر می‌رسد.")]
+		lines = [_q2_objective()]
 	elif q(2) == "complete":
-		lines = [t("The mountain falls silent... Zabol is truly safe.", "کوه خاموش شد... زابل به‌راستی در امان است."),
+		lines = [t("The fissures have gone quiet. The caravans can take the pass again.", "شکاف‌های گردنه خاموش شده‌اند. کاروان‌ها دوباره می‌توانند از آن راه بگذرند."),
 			t("Zabol pays its debts, ember-bearer. Take your wage!", "زابل وامش را می‌پردازد، اخگردار. مزدت را بگیر!")]
 	elif q(3) == "not_started":
 		set_q(3, "active")
@@ -944,8 +975,8 @@ func boss_defeated(type: String) -> String:
 		var n: int = BOSS_QUEST[type]
 		if q(n) != "done":
 			set_q(n, "complete")
-			if n == 1:
-				set_quest_step("q1", "complete")
+			if n == 1 or n == 2:
+				set_quest_step("q%d" % n, "complete")
 			state["gold"] = int(state.get("gold", 0)) + [0, 30, 60, 80][n]
 			msg += "\n" + t("Return to Zal.", "نزد زال برگرد.")
 	save_game()
@@ -966,6 +997,8 @@ func objective() -> String:
 	# (v0.24, playtest: after Arzhang the compass sent the hero to Jamshid first) Zal's reward and the tale lead
 	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
 		return t("Return to Zal", "نزد زال برگرد")
+	if ashen_peaks_active():
+		return _q2_objective()
 	var bo := brann_objective()
 	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()):
 		return bo
@@ -978,7 +1011,7 @@ func objective() -> String:
 	if q(2) == "not_started":
 		return t("Speak with Zal", "با زال صحبت کن")
 	if q(2) == "active":
-		return t("Defeat the echo of the King of Mazandaran in the Ashen Peaks (east of the forest)", "پژواکِ شاهِ مازندران را در قله‌های خاکستر شکست بده (شرقِ جنگل)")
+		return _q2_objective()
 	if q(3) == "not_started":
 		return t("Speak with Zal", "با زال صحبت کن")
 	if q(3) == "active":
@@ -1657,6 +1690,8 @@ func quest_target() -> Dictionary:
 	var elder := {"map": "village", "pos": _v(g.get("village", {}).get("npcs", {}).get("elder", [443, 334])), "kind": "npc"}
 	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
 		return elder            # (v0.24) as the objective: Zal's reward first
+	if ashen_peaks_active():
+		return _q2_target(g)
 	if ["core", "anvil_done", "ignarok_done"].has(brann_sync()):
 		return brann_target()
 	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
@@ -1666,7 +1701,7 @@ func quest_target() -> Dictionary:
 	if q(2) == "not_started":
 		return elder
 	if q(2) == "active":
-		return {"map": "peaks", "pos": _v(g.get("peaks", {}).get("bosses", {}).get("boss2", [588, 186])), "kind": "boss"}
+		return _q2_target(g)
 	if q(3) == "not_started":
 		return elder
 	if q(3) == "active":
