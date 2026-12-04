@@ -12,6 +12,9 @@ on:
       - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
       - ".github/scripts/android-qa-hom-touch.sh"
+      - ".github/scripts/android-qa-crypt-resume.sh"
+      - ".github/scripts/verify_crypt_resume.py"
+      - "tests/android_crypt_lesson_checkpoint.gd"
       - ".github/scripts/verify_hom_swipe.py"
       - ".github/scripts/verify_android_notices.py"
       - ".github/scripts/android-qa-notices.txt"
@@ -36,6 +39,9 @@ on:
       - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
       - ".github/scripts/android-qa-hom-touch.sh"
+      - ".github/scripts/android-qa-crypt-resume.sh"
+      - ".github/scripts/verify_crypt_resume.py"
+      - "tests/android_crypt_lesson_checkpoint.gd"
       - ".github/scripts/verify_hom_swipe.py"
       - ".github/scripts/verify_android_notices.py"
       - ".github/scripts/android-qa-notices.txt"
@@ -249,6 +255,21 @@ jobs:
           test -s "$root/fixture/settings.json"
           echo "DIVSLAYER_HOM_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
 
+      - name: Generate the isolated Crypt lesson checkpoint
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d "$RUNNER_TEMP/crypt-lesson-fixture.XXXXXX")
+          mkdir -p "$root/fixture"
+          DIVSLAYER_CRYPT_FIXTURE_DIR="$root/fixture" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" \
+            timeout 65s godot --headless --resolution 1280x576 --fixed-fps 60 --path . -- --test res://tests/android_crypt_lesson_checkpoint.gd --playtest 2>&1 | tee build/android/fixture-crypt.txt
+          grep -Fx 'DIVSLAYER_CRYPT_FIXTURE_LOCAL_PASS' build/android/fixture-crypt.txt
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-crypt.txt; then exit 1; fi
+          test -s "$root/fixture/save.json"
+          test -s "$root/fixture/settings.json"
+          echo "DIVSLAYER_CRYPT_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -275,7 +296,8 @@ jobs:
           disable-linux-hw-accel: false
           script: >-
             bash .github/scripts/android-qa-touch-with-recovery.sh &&
-            bash .github/scripts/android-qa-hom-touch.sh --ci-observe
+            bash .github/scripts/android-qa-hom-touch.sh --ci-observe &&
+            bash .github/scripts/android-qa-crypt-resume.sh --ci-observe
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
@@ -307,6 +329,17 @@ jobs:
           path: |
             build/android/fixture-hom.txt
             build/android/hom-swipe/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload separate Crypt restart evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Android-Crypt-Resume-Evidence
+          path: |
+            build/android/fixture-crypt.txt
+            build/android/crypt-resume/
           if-no-files-found: warn
           retention-days: 7
 
