@@ -262,13 +262,17 @@ func _press(b: String) -> void:
 ## second otherwise (stamina, mana, the ghosting over the hero)
 var _redraw_t := 0.0
 var _odd := false
+var _arzhang_charge_was_live := false
 func _process(dt: float) -> void:
 	var want := 1.0 if (player != null and player.near_npc != null) else 0.0
 	var talk_moving := not is_equal_approx(_talk_k, want)
 	_talk_k = move_toward(_talk_k, want, dt * 6.0)
 	_redraw_t -= dt
 	_odd = not _odd
-	if joy_id != -1 or not held.is_empty() or talk_moving or Game.Tut.teaches() != "" or _pressed_lately():
+	var charge_live := not _arzhang_charge().is_empty()
+	var charge_changed := charge_live != _arzhang_charge_was_live
+	_arzhang_charge_was_live = charge_live
+	if charge_changed or joy_id != -1 or not held.is_empty() or talk_moving or Game.Tut.teaches() != "" or _pressed_lately():
 		queue_redraw()
 	elif _ticking() and _odd:
 		queue_redraw()
@@ -328,6 +332,7 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([c2 + Vector2.from_angle(a2) * 5.0, c2 + Vector2.from_angle(a2 + 2.2) * 4.0, c2 + Vector2.from_angle(a2 - 2.2) * 4.0]), Color(UI.CREAM, 0.3))
 	var bs := buttons()
 	var behind := _behind_spots()
+	var charge_focus := _arzhang_charge_focus(_arzhang_charge())
 	var teach: String = Game.Tut.teaches()      # (v0.24) the button Rostam's drill asks for: never faded, it glows
 	for b_name in bs:
 		var b: Dictionary = bs[b_name]
@@ -350,7 +355,9 @@ func _draw() -> void:
 			var tp := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 150.0)
 			draw_texture_rect(_halo(), Rect2(b["pos"] - Vector2(b["r"], b["r"]) * 1.9, Vector2(b["r"], b["r"]) * 3.8), false, Color(UI.GOLD_HI, 0.3 + 0.35 * tp))
 			draw_arc(b["pos"], float(b["r"]) + 5.0 + 3.0 * tp, 0, TAU, 48, Color(UI.GOLD_HI, 0.55 + 0.4 * tp), 3.0, true)
-		_draw_button(b_name, b["pos"], float(b["r"]) * k * squash, b["col"], pressed, ghost, str(b["label"]) if needs_label(b_name) else "")
+		var clear_fill := _charge_clears_fill(b_name, b, pressed, teach, charge_focus)
+		_draw_button(b_name, b["pos"], float(b["r"]) * k * squash, b["col"],
+			pressed, ghost, str(b["label"]) if needs_label(b_name) else "", clear_fill)
 	if _talk_k > 0.5 and player.near_npc:
 		var t: Dictionary = bs.get("talk", {})
 		if not t.is_empty():
@@ -399,7 +406,41 @@ func _behind_spots() -> Array:
 			out.append(_local(b.get_global_transform_with_canvas() * Vector2(0, -float(b.box.y) * 0.5)))
 	return out
 
-func _draw_button(b_name: String, c: Vector2, r: float, col: Color, pressed: bool, ghost := false, lab := "") -> void:
+## Keep controls in place: only the fill over the start of Arzhang's story charge clears.
+func _arzhang_charge() -> Dictionary:
+	if not is_instance_valid(player) or not is_instance_valid(player.world):
+		return {}
+	var w: Node = player.world
+	if w.key != "dungeon" or w.rush or Game.rehearsal or not is_instance_valid(w.bossfx):
+		return {}
+	for cue: Dictionary in w.bossfx.tele:
+		var boss: Node = cue.get("en")
+		if cue.get("kind") == "lane" and cue.get("src") == "charge" and not cue.get("done", false) \
+				and is_instance_valid(boss) and boss.type == "boss" and boss.engaged and not boss.dead:
+			return cue
+	return {}
+
+func _arzhang_charge_focus(cue: Dictionary) -> PackedVector2Array:
+	if cue.is_empty():
+		return PackedVector2Array()
+	var boss: Node2D = cue["en"]
+	var layer: Node2D = boss.bfx
+	var xform := layer.get_global_transform_with_canvas()
+	var begin := _local(xform * Vector2(cue["pos"]))
+	var end := _local(xform * Vector2(cue["b"]))
+	var body := _local(boss.get_global_transform_with_canvas() * Vector2(0, -float(boss.box.y) * 0.5))
+	return PackedVector2Array([begin, begin.lerp(end, 0.22), body])
+
+static func _charge_clears_fill(b_name: String, b: Dictionary, pressed: bool, teach: String,
+		focus: PackedVector2Array) -> bool:
+	if pressed or b_name == "dodge" or b_name == teach or focus.size() != 3:
+		return false
+	var c: Vector2 = b["pos"]
+	var nearest := Geometry2D.get_closest_point_to_segment(c, focus[0], focus[1])
+	var reach := float(b["r"]) + 14.0
+	return c.distance_squared_to(nearest) < reach * reach or c.distance_squared_to(focus[2]) < reach * reach
+
+func _draw_button(b_name: String, c: Vector2, r: float, col: Color, pressed: bool, ghost := false, lab := "", clear_fill := false) -> void:
 	var usable := true
 	var icon_name: String = BTN[b_name]["icon"]
 	if b_name == "potion":
@@ -428,9 +469,10 @@ func _draw_button(b_name: String, c: Vector2, r: float, col: Color, pressed: boo
 		# ready: a soft pulsing halo
 		var p := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
 		draw_texture_rect(_halo(), Rect2(c - Vector2(r, r) * 1.9, Vector2(r, r) * 3.8), false, Color(col, 0.35 + 0.3 * p))
-	draw_circle(c + Vector2(0, 3), r + 2.0, Color(0, 0, 0, 0.32 * a))
-	draw_circle(c, r, Color(UI.INK, (0.78 if pressed else 0.55) * a))
-	draw_circle(c, r * 0.86, Color(col, (0.32 if pressed else 0.16) * a))
+	var fill_alpha := a * (0.12 if clear_fill else 1.0)
+	draw_circle(c + Vector2(0, 3), r + 2.0, Color(0, 0, 0, 0.32 * fill_alpha))
+	draw_circle(c, r, Color(UI.INK, (0.78 if pressed else 0.55) * fill_alpha))
+	draw_circle(c, r * 0.86, Color(col, (0.32 if pressed else 0.16) * fill_alpha))
 	draw_arc(c, r - 1.5, 0, TAU, 56, Color(col, 0.95 * a), 3.0, true)
 	draw_arc(c, r - 5.0, 0, TAU, 56, Color(UI.GOLD, 0.35 * a), 1.0, true)
 	var ic := UI.icon(icon_name, 96, 2.2)

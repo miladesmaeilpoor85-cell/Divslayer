@@ -11,6 +11,8 @@ func _route(spec: Array) -> void:
 	if not is_instance_valid(boss):
 		check("arzhang_alive_" + loc, false)
 		return
+	var pad: Control = main.hud.pad
+	check("no_clear_fill_before_the_charge_" + loc, pad._arzhang_charge().is_empty())
 	var before: float = Game.hp
 	var sweep := {}
 	var charge := {}
@@ -40,6 +42,19 @@ func _route(spec: Array) -> void:
 		[retreat_frames, Game.hp, boss.moves, p.global_position, boss.global_position])
 	if charge.is_empty():
 		return
+	var charge_cue: Dictionary = pad._arzhang_charge()
+	var focus: PackedVector2Array = pad._arzhang_charge_focus(charge_cue)
+	var specs: Dictionary = pad.buttons()
+	var cleared: Array[String] = []
+	for name: String in specs:
+		if pad._charge_clears_fill(name, specs[name], false, "", focus):
+			cleared.append(name)
+	check("clear_fill_only_under_charge_start_" + loc, charge_cue == charge and focus.size() == 3
+		and ("block" in cleared if not bool(spec[1]) else cleared.is_empty()), cleared)
+	check("dodge_pressed_and_teaching_styles_are_preserved_" + loc,
+		not pad._charge_clears_fill("dodge", specs["dodge"], false, "", focus)
+		and not pad._charge_clears_fill("block", specs["block"], true, "", focus)
+		and not pad._charge_clears_fill("block", specs["block"], false, "block", focus))
 	var hud: Control = main.hud.boss_ui
 	var is_control := OS.has_environment("ARZHANG_CHARGE_CONTROL")
 	var expected := Game.t("Move sideways out of the charge lane", "به پهلو از مسیر یورش بیرون برو")
@@ -74,6 +89,7 @@ func _route(spec: Array) -> void:
 		if boss.motion.get("kind") == "dash":
 			dash_released = true
 		await frames(1)
+	check("clear_fill_ends_after_charge_release_" + loc, pad._arzhang_charge().is_empty())
 	var damage: float = boss.bfx.dmg_by.get("charge:dash", 0.0)
 	check("charge_readable_in_live_hud_" + loc, label_frames >= 10,
 		[label_frames, expected])
