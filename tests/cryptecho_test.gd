@@ -57,12 +57,25 @@ func run(m: Node) -> void:
 		get_tree().quit(1)
 		return
 
+	# The puzzle uses its own positional voice; verify it respects the global effects controls.
+	check("echo_tone_uses_sound_effects_bus", echo.audio.bus == &"SFX", echo.audio.bus)
+	Game.set_setting("sound", true)
+	echo.tone(1)
+	await frames(2)
+	check("echo_tone_still_plays_with_sound_enabled", echo.audio.playing)
+	Game.set_setting("sound", false)
+	check("muting_while_a_tone_plays_stops_it", not echo.audio.playing)
+	echo.tone(1)
+	await frames(2)
+	check("muted_echo_does_not_start_a_new_tone", not echo.audio.playing)
+
 	check("practice_does_not_spawn_story_encounters", count_enemies() == 0)
 	var stock: int = int(Game.state.get("potions", 0))
 	await move_to_mark(0)
 	check("demonstration_ignores_early_step", echo.phase == Echo.SHOW and echo.step == 0)
 	var first_handoff: bool = await wait_phase(Echo.REPEAT)
 	await frames(8)
+	check("silent_demo_still_reaches_repeat", first_handoff and not echo.audio.playing)
 	check("standing_on_wrong_mark_does_not_count_at_handoff", first_handoff and echo.phase == Echo.REPEAT and echo.step == 0,
 		[echo.label.text, echo.phase, echo.elapsed, echo.to_local(main.player.global_position), get_tree().paused])
 	check("fa_handoff_asks_player_to_step_off", "کنار برو" in echo.label.text, echo.label.text)

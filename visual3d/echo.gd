@@ -22,7 +22,9 @@ func _ready():
   phase=WON
   elapsed=5.
  add_child(audio)
+ audio.bus=&"SFX"
  audio.volume_db=-11
+ game.settings_changed.connect(_sound_setting_changed)
  for hz in [392,523,659]:
   var wav=AudioStreamWAV.new()
   wav.mix_rate=22050
@@ -49,7 +51,11 @@ func caption():
  var fa=["اخگرِ پژواک","ترتیب روشن شدن سنگ‌ها را ببین","روی سه نشان به همان ترتیب قدم بگذار","ترتیب درست نبود؛ دوباره به سنگ‌ها نگاه کن","مُهر روشن شد · راهِ سنگ‌نوشته ↗"]
  var en=["Ember of echoes","Watch the stones light up","Step on the marks in the same order","Wrong order. Watch the stones again.","Seal lit · inscription ↗"]
  label.text=(fa if game.lang=="fa" else en)[phase]
+func _sound_setting_changed():
+ if not game.settings.get("sound",true):
+  audio.stop()
 func tone(i):
+ if not game.settings.get("sound",true):return
  audio.stream=tones[i]
  audio.play()
 func show_pattern():
