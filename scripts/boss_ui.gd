@@ -154,7 +154,7 @@ func _process(_dt: float) -> void:
 		and not Game.rehearsal and Game.rush.is_empty()
 	if boss.type == "boss":
 		if _boss_warning_threatens_player("lane", "charge"):
-			action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
+			action = Game.t("Move sideways out of the charge lane", "به پهلو از مسیر یورش بیرون برو")
 		elif _boss_warning_threatens_player("cone", "sweep"):
 			action = Game.t("Step out of the sweep", "از محدودهٔ ضربه بیرون برو")
 		cue_color = Color8(255, 195, 115)

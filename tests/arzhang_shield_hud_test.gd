@@ -41,7 +41,7 @@ func _route(spec: Array) -> void:
 	lane["src"] = "charge"
 	await frames(3)
 	check("active_charge_warning_overrides_shield_help_" + locale,
-		ui.action_l.text == Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
+		ui.action_l.text == Game.t("Move sideways out of the charge lane", "به پهلو از مسیر یورش بیرون برو")
 		and Game.num(3) in ui.name_l.text)
 	lane["done"] = true
 	await frames(3)

@@ -63,7 +63,7 @@ func run(m: Node) -> void:
 	var ui: Control = main.hud.boss_ui
 	var rect: Rect2 = ui.action_l.get_global_rect()
 	check("persian_action_survives_offscreen_and_low_fx",
-		ui.action_l.is_visible_in_tree() and ui.action_l.text == "از مسیر یورش کنار برو"
+		ui.action_l.is_visible_in_tree() and ui.action_l.text == "به پهلو از مسیر یورش بیرون برو"
 		and get_viewport().get_visible_rect().encloses(rect), [ui.action_l.text, rect])
 	var out := OS.get_environment("ARZHANG_CUE_SHOT")
 	if not out.is_empty() and DisplayServer.get_name() != "headless":
@@ -72,7 +72,7 @@ func run(m: Node) -> void:
 
 	Game.set_lang("en")
 	await frames(3)
-	check("english_action_uses_same_live_lane", ui.action_l.is_visible_in_tree() and ui.action_l.text == "Step out of the charge lane")
+	check("english_action_uses_same_live_lane", ui.action_l.is_visible_in_tree() and ui.action_l.text == "Move sideways out of the charge lane")
 	b.staggered = 0.2
 	await frames(2)
 	check("live_lane_takes_priority_over_strike_now",
