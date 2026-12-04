@@ -36,6 +36,8 @@ func _ready():
    data.encode_s16(j*2,int(22000*minf(1,t*120)*exp(-14*t)*(sin(TAU*hz*t)*.79+sin(TAU*hz*2*t)*.21)))
   wav.data=data
   tones.append(wav)
+ # Match the other world puzzle captions: keep instructions in front of wall sprites.
+ label.z_index=8
  label.position=Vector2(-165,-92)
  label.size=Vector2(330,24)
  label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
