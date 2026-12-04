@@ -193,7 +193,7 @@ func _exercise_native_vortex(b: Node, p: Node, bfx: Node) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check("gale_vortex_hud_shows_live_ring_action_without_stale_lanes",
-		action.visible and action.text == Game.t("Leave the wind ring", "از حلقهٔ باد بیرون برو")
+		action.visible and action.text == Game.t("Roll toward open ground", "به فضای باز غلت بزن")
 		and main.hud.notify.showing_text().is_empty(), [action.text, main.hud.notify.showing_text()])
 	check("gale_vortex_warning_includes_contact_margin", bfx.in_circle(ring)
 		and is_equal_approx(bfx._circle_warning_radius(ring), float(ring["r"]) + bfx.CIRCLE_CONTACT_PAD))

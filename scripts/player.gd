@@ -837,8 +837,11 @@ func _procs(e: Node) -> void:
 	if Gear.uniq("emberfall") and (hits_landed + 1) % 5 == 0:
 		_emberfall(e)
 
+func can_dodge() -> bool:
+	return not dead and dodge_cd <= 0.0 and stamina >= 30.0 and not caster.busy()
+
 func dodge() -> void:
-	if dead or dodge_cd > 0.0 or stamina < 30.0 or caster.busy():
+	if not can_dodge():
 		return
 	_cancel_pending_attack()
 	block_end()

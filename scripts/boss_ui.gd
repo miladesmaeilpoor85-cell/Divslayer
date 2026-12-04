@@ -162,7 +162,11 @@ func _process(_dt: float) -> void:
 			cue_color = Color8(202, 249, 203)
 	elif boss.type == "alborzwarden":
 		if _boss_warning_threatens_player("circle", "vortex"):
-			action = Game.t("Leave the wind ring", "از حلقهٔ باد بیرون برو")
+			var hero: Node = boss.bfx.player()
+			if is_instance_valid(hero) and hero.can_dodge():
+				action = Game.t("Roll toward open ground", "به فضای باز غلت بزن")
+			else:
+				action = Game.t("Leave the wind ring", "از حلقهٔ باد بیرون برو")
 		elif _boss_warning_threatens_player("cone", "gale_fan"):
 			action = Game.t("Step out of the wind arc", "از کمان باد کنار برو")
 		elif _boss_warning_threatens_player("lane", "crosswind"):
