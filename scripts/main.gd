@@ -418,7 +418,7 @@ func _on_interact(npc: Node) -> void:
 			var result: Dictionary = Game.quest_point_interact(world.key, str(npc.get_meta("point_id", "")))
 			if result.is_empty():
 				return
-			hud.dialogue.open(str(result.get("title", who)), [str(result.get("text", ""))], "")
+			hud.dialogue.open(str(result.get("title", who)), result.get("pages", [str(result.get("text", ""))]), "")
 			if world and world.has_method("_ensure_q1_boss"):
 				world.call("_ensure_q1_boss")
 			hud.refresh()

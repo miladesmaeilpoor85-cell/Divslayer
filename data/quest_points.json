@@ -69,7 +69,9 @@
       "text_en": "This is not Arzhang's grave; it is where the echo of his name was bound. What Rostam defeated has returned — not in flesh, but in memory and wrath. Your ember can send that memory back to dust.",
       "text_fa": "این‌جا گورِ ارژنگ نیست؛ جای دربندکردن پژواکِ نام اوست. آنچه رستم شکست بازگشته است؛ نه با تن، که با خاطره و خشم. اخگر تو می‌تواند این خاطره را دوباره به خاکستر بازگرداند.",
       "completion_en": "The seal answers the ember. Something stirs in the hall to the southeast.",
-      "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالارِ جنوب‌شرقی به جنبش درآمد."
+      "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالارِ جنوب‌شرقی به جنبش درآمد.",
+      "followup_en": "The pillars shield him. Break them, or draw his charge into one.",
+      "followup_fa": "ستون‌ها سپرِ اویند. بشکنشان، یا یورشش را به یکی از آن‌ها بکشان."
     }
   ]
 }

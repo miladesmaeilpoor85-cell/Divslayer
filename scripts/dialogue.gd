@@ -147,7 +147,14 @@ func _process(dt: float) -> void:
 		text_l.visible_characters = -1
 	var pr := panel.get_rect()
 	var bob := 2.5 * sin(Time.get_ticks_msec() / 160.0)
-	var ax: float = pr.position.x + 20.0 if Game.lang == "fa" else pr.end.x - 36.0
+	var fa := Game.lang == "fa"
+	var ax: float = pr.position.x + 20.0 if fa else pr.end.x - 36.0
+	if not hint_l.text.is_empty():
+		# The page count and arrow share the trailing edge in both layouts.
+		# Keep the entire arrow just inside the page count, not over its digits.
+		var count_rect := get_global_transform().affine_inverse() * hint_l.get_global_rect()
+		var count_width := hint_l.get_minimum_size().x
+		ax = count_rect.position.x + count_width + 8.0 if fa else count_rect.end.x - count_width - arrow.size.x - 8.0
 	arrow.position = Vector2(ax, pr.end.y - 22.0 + bob)
 	arrow.visible = typing_done()
 	arrow.queue_redraw()

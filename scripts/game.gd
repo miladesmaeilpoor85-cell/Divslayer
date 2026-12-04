@@ -750,9 +750,13 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 		var completion := t(str(point.get("completion_en", "")), str(point.get("completion_fa", "")))
 		if completion != "":
 			message += "\n" + completion
+	var pages: Array[String] = [message]
+	var followup := t(str(point.get("followup_en", "")), str(point.get("followup_fa", "")))
+	if not followup.is_empty():
+		pages.append(followup)
 	save_game()
 	stats_changed.emit()
-	return {"title": title, "text": message, "advanced": advanced}
+	return {"title": title, "text": message, "pages": pages, "advanced": advanced}
 
 func quest_point_target(quest_id: String, step: String) -> Dictionary:
 	for map_key in quest_point_database().keys():
