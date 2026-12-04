@@ -313,7 +313,7 @@ func _v017(mus, sfx) -> void:
 	want["village_rain"] = _amb(mus)
 	main.world.atmos.set_weather("")
 	want["village_day"] = _amb(mus)
-	check("ambience_by_map", want == {"camp_day": ["birds", "fire"], "camp_night": ["crickets", "fire"], "dungeon": ["cave"], "peaks": ["wind"],
+	check("ambience_by_map", want == {"camp_day": ["birds", "fire"], "camp_night": ["crickets", "fire"], "dungeon": ["crypt_cave"], "peaks": ["wind"],
 		"village_rain": ["rain"], "village_day": ["birds"]}, want)
 	# light graphics: no weather, but the region's own sounds stay
 	Game.settings["fx"] = 0
@@ -365,7 +365,12 @@ func _v017(mus, sfx) -> void:
 			files.append(f.get_basename())
 	used.sort()
 	files.sort()
-	check("credits_cover_every_track", used == files and Credits.lines().size() >= files.size() + 4 and cd["sfx"].size() >= 5 and cd["ambience"].size() == 6, [used, files])
+	check("credits_cover_every_track", used == files and Credits.lines().size() >= files.size() + 4 and cd["sfx"].size() >= 5 and cd["ambience"].size() == 7, [used, files])
+	var crypt_credits := 0
+	for entry: Dictionary in cd["ambience"]:
+		if entry.get("use") == "crypt_cave" and entry.get("author") == "JaggedStone" and entry.get("license") == "CC0 1.0":
+			crypt_credits += 1
+	check("crypt_original_has_one_attribution", crypt_credits == 1)
 	var box: Control = Credits.build()
 	check("credits_block_builds", box.get_child_count() == Credits.lines().size())
 	box.free()

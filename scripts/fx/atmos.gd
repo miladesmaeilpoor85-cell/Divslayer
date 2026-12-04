@@ -22,7 +22,7 @@ const AIR := {
 ## (v0.17) the ambience loops under each region (Music.ambience): fire in the bandit camp and the forge, the drip
 ## and hum of the crypt and the sanctum, water in the bog; birds by day and crickets by night outdoors, wind on the
 ## peaks and in snow or ash storms, rain with the rain
-const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["cave"], "sanctum": ["cave"], "trial": ["cave"],
+const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["crypt_cave"], "sanctum": ["cave"], "trial": ["cave"],
 	"shadowfen": ["water"], "shrine_tides": ["water", "cave"], "wyrmhollow": ["cave"],
 	"damavand": ["fire"], "zahhakcave": ["cave"]}
 const AMB_BIRDS := ["village", "forest", "camp", "shadowfen"]
@@ -116,7 +116,7 @@ func sound() -> void:
 	var outdoor: bool = not Game.indoor(k)
 	var n := night()
 	var base: Array = AMB_BASE.get(k, ["cave"] if k.begins_with("shrine_") else [])
-	for a in ["fire", "cave", "water"]:
+	for a in ["fire", "cave", "crypt_cave", "water"]:
 		mu.ambience(a, a in base)
 	mu.ambience("rain", weather == "rain")
 	mu.ambience("wind", weather == "ash" or weather == "snow" or k in ["peaks", "frostvale", "alborz", "alborz_eyrie"])
