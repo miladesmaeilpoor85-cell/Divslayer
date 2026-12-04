@@ -572,7 +572,10 @@ func _motion_step(dt: float) -> bool:
 					if type == "boss":
 						pillar_impact_cue_until = fight_t + 0.45
 				world.shake(12.0)
-				world.burst(center(), Color(0.85, 0.78, 0.69), 20, 170.0)
+				if pillar != null and type == "boss" and world.fx:
+					world.fx.arzhang_pillar_impact(pillar.center())
+				else:
+					world.burst(center(), Color(0.85, 0.78, 0.69), 20, 170.0)
 				Sfx.play("trap")
 				if m["crash"] == "busy":
 					busy = 0.5
