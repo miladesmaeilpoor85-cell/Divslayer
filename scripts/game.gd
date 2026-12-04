@@ -764,6 +764,16 @@ func quest_point_target(quest_id: String, step: String) -> Dictionary:
 				return {"map": str(map_key), "pos": Vector2(float(point.get("x", 0)), float(point.get("y", 0))), "kind": "quest_point"}
 	return {}
 
+## The north passage belongs to Q1. More recent partial saves keep their
+## clue stage; the existing pre-staging migration lands at boss_ready.
+func q1_crypt_open() -> bool:
+	match q(1):
+		"complete", "done":
+			return true
+		"active":
+			return quest_step("q1") in ["crypt_entry", "crypt_inscription", "boss_ready"]
+	return false
+
 func on_map_entered(map_key: String) -> void:
 	if map_key == "dungeon" and q(1) == "active" and quest_step("q1") == "crypt_entry":
 		set_quest_step("q1", "crypt_inscription")
@@ -809,7 +819,9 @@ func is_boss_type(type: String) -> bool:
 func elder_lines() -> Array:
 	var lines := []
 	if q(1) == "not_started":
-		set_q(1, "active")
+		# Save and signal only after the stage exists. An active q1 with no
+		# stage is reserved for old saves and otherwise migrates to boss_ready.
+		state["q1"] = "active"
 		begin_quest_progress("q1", "forest_clues")
 		# (v0.24) Zal, lord of Zabol, Rostam's father: he knows whom he speaks to
 		lines = [t("Welcome to Zabol, ember-bearer. I am Zal, son of Sam.", "به زابل خوش آمدی، اخگردار. من زالم، پسرِ سام."),
@@ -822,8 +834,8 @@ func elder_lines() -> Array:
 				"از آن روز که زنجیرهای دماوند ترک برداشت، بدی‌های کهن چون پژواک بازگشته‌اند. پژواکِ ارژنگ دیو — همان که پسرم در مازندران کشت — آن سوی جنگلِ شمالی در سردابِ فرورفته سایه می‌بافد."),
 			t("Rostam's blade passes through an echo like mist; only the ember can return it to dust. Sindokht sells blades and provisions, Kavian forges armour, and Rostam will teach you what he can.",
 				"تیغِ رستم از پژواک می‌گذرد، چنان‌که از مه؛ تنها اخگر آن را به خاک برمی‌گرداند. سیندخت تیغ و توشه می‌فروشد، کاویان زره می‌سازد، و رستم هر چه بتواند یادت می‌دهد."),
-			t("The road to the Crypt runs through the Whispering Forest. Find two of the three signs left by the echo; each will bring you closer to the sealed hall.",
-				"راهِ سرداب از جنگل نجواگر می‌گذرد. دو نشانه از سه نشانهٔ به‌جامانده از پژواک را پیدا کن؛ هرکدام تو را به تالار مهرگاه نزدیک‌تر می‌کند.")]
+			t("The road to the Crypt runs through the Whispering Forest. Find two of the three signs left by the echo. Together they open the northern passage.",
+				"راهِ سرداب از جنگل نجواگر می‌گذرد. دو نشانه از سه نشانهٔ به‌جامانده از پژواک را پیدا کن. با دو نشانه، گذرگاه شمالی باز می‌شود.")]
 	elif q(1) == "active":
 		match quest_step("q1"):
 			"forest_clues":

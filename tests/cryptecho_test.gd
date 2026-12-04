@@ -111,7 +111,13 @@ func run(m: Node) -> void:
 		and int(Game.state.get("potions", 0)) == stock + 1)
 	Game.rehearsal = false
 	Game.practice_stage = ""
+	Game.set_q(1, "active")
+	Game.begin_quest_progress("q1", "crypt_inscription")
 	await open_crypt()
-	check("story_still_spawns_all_five_crypt_enemies", count_enemies() == 5, count_enemies())
+	check("story_keeps_four_roamers_before_inscription", count_enemies() == 4, count_enemies())
+	Game.quest_point_interact("dungeon", "crypt_inscription")
+	main.world._ensure_q1_boss()
+	await frames(3)
+	check("story_keeps_all_five_enemies_after_inscription", count_enemies() == 5, count_enemies())
 	print("CRYPT_ECHO_TEST_FAILURES ", failures)
 	get_tree().quit(0 if failures == 0 else 1)

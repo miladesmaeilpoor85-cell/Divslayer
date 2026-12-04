@@ -171,6 +171,8 @@ func build(map_key: String) -> void:
 			_shrine_gate(ex)
 		if not rush and dest == "emberforge":
 			_door_visual(ex)
+		if not rush and not Game.rehearsal and key == "forest" and dest == "dungeon":
+			_crypt_gate_visual(ex)
 	if rush:
 		var cm := CanvasModulate.new()
 		cm.name = "Memory"
@@ -200,7 +202,9 @@ func build(map_key: String) -> void:
 	for s in _arr(data.get("enemySpawns")):
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
 			continue
-		if not rush and str(s["type"]) == "boss" and key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") != "boss_ready":
+		# Story Arzhang has a single spawn path, after the inscription.
+		# Practice and Boss Rush still use the authored encounter directly.
+		if not rush and not Game.rehearsal and str(s["type"]) == "boss" and key == "dungeon":
 			continue
 		# The bog is a free detour, but its main echo belongs to Zal's assigned hunt.
 		if not rush and key == "shadowfen" and str(s["type"]) == "matriarch" and Game.q(3) != "active":
@@ -333,6 +337,16 @@ func _exit(ex: Dictionary) -> void:
 
 func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 	if not (exits_armed and b.is_in_group("player")) or is_queued_for_deletion():
+		return
+	if key == "forest" and to == "dungeon" and not Game.rehearsal and not Game.q1_crypt_open():
+		if Game.q(1) == "not_started":
+			message.emit(Game.t("The Crypt is sealed. Speak to Zal in Zabol first.",
+				"گذرگاه سرداب بسته است؛ اول در زابل با زال صحبت کن."))
+		else:
+			message.emit(Game.t("The Crypt is sealed. Find two of the three forest signs.",
+				"گذرگاه سرداب بسته است؛ دو نشانه از سه نشانهٔ جنگل را پیدا کن."))
+		Sfx.play("latch")
+		b.global_position += Vector2.DOWN * 40.0
 		return
 	# the sealed eastern path: closed until Zal sends you to the peaks
 	if to == "peaks" and Game.q(2) == "not_started":
@@ -1330,6 +1344,34 @@ func _ch2_sanctum() -> void:
 				ShrineArt.icewall(n, 1.0))
 		ysort.add_child(n)
 		Game.stats_changed.connect(n.queue_redraw)
+
+## Paint the same state that the actual forest exit checks.
+func _crypt_gate_visual(ex: Dictionary) -> void:
+	var gate := Node2D.new()
+	gate.name = "CryptGate"
+	gate.z_index = -1
+	gate.position = Vector2(float(ex["x"]) + float(ex["w"]) * 0.5, float(ex["y"]))
+	var half_w := float(ex["w"]) * 0.5
+	gate.draw.connect(_draw_crypt_gate.bind(gate, half_w))
+	add_child(gate)
+	Game.stats_changed.connect(gate.queue_redraw)
+
+func _draw_crypt_gate(gate: Node2D, half_w: float) -> void:
+	var stone := Color8(108, 99, 82)
+	var rim := Color8(166, 152, 123)
+	var open := Game.q1_crypt_open()
+	gate.draw_rect(Rect2(-half_w, 0, half_w * 2.0, 29), Color8(23, 25, 24))
+	for side in [-1, 1]:
+		var x := float(side) * (half_w - 3.0) - 7.0
+		gate.draw_rect(Rect2(x, 0, 14, 35), stone)
+		gate.draw_line(Vector2(x, 34), Vector2(x + 14, 34), rim, 2.0)
+	if open:
+		# An uninterrupted opening and clear sill, not a colour-only signal.
+		gate.draw_line(Vector2(-half_w + 14.0, 30), Vector2(half_w - 14.0, 30), rim, 2.0)
+	else:
+		gate.draw_rect(Rect2(-half_w + 11.0, 1, half_w * 2.0 - 22.0, 29), stone.darkened(0.3))
+		gate.draw_line(Vector2(-half_w + 13.0, 25), Vector2(half_w - 13.0, 9), rim, 3.0)
+		gate.draw_line(Vector2(-half_w + 13.0, 9), Vector2(half_w - 13.0, 25), rim, 3.0)
 
 func _draw_wyrm_door(d: Node2D, open: bool, t: float) -> void:
 	var w := 92.0

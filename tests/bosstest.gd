@@ -64,6 +64,9 @@ func arena(t: String, intro_seen := true, html_stats := true) -> Node:
 	Game.test_hp = float(s[5]) if html_stats and float(s[5]) > 0.0 else -1.0
 	Game.test_atk = float(s[6]) if html_stats and float(s[6]) > 0.0 else -1.0
 	Game.hp = Game.max_hp()
+	if t == "boss" and not Game.rehearsal:
+		Game.set_q(1, "active")
+		Game.begin_quest_progress("q1", "boss_ready")
 	if t == "matriarch":
 		Game.set_q(1, "done")
 		Game.set_q(2, "done")
@@ -432,6 +435,9 @@ func mechanics() -> void:
 		and int(Game.v18()["kills"].get("boss", 0)) == 1 and Game.q(1) == "complete" and not main.hud.boss_ui.showing(), {"banner": main.hud.boss_ui.banner_a.text, "q1": Game.q(1)})
 
 	printerr("STEP: touch controls: stick, attack button, release during a pause")
+	# The coordinates below intentionally use the left-side stick, independent
+	# of which handedness a prior suite saved in this shard.
+	Game.set_setting("left_hand", false)
 	Game.new_game("warrior")
 	main.player.revive()
 	main.goto_map("village", Vector2(433, 524))
