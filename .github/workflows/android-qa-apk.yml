@@ -12,6 +12,7 @@ on:
       - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
       - "tests/android_matriarch_checkpoint.gd"
+      - "tests/android_rostam_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -29,6 +30,7 @@ on:
       - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
       - "tests/android_matriarch_checkpoint.gd"
+      - "tests/android_rostam_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -202,6 +204,20 @@ jobs:
           test -s "$fixture/settings.json"
           echo "DIVSLAYER_ANDROID_FIXTURE_DIR=$fixture" >> "$GITHUB_ENV"
 
+      - name: Generate the isolated Rostam QA checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d "$RUNNER_TEMP/rostam-fixture.XXXXXX")
+          mkdir -p "$root/fixture"
+          DIVSLAYER_ROSTAM_FIXTURE_DIR="$root/fixture" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" \
+            timeout 65s godot --headless --fixed-fps 60 --path . -- --test res://tests/android_rostam_checkpoint.gd 2>&1 | tee build/android/fixture-rostam.txt
+          grep -Fx 'DIVSLAYER_ROSTAM_CHECKPOINT_LOCAL_PASS' build/android/fixture-rostam.txt
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-rostam.txt
+          test -s "$root/fixture/save.json"
+          test -s "$root/fixture/settings.json"
+          echo "DIVSLAYER_ROSTAM_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -244,6 +260,8 @@ jobs:
             build/android/emulator-matriarch-encounter.png
             build/android/emulator-matriarch-dodge-*.png
             build/android/fixture-checkpoint.txt
+            build/android/fixture-rostam.txt
+            build/android/emulator-rostam-*.png
             build/android/transport-attempt-*.log
             build/android/transport-first-evidence/
           if-no-files-found: warn
@@ -263,6 +281,8 @@ jobs:
             build/android/emulator-matriarch-encounter.png
             build/android/emulator-matriarch-dodge-*.png
             build/android/fixture-checkpoint.txt
+            build/android/fixture-rostam.txt
+            build/android/emulator-rostam-*.png
             build/android/emulator-launch.png
             build/android/emulator-window.txt
             build/android/screenshot-sha256.txt

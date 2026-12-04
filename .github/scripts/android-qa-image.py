@@ -196,6 +196,31 @@ def check_roll(before, *captures):
     print("DIVSLAYER_ANDROID_MATRIARCH_DODGE_PASS")
 
 
+def check_rostam_lane(path):
+    # The seed fixes the hero at the horizontal camera center and north/south
+    # axis. Require both sustained orange boundaries, not one gold UI item
+    # or the straw post. Bounds come from the rendered 20:9 yard fixture.
+    w, h, channels, rows = decode_rgba(path, rows_through=0.90)
+    first, last = int(h * 0.34), int(h * 0.88)
+    if not (2.18 <= w / h <= 2.25) or last <= first:
+        raise SystemExit("Rostam lane check requires the 20:9 landscape QA viewport.")
+    scores = []
+    for left, right in [(0.460, 0.473), (0.527, 0.540)]:
+        peak = 0.0
+        for x in range(int(left * w), int(right * w) + 1):
+            i = x * channels
+            count = 0
+            for line in rows[first:last]:
+                r, g, b = line[i:i + 3]
+                if r >= 115 and r - g >= 30 and g - b >= 16:
+                    count += 1
+            peak = max(peak, count / (last - first))
+        scores.append(peak)
+    print(f"ANDROID_ROSTAM_LANE_RAILS left={scores[0]:.3f} right={scores[1]:.3f}")
+    if min(scores) < 0.75:
+        raise SystemExit("Two sustained boundaries of Rostam's first charge lane are not visible.")
+
+
 if __name__ == "__main__":
     import sys
 
@@ -206,6 +231,8 @@ if __name__ == "__main__":
             check_continue(path)
         case ["boss", before, after]:
             check_boss(before, after)
+        case ["rostam-lane", path]:
+            check_rostam_lane(path)
         case ["roll", before, first, second, *later]:
             check_roll(before, first, second, *later)
         case ["validate-frame", path, width, height]:
@@ -217,4 +244,4 @@ if __name__ == "__main__":
                 raise SystemExit("Invalid screenshot header.")
             print(*struct.unpack(">II", header[16:24]))
         case _:
-            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | roll BEFORE CAPTURE1 CAPTURE2 [MORE …] | validate-frame PNG WIDTH HEIGHT | size PNG")
+            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | roll BEFORE CAPTURE1 CAPTURE2 [MORE …] | rostam-lane PNG | validate-frame PNG WIDTH HEIGHT | size PNG")

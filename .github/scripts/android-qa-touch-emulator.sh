@@ -290,3 +290,62 @@ assert_game_window
 python3 "$img" boss "$title_checkpoint" "${frames[6]}"
 python3 "$img" roll "$boss_checkpoint" "${frames[@]}"
 sha256sum "${frames[@]}" >> build/android/screenshot-sha256.txt
+
+# A separate save and independent Continue tap after the Shadowfen gates.
+# Use the same already-verified disposable .qa emulator; never reset a user's app.
+rostam_fixture=${DIVSLAYER_ROSTAM_FIXTURE_DIR:?set by the Android QA workflow}
+test -s "$rostam_fixture/save.json"
+test -s "$rostam_fixture/settings.json"
+[[ "$serial" =~ ^emulator-[0-9]+$ ]]
+[[ "$(timeout 10s adb get-serialno | tr -d '\r')" == "$serial" ]]
+wait_for_adb
+timeout 15s adb shell am force-stop "$package"
+timeout 20s adb shell pm clear "$package" | tr -d '\r' | grep -Fx Success
+timeout 20s adb shell -T "run-as $package sh -c 'mkdir -p files && test ! -e files/save.json && test ! -e files/save.json.bak'"
+for file in save.json settings.json; do
+  timeout 20s adb shell -T "run-as $package sh -c 'cat > files/$file'" < "$rostam_fixture/$file"
+  timeout 20s adb exec-out run-as "$package" cat "files/$file" | cmp "$rostam_fixture/$file" -
+done
+timeout 25s adb shell monkey -p "$package" 1
+sleep 12
+wait_for_adb
+assert_game_window yes
+rostam_title=build/android/emulator-rostam-title.png
+rostam_ready=false
+for attempt in 1 2 3 4 5; do
+  capture_checkpoint_frame emulator-rostam-title
+  if python3 "$img" continue "$rostam_title"; then
+    rostam_ready=true
+    break
+  fi
+  sleep 2
+done
+if [[ "$rostam_ready" != true ]]; then
+  echo '::error::The disposable Rostam fixture did not produce the expected Continue button.'
+  exit 1
+fi
+read -r rostam_width rostam_height < <(python3 "$img" size "$rostam_title")
+assert_game_window
+timeout 15s adb shell input tap "$((rostam_width * 760 / 1000))" "$((rostam_height * 605 / 1000))"
+sleep 2
+rostam_visible=false
+for attempt in {1..10}; do
+  capture_checkpoint_frame "emulator-rostam-lane-$attempt"
+  if python3 "$img" rostam-lane "build/android/emulator-rostam-lane-$attempt.png"; then
+    rostam_visible=true
+    break
+  fi
+  sleep 0.23
+done
+if [[ "$rostam_visible" != true ]]; then
+  echo '::error::Continue did not reveal the resumed charge lane in Rostam’s yard.'
+  exit 1
+fi
+assert_game_window
+timeout 30s adb logcat -d -v time > build/android/emulator-logcat.txt
+if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/emulator-logcat.txt; then
+  echo '::error::Android runtime reported a fatal or Godot script error during Rostam’s checkpoint.'
+  exit 1
+fi
+sha256sum "$rostam_title" build/android/emulator-rostam-lane-*.png >> build/android/screenshot-sha256.txt
+echo 'DIVSLAYER_ANDROID_ROSTAM_CONTINUE_LANE_PASS'
