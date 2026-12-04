@@ -6,6 +6,8 @@ extends Node2D
 
 const POST := Vector2(530, 236)      # feet of the post
 const ROLL_R := 46.0
+const LANE_HALF_LENGTH := 180.0
+const LANE_WIDTH := 50.0
 const MARK_SEC := 1.15
 const PAUSE := 1.6
 const FIRST_MARK := 3.0      # the first blow of a drill waits for its words to be read (v0.24, playtest)
@@ -119,7 +121,7 @@ func _process(dt: float) -> void:
 				_say(T.line("come_back"))
 			else:
 				_next = FIRST_MARK
-				_say(T.line("t_sig_" + Game.cls) if T.step() == "sig" else T.line("t_" + T.step()))
+				_say(T.line("t_sig_" + Game.cls) if T.step() == "sig" else (T.roll_hint() if T.step() == "roll" else T.line("t_" + T.step())))
 			Game.stats_changed.emit()
 	if far or not T.step() in ["roll", "block"] or _live:
 		return
@@ -134,7 +136,16 @@ func _mark(p: Node, kind: String) -> void:
 	_rolls0 = int(p.rolls_n)
 	var at: Vector2 = p.global_position + Vector2(0, -6)
 	var col := Color8(255, 150, 60) if kind == "roll" else Color8(120, 170, 255)
-	world.bossfx.circle(at, ROLL_R, MARK_SEC if kind == "roll" else MARK_SEC + 0.25, col, _land.bind(kind), null)
+	if kind == "roll" and Game.Tut.roll_lane_next():
+		# Same lane geometry as a boss charge, with a longer teaching
+		# window. A roll straight down the lane cannot outrun either end.
+		var aim: Vector2 = p.pc() - (POST + Vector2(0, -17))
+		var axis := aim.normalized() if aim.length() > 5.0 else Vector2.DOWN
+		var pc: Vector2 = p.pc()
+		world.bossfx.lane(pc - axis * LANE_HALF_LENGTH, pc + axis * LANE_HALF_LENGTH, LANE_WIDTH,
+			MARK_SEC, Color8(255, 80, 60), _land.bind(kind), null)
+	else:
+		world.bossfx.circle(at, ROLL_R, MARK_SEC if kind == "roll" else MARK_SEC + 0.25, col, _land.bind(kind), null)
 	var r := rostam()
 	if r:
 		var spr = r.get_child(0)
@@ -149,6 +160,8 @@ func _land(t: Dictionary, kind: String) -> void:
 	if p == null:
 		return
 	var T = Game.Tut
+	if T.step() != kind or _far or p.global_position.distance_to(POST) > 300.0:
+		return
 	var r := rostam()
 	if r:
 		var spr = r.get_child(0)
@@ -156,15 +169,16 @@ func _land(t: Dictionary, kind: String) -> void:
 			spr.play("idle_down")
 	world.burst(t["pos"], Color(1, 0.8, 0.5) if kind == "roll" else Color(0.7, 0.85, 1.0), 12, 120.0)
 	Sfx.play("heavy", -6.0)
-	var inside: bool = world.bossfx.in_circle(t)
+	var inside: bool = world.bossfx.inside(t)
+	var lane: bool = t.get("kind") == "lane"
 	match kind:
 		"roll":
 			# (v0.26, playtest: walking out of the ring counted, so the drill could pass without the button it teaches)
-			var rolled: bool = p.dodge_iframes > 0.0 or int(p.rolls_n) > _rolls0
+			var rolled: bool = int(p.rolls_n) > _rolls0 or (not lane and p.dodge_iframes > 0.0)
 			if not inside and not rolled:
 				world.float_text(p.global_position + Vector2(0, -56), T.line("walked"), Color(1, 0.85, 0.6), true)
 				_next = 0.8
-			elif not inside or p.dodge_iframes > 0.0:
+			elif not inside or (not lane and p.dodge_iframes > 0.0):
 				T.st()["rolls"] = int(T.st().get("rolls", 0)) + 1
 				var n := int(T.st()["rolls"])
 				world.float_text(p.global_position + Vector2(0, -56), T.fmt("rolled", [mini(n, T.ROLLS), T.ROLLS]), Color(0.75, 1.0, 0.8))
@@ -178,9 +192,11 @@ func _land(t: Dictionary, kind: String) -> void:
 					Game.v18()["tips"] = tips
 					_say(T.line("good") + " " + T.line("t_block"))
 				else:
+					Game.save_game()
 					Game.stats_changed.emit()
+					_say(T.roll_hint())
 			else:
-				_miss(p)
+				_miss(p, lane)
 		"block":
 			if inside and p.blocking:
 				world.float_text(p.global_position + Vector2(0, -56), T.line("blocked"), Color(0.75, 0.9, 1.0))
@@ -194,8 +210,8 @@ func _land(t: Dictionary, kind: String) -> void:
 				_miss(p)
 
 ## a blow that would have landed: no harm in the yard, only a nudge and "Again!"
-func _miss(p: Node) -> void:
-	world.float_text(p.global_position + Vector2(0, -56), Game.Tut.line("again"), Color(1, 0.7, 0.55), true)
+func _miss(p: Node, lane := false) -> void:
+	world.float_text(p.global_position + Vector2(0, -56), Game.Tut.line("roll_lane_again" if lane else "again"), Color(1, 0.7, 0.55), true)
 	p.knock(Vector2(0, 14))
 	world.shake(3.0)
 

@@ -64,6 +64,13 @@ func arena(t: String, intro_seen := true, html_stats := true) -> Node:
 	Game.test_hp = float(s[5]) if html_stats and float(s[5]) > 0.0 else -1.0
 	Game.test_atk = float(s[6]) if html_stats and float(s[6]) > 0.0 else -1.0
 	Game.hp = Game.max_hp()
+	if t == "boss" and not Game.rehearsal:
+		Game.set_q(1, "active")
+		Game.begin_quest_progress("q1", "boss_ready")
+	if t == "matriarch":
+		Game.set_q(1, "done")
+		Game.set_q(2, "done")
+		Game.set_q(3, "active")
 	if t == "zahhak":
 		Game.Ch3.st()["banner"] = true
 	if intro_seen:
@@ -428,6 +435,9 @@ func mechanics() -> void:
 		and int(Game.v18()["kills"].get("boss", 0)) == 1 and Game.q(1) == "complete" and not main.hud.boss_ui.showing(), {"banner": main.hud.boss_ui.banner_a.text, "q1": Game.q(1)})
 
 	printerr("STEP: touch controls: stick, attack button, release during a pause")
+	# The coordinates below intentionally use the left-side stick, independent
+	# of which handedness a prior suite saved in this shard.
+	Game.set_setting("left_hand", false)
 	Game.new_game("warrior")
 	main.player.revive()
 	main.goto_map("village", Vector2(433, 524))
@@ -442,12 +452,15 @@ func mechanics() -> void:
 	await real(0.05)
 	get_tree().paused = false
 	var stick_freed: bool = main.player.joy == Vector2.ZERO
-	var ab: Dictionary = main.hud.pad.buttons()["attack"]
+	var pad: Control = main.hud.pad
+	var ab: Dictionary = pad.buttons()["attack"]
+	var swings_before: int = main.player.swings
 	touch(1, ab["pos"], true)
+	var captured: bool = pad.held.get(1, "") == "attack" and main.player.hold_attack
 	await frames(2)
-	var swung: bool = main.player.attacking > 0.0 or main.player.hold_attack
 	touch(1, ab["pos"], false)
-	await frames(2)
+	await frames(16)
+	var swung: bool = captured and main.player.swings == swings_before + 1 and not pad.held.has(1)
 	check("touch_stick_moves", walked > 40.0, walked)
 	check("touch_release_while_paused", stick_freed)
 	check("touch_attack_button", swung and not main.player.hold_attack)
@@ -621,14 +634,14 @@ func click(btn: Control) -> void:
 func touch(i: int, pos: Vector2, down: bool) -> void:
 	var ev := InputEventScreenTouch.new()
 	ev.index = i
-	ev.position = pos
+	ev.position = main.hud.pad.get_global_transform_with_canvas() * pos
 	ev.pressed = down
 	get_viewport().push_input(ev, true)
 
 func drag(i: int, pos: Vector2) -> void:
 	var ev := InputEventScreenDrag.new()
 	ev.index = i
-	ev.position = pos
+	ev.position = main.hud.pad.get_global_transform_with_canvas() * pos
 	get_viewport().push_input(ev, true)
 
 # ================================================================ balance bot

@@ -700,6 +700,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 	var point := quest_point_definition(map_key, point_id)
 	if point.is_empty():
 		return false
+	if point.get("kind") == "hom_wolf_trail":
+		return Ch2.wolf_trail_point_available(map_key, point)
 	var quest_id := str(point.get("quest_id", ""))
 	if quest_id == "" or not quest_is_active(quest_id):
 		return false
@@ -714,10 +716,16 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	if not quest_point_available(map_key, point_id):
 		return {}
 	var point := quest_point_definition(map_key, point_id)
-	var quest_id := str(point.get("quest_id", ""))
-	var progress := quest_progress(quest_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if point.get("kind") == "hom_wolf_trail":
+		var advanced_trail := Ch2.wolf_trail_interact(point)
+		if advanced_trail:
+			save_game()
+			stats_changed.emit()
+		return {"title": title, "text": message, "pages": [message], "advanced": advanced_trail}
+	var quest_id := str(point.get("quest_id", ""))
+	var progress := quest_progress(quest_id)
 	var advanced := false
 	if str(point.get("kind", "")) == "collect":
 		var collection_id := str(point.get("collection", ""))
@@ -750,9 +758,13 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 		var completion := t(str(point.get("completion_en", "")), str(point.get("completion_fa", "")))
 		if completion != "":
 			message += "\n" + completion
+	var pages: Array[String] = [message]
+	var followup := t(str(point.get("followup_en", "")), str(point.get("followup_fa", "")))
+	if not followup.is_empty():
+		pages.append(followup)
 	save_game()
 	stats_changed.emit()
-	return {"title": title, "text": message, "advanced": advanced}
+	return {"title": title, "text": message, "pages": pages, "advanced": advanced}
 
 func quest_point_target(quest_id: String, step: String) -> Dictionary:
 	for map_key in quest_point_database().keys():
@@ -763,6 +775,16 @@ func quest_point_target(quest_id: String, step: String) -> Dictionary:
 			if quest_point_available(str(map_key), point_id):
 				return {"map": str(map_key), "pos": Vector2(float(point.get("x", 0)), float(point.get("y", 0))), "kind": "quest_point"}
 	return {}
+
+## The north passage belongs to Q1. More recent partial saves keep their
+## clue stage; the existing pre-staging migration lands at boss_ready.
+func q1_crypt_open() -> bool:
+	match q(1):
+		"complete", "done":
+			return true
+		"active":
+			return quest_step("q1") in ["crypt_entry", "crypt_inscription", "boss_ready"]
+	return false
 
 func on_map_entered(map_key: String) -> void:
 	if map_key == "dungeon" and q(1) == "active" and quest_step("q1") == "crypt_entry":
@@ -809,7 +831,9 @@ func is_boss_type(type: String) -> bool:
 func elder_lines() -> Array:
 	var lines := []
 	if q(1) == "not_started":
-		set_q(1, "active")
+		# Save and signal only after the stage exists. An active q1 with no
+		# stage is reserved for old saves and otherwise migrates to boss_ready.
+		state["q1"] = "active"
 		begin_quest_progress("q1", "forest_clues")
 		# (v0.24) Zal, lord of Zabol, Rostam's father: he knows whom he speaks to
 		lines = [t("Welcome to Zabol, ember-bearer. I am Zal, son of Sam.", "به زابل خوش آمدی، اخگردار. من زالم، پسرِ سام."),
@@ -822,8 +846,8 @@ func elder_lines() -> Array:
 				"از آن روز که زنجیرهای دماوند ترک برداشت، بدی‌های کهن چون پژواک بازگشته‌اند. پژواکِ ارژنگ دیو — همان که پسرم در مازندران کشت — آن سوی جنگلِ شمالی در سردابِ فرورفته سایه می‌بافد."),
 			t("Rostam's blade passes through an echo like mist; only the ember can return it to dust. Sindokht sells blades and provisions, Kavian forges armour, and Rostam will teach you what he can.",
 				"تیغِ رستم از پژواک می‌گذرد، چنان‌که از مه؛ تنها اخگر آن را به خاک برمی‌گرداند. سیندخت تیغ و توشه می‌فروشد، کاویان زره می‌سازد، و رستم هر چه بتواند یادت می‌دهد."),
-			t("The road to the Crypt runs through the Whispering Forest. Find two of the three signs left by the echo; each will bring you closer to the sealed hall.",
-				"راهِ سرداب از جنگل نجواگر می‌گذرد. دو نشانه از سه نشانهٔ به‌جامانده از پژواک را پیدا کن؛ هرکدام تو را به تالار مهرگاه نزدیک‌تر می‌کند.")]
+			t("The road to the Crypt runs through the Whispering Forest. Find two of the three signs left by the echo. Together they open the northern passage.",
+				"راهِ سرداب از جنگل نجواگر می‌گذرد. دو نشانه از سه نشانهٔ به‌جامانده از پژواک را پیدا کن. با دو نشانه، گذرگاه شمالی باز می‌شود.")]
 	elif q(1) == "active":
 		match quest_step("q1"):
 			"forest_clues":
@@ -837,8 +861,13 @@ func elder_lines() -> Array:
 	elif q(1) == "complete":
 		# (v0.24, critic: Rostam slew the white elephant as a child — no one in Zabol was "quicker at your age")
 		lines = [t("Arzhang's echo is dust! Take this gold, ember-bearer. Sam himself would be glad of this news.", "پژواکِ ارژنگ خاک شد! این سکه‌ها را بگیر، اخگردار. سام هم اگر بود، از این خبر شاد می‌شد."),
-			t("Yet... as it fell, an ancient seal cracked with it.", "اما... با افتادنش، مُهری کهن هم ترک برداشت."),
-			t("Rest well. Come speak with me again soon.", "خوب بیاسا. به‌زودی دوباره نزدم بیا.")]
+			t("Yet... as it fell, an ancient seal cracked with it.", "اما... با افتادنش، مُهری کهن هم ترک برداشت.")]
+		# The HUD points to Jamshid immediately after Zal finishes paying the reward.
+		if q(2) != "complete" and q(3) != "complete" and brann_sync() == "core":
+			lines.append(t("The Warden Core is still warm. Take it to Jamshid here in Zabol; he'll know what to make of it.",
+				"هستهٔ نگهبان هنوز گرم است. آن را همین‌جا در زابل به جمشید برسان؛ او می‌داند با آن چه کند."))
+		else:
+			lines.append(t("Rest well. Come speak with me again soon.", "خوب بیاسا. به‌زودی دوباره نزدم بیا."))
 	elif q(2) == "not_started":
 		set_q(2, "active")
 		lines = [t("The seal east of the forest is broken. Ash chokes the wind.", "مُهرِ شرقِ جنگل شکسته است. خاکستر نفسِ باد را بند آورده."),
@@ -854,12 +883,12 @@ func elder_lines() -> Array:
 		set_q(3, "active")
 		lines = [t("Whispers spread of a deeper darkness — the Shadowfen Bog west of the peaks.", "زمزمهٔ تاریکیِ ژرف‌تری پیچیده — مردابِ سایه، غربِ قله‌ها."),
 			t("The Sorceress's echo poisons the land, and Bid the Div haunts the bog in the shape of a toad.", "پژواکِ زنِ جادو زمین را زهرآگین می‌کند، و دیو بید به پیکرِ وزغ در مرداب می‌گردد."),
-			t("Rudabeh, my wife, brews potions and scrolls from herbs. The day Rostam was born, a feather of the Simorgh saved her life — she has known the herbs ever since. Speak with her! Then hunt the Sorceress.",
-				"رودابه، همسرم، از گیاه معجون و طومار دم می‌کند. روزی که رستم زاده شد، پرِ سیمرغ جانش را خرید و از آن روز گیاهان را می‌شناسد. با او سخن بگو! بعد زنِ جادو را شکار کن.")]
+			t("Hunt the Sorceress. If you'd like to brew potions or scrolls, ask my wife Rudabeh about her herbs. She learned their secrets when a feather of the Simorgh saved her life at Rostam's birth.",
+				"زنِ جادو را شکار کن. اگر خواستی معجون یا طوماری بسازی، با همسرم رودابه دربارهٔ گیاهان دارویی سخن بگو. از روزی که پرِ سیمرغ هنگام زاده‌شدنِ رستم جانش را نجات داد، رازِ آن گیاهان را می‌داند.")]
 	elif q(3) == "active":
 		lines = [t("The Shadowfen lies west through the Ashen Peaks. Beware its poison.", "مردابِ سایه در غرب است، از میانِ قله‌های خاکستر. از زهرش بپرهیز.")]
 	elif q(3) == "complete":
-		lines = [t("The Sorceress's echo is dust! The bog is cleansed.", "پژواکِ زنِ جادو خاک شد! مرداب پاک شد."),
+		lines = [t("The Sorceress's echo is dust. If you return to the bog, tread carefully: the pools are still poisonous.", "پژواکِ زنِ جادو خاک شد. اگر به مرداب برگشتی، مراقب باش: آبگیرها هنوز زهرآگین‌اند."),
 			t("The ember burns hotter on your hand. Whatever you are, it has not let you go. Take this last reward!", "اخگر روی دستت داغ‌تر می‌سوزد. هر که باشی، رهایت نکرده است. این پاداشِ آخر را بگیر!")]
 	else:
 		# (v0.19) chapter 2 speaks through the Elder once his three quests are done
@@ -879,20 +908,24 @@ func elder_lines() -> Array:
 	save_game()
 	return lines
 
+## Some older saves recorded a Sorceress victory before the King's turn-in.
+## Keep that victory, but don't advertise or pay it until Zal finishes the King.
+func _sorceress_reward_ready() -> bool:
+	return q(2) == "done" and q(3) == "complete"
+
 ## does Zal have something new to say (a quest to give, a reward to pay)? -> the "!" marker
 func elder_has_news() -> bool:
 	if q(1) == "not_started":
 		return true
-	for n in [1, 2, 3]:
-		if q(n) == "complete":
-			return true
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
+		return true
 	return (q(1) == "done" and q(2) == "not_started") or (q(2) == "done" and q(3) == "not_started") or Ch2.has_news("elder") or Ch3.has_news("elder") or Ch4.has_news("elder")
 
 ## rewards are paid when the conversation ends; returns a message to show, or ""
 func elder_dialog_done() -> String:
 	var rewards := {1: 100, 2: 300, 3: 500}
 	for n in [1, 2, 3]:
-		if q(n) == "complete":
+		if q(n) == "complete" and (n != 3 or _sorceress_reward_ready()):
 			set_q(n, "done")
 			state["gold"] = int(state.get("gold", 0)) + rewards[n]
 			save_game()
@@ -913,7 +946,10 @@ func boss_defeated(type: String) -> String:
 		msg = t("The echo of %s is dust again!" % no_the(str(enemy_def(type).get("name", type))), "پژواکِ %s به خاک برگشت!" % enemy_name(type))
 	if type == "boss" and brann() == "none":
 		brann_set("core")
-		msg += "\n" + Story.line("core_got")
+		if q(1) != "done" or q(2) == "complete" or _sorceress_reward_ready():
+			msg += "\n" + t("Warden Core recovered. Report to Zal first.", "هستهٔ نگهبان به دست آمد. اول نزد زال برگرد.")
+		else:
+			msg += "\n" + Story.line("core_got")
 	elif type == "anvilward" and brann() == "anvil":
 		brann_set("anvil_done")
 		msg += "\n" + Story.line("o_anvil_back")
@@ -964,7 +1000,7 @@ func objective() -> String:
 	if c4o != "":
 		return c4o
 	# (v0.24, playtest: after Arzhang the compass sent the hero to Jamshid first) Zal's reward and the tale lead
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
 	var bo := brann_objective()
 	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()):
@@ -973,7 +1009,7 @@ func objective() -> String:
 		return t("Speak with Zal in the village", "با زال در دهکده صحبت کن")
 	if q(1) == "active":
 		return _q1_objective()
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
 	if q(2) == "not_started":
 		return t("Speak with Zal", "با زال صحبت کن")
@@ -1079,7 +1115,7 @@ func region_open(map_key: String) -> bool:
 		"alborz":
 			return Ch4.path_open()
 		"alborz_eyrie":
-			return Ch4.step() in ["return", "done"]
+			return Ch4.eyrie_open()
 	return true
 
 ## where the compass points for the shrines: the altar inside an unfinished shrine, else the nearest unfinished
@@ -1345,6 +1381,8 @@ func brann_lines() -> Array:
 	match brann_sync():
 		"core":
 			ids = ["d_core1", "d_core2", "d_core3", "d_core4"]
+			if q(2) == "not_started":
+				ids.insert(3, "d_core_road")
 		"anvil":
 			ids = ["d_anvil"]
 		"anvil_done":
@@ -1655,11 +1693,11 @@ func quest_target() -> Dictionary:
 		return c4t
 	var g := world_graph()
 	var elder := {"map": "village", "pos": _v(g.get("village", {}).get("npcs", {}).get("elder", [443, 334])), "kind": "npc"}
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder            # (v0.24) as the objective: Zal's reward first
 	if ["core", "anvil_done", "ignarok_done"].has(brann_sync()):
 		return brann_target()
-	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder
 	if q(1) == "active":
 		return _q1_target(g)
@@ -1914,7 +1952,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
 		"attack": [KEY_SPACE, KEY_J], "dodge": [KEY_V, KEY_K], "potion": [KEY_Q], "interact": [KEY_E],
-		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_V, KEY_B], "shove": [KEY_F, KEY_H],
+		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_B], "shove": [KEY_F, KEY_H],
 	}
 	for a in keys:
 		if not InputMap.has_action(a):

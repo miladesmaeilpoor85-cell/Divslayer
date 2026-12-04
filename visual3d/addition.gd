@@ -40,9 +40,7 @@ func _forest(ref):
  var world=ref.get_ref()
  if not is_instance_valid(world) or world.is_queued_for_deletion() or world.key!="forest":return
  if not is_instance_valid(world.ysort):return
- if get_node("/root/Game").rehearsal and get_node("/root/Game").practice_stage=="ForestQuickStart":
-  for enemy in get_tree().get_nodes_in_group("enemies"):
-   if enemy.world==world and enemy.type=="slime":enemy.queue_free()
+ _clear_rehearsal_enemies(world,"ForestQuickStart")
  var wheel=preload("res://visual3d/wheel.gd").new()
  wheel.name="SplinteredWheel"
  wheel.position=Vector2(739,578)
@@ -54,10 +52,18 @@ func _forest(ref):
 func _crypt(ref):
  var w=ref.get_ref()
  if not is_instance_valid(w) or w.is_queued_for_deletion() or w.key!="dungeon":return
+ _clear_rehearsal_enemies(w,"CryptQuickStart")
  var echo=preload("res://visual3d/echo.gd").new()
  echo.name="EmberEcho"
  echo.position=Vector2(426,654)
  w.ysort.add_child(echo)
+
+# Puzzle and hazard drills should not be interrupted by story combat.
+func _clear_rehearsal_enemies(world,stage):
+ var game=get_node("/root/Game")
+ if not game.rehearsal or game.practice_stage!=stage:return
+ for enemy in get_tree().get_nodes_in_group("enemies"):
+  if enemy.world==world:enemy.queue_free()
 
 func _quick_button(ref):
  var source=ref.get_ref()
@@ -161,6 +167,12 @@ func _boss_visual(ref):
  var director=preload("res://visual3d/ward_duel.gd").new()
  director.name="WardDuel"
  b.add_child(director)
+ var game=get_node("/root/Game")
+ # Every spawn in this drill uses the same preset, including a rematch.
+ if game.rehearsal and game.practice_stage=="DuelQuickStart" and b.world.key=="dungeon" and not b.dead:
+  b.max_hp=minf(b.max_hp,480.)
+  b.hp=b.max_hp*.60
+  b._check_phase()
 
 func _duel(button,hero_class):
  var g=get_node("/root/Game")
@@ -173,12 +185,6 @@ func _duel(button,hero_class):
  g.set_q(1,"active")
  g.set_quest_step("q1","boss_ready")
  m.goto_map("dungeon",Vector2(715,670))
- await get_tree().process_frame
- var boss=m.world.ysort.get_node_or_null("Enemy_boss")
- if boss and not boss.dead:
-  boss.max_hp=minf(boss.max_hp,480.)
-  boss.hp=boss.max_hp*.60
-  boss._check_phase()
 
 func _relic(ref):
  var world=ref.get_ref()

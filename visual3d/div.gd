@@ -54,6 +54,8 @@ func link(root,a,c,r1,r2,col):
 func _ready():
  b=get_parent()
  studio(Vector2i(160,160),3.65,Vector3(0,1.17,0),2.8)
+ # The intro can pause physics before our first tick. Hide the fallback immediately.
+ if is_instance_valid(b.anim):b.anim.self_modulate.a=0
  scale=Vector2.ONE*.60
  position=Vector2(0,-30)
  stage.add_child(body)
@@ -113,18 +115,29 @@ func _physics_process(dt):
    aiming=true
    break
  var rush:bool=b.motion.get("kind","")=="dash"
+ if b.staggered>0.:
+  aiming=false
+  rush=false
+  dest=b.global_position.direction_to(player.global_position)
  if rush:dest=b.motion.v.normalized()
  if dest.length_squared()>.1:heading=dest
  var yaw=atan2(heading.x,heading.y)
  body.rotation.y=yaw if aiming or rush else lerp_angle(body.rotation.y,yaw,minf(1,dt*14))
- var braced= .48+fraction*.42 if aiming else (1. if rush else 0.)
+ # Presentation only: loaded pose follows the existing lane; release follows dash.
+ # Stagger suppresses only this pose, not any queued gameplay warning or callback.
+ var preload_weight := lerpf(.64, 1., fraction) if aiming else 0.
+ var release_weight := 1. if rush else 0.
+ var calm := 1. - maxf(preload_weight, release_weight)
  var stunned:bool=b.staggered>0.
- chest.rotation.x=.12*sin(time*2)+.40*braced+(.43 if stunned else 0.)
- head.rotation.x=-.24*braced+(.40 if stunned else 0.)
- arms[0].rotation.x=-.95*braced-.11*sin(time*3)
- arms[1].rotation.x=.63*braced+.11*sin(time*3)
- arms[0].position.y=.48-.30*braced
- chest.position.y=1.02-.18*braced+sin(time*2.4)*.025-(.18 if stunned else 0.)
+ chest.rotation.x=.12*sin(time*2)*calm-.16*preload_weight+.76*release_weight+(.43 if stunned else 0.)
+ head.rotation.x=.12*preload_weight+.19*release_weight+(.40 if stunned else 0.)
+ arms[0].rotation.x=-.83*preload_weight+.60*release_weight-.11*sin(time*3)*calm
+ arms[1].rotation.x=1.00*preload_weight-.92*release_weight+.11*sin(time*3)*calm
+ arms[0].rotation.z=-.34*preload_weight+.16*release_weight
+ arms[1].rotation.z=.34*preload_weight-.16*release_weight
+ arms[0].position.y=.48-.18*preload_weight-.10*release_weight
+ chest.position.y=1.02-.43*preload_weight-.05*release_weight+sin(time*2.4)*.025*calm-(.18 if stunned else 0.)
+ chest.position.z=-.18*preload_weight+.21*release_weight
  if b.shield<last_ward:burst=.52
  last_ward=b.shield
  for j in wards.size():wards[j].visible=j<b.shield

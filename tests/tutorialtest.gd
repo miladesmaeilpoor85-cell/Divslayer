@@ -157,14 +157,27 @@ func run(m: Node) -> void:
 	p.global_position = t2["pos"] + Vector2(110, 10)
 	await land(t2)
 	check("rolled_out", int(T.st()["rolls"]) == 1)
-	# through it, rolling as it lands
+	# The second mark uses Arzhang's lane, not another circle. Rolling
+	# along it and staying inside doesn't teach the sidestep.
 	p.global_position = tr.POST + Vector2(-80, 20)
 	var t3: Dictionary = await next_mark()
+	check("rostam_second_blow_marks_a_charge_lane", t3.get("kind") == "lane"
+		and t3.get("w") == 50.0 and main.world.bossfx.in_lane(t3))
 	while main.world.bossfx.tele.has(t3) and float(t3["t"]) > 0.05:
 		await frames(1)
 	p.dodge_iframes = 0.3
+	p.rolls_n += 1
 	await land(t3)
-	check("rolled_through", T.step() == "block", [T.step(), T.st()["rolls"]])
+	check("rolling_inside_lane_does_not_count", T.step() == "roll" and T.st()["rolls"] == 1)
+	p.global_position = tr.POST + Vector2(-80, 20)
+	var tside: Dictionary = await next_mark()
+	if not tside.is_empty():
+		var segment: Vector2 = tside["b"] - tside["pos"]
+		p.rolls_n += 1
+		p.global_position += segment.normalized().orthogonal() * 70.0
+		await land(tside)
+	check("sideways_roll_finishes_the_lane_lesson", T.step() == "block" and T.st()["rolls"] == 2,
+		[T.step(), T.st()["rolls"]])
 
 	# ---- the shield: hold Block as his blow falls
 	var gold0: int = int(Game.state["gold"])

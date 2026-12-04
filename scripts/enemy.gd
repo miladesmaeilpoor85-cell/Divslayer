@@ -789,6 +789,19 @@ func _voice(dying: bool) -> void:
 ## foes in plate or stone ring like metal when struck (V17.ARMORED); (v0.34) the elephant and the divs of flesh no longer do
 const ARMORED := {"frostknight": 1, "moltencore": 1, "captain": 1, "anvilward": 1, "boss2": 1, "kondrow": 1, "zahhak": 1}
 
+## Retreat an arena summon without giving a kill, XP, gold or loot.
+func dismiss_arena_summon() -> void:
+	if dead:
+		return
+	dead = true
+	remove_from_group("enemies")
+	set_physics_process(false)
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.28)
+	tw.tween_callback(queue_free)
+
 func die() -> void:
 	dead = true
 	remove_from_group("enemies")

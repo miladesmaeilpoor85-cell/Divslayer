@@ -78,6 +78,7 @@ Project metadata identifies these six ambience recordings as CC0 1.0. Verify the
 - **Ambient Bird Sounds (cut to loop)** — isaiah658 — [source](https://opengameart.org/content/ambient-bird-sounds) — project metadata: CC0 1.0
 - **Fireplace Sound loop (cut to loop)** — PagDev — [source](https://opengameart.org/content/fireplace-sound-loop) — project metadata: CC0 1.0
 - **Loopable Dungeon Ambience** — JaggedStone — [source](https://opengameart.org/content/loopable-dungeon-ambience) — project metadata: CC0 1.0
+  - Shared cave ambience uses the existing edited loop. The Sunken Crypt alone uses [the unchanged original file](field/crypt_cave.ogg). [Source and checksum](field/crypt_cave.LICENSE.md).
 - **loop_water_02 (40 CC0 water / splash / slime SFX)** — rubberduck — [source](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) — project metadata: CC0 1.0
 
 ## Sound effects / جلوه‌های صوتی

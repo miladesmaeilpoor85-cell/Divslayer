@@ -13,8 +13,8 @@ extends RefCounted
 ##   "descend" go down into the Wyrm's Hollow and slay the Dragon of Kashaf
 ##   "slain"   return to Zal: the epilogue and the end of the chapter
 ##   "done"
-## Side: Akvan's frost-heart -> Jamshid forges the Frostreaver and the Glacial Aegis. Hom the trapper's camp in the Vale:
-## "Wolves of the Vale" (8 frost wolves) and "The Lost Expedition" (3 journal pages in the snow), and his little shop.
+## Side: Akvan's frost-heart -> Jamshid's gear. Hom offers a trail-reading quest and three lost pages.
+## Already accepted wolf-count quests keep their original progress and payout.
 ## State: Game.state.c2 = {step, shards: {judgement, frost, memory}, heart: "none"|"have"|"forged", vault: [broken cells],
 ##        vault_open, hesk: {met, wolves, wolves_st, pages, pages_st}}
 
@@ -103,12 +103,29 @@ const L := {
 	# ---- Hom the trapper
 	"h1": ["Easy, stranger. Not many walk the Vale and keep their toes.", "آرام، غریبه. کم کسی از این دره رد می‌شود و انگشت‌های پایش سالم می‌ماند."],
 	"h2": ["Name's Hom. I trap, I trade, and I mind my fire. The wolves have gone wild since the ground started shaking.", "اسمم هوم است. تله می‌گذارم، داد و ستد می‌کنم و حواسم به آتشم هست. از وقتی زمین لرزیدن گرفته، گرگ‌ها وحشی شده‌اند."],
-	"h3": ["Thin the packs for me — eight of them — and I'll make it worth your while.", "گله‌ها را برایم کم کن — هشت تا — جبران می‌کنم."],
+	"h3": ["Find a way around the pack, not through it. Two trails split east of camp. The wind has smoothed yesterday's prints; fresh claws cut the crust. Follow the sharp prints to firm ground, then tell me where to walk.", "راهی دورِ گله پیدا کن، نه از میانش. شرق اردوگاه دو رد از هم جدا می‌شوند. باد ردِ دیروز را صاف کرده؛ چنگالِ تازه پوستهٔ برف را می‌شکافد. ردِ تیز را تا زمین سفت دنبال کن و برگرد بگو از کجا بگذرم."],
 	"h4": ["And if you find pages of a journal frozen in the snow... bring them. My brother led an expedition here. He never came back.", "و اگر برگه‌های یک دفترچه را یخ‌زده لای برف پیدا کردی... برایم بیاور. برادرم گروهی را به این دره آورد. هیچ‌وقت برنگشت."],
 	"h5": ["Need potions? I keep a few for travellers who pay.", "معجون لازم داری؟ چندتایی برای مسافرهایی که پول می‌دهند نگه می‌دارم."],
 	"h_prog": ["Wolves: %d of 8 · Pages: %d of 3. Warm your hands, then go on.", "گرگ‌ها: %s از ۸، برگه‌ها: %s از ۳. دست‌هایت را گرم کن، بعد برو."],
+	"h_trail_search": ["Find the sharp tracks east of camp, off the lake ice.", "شرق اردوگاه، دور از یخ دریاچه، ردهای تیز را پیدا کن."],
+	"h_trail_bank": ["Follow the tracks behind camp to the shelter cairn.", "رد را از پشت اردوگاه تا سنگ‌چینِ پناهگاه دنبال کن."],
+	"h_trail_ready": ["Report the safe route to Hom.", "مسیر امن را به هوم نشان بده."],
+	"h_w_trail": ["Firm ground behind the tents. Good. We can skirt the lake and leave the wolves to their hunt.", "زمین سفت پشت چادرها. خوب است. دریاچه را دور می‌زنیم و گرگ‌ها را به شکارشان وامی‌گذاریم."],
+	"h_pages_progress": ["Journal pages: %d of 3.", "برگه‌های دفترچه: %s از ۳."],
 	"h_w1": ["Eight wolves fewer. The nights are mine again — take this, with my thanks.", "هشت گرگ کمتر. شب‌ها دوباره مالِ من است — این را بگیر، با سپاس."],
-	"h_p1": ["His hand... this is his hand. So he reached the door of the Hollow.", "دست‌خطِ اوست... این دست‌خطِ اوست. پس تا درِ مغاک رسیده بود."],
+	"h_case_prompt": ["The carvings show three seals. The last page says what those seals did. What was the old watch-post really guarding?", "کنده‌کاری‌ها سه مُهر را نشان می‌دهند. برگ آخر می‌گوید این مُهرها چه می‌کردند. پاسگاه کهن واقعاً از چه چیزی نگهبانی می‌کرد؟"],
+	"h_case_road": ["The trade road from wolves", "جادهٔ بازرگانان در برابر گرگ‌ها"],
+	"h_case_seals": ["The seals that kept the Wyrm asleep", "مُهرهایی که اژدها را در خواب نگه می‌داشتند"],
+	"h_case_treasure": ["Akvan's buried treasure", "گنجِ پنهانِ اکوان"],
+	"h_case_read": ["Read the three pages again", "سه برگ را دوباره بخوان"],
+	"h_case_later": ["Come back later", "بعداً برمی‌گردم"],
+	"h_case_road_hint": ["The wolves are in the first entry. The second says the watch-post faced the Sanctum, not the road. Compare it with the last page.", "گرگ‌ها در برگ اول‌اند. برگ دوم می‌گوید پاسگاه رو به معبد بود، نه جاده. آن را با برگ آخر کنار هم بگذار."],
+	"h_case_treasure_hint": ["The last page names the shard in Akvan's chest, not a treasure. Think about what the carvings and the last page both mention.", "برگ آخر از تکهٔ کلید در سینهٔ اکوان می‌گوید، نه یک گنج. ببین کنده‌کاری‌ها و برگ آخر هر دو از چه حرف می‌زنند."],
+	"h_case_status": ["Review the journal with Hom", "با هوم دفترچه را بازخوانی کن"],
+	"h_case_resolved": ["Tell Hom what the pages show", "نتیجهٔ بازخوانی را به هوم بگو"],
+	"h_case1": ["The seals, then. My brother reached the old watch-post and worked out why the Wyrm slept. That's more than I knew yesterday.", "پس از مُهرها. برادرم تا پاسگاه کهن رسید و فهمید چرا اژدها خواب بود. همین را هم تا دیروز نمی‌دانستم."],
+	"h_case2": ["The pages don't say what happened to him after that. I won't pretend they do. But you brought back his last words.", "برگ‌ها نمی‌گویند بعد از آن چه به سرش آمد. نمی‌خواهم وانمود کنم که می‌گویند. اما تو آخرین کلماتش را برگرداندی."],
+	"h_p1": ["His hand... this is his hand. So he reached the old watch-post.", "دست‌خطِ اوست... این دست‌خطِ اوست. پس تا پاسگاه کهن رسیده بود."],
 	"h_p2": ["He wrote that the Wyrm only dreams while its seals hold. He was right, wasn't he.", "نوشته بود اژدها فقط تا وقتی مُهرهایش برجاست در خواب است. حق با او بود، نه؟"],
 	"h_p3": ["Take his compass charm. He'd want it to go where he couldn't.", "طلسمِ قطب‌نمایش را بگیر. دلش می‌خواست این به جایی برسد که خودش نرسید."],
 	"h_done": ["Mind the ice, friend. And if you see my brother's ghost down there... tell him I kept the fire lit.", "مراقبِ یخ باش، دوستِ من. و اگر آن پایین روحِ برادرم را دیدی... بگو آتش را روشن نگه داشتم."],
@@ -252,7 +269,7 @@ static func has_news(id: String) -> bool:
 			return str(st()["heart"]) == "have"
 		"hesk":
 			var h := hesk()
-			return not bool(h["met"]) or h["wolves_st"] == "ready" or h["pages_st"] == "ready"
+			return not bool(h["met"]) or h["wolves_st"] == "ready" or h["pages_st"] in ["ready", "reconstructed"]
 	return false
 
 # ---------------------------------------------------------------- gates
@@ -375,12 +392,40 @@ static func on_boss(type: String) -> String:
 	Game.save_game()
 	return "\n".join(out)
 
+## Old accepted jobs deliberately keep their count contract. Only new
+## offers set the route marker; ready/paid legacy rewards never reopen.
+static func wolf_uses_trail() -> bool:
+	return hesk().get("wolves_route") == "trail"
+
+static func wolf_trail_point_available(map_key: String, point: Dictionary) -> bool:
+	var h := hesk()
+	return map_key == "frostvale" and not Game.rehearsal and Game.rush.is_empty() \
+		and bool(h["met"]) and wolf_uses_trail() and h["wolves_st"] == "active" \
+		and h.get("wolf_stage", "") == point.get("step", "")
+
+static func wolf_trail_interact(point: Dictionary) -> bool:
+	match str(point.get("id", "")):
+		"hom_tracks_fresh":
+			hesk()["wolf_stage"] = "bank"
+		"hom_bank_cairn":
+			hesk()["wolf_stage"] = "return"
+			hesk()["wolves_st"] = "ready"
+		_:
+			return false  # Old tracks are a safe, repeatable incorrect answer.
+	return true
+
+static func wolf_trail_status() -> String:
+	match str(hesk().get("wolf_stage", "")):
+		"bank": return line("h_trail_bank")
+		"return": return line("h_trail_ready")
+	return line("h_trail_search")
+
 ## a foe falls anywhere: Hom's wolf count; returns a toast ("" = none)
 static func on_kill(type: String) -> String:
 	if type != "frostwolf":
 		return ""
 	var h := hesk()
-	if h["wolves_st"] != "active":
+	if h["wolves_st"] != "active" or wolf_uses_trail():
 		return ""
 	h["wolves"] = min(WOLVES_NEED, int(h["wolves"]) + 1)
 	if int(h["wolves"]) >= WOLVES_NEED:
@@ -388,11 +433,34 @@ static func on_kill(type: String) -> String:
 		return line("t_wolves_done")
 	return fmt("t_wolf", [int(h["wolves"]), WOLVES_NEED])
 
+## Existing visits with a collected page or accepted chapter keep the
+## original handoff. Fresh readers reconstruct the journal with Hom.
+static func expedition_uses_review() -> bool:
+	return hesk().get("pages_route") == "review"
+
+static func expedition_review_pending() -> bool:
+	var h := hesk()
+	return bool(h["met"]) and expedition_uses_review() and h["pages_st"] == "ready" and int(h["pages"]) >= PAGES
+
+static func expedition_options() -> Array:
+	return [{"label": line("h_case_road")}, {"label": line("h_case_seals")},
+		{"label": line("h_case_treasure")}, {"label": line("h_case_read")}, {"label": line("h_case_later")}]
+
+static func expedition_solve() -> bool:
+	if not expedition_review_pending():
+		return false
+	hesk()["pages_st"] = "reconstructed"
+	Game.save_game()
+	Game.stats_changed.emit()
+	return true
+
 ## a journal page picked up (n = 1..3): the toast; the page's text is read with page_lines()
 static func take_page(_n: int) -> String:
 	var h := hesk()
+	if not bool(h["met"]) and int(h["pages"]) == 0:
+		h["pages_route"] = "review"
 	h["pages"] = min(PAGES, int(h["pages"]) + 1)
-	if h["pages_st"] != "done" and int(h["pages"]) >= PAGES:
+	if h["pages_st"] not in ["done", "reconstructed"] and int(h["pages"]) >= PAGES:
 		h["pages_st"] = "ready"
 		return line("t_pages_done")
 	return fmt("t_page", [int(h["pages"])])
@@ -407,12 +475,17 @@ static func hesk_lines() -> Array:
 		return [line("h1"), line("h2"), line("h3"), line("h4"), line("h5")]
 	var ls := []
 	if h["wolves_st"] == "ready":
-		ls.append(line("h_w1"))
-	if h["pages_st"] == "ready":
+		ls.append(line("h_w_trail" if wolf_uses_trail() else "h_w1"))
+	if h["pages_st"] == "reconstructed":
+		ls.append_array([line("h_case1"), line("h_case2"), line("h_p3")])
+	elif h["pages_st"] == "ready" and not expedition_uses_review():
 		ls.append_array([line("h_p1"), line("h_p2"), line("h_p3")])
 	if ls.is_empty():
 		if h["wolves_st"] == "done" and h["pages_st"] == "done":
 			return [line("h_done")]
+		if wolf_uses_trail():
+			return [wolf_trail_status(), fmt("h_pages_progress", [int(h["pages"])])] if h["wolves_st"] == "active" else \
+				[fmt("h_pages_progress", [int(h["pages"])])]
 		return [fmt("h_prog", [int(h["wolves"]), int(h["pages"])])]
 	return ls
 
@@ -422,14 +495,20 @@ static func hesk_done() -> Array:
 	var out := []
 	if not bool(h["met"]):
 		h["met"] = true
+		if int(h["pages"]) == 0:
+			h["pages_route"] = "review"
 		h["wolves_st"] = "active"
+		h["wolves_route"] = "trail"
+		h["wolf_stage"] = "tracks"
 		h["pages_st"] = "active" if int(h["pages"]) < PAGES else "ready"
 		if h["pages_st"] == "ready":
+			Game.save_game()
+			Game.stats_changed.emit()
 			return out          # the pages were all found before meeting him: he reads them next time
 	if h["wolves_st"] == "ready":
 		h["wolves_st"] = "done"
 		out.append(_pay(250, "rare"))
-	if h["pages_st"] == "ready":
+	if h["pages_st"] == "reconstructed" or (h["pages_st"] == "ready" and not expedition_uses_review()):
 		h["pages_st"] = "done"
 		out.append(_pay(300, "epic"))
 	Game.save_game()
@@ -516,7 +595,14 @@ static func log_lines() -> Array:
 	var h := hesk()
 	if bool(h["met"]):
 		var w_done: bool = h["wolves_st"] == "done"
-		out.append(["check" if w_done else "target", line("q_wolves"), Game.t("done", "انجام شد") if w_done else ("%s/%s" % [Game.num(int(h["wolves"])), Game.num(WOLVES_NEED)]), w_done])
+		var wolf_st := Game.t("done", "انجام شد") if w_done else (wolf_trail_status() if wolf_uses_trail() else \
+			("%s/%s" % [Game.num(int(h["wolves"])), Game.num(WOLVES_NEED)]))
+		out.append(["check" if w_done else "target", line("q_wolves"), wolf_st, w_done])
 		var p_done: bool = h["pages_st"] == "done"
-		out.append(["check" if p_done else "scroll-text", line("q_pages"), Game.t("done", "انجام شد") if p_done else ("%s/%s" % [Game.num(int(h["pages"])), Game.num(PAGES)]), p_done])
+		var page_status := Game.t("done", "انجام شد") if p_done else ("%s/%s" % [Game.num(int(h["pages"])), Game.num(PAGES)])
+		if expedition_review_pending():
+			page_status = line("h_case_status")
+		elif h["pages_st"] == "reconstructed":
+			page_status = line("h_case_resolved")
+		out.append(["check" if p_done else "scroll-text", line("q_pages"), page_status, p_done])
 	return out

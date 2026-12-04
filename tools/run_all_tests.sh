@@ -24,6 +24,18 @@ out="/tmp/ei_tests/${label}.log"
 : > "$out"
 failed=0
 
+if (( shard_index == 0 )); then
+  if ! bash tools/test_android_qa_focus.sh 2>&1 | tee -a "$out"; then
+    failed=1
+  fi
+  if ! bash tools/test_android_qa_transport.sh 2>&1 | tee -a "$out"; then
+    failed=1
+  fi
+  if ! bash tools/test_android_qa_capture.sh 2>&1 | tee -a "$out"; then
+    failed=1
+  fi
+fi
+
 run_godot() {
   if [[ -n "$pre" ]]; then
     LD_PRELOAD="$pre" timeout --signal=TERM --kill-after=10 "${test_timeout}s" godot --headless --fixed-fps 60 --path . "$@"
@@ -33,14 +45,96 @@ run_godot() {
 }
 
 test_index=0
-for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest skilltest animationtest warriorreviewtest; do
+for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest clue_touch_layout_test texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest touch_hud_scale_test skilltest animationtest warriorreviewtest caravanambushtest cryptecho_test arzhang_clarity_test arzhang_charge_equivalence_test arzhang_offscreen_cue_test arzhang_entry_test arzhang_retry_test king_eruption_test king_boulder_boundary_test chapter_route_test peaks_compass_route_test sanctum_compass_handoff_test sanctum_first_shard_test frostvale_compass_route_test memory_vault_route_test wyrm_door_route_test qa_wyrm_full wyrm_epilogue_route_test kavian_damavand_route_test qa_kondrow_full damavand_temple_route_test qaren_jewel_route_test kavian_banner_route_test qa_zahhak_full zahhak_epilogue_route_test alborz_opening_route_test alborz_scout_route_test alborz_report_route_test qa_gale_warden_full gale_vortex_escape_test rudabeh_optional_route_test matriarch_surface_test matriarch_combat_cue_test shadowfen_order_test shadowfen_brood_cleanup_test poison_boundary_test shadowfen_timed_poison_test peaks_lava_edge_test crypt_gate_route_test crypt_compass_route_test crypt_inscription_handoff_test arzhang_first_warning_test arzhang_sweep_charge_route_test arzhang_shield_lesson_test arzhang_shield_hud_test arzhang_zal_return_test jamshid_forge_route_test pulad_first_warning_test pulad_return_test puladvand_first_warning_test hom_wolf_trail_test lost_expedition_review_test lost_expedition_large_ui_test rostam_charge_lesson_test rostam_keyboard_hint_test android_rostam_checkpoint signature_touch_aim_test lasso_cover_test crypt_ambience_scope_test; do
   current_index=$test_index
   test_index=$((test_index + 1))
   if (( current_index % shard_count != shard_index )); then
     continue
   fi
-  r=$(run_godot -- --test "res://tests/$t.gd" 2>&1)
-  status=$?
+  if [[ "$t" == "signature_touch_aim_test" ]]; then
+    r=""
+    status=0
+    for signature_class in warrior rogue; do
+      for stick_mode in held idle weak; do
+        fresh=$(mktemp -d)
+        sample=$(XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache" \
+          DIVSLAYER_SIGNATURE_CLASS="$signature_class" DIVSLAYER_SIGNATURE_MODE="$stick_mode" \
+          run_godot -- --test "res://tests/$t.gd" 2>&1)
+        status=$?
+        r+=$'\n'"$sample"
+        [[ $status -eq 0 ]] || break 2
+      done
+    done
+  elif [[ "$t" == "crypt_ambience_scope_test" || "$t" == "rostam_keyboard_hint_test" || "$t" == "lost_expedition_large_ui_test" ]]; then
+    fresh=$(mktemp -d)
+    r=$(XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache" \
+      run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+  elif [[ "$t" == "android_rostam_checkpoint" ]]; then
+    fixture_root=$(mktemp -d)
+    mkdir -p "$fixture_root/fixture"
+    r=$(XDG_DATA_HOME="$fixture_root/data" XDG_CONFIG_HOME="$fixture_root/config" \
+      XDG_CACHE_HOME="$fixture_root/cache" DIVSLAYER_ROSTAM_FIXTURE_DIR="$fixture_root/fixture" \
+      run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+  else
+    r=$(run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+  fi
+  if [[ "$t" == "qaren_jewel_route_test" && $status -eq 0 ]]; then
+    early=$(QAREN_EARLY=1 QAREN_LOCALE=en run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$early"
+  elif [[ "$t" == "qa_gale_warden_full" && $status -eq 0 ]]; then
+    modest=$(GALE_MODEST_GEAR=1 GALE_LANG=en GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$modest"
+    for fan_case in stand escape; do
+      if [[ $status -ne 0 ]]; then
+        break
+      fi
+      # Seed 59 reproduced the old burn-before-fan failure in both branches.
+      fan=$(GALE_MODEST_GEAR=1 GALE_FAN_CASE="$fan_case" GALE_SEED=59 run_godot -- --test "res://tests/$t.gd" 2>&1)
+      status=$?
+      r+=$'\n'"$fan"
+    done
+    for gale_lang in fa en; do
+      if [[ $status -ne 0 ]]; then
+        break
+      fi
+      vortex=$(GALE_CHECK_VORTEX=1 GALE_LANG="$gale_lang" GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
+      status=$?
+      r+=$'\n'"$vortex"
+    done
+  elif [[ "$t" == "arzhang_first_warning_test" && $status -eq 0 ]]; then
+    escape=$(ARZHANG_FIRST_ESCAPE=1 run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$escape"
+  elif [[ "$t" == "arzhang_sweep_charge_route_test" && $status -eq 0 ]]; then
+    stand=$(ARZHANG_CHARGE_CONTROL=1 run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$stand"
+  elif [[ "$t" == "pulad_first_warning_test" && $status -eq 0 ]]; then
+    escape=$(PULAD_WALK_OUT=1 run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$escape"
+  elif [[ "$t" == "alborz_scout_route_test" && $status -eq 0 ]]; then
+    rejoin=$(SCOUT_REJOIN_FROM_SHELTER=1 run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$rejoin"
+    for scout_seed in 37 46; do
+      if [[ $status -ne 0 ]]; then
+        break
+      fi
+      chase=$(ALBORZ_SCOUT_SEED="$scout_seed" run_godot -- --test "res://tests/$t.gd" 2>&1)
+      status=$?
+      r+=$'\n'"$chase"
+    done
+  elif [[ "$t" == "gale_vortex_escape_test" && $status -eq 0 ]]; then
+    mirrored=$(GALE_LANG=en GALE_CLASS=paladin run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$mirrored"
+  fi
   passes=$(printf '%s\n' "$r" | grep -cE '^PASS' || true)
   fails=$(printf '%s\n' "$r" | grep -cE '^FAIL' || true)
   crashes=$(printf '%s\n' "$r" | grep -c 'signal 11' || true)

@@ -1,0 +1,8 @@
+Divslayer — Hom's frozen journal page marks (variant B), 2026-12-04.
+Original AI-assisted vector paths authored for this project and rasterized
+at 48 × 48 per mark in Godot. Governed by the Divslayer project license.
+Shape reference only: Star-Shaped Tile, Iran (probably Kashan), 13th–14th
+century, Metropolitan Museum of Art, object 450427, Public Domain:
+https://www.metmuseum.org/art/collection/search/450427
+No image pixels, script, historical heraldry or motifs from the object
+are embedded; the interior shapes are fictional page marks.

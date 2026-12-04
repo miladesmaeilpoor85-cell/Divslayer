@@ -9,6 +9,7 @@ const W := 320.0
 var boss: Node = null
 var bar: PanelContainer
 var name_l: Label
+var action_l: Label
 var hp: Control
 var stag: Control
 var pips: Control
@@ -67,6 +68,10 @@ func _ready() -> void:
 	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pips.draw.connect(_draw_pips)
 	low.add_child(pips)
+	action_l = UI.label("", 13, UI.GOLD_HI, 3)
+	action_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	action_l.hide()
+	v.add_child(action_l)
 
 	banner_box = VBoxContainer.new()
 	banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -106,6 +111,10 @@ func track(b: Node) -> void:
 	name_l.add_theme_font_override("font", UI.display_font())
 	bar.visible = true
 
+## A temporary action row is taller than the default boss bar; keep toasts below it.
+func action_bottom() -> float:
+	return bar.position.y + bar.size.y if bar.visible and action_l.visible else 0.0
+
 ## (v0.26, the critic: "«سطح ۱۵!» shows through the victory message") a banner is never under a tall toast: it sits just
 ## below whatever the message bar is showing
 func _banner_clear() -> void:
@@ -117,6 +126,14 @@ func _banner_clear() -> void:
 	if not is_equal_approx(banner_box.offset_top, dy):
 		banner_box.offset_top = dy
 		banner_box.offset_bottom = 70.0 + dy
+
+## Read the native warning and its own geometry; no extra timer or damage logic.
+func _boss_warning_threatens_player(kind: String, source: String) -> bool:
+	for cue in boss.bfx.tele:
+		if cue.get("en") == boss and cue.get("kind") == kind and cue.get("src") == source \
+				and not cue.get("done", false) and boss.bfx.inside(cue):
+			return true
+	return false
 
 func _process(_dt: float) -> void:
 	_banner_clear()
@@ -131,15 +148,85 @@ func _process(_dt: float) -> void:
 	stag.glow = 1.0 if full else 0.0
 	pips.queue_redraw()
 	var nm := Game.boss_name(boss.type)
-	if boss.type == "boss2" and boss.heat >= 0.0:
-		if boss.vent > 0.0:
-			nm += Game.t("  · core exposed", "، هستهٔ باز")
-		elif boss.armor:
-			nm += Game.t("  · magma armour", "، زرهِ مذاب")
+	var action := ""
+	var cue_color := UI.GOLD_HI
+	var story_arzhang: bool = boss.type == "boss" and boss.world.key == "dungeon" and Game.q(1) == "active" \
+		and not Game.rehearsal and Game.rush.is_empty()
+	var hold_shield_row: bool = story_arzhang and (boss.motion.get("kind") == "dash" \
+		or boss.fight_t < boss.pillar_impact_cue_until)
+	if boss.type == "boss":
+		if _boss_warning_threatens_player("lane", "charge"):
+			action = Game.t("Move sideways out of the charge lane", "به پهلو از مسیر یورش بیرون برو")
+		elif _boss_warning_threatens_player("cone", "sweep"):
+			action = Game.t("Step out of the sweep", "از محدودهٔ ضربه بیرون برو")
+		cue_color = Color8(255, 195, 115)
+	elif boss.type == "anvilward" and boss.world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty():
+		if _boss_warning_threatens_player("lane", "furrows"):
+			action = Game.t("Step between the fire lanes", "به فاصلهٔ میان شیارهای آتش برو")
+			cue_color = Color8(255, 195, 115)
+			# The entrance title can still be fading when the first lanes
+			# appear; clear it so the hero and the safe gap stay unobstructed.
+			if banner_a.text == nm and banner_showing():
+				clear_msgs()
+	elif boss.type == "ignarok" and boss.world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty():
+		if _boss_warning_threatens_player("lane", "charge"):
+			action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
+		elif boss.bfx.move_cue(boss, "volley") == "windup":
+			# The circle is the source of the bolts, not their impact area.
+			# Players outside the circle also need this warning.
+			action = Game.t("Firebolts spread outward", "گلوله‌های آتش به هر سو می‌روند")
+		if not action.is_empty():
+			cue_color = Color8(255, 195, 115)
+			if banner_a.text == nm and banner_showing():
+				clear_msgs()
+	elif boss.type == "matriarch":
+		if _boss_warning_threatens_player("lane", "tongue"):
+			action = Game.t("Dodge the tongue lash", "از مسیر زبان جاخالی بده")
+			cue_color = Color8(255, 195, 115)
+		elif boss.dazed > 0.0 and not boss.cloaked and boss.inv <= 0.0:
+			action = Game.t("Strike while she is dazed", "تا گیج است، ضربه بزن")
+			cue_color = Color8(202, 249, 203)
+	elif boss.type == "alborzwarden":
+		if _boss_warning_threatens_player("circle", "vortex"):
+			var hero: Node = boss.bfx.player()
+			if is_instance_valid(hero) and hero.can_dodge():
+				action = Game.t("Roll toward open ground", "به فضای باز غلت بزن")
+			else:
+				action = Game.t("Leave the wind ring", "از حلقهٔ باد بیرون برو")
+		elif _boss_warning_threatens_player("cone", "gale_fan"):
+			action = Game.t("Step out of the wind arc", "از کمان باد کنار برو")
+		elif _boss_warning_threatens_player("lane", "crosswind"):
+			action = Game.t("Move sideways into a gap", "به پهلو برو، میان دو مسیر باد")
+		cue_color = Color8(255, 195, 115)
+	elif boss.type == "boss2" and boss.heat >= 0.0:
+		match boss.bfx.move_cue(boss, "erupt"):
+			"windup":
+				action = Game.t("Eruption incoming", "فوران نزدیک است")
+				cue_color = Color8(255, 195, 115)
+			"waves":
+				action = Game.t("Dodge the shockwaves", "از موج‌ها جاخالی بده")
+				cue_color = Color8(255, 171, 130)
+			_:
+				if boss.vent > 0.0 and boss.inv <= 0.0:
+					action = Game.t("Strike the core", "هسته را بزن")
+					cue_color = Color8(202, 249, 203)
+				elif boss.armor:
+					nm += Game.t("  · magma armour", "، زرهِ مذاب")
 	# (v0.23, playtest: "Shielded" and nobody knew why) the shield and what breaks it, on the bar itself
 	if int(boss.get("shield")) > 0:
-		nm += Game.t("  · shielded: break the pillars (%d)" % int(boss.shield), "، سپر دارد: ستون‌ها را بشکن (%s)" % Game.num(int(boss.shield)))
-	elif boss.type == "boss" and full:
+		var pillars: int = int(boss.shield)
+		if boss.type == "boss" and Game.rehearsal and Game.practice_stage == "DuelQuickStart":
+			nm += Game.t("  · Bait into pillar (%d)" % pillars, "، یورش را به ستون بکشان (%s)" % Game.num(pillars))
+		elif story_arzhang:
+			nm += Game.t("  · shielded (%d)" % pillars, "، سپر دارد (%s)" % Game.num(pillars))
+			# Live danger takes priority. While Arzhang dashes or collides with a
+			# pillar, keep the shield count but leave room for the world feedback.
+			if action.is_empty() and not hold_shield_row:
+				action = Game.t("Break pillars or lure a charge into one", "ستون‌ها را بشکن یا یورش را به یکی بکشان")
+				cue_color = UI.GOLD_HI
+		else:
+			nm += Game.t("  · shielded: break the pillars (%d)" % pillars, "، سپر دارد: ستون‌ها را بشکن (%s)" % Game.num(pillars))
+	elif boss.type == "boss" and full and action.is_empty():
 		nm += Game.t("  · Strike now", "، اکنون ضربه بزن")
 	elif boss.type == "zahhak" and boss.has_method("zh_chains") and boss.zh_chains() > 0:
 		nm += Game.t("  · chains %d" % boss.zh_chains(), "، زنجیرها %s" % Game.num(boss.zh_chains()))
@@ -148,6 +235,13 @@ func _process(_dt: float) -> void:
 		nm += Game.sep() + "%s/%s" % [Game.num(int(Game.rush.get("i", 0)) + 1), Game.num(Game.Rush.ORDER.size())] + Game.sep() + Game.Rush.clock(float(Game.rush.get("elapsed", 0.0)))
 	if name_l.text != nm:
 		name_l.text = nm
+	if action_l.text != action:
+		action_l.text = action
+		action_l.visible = not action.is_empty()
+		if hold_shield_row and not action_l.visible:
+			# The PanelContainer keeps its last height even after hiding a child.
+			bar.set_deferred("size", Vector2(bar.size.x, 0.0))
+		action_l.add_theme_color_override("font_color", cue_color)
 
 func _draw_pips() -> void:
 	if boss == null or not is_instance_valid(boss):

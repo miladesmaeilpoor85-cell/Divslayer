@@ -15,6 +15,7 @@ var switching := false
 var quiet_until := -1.0     # after a rematch the boss is met again without a card or banner
 var rush_run: Node = null   # (v0.21) the Boss Rush in progress (scripts/rush.gd)
 var clock := 0.0
+var _crypt_lesson_offset := -1
 
 func _ready() -> void:
 	# (v0.27, engineering) a store build runs no test hook
@@ -81,9 +82,8 @@ func _menu_backdrop() -> void:
 	tw.tween_property(cam, "position", Vector2(300, 330), 18.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _on_start(cls: String, cont: bool) -> void:
-	if cont and Game.load_game():
-		pass
-	else:
+	var loaded := cont and Game.load_game()
+	if not loaded:
 		if cont and FileAccess.file_exists(Game.SAVE_PATH):
 			# (v0.27, engineering) neither the save nor its .bak can be read: keep it for the developer, do not overwrite it
 			DirAccess.rename_absolute(Game.SAVE_PATH, "user://save.broken.json")
@@ -95,8 +95,11 @@ func _on_start(cls: String, cont: bool) -> void:
 		menu_bg.queue_free()
 		menu_bg = null
 	start_world()
+	if loaded and world.key == "dungeon":
+		_resume_crypt_lesson()
 
 func start_world() -> void:
+	_crypt_lesson_offset = -1
 	player = Player.new()
 	player.setup()
 	player.died.connect(_on_died)
@@ -131,9 +134,10 @@ func goto_map(key: String, feet: Vector2) -> void:
 	world.build(key)
 	world.exit_reached.connect(_on_exit)
 	world.message.connect(func(t): hud.toast(t, "lock"))
-	world.notice.connect(func(t, ic): hud.toast(t, ic, UI.GOLD_HI))
+	world.notice.connect(_on_world_notice)
 	world.lore.connect(_on_lore.bind(""))
 	world.lore_sheet.connect(_on_lore)
+	world.journal_page_found.connect(_on_journal_page)
 	world.boss_down.connect(_on_boss_down)
 	world.parley_started.connect(_on_parley)
 	if not Game.item_found.is_connected(_on_item_found):
@@ -172,9 +176,14 @@ func _on_exit(to: String, spawn: Vector2) -> void:
 
 ## a short fade to black between maps
 func _travel(to: String, spawn: Vector2) -> void:
+	var returning_from_binding: bool = world.key == "zahhakcave" and to == "damavand" and Game.is_defeated("zahhak")
 	hud.pad.release_all()
 	await hud.fade_out()
 	goto_map(to, spawn)
+	if returning_from_binding:
+		# Two guards can strike as control returns at the north gate.
+		# Cover the fade and the first input, without removing the guards.
+		player.invuln = maxf(player.invuln, 0.6)
 	hud.fade_in()
 
 ## Pause menu -> Save & quit: back to the title screen
@@ -187,6 +196,7 @@ func _quit_to_title() -> void:
 	# (code review) not out of a Boss Rush memory (its abort has already set the Sanctum's spot), nor from the middle
 	# of a boss fight (he would come back beside a boss at full health)
 	if keep_spot and player and is_instance_valid(player) and not player.dead and world:
+		_snapshot_crypt_lesson()
 		Game.state["x"] = player.global_position.x
 		Game.state["y"] = player.global_position.y
 	Game.save_game()
@@ -253,6 +263,37 @@ func _respawn() -> void:
 	goto_map("village", Vector2(433, 524))
 	_safe_arrival()
 
+## Only an interrupted current-version lesson resumes. Legacy, finished and
+## unrelated saves have no page marker and keep their original Continue path.
+func _resume_crypt_lesson() -> void:
+	if Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready":
+		return
+	var pending: Variant = Game.quest_progress("q1").get("inscription_page")
+	if not (pending is int or pending is float):
+		return
+	var point := Game.quest_point_definition("dungeon", "crypt_inscription")
+	if point.is_empty():
+		return
+	var title := Game.t(str(point["title_en"]), str(point["title_fa"]))
+	var intro := Game.t(str(point["text_en"]), str(point["text_fa"]))
+	intro += "\n" + Game.t(str(point["completion_en"]), str(point["completion_fa"]))
+	var counters := Game.t(str(point["followup_en"]), str(point["followup_fa"]))
+	_open_crypt_lesson(title, [intro, counters], clampi(int(pending), 0, 1))
+
+func _open_crypt_lesson(title: String, pages: Array, page: int) -> void:
+	_crypt_lesson_offset = page
+	hud.dialogue.finished.connect(_complete_crypt_lesson, CONNECT_ONE_SHOT)
+	hud.dialogue.open(title, pages.slice(page), "")
+
+func _snapshot_crypt_lesson() -> void:
+	if _crypt_lesson_offset >= 0 and hud.dialogue.visible and world.key == "dungeon":
+		Game.quest_progress("q1")["inscription_page"] = _crypt_lesson_offset + hud.dialogue.idx
+
+func _complete_crypt_lesson() -> void:
+	_crypt_lesson_offset = -1
+	Game.quest_progress("q1").erase("inscription_page")
+	Game.save_game()
+
 ## (v0.23, playtest: "after a load or a retry a foe stands 3 px away and hits at once") a moment's grace on arrival, and
 ## the foes on the doorstep (not a boss) are pushed back
 func _safe_arrival() -> void:
@@ -282,7 +323,9 @@ func _rematch() -> void:
 	var f: Dictionary = Game.fight
 	_lost = 0
 	player.revive()
-	Game.state["potions"] = max(int(Game.state.get("potions", 0)), int(f.get("potions", 0)))
+	for kind in ["potions", "mana_potions"]:
+		var current := int(Game.state.get(kind, 0))
+		Game.state[kind] = maxi(current, int(f.get(kind, current)))
 	quiet_until = clock + 4.0
 	goto_map(str(f["map"]), f["feet"])
 	_safe_arrival()
@@ -291,11 +334,17 @@ func _rematch() -> void:
 	hud.banner(Game.t("Again!", "دوباره!"), Game.boss_name(str(f["type"])), Game.boss_cfg(str(f["type"])).get("rgb", Color.WHITE), 1.2)
 	hud.refresh()
 
+func _fight_snapshot(boss_type: String, retries: int) -> Dictionary:
+	return {
+		"type": boss_type, "map": world.key, "feet": player.global_position, "retries": retries,
+		"potions": int(Game.state.get("potions", 0)), "mana_potions": int(Game.state.get("mana_potions", 0))
+	}
+
 ## the hero walks into a boss's arena (V18.engage): remember the fight for a rematch,
 ## play the name card the first time, otherwise a short banner
 func _on_engage(b: Node) -> void:
 	var again: int = int(Game.fight.get("retries", 0)) if Game.fight.get("type", "") == b.type else 0
-	Game.fight = {"type": b.type, "map": world.key, "feet": player.global_position, "potions": int(Game.state.get("potions", 0)), "retries": again}
+	Game.fight = _fight_snapshot(b.type, again)
 	hud.boss_ui.track(b)
 	Music.set_boss(true, b.type)
 	if clock < quiet_until:
@@ -333,9 +382,12 @@ func _on_level_up(lv: int) -> void:
 
 ## a talk that opens from the game itself (not from a tap on Talk): a little longer before a tap can skip it, so the
 ## blows and shields still being pressed do not throw it away unread (v0.24, playtest)
-func _on_lore(title: String, ls: Array, sheet: String) -> void:
-	hud.dialogue.open(title, ls, sheet)
+func _on_lore(title: String, ls: Array, sheet: String, page_ids := PackedInt32Array()) -> void:
+	hud.dialogue.open(title, ls, sheet, page_ids)
 	hud.dialogue._block_until = Time.get_ticks_msec() + 700
+
+func _on_journal_page(index: int) -> void:
+	_on_lore(Game.Ch2.line("page_title"), Game.Ch2.page_lines(index), "", PackedInt32Array([index]))
 
 func _on_victory(b: Node) -> void:
 	Game.fight = {}
@@ -356,7 +408,7 @@ func _on_victory(b: Node) -> void:
 	if not rush_run:
 		for o in get_tree().get_nodes_in_group("bosses"):
 			if o != b and is_instance_valid(o) and not o.dead and o.engaged and o.world == world:
-				Game.fight = {"type": o.type, "map": world.key, "feet": player.global_position, "potions": int(Game.state.get("potions", 0)), "retries": 0}
+				Game.fight = _fight_snapshot(o.type, 0)
 				hud.boss_ui.track(o)
 				Music.set_boss(true, o.type)
 				break
@@ -379,6 +431,7 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if player and world:
+			_snapshot_crypt_lesson()
 			Game.state["x"] = player.global_position.x
 			Game.state["y"] = player.global_position.y
 			Game.save_game()
@@ -402,10 +455,23 @@ func _on_interact(npc: Node) -> void:
 	var who := Game.t(str(npc.get_meta("name_en", id)))
 	match id:
 		"quest_point":
-			var result: Dictionary = Game.quest_point_interact(world.key, str(npc.get_meta("point_id", "")))
+			var point_id := str(npc.get_meta("point_id", ""))
+			var crypt_lesson: bool = world.key == "dungeon" and point_id == "crypt_inscription" \
+				and Game.quest_point_available(world.key, point_id)
+			# Store progress with the same write that advances the quest.
+			if crypt_lesson:
+				Game.quest_progress("q1")["inscription_page"] = 0
+				Game.state["x"] = player.global_position.x
+				Game.state["y"] = player.global_position.y
+			var result: Dictionary = Game.quest_point_interact(world.key, point_id)
 			if result.is_empty():
 				return
-			hud.dialogue.open(str(result.get("title", who)), [str(result.get("text", ""))], "")
+			var title := str(result.get("title", who))
+			var pages: Array = result.get("pages", [str(result.get("text", ""))])
+			if crypt_lesson:
+				_open_crypt_lesson(title, pages, 0)
+			else:
+				hud.dialogue.open(title, pages, "")
 			if world and world.has_method("_ensure_q1_boss"):
 				world.call("_ensure_q1_boss")
 			hud.refresh()
@@ -449,6 +515,11 @@ func _on_interact(npc: Node) -> void:
 		"gordafarid":
 			_open_board(who)
 		"brann":
+			# Answer the quest the HUD sent the hero here to complete before older optional rewards.
+			var bl: Array = Game.brann_lines()
+			if Game.brann() in ["core", "anvil_done", "ignarok_done"] and Game.objective() == Game.brann_objective():
+				_open_jamshid_turn_in(who, bl)
+				return
 			var fl: Array = Game.Ch2.brann_lines()
 			if not fl.is_empty():
 				hud.dialogue.open(who, fl, "brann")
@@ -464,10 +535,8 @@ func _on_interact(npc: Node) -> void:
 				hud.dialogue.open(who, gl, "brann")
 				hud.dialogue.finished.connect(_brann_gift, CONNECT_ONE_SHOT)
 				return
-			var bl: Array = Game.brann_lines()
 			if not bl.is_empty():
-				hud.dialogue.open(who, bl, "brann")
-				hud.dialogue.finished.connect(_brann_step, CONNECT_ONE_SHOT)
+				_open_jamshid_turn_in(who, bl)
 				return
 			var lines2 := []
 			for pair in PLACEHOLDER.get(id, [["...", "..."]]):
@@ -530,7 +599,10 @@ func _on_sigil(i: int) -> void:
 			world.fx.emit("shine", player.global_position, 24, UI.GOLD_HI, Vector2.UP, 20.0, 200.0, 1.1)
 	hud.refresh()
 
-## Jamshid's parting gift once the King of Mazandaran has fallen: the Emberwall spell
+func _open_jamshid_turn_in(who: String, lines: Array) -> void:
+	hud.dialogue.open(who, lines, "brann")
+	hud.dialogue.finished.connect(_brann_step, CONNECT_ONE_SHOT)
+
 func _brann_step() -> void:
 	var msg := Game.brann_step()
 	if msg != "":
@@ -543,6 +615,7 @@ func _brann_step() -> void:
 				hud.toast(Game.t("+3 talent points", "+۳ امتیاز استعداد"), "sparkles", UI.GOLD_HI)
 	hud.refresh()
 
+## Jamshid's parting gift once the King of Mazandaran has fallen: the Emberwall spell
 func _brann_gift() -> void:
 	Game.state["gift_firewall"] = true
 	Game.save_game()
@@ -677,6 +750,9 @@ func _after_keeper() -> void:
 	hud.refresh()
 
 func _talk_hesk(who: String) -> void:
+	if Game.Ch2.expedition_review_pending() and Game.Ch2.hesk()["wolves_st"] != "ready":
+		_show_hesk_review()
+		return
 	hud.dialogue.open(who, Game.Ch2.hesk_lines(), "hesk")
 	hud.dialogue.finished.connect(_after_hesk, CONNECT_ONE_SHOT)
 
@@ -690,7 +766,35 @@ func _after_hesk() -> void:
 		hud.toast(Game.Ch2.line("q_wolves") + Game.sep() + Game.Ch2.line("q_pages"), "scroll-text", UI.GOLD_HI)
 		Sfx.play("quest", -2.0)
 	hud.refresh()
-	hud.shop.open("hesk")
+	if not first and Game.Ch2.expedition_review_pending():
+		_show_hesk_review()
+	else:
+		hud.shop.open("hesk")
+
+func _show_hesk_review() -> void:
+	if not Game.Ch2.expedition_review_pending():
+		return
+	hud.dialogue.choose(Game.Ch2.line("hesk"), Game.Ch2.line("h_case_prompt"), Game.Ch2.expedition_options(), "hesk")
+	hud.dialogue.chosen.connect(_pick_hesk_review, CONNECT_ONE_SHOT)
+
+func _pick_hesk_review(i: int) -> void:
+	if not Game.Ch2.expedition_review_pending():
+		return
+	var C = Game.Ch2
+	var who: String = C.line("hesk")
+	match i:
+		0, 2:
+			hud.dialogue.open(who, [C.line("h_case_road_hint" if i == 0 else "h_case_treasure_hint")], "hesk")
+			hud.dialogue.finished.connect(_show_hesk_review, CONNECT_ONE_SHOT)
+		1:
+			if C.expedition_solve():
+				_talk_hesk(who)
+		3:
+			hud.dialogue.open(C.line("page_title"), C.page_lines(1) + C.page_lines(2) + C.page_lines(3),
+				"", PackedInt32Array([1, 2, 3]))
+			hud.dialogue.finished.connect(_show_hesk_review, CONNECT_ONE_SHOT)
+		4:
+			hud.shop.open("hesk")  # Deferred, not declined; Hom still has news.
 
 ## (v0.23) Qaren, Kaveh's son, keeps watch at the camp on the Slopes of Damavand
 func _talk_qaren(who: String) -> void:
@@ -703,7 +807,7 @@ func _after_qaren() -> void:
 		hud.toast(str(line), "gem", UI.GOLD_HI)
 		Sfx.play("coin")
 		Sfx.play("quest", -4.0)
-	if first:
+	if first and Game.Ch3.qaren()["st"] == "active":
 		hud.toast(Game.Ch3.fmt("t_qtask", [int(Game.Ch3.qaren()["kills"]), Game.Ch3.GUARDS_NEED]), "scroll-text", UI.GOLD_HI)
 		Sfx.play("quest", -2.0)
 	hud.refresh()
@@ -741,6 +845,12 @@ func _chapter_end(ch := 2) -> void:
 		return
 	Sfx.play("victory")
 	hud.ending.open(ch)
+
+func _on_world_notice(line: String, icon: String) -> void:
+	if world.key == "damavand" and line == Game.Ch3.line("t_temple"):
+		# Do not keep saying "light the others" after the chest unlocks.
+		hud.notify.discard_texts([Game.Ch3.fmt("t_altar", [1]), Game.Ch3.fmt("t_altar", [2])])
+	hud.toast(line, icon, UI.GOLD_HI)
 
 func _on_boss_down(text: String) -> void:
 	hud.refresh()
@@ -1063,7 +1173,7 @@ func _rostam_pick(i: int) -> void:
 		"train":
 			if T.fresh():
 				T.start()
-			hud.toast(T.line("t_" + T.step()) if T.step() != "" else "", "sword", UI.GOLD_HI)
+			hud.toast(T.roll_hint() if T.step() == "roll" else (T.line("t_" + T.step()) if T.step() != "" else ""), "sword", UI.GOLD_HI)
 			Sfx.play("quest", -4.0)
 		"skip":
 			T.skip()

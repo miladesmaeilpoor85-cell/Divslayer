@@ -16,11 +16,20 @@ var panel: PanelContainer
 var portrait: Control
 var name_tab: PanelContainer
 var name_l: Label
+var page_badge: TextureRect
+const PAGE_MARKS = preload("res://assets/art/UI/hom-journal-marks.png")
+const PAGE_MARK_SIZE := 48
+var _page_mark_ids := PackedInt32Array()
 var text_l: Label
 var hint_l: Label               # page counter "2 / 5"
 var arrow: Control
 var _block_until := 0
 var _choice_box: VBoxContainer
+var _choice_scroll: ScrollContainer
+var _choice_finger := -1
+var _choice_touch_start := Vector2.ZERO
+var _choice_touch_scroll := 0
+var _choice_touch_dragged := false
 var _chars := 0.0
 const CPS := 55.0               # characters per second
 
@@ -75,21 +84,39 @@ func _ready() -> void:
 	add_child(name_tab)
 	name_l = UI.label("", 14, UI.GOLD_HI)
 	name_l.add_theme_font_override("font", UI.font_bold)
-	name_tab.add_child(name_l)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_tab.add_child(name_row)
+	page_badge = TextureRect.new()
+	page_badge.custom_minimum_size = Vector2(26, 26)
+	page_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	page_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	page_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var marks := AtlasTexture.new()
+	marks.atlas = PAGE_MARKS
+	marks.region = Rect2(0, 0, PAGE_MARK_SIZE, PAGE_MARK_SIZE)
+	marks.filter_clip = true
+	page_badge.texture = marks
+	page_badge.hide()
+	name_row.add_child(page_badge)
+	name_row.add_child(name_l)
 	arrow = Control.new()
 	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arrow.size = Vector2(16, 12)
 	arrow.draw.connect(_draw_arrow)
 	add_child(arrow)
 
-func open(who: String, ls: Array, sheet := "") -> void:
+func open(who: String, ls: Array, sheet := "", page_ids := PackedInt32Array()) -> void:
 	if ls.is_empty():
 		return
-	if _choice_box:
-		_choice_box.visible = false
+	_choice_finger = -1
+	if _choice_scroll:
+		_choice_scroll.hide()
 	speaker = who
 	look = sheet
 	lines = ls
+	_page_mark_ids = page_ids if page_ids.size() == ls.size() else PackedInt32Array()
 	idx = 0
 	visible = true
 	get_tree().paused = true
@@ -124,6 +151,12 @@ func _render() -> void:
 	hint_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	name_l.text = speaker
 	text_l.text = str(lines[idx])
+	var page_id := _page_mark_ids[idx] if idx < _page_mark_ids.size() else 0
+	page_badge.visible = page_id >= 1 and page_id <= 3
+	name_tab.layout_direction = dir if page_badge.visible else Control.LAYOUT_DIRECTION_INHERITED
+	if page_badge.visible:
+		(page_badge.texture as AtlasTexture).region = Rect2((page_id - 1) * PAGE_MARK_SIZE, 0,
+			PAGE_MARK_SIZE, PAGE_MARK_SIZE)
 	_chars = 0.0
 	text_l.visible_characters = 0
 	hint_l.text = Game.num("%d / %d" % [idx + 1, lines.size()]) if lines.size() > 1 else ""
@@ -135,6 +168,7 @@ func _place_tab() -> void:
 	var pr := panel.get_rect()
 	var x: float = pr.end.x - name_tab.size.x - 24.0 if Game.lang == "fa" else pr.position.x + 24.0
 	name_tab.position = Vector2(x, pr.position.y - name_tab.size.y * 0.6)
+	_layout_choices()
 
 func _process(dt: float) -> void:
 	if not visible:
@@ -147,9 +181,17 @@ func _process(dt: float) -> void:
 		text_l.visible_characters = -1
 	var pr := panel.get_rect()
 	var bob := 2.5 * sin(Time.get_ticks_msec() / 160.0)
-	var ax: float = pr.position.x + 20.0 if Game.lang == "fa" else pr.end.x - 36.0
+	var fa := Game.lang == "fa"
+	var ax: float = pr.position.x + 20.0 if fa else pr.end.x - 36.0
+	if not hint_l.text.is_empty():
+		# The page count and arrow share the trailing edge in both layouts.
+		# Keep the entire arrow just inside the page count, not over its digits.
+		var count_rect := get_global_transform().affine_inverse() * hint_l.get_global_rect()
+		var count_width := hint_l.get_minimum_size().x
+		ax = count_rect.position.x + count_width + 8.0 if fa else count_rect.end.x - count_width - arrow.size.x - 8.0
 	arrow.position = Vector2(ax, pr.end.y - 22.0 + bob)
-	arrow.visible = typing_done()
+	# Choice menus must not show a continue arrow that cannot be used.
+	arrow.visible = not choosing() and typing_done()
 	arrow.queue_redraw()
 
 func typing_done() -> bool:
@@ -164,18 +206,26 @@ func choose(who: String, text: String, options: Array, sheet := "") -> void:
 	_chars = 99999.0
 	text_l.visible_characters = -1
 	if _choice_box == null:
+		_choice_scroll = ScrollContainer.new()
+		_choice_scroll.name = "DialogueChoices"
+		_choice_scroll.anchor_left = 0.06
+		_choice_scroll.anchor_right = 0.94
+		_choice_scroll.anchor_top = 1.0
+		_choice_scroll.anchor_bottom = 1.0
+		_choice_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_choice_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		_choice_scroll.follow_focus = true
+		_choice_scroll.scroll_deadzone = 10
+		add_child(_choice_scroll)
 		_choice_box = VBoxContainer.new()
+		_choice_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_choice_box.add_theme_constant_override("separation", 5)
-		_choice_box.anchor_left = 0.06
-		_choice_box.anchor_right = 0.94
-		_choice_box.anchor_top = 1.0
-		_choice_box.anchor_bottom = 1.0
-		_choice_box.offset_bottom = -164        # (v0.27, UX) above the speaker's name tab, not over it
-		_choice_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		add_child(_choice_box)
+		_choice_scroll.add_child(_choice_box)
+		resized.connect(_layout_choices)
 	for c in _choice_box.get_children():
+		_choice_box.remove_child(c)
 		c.queue_free()
-	_choice_box.layout_direction = Control.LAYOUT_DIRECTION_RTL if Game.lang == "fa" else Control.LAYOUT_DIRECTION_LTR
+	_choice_scroll.layout_direction = Control.LAYOUT_DIRECTION_RTL if Game.lang == "fa" else Control.LAYOUT_DIRECTION_LTR
 	for i in options.size():
 		var o: Dictionary = options[i]
 		var b := Button.new()
@@ -192,20 +242,31 @@ func choose(who: String, text: String, options: Array, sheet := "") -> void:
 		b.add_theme_color_override("font_disabled_color", UI.MUTED)
 		b.pressed.connect(_pick.bind(i))
 		_choice_box.add_child(b)
-	_choice_box.visible = true
+	_choice_scroll.show()
+	_layout_choices()
+	_choice_scroll.set_deferred("scroll_vertical", 0)
 	arrow.visible = false
+
+## Preserve the touch-target size. Only a list that cannot fit above the prompt scrolls.
+func _layout_choices() -> void:
+	if not choosing():
+		return
+	var bottom := minf(size.y - 164.0, name_tab.position.y - 6.0)
+	var height := minf(_choice_box.get_combined_minimum_size().y, maxf(0.0, bottom - 8.0))
+	_choice_scroll.offset_top = bottom - height - size.y
+	_choice_scroll.offset_bottom = bottom - size.y
 
 func _pick(i: int) -> void:
 	if Time.get_ticks_msec() < _block_until:
 		return
-	_choice_box.visible = false
+	_choice_scroll.hide()
 	visible = false
 	get_tree().paused = false
 	Sfx.play("ui")
 	chosen.emit(i)
 
 func choosing() -> bool:
-	return _choice_box != null and _choice_box.visible
+	return _choice_scroll != null and _choice_scroll.visible
 
 func advance() -> void:
 	if choosing():
@@ -230,6 +291,54 @@ func advance() -> void:
 func skip_typing() -> void:
 	_chars = 99999.0
 	text_l.visible_characters = -1
+
+## Godot 4.7.2 ScrollContainer drags through mouse input; a choice Button can consume
+## the emulated press. Own the native finger gesture only while choices overflow.
+func _input(ev: InputEvent) -> void:
+	if not is_visible_in_tree() or not choosing() or not _choice_scroll.get_v_scroll_bar().visible:
+		_choice_finger = -1
+		return
+	if not (ev is InputEventMouse or ev is InputEventScreenTouch or ev is InputEventScreenDrag):
+		return
+	var local: Vector2 = _choice_scroll.get_global_transform_with_canvas().affine_inverse() * ev.position
+	var inside := Rect2(Vector2.ZERO, _choice_scroll.size).has_point(local)
+	if ev.device == InputEvent.DEVICE_ID_EMULATION:
+		# Touch-generated mouse events precede their native touch counterparts.
+		if ev is InputEventMouse and (inside or _choice_finger >= 0):
+			get_viewport().set_input_as_handled()
+		return
+	if ev is InputEventScreenTouch:
+		if ev.pressed and inside:
+			if _choice_finger < 0:
+				_choice_finger = ev.index
+				_choice_touch_start = local
+				_choice_touch_scroll = _choice_scroll.scroll_vertical
+				_choice_touch_dragged = false
+			get_viewport().set_input_as_handled()
+		elif not ev.pressed and ev.index == _choice_finger:
+			_choice_finger = -1
+			get_viewport().set_input_as_handled()
+			if ev.canceled or _choice_touch_dragged or not inside or local.distance_to(_choice_touch_start) > _choice_scroll.scroll_deadzone:
+				return
+			var bar := _choice_scroll.get_v_scroll_bar()
+			var press: Vector2 = _choice_scroll.get_global_transform_with_canvas() * _choice_touch_start
+			if _choice_view_hit(bar, ev.position) or _choice_view_hit(bar, press):
+				return
+			for i in _choice_box.get_child_count():
+				var row := _choice_box.get_child(i) as Button
+				if not row.disabled and _choice_view_hit(row, ev.position) and _choice_view_hit(row, press):
+					_pick(i)
+					return
+	elif ev is InputEventScreenDrag and ev.index == _choice_finger:
+		var offset := local - _choice_touch_start
+		if offset.length() > _choice_scroll.scroll_deadzone:
+			_choice_touch_dragged = true
+		if _choice_touch_dragged:
+			_choice_scroll.scroll_vertical = _choice_touch_scroll - roundi(offset.y)
+		get_viewport().set_input_as_handled()
+
+func _choice_view_hit(control: Control, point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, control.size).has_point(control.get_global_transform_with_canvas().affine_inverse() * point)
 
 func _gui_input(ev: InputEvent) -> void:
 	if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):

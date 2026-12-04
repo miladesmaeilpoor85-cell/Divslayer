@@ -9,6 +9,19 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/android-qa-touch-with-recovery.sh"
+      - ".github/scripts/android-qa-image.py"
+      - ".github/scripts/android-qa-hom-touch.sh"
+      - ".github/scripts/android-qa-crypt-resume.sh"
+      - ".github/scripts/verify_crypt_resume.py"
+      - "tests/android_crypt_lesson_checkpoint.gd"
+      - ".github/scripts/verify_hom_swipe.py"
+      - ".github/scripts/verify_android_notices.py"
+      - ".github/scripts/android-qa-notices.txt"
+      - "LICENSE"
+      - "tests/android_hom_scroll_checkpoint.gd"
+      - "tests/android_matriarch_checkpoint.gd"
+      - "tests/android_rostam_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -23,6 +36,19 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/android-qa-touch-with-recovery.sh"
+      - ".github/scripts/android-qa-image.py"
+      - ".github/scripts/android-qa-hom-touch.sh"
+      - ".github/scripts/android-qa-crypt-resume.sh"
+      - ".github/scripts/verify_crypt_resume.py"
+      - "tests/android_crypt_lesson_checkpoint.gd"
+      - ".github/scripts/verify_hom_swipe.py"
+      - ".github/scripts/verify_android_notices.py"
+      - ".github/scripts/android-qa-notices.txt"
+      - "LICENSE"
+      - "tests/android_hom_scroll_checkpoint.gd"
+      - "tests/android_matriarch_checkpoint.gd"
+      - "tests/android_rostam_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -166,6 +192,7 @@ jobs:
           grep -F 'android.intent.category.LAUNCHER' build/android/manifest-xmltree.txt
           grep -F 'android:exported(0x01010010)=(type 0x12)0xffffffff' build/android/manifest-xmltree.txt
           grep -F "native-code: 'arm64-v8a'" build/android/apk-badging.txt
+          python3 .github/scripts/verify_android_notices.py build/android/Divslayer-QA.apk . .github/scripts/android-qa-notices.txt | tee build/android/apk-notices-check.txt
           sha256sum build/android/Divslayer-QA.apk | tee build/android/Divslayer-QA.apk.sha256
 
       - name: Upload APK diagnostics if validation fails
@@ -178,8 +205,70 @@ jobs:
             build/android/apk-badging.txt
             build/android/manifest-xmltree.txt
             build/android/Divslayer-QA.apk.sha256
+            build/android/apk-notices-check.txt
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Generate the isolated Shadowfen QA checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/divslayer-shadowfen-qa"
+          data="$RUNNER_TEMP/divslayer-shadowfen-xdg"
+          mkdir -p "$fixture" "$data"
+          export DIVSLAYER_ANDROID_FIXTURE_DIR="$fixture"
+          XDG_DATA_HOME="$data" timeout 65s godot --headless --fixed-fps 60 --path . -- --test res://tests/android_matriarch_checkpoint.gd 2>&1 | tee build/android/fixture-checkpoint.txt
+          grep -Fx 'DIVSLAYER_MATRIARCH_CHECKPOINT_CONTINUE_PASS' build/android/fixture-checkpoint.txt
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-checkpoint.txt
+          test -s "$fixture/save.json"
+          test -s "$fixture/settings.json"
+          echo "DIVSLAYER_ANDROID_FIXTURE_DIR=$fixture" >> "$GITHUB_ENV"
+
+      - name: Generate the isolated Rostam QA checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d "$RUNNER_TEMP/rostam-fixture.XXXXXX")
+          mkdir -p "$root/fixture"
+          DIVSLAYER_ROSTAM_FIXTURE_DIR="$root/fixture" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" \
+            timeout 65s godot --headless --fixed-fps 60 --path . -- --test res://tests/android_rostam_checkpoint.gd 2>&1 | tee build/android/fixture-rostam.txt
+          grep -Fx 'DIVSLAYER_ROSTAM_CHECKPOINT_LOCAL_PASS' build/android/fixture-rostam.txt
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-rostam.txt
+          test -s "$root/fixture/save.json"
+          test -s "$root/fixture/settings.json"
+          echo "DIVSLAYER_ROSTAM_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
+
+      # This new visual check is diagnostic until it has been calibrated on Android.
+      # Do not let a missing fixture masquerade as a successful swipe.
+      - name: Generate the isolated Hom QA checkpoint
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d "$RUNNER_TEMP/hom-fixture.XXXXXX")
+          mkdir -p "$root/fixture"
+          DIVSLAYER_HOM_FIXTURE_DIR="$root/fixture" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" \
+            timeout 65s godot --headless --fixed-fps 60 --path . -- --test res://tests/android_hom_scroll_checkpoint.gd 2>&1 | tee build/android/fixture-hom.txt
+          grep -Fx 'DIVSLAYER_HOM_CHECKPOINT_LOCAL_PASS' build/android/fixture-hom.txt
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-hom.txt; then exit 1; fi
+          test -s "$root/fixture/save.json"
+          test -s "$root/fixture/settings.json"
+          echo "DIVSLAYER_HOM_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
+
+      - name: Generate the isolated Crypt lesson checkpoint
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d "$RUNNER_TEMP/crypt-lesson-fixture.XXXXXX")
+          mkdir -p "$root/fixture"
+          DIVSLAYER_CRYPT_FIXTURE_DIR="$root/fixture" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" \
+            timeout 65s godot --headless --resolution 1280x576 --fixed-fps 60 --path . -- --test res://tests/android_crypt_lesson_checkpoint.gd --playtest 2>&1 | tee build/android/fixture-crypt.txt
+          grep -Fx 'DIVSLAYER_CRYPT_FIXTURE_LOCAL_PASS' build/android/fixture-crypt.txt
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-crypt.txt; then exit 1; fi
+          test -s "$root/fixture/save.json"
+          test -s "$root/fixture/settings.json"
+          echo "DIVSLAYER_CRYPT_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
 
       - name: Enable KVM for Android emulator
         shell: bash
@@ -206,7 +295,9 @@ jobs:
           disable-spellchecker: true
           disable-linux-hw-accel: false
           script: >-
-            bash .github/scripts/android-qa-touch-emulator.sh
+            bash .github/scripts/android-qa-touch-with-recovery.sh &&
+            bash .github/scripts/android-qa-hom-touch.sh --ci-observe &&
+            bash .github/scripts/android-qa-crypt-resume.sh --ci-observe
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
@@ -219,6 +310,36 @@ jobs:
             build/android/emulator-activity.txt
             build/android/emulator-window.txt
             build/android/emulator-title-menu.png
+            build/android/emulator-checkpoint-title.png
+            build/android/emulator-matriarch-encounter.png
+            build/android/emulator-matriarch-dodge-*.png
+            build/android/fixture-checkpoint.txt
+            build/android/fixture-rostam.txt
+            build/android/emulator-rostam-*.png
+            build/android/transport-attempt-*.log
+            build/android/transport-first-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload separate Hom swipe evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Android-Hom-Swipe-Evidence
+          path: |
+            build/android/fixture-hom.txt
+            build/android/hom-swipe/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload separate Crypt restart evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Android-Crypt-Resume-Evidence
+          path: |
+            build/android/fixture-crypt.txt
+            build/android/crypt-resume/
           if-no-files-found: warn
           retention-days: 7
 
@@ -229,11 +350,19 @@ jobs:
           path: |
             build/android/Divslayer-QA.apk
             build/android/Divslayer-QA.apk.sha256
+            build/android/apk-notices-check.txt
             build/android/apk-badging.txt
             build/android/emulator-logcat.txt
             build/android/emulator-title-menu.png
+            build/android/emulator-checkpoint-title.png
+            build/android/emulator-matriarch-encounter.png
+            build/android/emulator-matriarch-dodge-*.png
+            build/android/fixture-checkpoint.txt
+            build/android/fixture-rostam.txt
+            build/android/emulator-rostam-*.png
             build/android/emulator-launch.png
             build/android/emulator-window.txt
             build/android/screenshot-sha256.txt
+            build/android/transport-attempt-*.log
           if-no-files-found: warn
           retention-days: 14

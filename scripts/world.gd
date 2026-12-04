@@ -12,7 +12,8 @@ signal banner(big: String, small: String, col: Color, sec: float)
 signal tip_shown(text: String)
 signal level_up(level: int)
 signal notice(text: String, icon: String)          # (v0.19) a toast with its own icon (chapter 2)
-signal lore(title: String, lines: Array)           # (v0.19) a text to read (the expedition's journal pages)
+signal lore(title: String, lines: Array)           # (v0.19) a text to read
+signal journal_page_found(index: int)
 signal lore_sheet(title: String, lines: Array, sheet: String)   # (v0.24) the same, with the speaker's portrait
 
 const Sheets = preload("res://scripts/sheets.gd")
@@ -119,6 +120,15 @@ func build(map_key: String) -> void:
 	if not ground.visible:
 		apron.z_index = -9
 	add_child(apron)
+	if key == "peaks" and not rush:
+		# Ground art beside the existing basalt formation; no collider or map marker.
+		var scree := Sprite2D.new()
+		scree.name = "PeaksBasaltScree"
+		scree.texture = preload("res://assets/art/Maps/peaks-basalt-scree.png")
+		scree.centered = false
+		scree.position = Vector2(247, 705)
+		scree.z_index = -8 # above ground and below the hazard silhouettes
+		add_child(scree)
 
 	bossfx = BossFx.new()
 	bossfx.world = self
@@ -163,9 +173,16 @@ func build(map_key: String) -> void:
 	hazard_layer = hz_layer
 	stats["vents"] = hz_layer.vents.size()
 	for ex in _arr(data.get("exits")):
+		if rush and bool(ex.get("hideInRush", false)):
+			continue
 		_exit(ex)
-		if not rush and str(ex.get("to", "")).begins_with("shrine_") and not Game.shrine_def(str(ex["to"])).is_empty():
+		var dest := str(ex.get("to", ""))
+		if not rush and dest.begins_with("shrine_") and not Game.shrine_def(dest).is_empty():
 			_shrine_gate(ex)
+		if not rush and dest == "emberforge":
+			_door_visual(ex)
+		if not rush and not Game.rehearsal and key == "forest" and dest == "dungeon":
+			_crypt_gate_visual(ex)
 	if rush:
 		var cm := CanvasModulate.new()
 		cm.name = "Memory"
@@ -182,9 +199,6 @@ func build(map_key: String) -> void:
 	if key == "sanctum" and not rush:
 		_ch2_sanctum()
 	if key == "peaks" and not rush:
-		# the Kindling door (v0.13): the road to the Emberforge, sealed until Jamshid hands over the key
-		_exit({"x": 520, "y": 790, "w": 110, "h": 16, "to": "emberforge", "spawnX": 30, "spawnY": 500, "dir": "up"})
-		_door_visual()
 		_ch3_rubble()
 	if key == "damavand" and not rush:
 		_ch3_damavand()
@@ -198,7 +212,12 @@ func build(map_key: String) -> void:
 	for s in _arr(data.get("enemySpawns")):
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
 			continue
-		if not rush and str(s["type"]) == "boss" and key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") != "boss_ready":
+		# Story Arzhang has a single spawn path, after the inscription.
+		# Practice and Boss Rush still use the authored encounter directly.
+		if not rush and not Game.rehearsal and str(s["type"]) == "boss" and key == "dungeon":
+			continue
+		# The bog is a free detour, but its main echo belongs to Zal's assigned hunt.
+		if not rush and key == "shadowfen" and str(s["type"]) == "matriarch" and Game.q(3) != "active":
 			continue
 		if not rush and Game.is_boss_type(str(s["type"])) and Game.is_defeated(str(s["type"])):
 			continue
@@ -328,6 +347,16 @@ func _exit(ex: Dictionary) -> void:
 
 func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 	if not (exits_armed and b.is_in_group("player")) or is_queued_for_deletion():
+		return
+	if key == "forest" and to == "dungeon" and not Game.rehearsal and not Game.q1_crypt_open():
+		if Game.q(1) == "not_started":
+			message.emit(Game.t("The Crypt is sealed. Speak to Zal in Zabol first.",
+				"گذرگاه سرداب بسته است؛ اول در زابل با زال صحبت کن."))
+		else:
+			message.emit(Game.t("The Crypt is sealed. Find two of the three forest signs.",
+				"گذرگاه سرداب بسته است؛ دو نشانه از سه نشانهٔ جنگل را پیدا کن."))
+		Sfx.play("latch")
+		b.global_position += Vector2.DOWN * 40.0
 		return
 	# the sealed eastern path: closed until Zal sends you to the peaks
 	if to == "peaks" and Game.q(2) == "not_started":
@@ -573,7 +602,7 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 	glyph.name = "QuestGlyph"
 	glyph.position = Vector2(0, -18)
 	glyph.z_index = 4
-	glyph.draw.connect(_draw_quest_point.bind(glyph))
+	glyph.draw.connect(_draw_wolf_trail_point.bind(glyph, point_id) if point.get("kind") == "hom_wolf_trail" else _draw_quest_point.bind(glyph))
 	node.add_child(glyph)
 	var label := Label.new()
 	label.name = "NamePlate"
@@ -604,12 +633,63 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 	stats["npcs"] += 1
 	return node
 
+## Keep text beside its clue rather than underneath touch controls. The glyph and
+## interaction never move. With no nearby clear slot, the contextual button still names the clue.
+func layout_quest_point_labels(pad: Control) -> void:
+	var points := get_tree().get_nodes_in_group("quest_points")
+	if points.is_empty():
+		return
+	var blockers: Array[Rect2] = pad.clue_label_blockers()
+	var safe := get_viewport().get_visible_rect().grow(-4.0)
+	for clue: Node2D in points:
+		if clue.get_parent() != ysort or not clue.visible:
+			continue
+		var plate := clue.get_node("NamePlate") as Label
+		var preferred := Vector2(-plate.size.x * 0.5, -62.0)
+		var xform := clue.get_global_transform_with_canvas()
+		var base := xform * Rect2(preferred, plate.size)
+		if not base.intersects(safe):
+			plate.visible = false
+			continue
+		var found := false
+		for offset: Vector2 in [Vector2.ZERO, Vector2(0, -30), Vector2(-48, -22), Vector2(48, -22),
+				Vector2(0, -55), Vector2(-62, -44), Vector2(62, -44), Vector2(0, -78)]:
+			var candidate := Rect2(base.position + offset, base.size)
+			if not safe.encloses(candidate):
+				continue
+			var covered := false
+			for r in blockers:
+				if candidate.intersects(r):
+					covered = true
+					break
+			if not covered:
+				plate.position = preferred + xform.affine_inverse().basis_xform(offset)
+				found = true
+				break
+		plate.visible = found
+
 func _draw_quest_point(glyph: Node2D) -> void:
 	var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 280.0)
 	glyph.draw_circle(Vector2(0, 1.5), 12.0, Color(0, 0, 0, 0.4))
 	glyph.draw_circle(Vector2.ZERO, 10.5, Color(0.14, 0.09, 0.05, 0.95))
 	glyph.draw_arc(Vector2.ZERO, 10.5, 0.0, TAU, 32, Color(UI.GOLD, pulse), 2.0, true)
 	glyph.draw_colored_polygon(PackedVector2Array([Vector2(0, -6), Vector2(5, 0), Vector2(0, 6), Vector2(-5, 0)]), Color(UI.GOLD_HI, pulse))
+
+## The choice reads in shape and text even in reduced FX or monochrome.
+func _draw_wolf_trail_point(glyph: Node2D, id: String) -> void:
+	var ink := Color8(235, 238, 222)
+	glyph.draw_circle(Vector2.ZERO, 12.0, Color8(35, 41, 46, 235))
+	if id == "hom_bank_cairn":
+		for row in 3:
+			var width := 15.0 - 4.0 * float(row)
+			glyph.draw_rect(Rect2(-width * 0.5, 6.0 - 5.0 * row, width, 3.0), ink)
+		return
+	glyph.draw_circle(Vector2(0, 3), 4.8, ink, true, -1.0, true)
+	for x in [-6.0, -2.0, 2.0, 6.0]:
+		var y := -3.0 - (1.0 if absf(x) < 3.0 else 0.0)
+		glyph.draw_circle(Vector2(x, y), 1.75, ink, true, -1.0, true)
+		if id == "hom_tracks_fresh":
+			glyph.draw_line(Vector2(x, y - 1.0), Vector2(x, y - 4.0), ink, 1.1, true)
 
 ## Once an inscription unlocks the encounter, create the existing boss at its authored map spawn.
 func _ensure_q1_boss() -> void:
@@ -1143,7 +1223,7 @@ func _items_tick() -> void:
 					Sfx.play("chest")
 				if kind.begins_with("page"):
 					Sfx.play("book")
-					lore.emit(Game.Ch2.line("page_title"), Game.Ch2.page_lines(int(kind.substr(4))))
+					journal_page_found.emit(int(kind.substr(4)))
 				else:
 					Sfx.play("coin", -3.0)
 				if fx:
@@ -1181,9 +1261,9 @@ func _shrine_gate(ex: Dictionary) -> void:
 	tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
 
 ## the stone door in the Ashen Peaks: dark while sealed, ember-bright once Jamshid's key is yours
-func _door_visual() -> void:
+func _door_visual(ex: Dictionary) -> void:
 	var d := Node2D.new()
-	d.position = Vector2(515, 768)
+	d.position = Vector2(float(ex["x"]) + float(ex["w"]) * 0.5 - 60.0, float(ex["y"]) - 22.0)
 	d.z_index = 1
 	d.draw.connect(func():
 		var open: bool = Game.brann_key()
@@ -1290,6 +1370,34 @@ func _ch2_sanctum() -> void:
 				ShrineArt.icewall(n, 1.0))
 		ysort.add_child(n)
 		Game.stats_changed.connect(n.queue_redraw)
+
+## Paint the same state that the actual forest exit checks.
+func _crypt_gate_visual(ex: Dictionary) -> void:
+	var gate := Node2D.new()
+	gate.name = "CryptGate"
+	gate.z_index = -1
+	gate.position = Vector2(float(ex["x"]) + float(ex["w"]) * 0.5, float(ex["y"]))
+	var half_w := float(ex["w"]) * 0.5
+	gate.draw.connect(_draw_crypt_gate.bind(gate, half_w))
+	add_child(gate)
+	Game.stats_changed.connect(gate.queue_redraw)
+
+func _draw_crypt_gate(gate: Node2D, half_w: float) -> void:
+	var stone := Color8(108, 99, 82)
+	var rim := Color8(166, 152, 123)
+	var open := Game.q1_crypt_open()
+	gate.draw_rect(Rect2(-half_w, 0, half_w * 2.0, 29), Color8(23, 25, 24))
+	for side in [-1, 1]:
+		var x := float(side) * (half_w - 3.0) - 7.0
+		gate.draw_rect(Rect2(x, 0, 14, 35), stone)
+		gate.draw_line(Vector2(x, 34), Vector2(x + 14, 34), rim, 2.0)
+	if open:
+		# An uninterrupted opening and clear sill, not a colour-only signal.
+		gate.draw_line(Vector2(-half_w + 14.0, 30), Vector2(half_w - 14.0, 30), rim, 2.0)
+	else:
+		gate.draw_rect(Rect2(-half_w + 11.0, 1, half_w * 2.0 - 22.0, 29), stone.darkened(0.3))
+		gate.draw_line(Vector2(-half_w + 13.0, 25), Vector2(half_w - 13.0, 9), rim, 3.0)
+		gate.draw_line(Vector2(-half_w + 13.0, 9), Vector2(half_w - 13.0, 25), rim, 3.0)
 
 func _draw_wyrm_door(d: Node2D, open: bool, t: float) -> void:
 	var w := 92.0
