@@ -59,6 +59,12 @@ func run(main: Node) -> void:
 		enemy.queue_free()
 	for i in 144:
 		await get_tree().physics_frame
+	var scree := main.world.get_node_or_null("PeaksBasaltScree") as Sprite2D
+	check("approved_scree_is_a_leaf_sprite_below_the_hazard_layer",
+		scree != null and scree.get_child_count() == 0 and scree.z_index < main.world.hazard_layer.z_index)
+	check("approved_scree_uses_its_fixed_authored_position_and_texture",
+		scree != null and not scree.centered and scree.position == Vector2(247, 705)
+		and scree.texture != null and scree.texture.get_size() == Vector2(325, 153))
 	var pool: Dictionary = {}
 	for h in main.world.hazards:
 		if h["rect"] == Rect2(150, 650, 130, 80) and h["type"] == "lava":
@@ -97,4 +103,12 @@ func run(main: Node) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out + "/native-fa.png")
 		await check_render(main.world, pool)
+	main.goto_map("forest", Vector2(530, 600))
+	await get_tree().physics_frame
+	check("approved_scree_does_not_follow_the_hero_to_the_forest",
+		main.world.key == "forest" and not main.world.has_node("PeaksBasaltScree"))
+	main.goto_map("peaks", Vector2(265, 808))
+	await get_tree().physics_frame
+	check("approved_scree_returns_once_on_reentry",
+		main.world.get_children().filter(func(node: Node) -> bool: return node.name == "PeaksBasaltScree").size() == 1)
 	get_tree().quit(1 if failures else 0)

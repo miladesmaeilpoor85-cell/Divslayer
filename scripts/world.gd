@@ -119,6 +119,15 @@ func build(map_key: String) -> void:
 	if not ground.visible:
 		apron.z_index = -9
 	add_child(apron)
+	if key == "peaks" and not rush:
+		# Ground art beside the existing basalt formation; no collider or map marker.
+		var scree := Sprite2D.new()
+		scree.name = "PeaksBasaltScree"
+		scree.texture = preload("res://assets/art/Maps/peaks-basalt-scree.png")
+		scree.centered = false
+		scree.position = Vector2(247, 705)
+		scree.z_index = -8 # above ground and below the hazard silhouettes
+		add_child(scree)
 
 	bossfx = BossFx.new()
 	bossfx.world = self
