@@ -147,6 +147,7 @@
 "assets/art/MapObjects/g_house_badgir.png","assets/art/MapObjects","","","","","UNVERIFIED","",""
 "assets/art/MapObjects/g_house_dome.png","assets/art/MapObjects","","","","","UNVERIFIED","",""
 "assets/art/MapObjects/g_jar.png","assets/art/MapObjects","","","","","UNVERIFIED","",""
+"assets/art/MapObjects/g_jar_zabol_3d.png","assets/art/MapObjects","Original Divslayer procedural 3D model","Blender 4.3.2 and Godot 4.7.2","2026-12-04","Original in-repo model and render; separate commercial-release review not performed","UNVERIFIED","art_source/zabol_clay_jar/README.md; art_source/zabol_clay_jar/make_zabol_jar.py; assets/art/MapObjects/g_jar_zabol_3d.png SHA256 f2511dacb9d353adb54081ed4d6c3f154f0e791cdb2dacd874007aeea1fb7008","AI-assisted modeling from the existing fictional jar as visual reference only; no third-party mesh, texture, or copied source pixels."
 "assets/art/MapObjects/g_lamp.png","assets/art/MapObjects","","","","","UNVERIFIED","",""
 "assets/art/MapObjects/g_loot.png","assets/art/MapObjects","","","","","UNVERIFIED","",""
 "assets/art/MapObjects/g_oak.png","assets/art/MapObjects","","","","","UNVERIFIED","",""
