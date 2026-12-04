@@ -59,7 +59,57 @@ assert_game_window() {
   return 1
 }
 
-# Allow the focus guard to be sourced by the local regression test without using ADB.
+# Read an already-recorded frame, not a new screenshot. Transfer trouble
+# must never replay the Dodge tap or change the original sampling times.
+pull_dodge_frame() {
+  local validator="$1" remote="$2" out="$3" width="$4" height="$5"
+  local partial="$out.partial" attempt
+  rm -f -- "$out" "$partial"
+  for attempt in 1 2 3; do
+    if timeout 20s adb pull "$remote" "$partial" && [[ -s "$partial" ]] \
+        && python3 "$validator" validate-frame "$partial" "$width" "$height"; then
+      mv -- "$partial" "$out"
+      return 0
+    fi
+    echo "Dodge frame ${remote##*/} transfer $attempt/3 was missing or invalid; not replaying input." >&2
+    rm -f -- "$partial"
+    if (( attempt < 3 )); then sleep 1; fi
+  done
+  return 1
+}
+
+capture_dodge_sequence() {
+  local validator="$1" x="$2" y="$3" width="$4" height="$5"
+  local scratch remote steps='' n=0 delay out status i
+  for i in 1 2 3 4 5 6 7; do
+    out="build/android/emulator-matriarch-dodge-$i.png"
+    rm -f -- "$out" "$out.partial" || return 1
+  done
+  scratch="$(mktemp -d /tmp/divslayer-dodge.XXXXXXXX)" || return 1
+  remote="/data/local/tmp/${scratch##*/}"
+  rmdir -- "$scratch" || return 1
+  # The host-created name is safe to interpolate into a remote shell and
+  # mkdir (not mkdir -p) ensures no files from a previous touch can be read.
+  [[ "$remote" =~ ^/data/local/tmp/divslayer-dodge\.[A-Za-z0-9]+$ ]] || return 1
+  timeout 15s adb shell -T "mkdir $remote" || return 1
+  for delay in 0.12 0.20 0.35 0.60 1.10 2.40 3.00; do
+    n=$((n + 1))
+    steps+=" && sleep $delay && screencap -p $remote/frame-$n.png && test -s $remote/frame-$n.png"
+  done
+  if timeout 45s adb shell -T "input tap $x $y$steps"; then
+    :
+  else
+    status=$?
+    echo "Dodge sequence did not finish writing seven frames on the emulator (exit $status)." >&2
+    return "$status"
+  fi
+  for n in 1 2 3 4 5 6 7; do
+    out="build/android/emulator-matriarch-dodge-$n.png"
+    pull_dodge_frame "$validator" "$remote/frame-$n.png" "$out" "$width" "$height" || return 1
+  done
+}
+
+# Allow the helpers to be sourced by local regression tests without running QA.
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
 
 mkdir -p build/android
@@ -231,19 +281,10 @@ assert_game_window
 dodge_x=$((battle_width * 806 / 1000))
 dodge_y=$((battle_height * 890 / 1000))
 echo "Sending Android ADB touch to Dodge at ${dodge_x},${dodge_y}."
-remote_frames=''
-n=0
-for delay in 0.12 0.20 0.35 0.60 1.10 2.40 3.00; do
-  n=$((n + 1))
-  remote_frames+=" && sleep $delay && screencap -p /data/local/tmp/divslayer-dodge-$n.png"
-done
-timeout 45s adb shell -T "input tap $dodge_x $dodge_y$remote_frames"
+capture_dodge_sequence "$img" "$dodge_x" "$dodge_y" "$battle_width" "$battle_height"
 frames=()
 for n in 1 2 3 4 5 6 7; do
-  out="build/android/emulator-matriarch-dodge-$n.png"
-  timeout 20s adb exec-out cat "/data/local/tmp/divslayer-dodge-$n.png" > "$out"
-  test -s "$out"
-  frames+=("$out")
+  frames+=("build/android/emulator-matriarch-dodge-$n.png")
 done
 assert_game_window
 python3 "$img" boss "$title_checkpoint" "${frames[6]}"

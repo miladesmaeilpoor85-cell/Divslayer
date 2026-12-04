@@ -31,6 +31,9 @@ if (( shard_index == 0 )); then
   if ! bash tools/test_android_qa_transport.sh 2>&1 | tee -a "$out"; then
     failed=1
   fi
+  if ! bash tools/test_android_qa_capture.sh 2>&1 | tee -a "$out"; then
+    failed=1
+  fi
 fi
 
 run_godot() {

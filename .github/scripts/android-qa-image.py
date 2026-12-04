@@ -58,6 +58,49 @@ def decode_rgba(path, rows_through=1.0):
         previous = row
     return width, height, channels, rows
 
+def validate_frame(path, expected_width, expected_height):
+    # Confirm transport produced one complete, uncorrupted frame. The visual
+    # classifier remains separate, and still has to see the stamina change.
+    data = Path(path).read_bytes()
+    if data[:8] != PNG:
+        raise SystemExit(f"{path}: missing PNG signature")
+    pos = 8
+    stride = None
+    compressed = bytearray()
+    while pos + 12 <= len(data):
+        size = struct.unpack_from(">I", data, pos)[0]
+        end = pos + 8 + size
+        if end + 4 > len(data):
+            raise SystemExit(f"{path}: truncated PNG chunk")
+        kind = data[pos + 4:pos + 8]
+        payload = data[pos + 8:end]
+        if zlib.crc32(data[pos + 4:end]) != struct.unpack_from(">I", data, end)[0]:
+            raise SystemExit(f"{path}: PNG chunk checksum mismatch")
+        if pos == 8:
+            if kind != b"IHDR" or size != 13:
+                raise SystemExit(f"{path}: invalid PNG header")
+            width, height, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
+            if (width, height) != (expected_width, expected_height) or depth != 8 or color not in (2, 6) or any((compression, filtering, interlace)):
+                raise SystemExit(f"{path}: unexpected frame dimensions or format")
+            stride = width * (4 if color == 6 else 3) + 1
+        elif kind == b"IDAT":
+            compressed.extend(payload)
+        elif kind == b"IEND":
+            if size or end + 4 != len(data) or not compressed or stride is None:
+                raise SystemExit(f"{path}: incomplete PNG data")
+            try:
+                pixel_stream = zlib.decompressobj()
+                expected_bytes = stride * expected_height
+                raw = pixel_stream.decompress(compressed, expected_bytes + 1)
+            except zlib.error as exc:
+                raise SystemExit(f"{path}: damaged PNG image data ({exc})") from None
+            if len(raw) != expected_bytes or not pixel_stream.eof or pixel_stream.unused_data or any(row > 4 for row in raw[::stride]):
+                raise SystemExit(f"{path}: incomplete or invalid PNG pixels")
+            return
+        pos = end + 4
+    raise SystemExit(f"{path}: missing complete PNG end chunk")
+
+
 def gold_ratio(path):
     width, height, channels, rows = decode_rgba(path)
     x1, x2 = int(width * 0.20), int(width * 0.44)
@@ -165,6 +208,8 @@ if __name__ == "__main__":
             check_boss(before, after)
         case ["roll", before, first, second, *later]:
             check_roll(before, first, second, *later)
+        case ["validate-frame", path, width, height]:
+            validate_frame(path, int(width), int(height))
         case ["size", path]:
             with Path(path).open("rb") as file:
                 header = file.read(24)
@@ -172,4 +217,4 @@ if __name__ == "__main__":
                 raise SystemExit("Invalid screenshot header.")
             print(*struct.unpack(">II", header[16:24]))
         case _:
-            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | roll BEFORE CAPTURE1 CAPTURE2 [MORE …] | size PNG")
+            raise SystemExit("Usage: android-qa-image.py class-select BEFORE AFTER | continue PNG | boss BEFORE AFTER | roll BEFORE CAPTURE1 CAPTURE2 [MORE …] | validate-frame PNG WIDTH HEIGHT | size PNG")
