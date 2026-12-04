@@ -1148,6 +1148,13 @@ func stealth_mul() -> float:
 	return max(0.18, m)
 
 # ---------------------------------------------------------------- the calling's own move (v0.26)
+# A strong held touch direction is deliberate aim for directed signatures.
+# Released or light stick movement keeps the existing nearest-target assist.
+const SIGNATURE_AIM_STICK := 0.65
+
+func _signature_touch_aim() -> Vector2:
+	return joy.normalized() if joy.length_squared() >= SIGNATURE_AIM_STICK * SIGNATURE_AIM_STICK else Vector2.ZERO
+
 func signature() -> void:
 	var s: Dictionary = Game.Skills.sig()
 	if dead or shove_cd > 0.0 or stamina < float(s["sta"]) or caster.busy() or caster.ult_active() or attacking > 0.0 or dash_t > 0.0:
@@ -1167,7 +1174,8 @@ func signature() -> void:
 				world.fx.ring(c, col, 40.0, 0.5)
 				world.fx.emit("shine", c, 14, col, Vector2.UP, 30.0, 110.0)
 		"arrow":
-			var dir: Vector2 = caster.aim_dir(380.0)
+			var steer := _signature_touch_aim()
+			var dir: Vector2 = caster.aim_dir(380.0) if steer == Vector2.ZERO else steer
 			facing = _dir_name(dir)
 			var hidden := sneaking
 			var dmg: float = Game.atk() * Game.melee_mul() * 1.3 * (3.0 if hidden else 1.0)
@@ -1189,7 +1197,8 @@ func signature() -> void:
 
 ## Rostam's lasso: the nearest foe ahead (within 230) is dragged to the hero's feet and stunned; a boss only staggers
 func _lasso(c: Vector2, col: Color) -> void:
-	var dir: Vector2 = caster.aim_dir(230.0)
+	var steer := _signature_touch_aim()
+	var dir: Vector2 = caster.aim_dir(230.0) if steer == Vector2.ZERO else steer
 	facing = _dir_name(dir)
 	attacking = 0.15
 	var best: Node = null
@@ -1199,7 +1208,7 @@ func _lasso(c: Vector2, col: Color) -> void:
 			continue
 		var to: Vector2 = e.center() - c
 		var d: float = to.length() - max(e.box.x, e.box.y) * 0.4
-		if d < best_d and (d < 40.0 or to.normalized().dot(dir) > 0.75):
+		if d < best_d and ((steer == Vector2.ZERO and d < 40.0) or to.normalized().dot(dir) > 0.75):
 			best = e
 			best_d = d
 	Sfx.play("swing", -2.0, 0.1)
