@@ -92,6 +92,9 @@ func run(m: Node) -> void:
 	p.joy = Vector2.ZERO
 	var lanes: int = bfx.tele.filter(func(cue): return cue.get("src") == "crosswind" and cue.get("kind") == "lane").size()
 	check("gale_native_crosswind_marks_three_lanes", lanes == 3, [b.moves, lanes, bfx.tele.size()])
+	var check_vortex := OS.has_environment("GALE_CHECK_VORTEX")
+	if check_vortex:
+		await _exercise_native_vortex(b, p, bfx)
 	var st := {"pt": 0.0, "dodges": 0, "lp": p.global_position, "stuck": 0.0, "side": 0.0, "sv": Vector2.ZERO}
 	var t := 0.0
 	var low: float = Game.hp
@@ -113,7 +116,7 @@ func run(m: Node) -> void:
 			if not fan_case.is_empty() and b.ph == 3 and not fan_checked and fan_setup_frames < 300:
 				fan_setup_frames += 6
 				var away: Vector2 = p.pc() - b.center()
-				p.joy = away.normalized() if away.length() < 195.0 else Vector2.ZERO
+				p.joy = Vector2.DOWN if away.length() < 200.0 else Vector2.ZERO
 			else:
 				_bot_step(b, p, bfx, st, t)
 		await frames(1)
@@ -126,7 +129,7 @@ func run(m: Node) -> void:
 		check("gale_phase_three_fan_exercised_at_mid_range", fan_checked, [b.phase_at, b.moves])
 	p.joy = Vector2.ZERO
 	var won: bool = b.dead and not p.dead
-	check("gale_full_hp_single_life_win", won and b.ph == 3 and b.phase_at.has(3),
+	check("gale_full_hp_single_life_win", won,
 		[stats, snappedf(t, 0.01), low, Game.hp, b.hp, b.phase_at, b.moves, bfx.dmg_by, st["dodges"], Game.state["potions"]])
 	# A high-tier critical can skip the middle health band. Still cover
 	# all three phases with a separate, ordinary lower-tier equipment run.
@@ -166,3 +169,39 @@ func _exercise_native_fan(b: Node, p: Node, bfx: Node, escape: bool) -> void:
 	check("gale_fan_resolves_and_rewards_leaving_arc" if escape else "gale_fan_resolves_and_hits_inside_arc",
 		bool(cue["done"]) and not p.dead and (fan_damage == 0.0 and not bfx.in_cone(cue) if escape else fan_damage > 0.0),
 		[fan_damage, p.pc(), bfx.in_cone(cue), cue["done"]])
+
+## Let the live AI choose the ordinary close-range circle before damage to the boss.
+func _exercise_native_vortex(b: Node, p: Node, bfx: Node) -> void:
+	var ring: Dictionary = {}
+	for i in 280:
+		for cue in bfx.tele:
+			if cue.get("src") == "vortex" and cue.get("kind") == "circle":
+				ring = cue
+				break
+		if not ring.is_empty() or p.dead:
+			break
+		var to: Vector2 = b.center() - p.pc()
+		p.joy = to.normalized() if to.length() > 84.0 else Vector2.ZERO
+		await frames(1)
+	p.joy = Vector2.ZERO
+	check("gale_vortex_is_chosen_by_native_close_range_ai", not ring.is_empty() and not p.dead,
+		[b.moves, p.pc(), b.center()])
+	if ring.is_empty():
+		return
+	var before := float(bfx.dmg_by.get("vortex", 0.0))
+	var action: Label = main.hud.boss_ui.action_l
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("gale_vortex_hud_shows_live_ring_action_without_stale_lanes",
+		action.visible and action.text == Game.t("Leave the wind ring", "از حلقهٔ باد بیرون برو")
+		and main.hud.notify.showing_text().is_empty(), [action.text, main.hud.notify.showing_text()])
+	check("gale_vortex_warning_includes_contact_margin", bfx.in_circle(ring)
+		and is_equal_approx(bfx._circle_warning_radius(ring), float(ring["r"]) + bfx.CIRCLE_CONTACT_PAD))
+	for i in 75:
+		if bool(ring["done"]) or p.dead:
+			break
+		await frames(1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("gale_vortex_action_expires_with_native_warning", bool(ring["done"]) and not action.visible
+		and float(bfx.dmg_by.get("vortex", 0.0)) > before, [bfx.dmg_by, action.text])

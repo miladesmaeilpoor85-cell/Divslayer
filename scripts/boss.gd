@@ -1509,17 +1509,12 @@ func _ai_alborz(dt: float, d: float, to: Vector2) -> void:
 			busy = 1.15
 			bfx.cone(c, 310.0, to.angle(), 0.55, 0.92, Color8(164, 222, 249), _fire_gale_fan, self)
 			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("HIGH-GALE SWEEP!", "یورشِ تندبادِ بلند!"), Color8(188, 232, 255), true)
-			world.tip("gale_fan", "The Warden sweeps a broad cone of wind. Roll behind it or clear the marked arc.",
-				"دیو قوسی پهن از باد می‌فرستد. پشت سرش جاخالی بده یا از کمانِ مشخص‌شده بیرون برو.")
 			Sfx.play("trap", -4.0)
 			return
 		if d < 175.0 and _ready_move("vortex"):
 			_use("vortex", 6.8)
 			busy = 1.0
-			bfx.circle(c, 148.0, 0.88, Color8(128, 205, 241), _fire_gale_vortex, self)
-			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("EYE OF THE GALE!", "چشمِ تندباد!"), Color8(188, 232, 255), true)
-			world.tip("gale_vortex", "The wind coils around the Warden. Leave the expanding circle before it breaks.",
-				"باد دور دیو حلقه می‌زند. پیش از شکستن حلقه، از دایره بیرون برو.")
+			bfx.circle(c, 148.0, 0.88, Color8(128, 205, 241), _fire_gale_vortex, self, "", true)
 			return
 		if d > 150.0 and d < 445.0 and _ready_move("crosswind"):
 			var axis: Vector2 = to / maxf(d, 1.0)
@@ -1534,8 +1529,6 @@ func _ai_alborz(dt: float, d: float, to: Vector2) -> void:
 				var lane_b: Vector2 = target + axis * 235.0 + shift
 				bfx.lane(lane_a, lane_b, 42.0, 0.96, Color8(146, 216, 250), _fire_gale_lane.bind(volley), self)
 			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("CROSSWIND!", "بادِ متقاطع!"), Color8(188, 232, 255), true)
-			world.tip("gale_crosswind", "Three wind lanes are marked. Roll sideways into one of the two clear gaps.",
-				"سه مسیرِ باد مشخص شده‌اند. به پهلو بغلت و وارد یکی از دو شکافِ امن شو.")
 			Sfx.play("trap", -5.0)
 			return
 		if d > 270.0 and d < 480.0 and _ready_move("gust_dash"):

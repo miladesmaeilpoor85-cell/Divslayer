@@ -59,9 +59,17 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
       if [[ $status -ne 0 ]]; then
         break
       fi
-      fan=$(GALE_FAN_CASE="$fan_case" GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
+      fan=$(GALE_MODEST_GEAR=1 GALE_FAN_CASE="$fan_case" GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
       status=$?
       r+=$'\n'"$fan"
+    done
+    for gale_lang in fa en; do
+      if [[ $status -ne 0 ]]; then
+        break
+      fi
+      vortex=$(GALE_CHECK_VORTEX=1 GALE_LANG="$gale_lang" GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
+      status=$?
+      r+=$'\n'"$vortex"
     done
   fi
   passes=$(printf '%s\n' "$r" | grep -cE '^PASS' || true)

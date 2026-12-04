@@ -128,10 +128,10 @@ func _banner_clear() -> void:
 		banner_box.offset_bottom = 70.0 + dy
 
 ## Read the native warning and its own geometry; no extra timer or damage logic.
-func _boss_lane_threatens_player(source: String) -> bool:
+func _boss_warning_threatens_player(kind: String, source: String) -> bool:
 	for cue in boss.bfx.tele:
-		if cue.get("en") == boss and cue.get("kind") == "lane" and cue.get("src") == source \
-				and not cue.get("done", false) and boss.bfx.in_lane(cue):
+		if cue.get("en") == boss and cue.get("kind") == kind and cue.get("src") == source \
+				and not cue.get("done", false) and boss.bfx.inside(cue):
 			return true
 	return false
 
@@ -150,16 +150,24 @@ func _process(_dt: float) -> void:
 	var nm := Game.boss_name(boss.type)
 	var action := ""
 	var cue_color := UI.GOLD_HI
-	if boss.type == "boss" and _boss_lane_threatens_player("charge"):
+	if boss.type == "boss" and _boss_warning_threatens_player("lane", "charge"):
 		action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
 		cue_color = Color8(255, 195, 115)
 	elif boss.type == "matriarch":
-		if _boss_lane_threatens_player("tongue"):
+		if _boss_warning_threatens_player("lane", "tongue"):
 			action = Game.t("Dodge the tongue lash", "از مسیر زبان جاخالی بده")
 			cue_color = Color8(255, 195, 115)
 		elif boss.dazed > 0.0 and not boss.cloaked and boss.inv <= 0.0:
 			action = Game.t("Strike while she is dazed", "تا گیج است، ضربه بزن")
 			cue_color = Color8(202, 249, 203)
+	elif boss.type == "alborzwarden":
+		if _boss_warning_threatens_player("circle", "vortex"):
+			action = Game.t("Leave the wind ring", "از حلقهٔ باد بیرون برو")
+		elif _boss_warning_threatens_player("cone", "gale_fan"):
+			action = Game.t("Step out of the wind arc", "از کمان باد کنار برو")
+		elif _boss_warning_threatens_player("lane", "crosswind"):
+			action = Game.t("Move sideways into a gap", "به پهلو برو، میان دو مسیر باد")
+		cue_color = Color8(255, 195, 115)
 	elif boss.type == "boss2" and boss.heat >= 0.0:
 		match boss.bfx.move_cue(boss, "erupt"):
 			"windup":
