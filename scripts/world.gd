@@ -592,7 +592,7 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 	glyph.name = "QuestGlyph"
 	glyph.position = Vector2(0, -18)
 	glyph.z_index = 4
-	glyph.draw.connect(_draw_quest_point.bind(glyph))
+	glyph.draw.connect(_draw_wolf_trail_point.bind(glyph, point_id) if point.get("kind") == "hom_wolf_trail" else _draw_quest_point.bind(glyph))
 	node.add_child(glyph)
 	var label := Label.new()
 	label.name = "NamePlate"
@@ -664,6 +664,22 @@ func _draw_quest_point(glyph: Node2D) -> void:
 	glyph.draw_circle(Vector2.ZERO, 10.5, Color(0.14, 0.09, 0.05, 0.95))
 	glyph.draw_arc(Vector2.ZERO, 10.5, 0.0, TAU, 32, Color(UI.GOLD, pulse), 2.0, true)
 	glyph.draw_colored_polygon(PackedVector2Array([Vector2(0, -6), Vector2(5, 0), Vector2(0, 6), Vector2(-5, 0)]), Color(UI.GOLD_HI, pulse))
+
+## The choice reads in shape and text even in reduced FX or monochrome.
+func _draw_wolf_trail_point(glyph: Node2D, id: String) -> void:
+	var ink := Color8(235, 238, 222)
+	glyph.draw_circle(Vector2.ZERO, 12.0, Color8(35, 41, 46, 235))
+	if id == "hom_bank_cairn":
+		for row in 3:
+			var width := 15.0 - 4.0 * float(row)
+			glyph.draw_rect(Rect2(-width * 0.5, 6.0 - 5.0 * row, width, 3.0), ink)
+		return
+	glyph.draw_circle(Vector2(0, 3), 4.8, ink, true, -1.0, true)
+	for x in [-6.0, -2.0, 2.0, 6.0]:
+		var y := -3.0 - (1.0 if absf(x) < 3.0 else 0.0)
+		glyph.draw_circle(Vector2(x, y), 1.75, ink, true, -1.0, true)
+		if id == "hom_tracks_fresh":
+			glyph.draw_line(Vector2(x, y - 1.0), Vector2(x, y - 4.0), ink, 1.1, true)
 
 ## Once an inscription unlocks the encounter, create the existing boss at its authored map spawn.
 func _ensure_q1_boss() -> void:

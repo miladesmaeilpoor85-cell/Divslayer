@@ -220,12 +220,13 @@ func run(m: Node) -> void:
 		await frames(4)
 	check("rime_wraith_shoots", w.bossfx.shots.size() > shots0, [shots0, w.bossfx.shots.size()])
 	main.player.global_position = Vector2(300, 760)
-	# eight wolves
-	var wolves := foes("frostwolf")
-	for i in min(8, wolves.size()):
-		wolves[i].die()
-	await frames(3)
-	check("eight_wolves_counted", C.hesk()["wolves_st"] == "ready" and int(C.hesk()["wolves"]) == 8 and C.has_news("hesk"), C.hesk())
+	# The new optional job reads the bank, rather than counting kills.
+	var old_track := Game.quest_point_interact("frostvale", "hom_tracks_old")
+	var new_track := Game.quest_point_interact("frostvale", "hom_tracks_fresh")
+	var cairn := Game.quest_point_interact("frostvale", "hom_bank_cairn")
+	check("safe_bank_report_ready", not old_track.get("advanced", true)
+		and new_track.get("advanced", false) and cairn.get("advanced", false)
+		and C.hesk()["wolves_st"] == "ready" and int(C.hesk()["wolves"]) == 0 and C.has_news("hesk"), C.hesk())
 	# the three pages: walk onto each
 	var page_nodes := []
 	for n in get_tree().get_nodes_in_group("pickups"):

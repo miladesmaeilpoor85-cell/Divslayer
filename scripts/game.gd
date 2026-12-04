@@ -700,6 +700,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 	var point := quest_point_definition(map_key, point_id)
 	if point.is_empty():
 		return false
+	if point.get("kind") == "hom_wolf_trail":
+		return Ch2.wolf_trail_point_available(map_key, point)
 	var quest_id := str(point.get("quest_id", ""))
 	if quest_id == "" or not quest_is_active(quest_id):
 		return false
@@ -714,10 +716,16 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	if not quest_point_available(map_key, point_id):
 		return {}
 	var point := quest_point_definition(map_key, point_id)
-	var quest_id := str(point.get("quest_id", ""))
-	var progress := quest_progress(quest_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if point.get("kind") == "hom_wolf_trail":
+		var advanced_trail := Ch2.wolf_trail_interact(point)
+		if advanced_trail:
+			save_game()
+			stats_changed.emit()
+		return {"title": title, "text": message, "pages": [message], "advanced": advanced_trail}
+	var quest_id := str(point.get("quest_id", ""))
+	var progress := quest_progress(quest_id)
 	var advanced := false
 	if str(point.get("kind", "")) == "collect":
 		var collection_id := str(point.get("collection", ""))
