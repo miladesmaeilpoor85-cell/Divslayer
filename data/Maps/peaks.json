@@ -811,6 +811,7 @@
       "y": 791.0653345286846,
       "sort": 791.0653345286846,
       "kind": "vent",
+      "visualSteam": "soft",
       "isWall": false,
       "animated": true,
       "smoke": null

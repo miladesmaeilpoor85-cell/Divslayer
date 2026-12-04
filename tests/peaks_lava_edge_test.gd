@@ -3,6 +3,7 @@ extends Node
 ## both legs of every corner in a renderer without relying on hue.
 
 const DrawHazards = preload("res://scripts/hazards.gd")
+const Steam = preload("res://assets/art/VFX/peaks-soft-steam.tres")
 var failures := 0
 
 func check(name: String, ok: bool, detail: Variant = "") -> void:
@@ -65,6 +66,19 @@ func run(main: Node) -> void:
 	check("approved_scree_uses_its_fixed_authored_position_and_texture",
 		scree != null and not scree.centered and scree.position == Vector2(247, 705)
 		and scree.texture != null and scree.texture.get_size() == Vector2(325, 153))
+	var vent_count := 0
+	var soft_vents: Array[Vector2] = []
+	for it: Dictionary in main.world.props.items:
+		var spec: Dictionary = it["spec"]
+		if spec.has("smoke"):
+			vent_count += 1
+		if spec.get("soft_steam", false):
+			soft_vents.append(it["node"].position)
+	check("only_the_approved_southwest_vent_uses_soft_steam",
+		vent_count == 8 and soft_vents.size() == 1
+		and soft_vents[0].distance_to(Vector2(126, 792)) < 2)
+	check("approved_steam_is_the_full_loop", Steam.get_frame_count("default") == 16
+		and Steam.get_animation_loop("default") and Steam.get_animation_speed("default") == 12.0)
 	var pool: Dictionary = {}
 	for h in main.world.hazards:
 		if h["rect"] == Rect2(150, 650, 130, 80) and h["type"] == "lava":
@@ -107,6 +121,17 @@ func run(main: Node) -> void:
 	await get_tree().physics_frame
 	check("approved_scree_does_not_follow_the_hero_to_the_forest",
 		main.world.key == "forest" and not main.world.has_node("PeaksBasaltScree"))
+	main.goto_map("damavand", Vector2(530, 600))
+	await get_tree().physics_frame
+	var damavand_vents := 0
+	var reskinned := 0
+	for it: Dictionary in main.world.props.items:
+		if it["spec"].has("smoke"):
+			damavand_vents += 1
+		if it["spec"].get("soft_steam", false):
+			reskinned += 1
+	check("damavand_vents_keep_the_original_smoke", main.world.key == "damavand"
+		and damavand_vents > 0 and reskinned == 0)
 	main.goto_map("peaks", Vector2(265, 808))
 	await get_tree().physics_frame
 	check("approved_scree_returns_once_on_reentry",
