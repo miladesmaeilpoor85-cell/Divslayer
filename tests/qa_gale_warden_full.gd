@@ -95,16 +95,16 @@ func run(m: Node) -> void:
 	var check_vortex := OS.has_environment("GALE_CHECK_VORTEX")
 	if check_vortex:
 		await _exercise_native_vortex(b, p, bfx)
+	var fan_case := OS.get_environment("GALE_FAN_CASE")
+	var before := int(Game.state["gold"])
+	var reward := int(round(float(b.gold) * Game.gold_mul()))
+	var stats := [Game.lvl(), Game.max_hp(), Game.atk(), Game.defense(), b.max_hp]
+	if not fan_case.is_empty():
+		await _exercise_phase_three_fixture(b, p, bfx, fan_case == "escape")
 	var st := {"pt": 0.0, "dodges": 0, "lp": p.global_position, "stuck": 0.0, "side": 0.0, "sv": Vector2.ZERO}
 	var t := 0.0
 	var low: float = Game.hp
 	var active := 0
-	var fan_case := OS.get_environment("GALE_FAN_CASE")
-	var fan_setup_frames := 0
-	var fan_checked := false
-	var before := int(Game.state["gold"])
-	var reward := int(round(float(b.gold) * Game.gold_mul()))
-	var stats := [Game.lvl(), Game.max_hp(), Game.atk(), Game.defense(), b.max_hp]
 	for i in 60 * 190:
 		if p.dead or b.dead or get_tree().paused:
 			break
@@ -113,33 +113,16 @@ func run(m: Node) -> void:
 		if main.world.wind_drift(p.global_position, false).length() > 0.0:
 			active += 1
 		if i % 6 == 0:
-			if not fan_case.is_empty() and b.ph == 3 and not fan_checked and fan_setup_frames < 300:
-				if fan_setup_frames == 0:
-					# The campaign test owns the ordinary route. Here fix the
-					# geometry only, so a pillar cannot prevent exercising the
-					# actual phase-III fan, regardless of earlier boss movement.
-					b.global_position += Vector2(500, 335) - b.center()
-					p.global_position = Vector2(500, 557)
-				fan_setup_frames += 6
-				var away: Vector2 = p.pc() - b.center()
-				p.joy = Vector2.DOWN if away.length() < 200.0 and p.global_position.y < 575.0 else Vector2.ZERO
-			else:
-				_bot_step(b, p, bfx, st, t)
+			_bot_step(b, p, bfx, st, t)
 		await frames(1)
-		if not fan_case.is_empty() and not fan_checked and b.moves.has("gale_fan"):
-			fan_checked = true
-			var fan_start: float = b.fight_t
-			await _exercise_native_fan(b, p, bfx, fan_case == "escape")
-			t += b.fight_t - fan_start
-	if not fan_case.is_empty():
-		check("gale_phase_three_fan_exercised_at_mid_range", fan_checked, [b.phase_at, b.moves])
 	p.joy = Vector2.ZERO
 	var won: bool = b.dead and not p.dead
-	check("gale_full_hp_single_life_win", won,
+	check("gale_full_hp_single_life_win" if fan_case.is_empty() else "gale_fixture_finishes_after_the_native_fan", won,
 		[stats, snappedf(t, 0.01), low, Game.hp, b.hp, b.phase_at, b.moves, bfx.dmg_by, st["dodges"], Game.state["potions"]])
-	# A high-tier critical can skip the middle health band. Still cover
-	# all three phases with a separate, ordinary lower-tier equipment run.
-	if modest_gear:
+	# The ordinary modest-gear playthrough still has to exercise all phases
+	# without fixture hits. The fan fixture separately asserts natural
+	# transitions after each of its two controlled damage events.
+	if modest_gear and fan_case.is_empty():
 		check("gale_modest_gear_exercises_all_three_phases", b.phase_at.has(2) and b.phase_at.has(3), b.phase_at)
 	check("gale_native_wind_and_crosswind_are_exercised", active > 0 and b.moves.has("crosswind"), [active, b.moves])
 	if won:
@@ -154,12 +137,58 @@ func run(m: Node) -> void:
 				return other.world != main.world or other.type != "alborzwarden" or other.dead))
 	done()
 
-## Both branches reach a real phase-III fan, with no phase, HP or cooldown overrides.
+## The continuous fight is a separate scenario. A rapid kill (including
+## burn already in flight) can legitimately end it before the fan. In the
+## focused probe, two ordinary damage events cross the stock thresholds
+## with HP in reserve. The AI, invulnerability, wind and timers stay live.
+func _exercise_phase_three_fixture(b: Node, p: Node, bfx: Node, escape: bool) -> void:
+	var thresholds: Array = b.cfg.get("phases", [])
+	if thresholds.size() < 2:
+		check("gale_fixture_has_two_native_thresholds", false, thresholds)
+		return
+	var initial := float(b.hp)
+	var phase2_hp := float(b.max_hp) * lerpf(float(thresholds[1]), float(thresholds[0]), 0.5)
+	var phase3_hp := float(b.max_hp) * float(thresholds[1]) * 0.65
+	b.global_position += Vector2(500, 335) - b.center()
+	p.global_position = Vector2(500, 557)
+	p.joy = Vector2.ZERO
+	b.hurt(float(b.hp) - phase2_hp, false, Vector2.ZERO)
+	for i in 110:
+		if b.ph == 2 and b.inv <= 0.0:
+			break
+		await frames(1)
+	check("gale_fixture_reaches_real_phase_two_from_full_hp", is_equal_approx(initial, float(b.max_hp))
+		and b.phase_at.has(2) and b.ph == 2 and not b.dead and b.inv <= 0.0, [initial, b.hp, b.phase_at, b.inv])
+	if b.ph != 2 or b.dead or b.inv > 0.0:
+		return
+	b.hurt(float(b.hp) - phase3_hp, false, Vector2.ZERO)
+	await frames(2)
+	check("gale_fixture_enters_real_phase_three_with_health_to_spare", b.ph == 3 and b.phase_at.has(3)
+		and b.hp >= phase3_hp - 0.1 and b.inv > 0.0 and b.est.is_empty(), [b.hp, b.phase_at, b.inv, b.est])
+	if b.ph != 3 or b.dead:
+		return
+	# Rearm the clear lane once, then steer gently south if the wind slides
+	# us in. Do not write a position or a cooldown during the warning.
+	b.global_position += Vector2(500, 335) - b.center()
+	p.global_position = Vector2(500, 557)
+	for i in 270:
+		if b.moves.has("gale_fan") or b.dead or p.dead:
+			break
+		var distance: float = p.pc().distance_to(b.center())
+		p.joy = Vector2.DOWN if distance < 202.0 and p.global_position.y < 575.0 else Vector2.ZERO
+		await frames(1)
+	p.joy = Vector2.ZERO
+	check("gale_phase_three_fan_exercised_at_mid_range", b.moves.has("gale_fan"),
+		[b.phase_at, b.moves, b.hp, b.inv, p.pc().distance_to(b.center())])
+	if b.moves.has("gale_fan"):
+		await _exercise_native_fan(b, p, bfx, escape)
+
+## Both branches observe the actual phase-III windup and resolution.
 func _exercise_native_fan(b: Node, p: Node, bfx: Node, escape: bool) -> void:
 	var cues: Array = bfx.tele.filter(func(cue): return cue.get("src") == "gale_fan" and cue.get("kind") == "cone")
 	check("gale_fan_marks_the_player_before_damage", b.ph == 3 and cues.size() == 1
 		and bfx.in_cone(cues[0]) and float(cues[0]["t"]) > 0.7
-		and not bfx.dmg_by.has("gale_fan"), [p.pc(), b.center(), bfx.dmg_by])
+		and is_equal_approx(float(cues[0]["total"]), 0.92) and not bfx.dmg_by.has("gale_fan"), [p.pc(), b.center(), bfx.dmg_by])
 	if cues.size() != 1:
 		return
 	var cue: Dictionary = cues[0]

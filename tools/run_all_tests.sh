@@ -65,7 +65,8 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
       if [[ $status -ne 0 ]]; then
         break
       fi
-      fan=$(GALE_MODEST_GEAR=1 GALE_FAN_CASE="$fan_case" GALE_SEED=57 run_godot -- --test "res://tests/$t.gd" 2>&1)
+      # Seed 59 reproduced the old burn-before-fan failure in both branches.
+      fan=$(GALE_MODEST_GEAR=1 GALE_FAN_CASE="$fan_case" GALE_SEED=59 run_godot -- --test "res://tests/$t.gd" 2>&1)
       status=$?
       r+=$'\n'"$fan"
     done
