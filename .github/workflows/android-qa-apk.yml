@@ -13,6 +13,9 @@ on:
       - ".github/scripts/android-qa-image.py"
       - ".github/scripts/android-qa-hom-touch.sh"
       - ".github/scripts/verify_hom_swipe.py"
+      - ".github/scripts/verify_android_notices.py"
+      - ".github/scripts/android-qa-notices.txt"
+      - "LICENSE"
       - "tests/android_hom_scroll_checkpoint.gd"
       - "tests/android_matriarch_checkpoint.gd"
       - "tests/android_rostam_checkpoint.gd"
@@ -34,6 +37,9 @@ on:
       - ".github/scripts/android-qa-image.py"
       - ".github/scripts/android-qa-hom-touch.sh"
       - ".github/scripts/verify_hom_swipe.py"
+      - ".github/scripts/verify_android_notices.py"
+      - ".github/scripts/android-qa-notices.txt"
+      - "LICENSE"
       - "tests/android_hom_scroll_checkpoint.gd"
       - "tests/android_matriarch_checkpoint.gd"
       - "tests/android_rostam_checkpoint.gd"
@@ -180,6 +186,7 @@ jobs:
           grep -F 'android.intent.category.LAUNCHER' build/android/manifest-xmltree.txt
           grep -F 'android:exported(0x01010010)=(type 0x12)0xffffffff' build/android/manifest-xmltree.txt
           grep -F "native-code: 'arm64-v8a'" build/android/apk-badging.txt
+          python3 .github/scripts/verify_android_notices.py build/android/Divslayer-QA.apk . .github/scripts/android-qa-notices.txt | tee build/android/apk-notices-check.txt
           sha256sum build/android/Divslayer-QA.apk | tee build/android/Divslayer-QA.apk.sha256
 
       - name: Upload APK diagnostics if validation fails
@@ -192,6 +199,7 @@ jobs:
             build/android/apk-badging.txt
             build/android/manifest-xmltree.txt
             build/android/Divslayer-QA.apk.sha256
+            build/android/apk-notices-check.txt
           if-no-files-found: warn
           retention-days: 7
 
@@ -309,6 +317,7 @@ jobs:
           path: |
             build/android/Divslayer-QA.apk
             build/android/Divslayer-QA.apk.sha256
+            build/android/apk-notices-check.txt
             build/android/apk-badging.txt
             build/android/emulator-logcat.txt
             build/android/emulator-title-menu.png
