@@ -59,9 +59,20 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	# toward Zabol. Keep the actual west exit marked on the minimap.
 	if map_key == "forest" and target.get("to") == "village" and Rect2(255.0, 72.0, 326.0, 178.0).has_point(feet):
 		return Vector2(270.0, 252.0)
+	# From the eastern trailhead, pass north of the plane tree before
+	# rejoining the existing westbound Forest route.
+	if map_key == "forest" and target.get("to") == "village":
+		if Rect2(810.0, 382.0, 270.0, 160.0).has_point(feet):
+			return Vector2(maxf(feet.x - 25.0, 826.0), 352.0)
+		if Rect2(752.0, 344.0, 328.0, 38.0).has_point(feet):
+			return Vector2(730.0, 348.0)
 	# From Zal's side of Zabol's well, clear its west edge before
 	# turning down toward Jamshid. The final target is still his NPC.
 	if map_key == "village" and target.get("kind") == "npc" and target.get("pos") == Vector2(213.0, 504.0):
+		# From the east gate, pass the other side of the well: round its
+		# south edge before turning west toward Jamshid.
+		if Rect2(505.0, 310.0, 375.0, 205.0).has_point(feet):
+			return Vector2(maxf(feet.x - 140.0, 518.0), 518.0)
 		if Rect2(394.0, 306.0, 131.0, 89.0).has_point(feet):
 			return Vector2(385.0, 347.0)
 	# From Jamshid, get above the village well before turning east.
@@ -80,6 +91,20 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(227.0, 574.0)
 		if Rect2(207.0, 550.0, 307.0, 232.0).has_point(feet):
 			return Vector2(403.0, 797.0)
+	# Reverse through the southwest Forge passage. The straight arrow
+	# crosses a timed vent and hugs the western buttress. Align in the
+	# narrow gap between x=190 and x=230 before heading north.
+	if map_key == "emberforge" and target.get("to") == "peaks":
+		# From the south arena, pass below its vent before going up the
+		# lane between the bench and the vent's west edge.
+		if Rect2(478.0, 951.0, 270.0, 29.0).has_point(feet):
+			return Vector2(452.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(425.0, 830.0, 76.0, 154.0).has_point(feet):
+			return Vector2(450.0, 784.0)
+		if feet.x >= 216.0 and Rect2(201.0, 782.0, 320.0, 48.0).has_point(feet):
+			return Vector2(210.0, 787.0)
+		if Rect2(196.0, 590.0, 26.0, 240.0).has_point(feet):
+			return Vector2(210.0, 550.0)
 	if map_key == "peaks":
 		var exit_key: String = target.get("to", "")
 		# From the Forest arrival, clear the southern rock before turning

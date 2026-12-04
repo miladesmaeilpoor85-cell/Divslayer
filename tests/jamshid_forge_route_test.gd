@@ -52,7 +52,7 @@ func _route(spec: Array) -> void:
 		and Game.brann() == "anvil" and Game.compass_point("emberforge").get("kind") == "boss"
 		and str(Game.state["map"]) == "emberforge")
 
-func _forge_walk(next: String) -> Dictionary:
+func _forge_walk(next: String, include_vents := false) -> Dictionary:
 	for foe in get_tree().get_nodes_in_group("enemies"):
 		if foe.world == main.world:
 			foe.queue_free()
@@ -71,7 +71,8 @@ func _forge_walk(next: String) -> Dictionary:
 		p.joy = Vector2.from_angle(compass.rotation)
 		if p.get_slide_collision_count() > 0:
 			contacts += 1
-		for h in w.hazards:
+		var hazards: Array = w.hazards + w.hazard_layer.vents if include_vents else w.hazards
+		for h in hazards:
 			if h["rect"].intersects(p.body_rect()):
 				danger += 1
 		last = p.global_position
