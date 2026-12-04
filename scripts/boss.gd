@@ -252,10 +252,17 @@ func _is_story_arbiter() -> bool:
 func _is_story_akvan() -> bool:
 	return type == "glaciertitan" and world.key == "frostvale" and not Game.rehearsal and Game.rush.is_empty()
 
+# The inscription's 52 px interaction reach ends at y=592. Keep the
+# first encounter south of the reading area, even inside the normal radius.
+const ARZHANG_ARENA_NORTH_EDGE := 625.0
 const WYRM_LAIR_NORTH_EDGE := 750.0
 const ZAHHAK_LAIR_NORTH_EDGE := 505.0
 const GALE_ARENA_WEST_EDGE := 365.0
 const GALE_VORTEX_WARNING_SECONDS := 1.24
+
+func _is_story_arzhang() -> bool:
+	return type == "boss" and world.key == "dungeon" and not Game.rehearsal and Game.rush.is_empty() \
+		and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
 
 func _is_story_wyrm() -> bool:
 	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
@@ -284,7 +291,7 @@ func _wait_for_story_approach() -> bool:
 		"alborzwarden":
 			return _is_story_gale_warden()
 		"boss":
-			return world.key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
+			return _is_story_arzhang()
 		"matriarch":
 			return world.key == "shadowfen" and Game.q(3) == "active"
 	return false
@@ -400,17 +407,19 @@ func _physics_process(dt: float) -> void:
 		var radius := 260.0 if mini or sanctum_arbiter else 330.0
 		# The central rock puts the approach corridor within the nominal
 		# radius. Wait for the hero to reach the lair beyond its south edge.
+		var story_arzhang := _is_story_arzhang()
 		var story_wyrm := _is_story_wyrm()
 		var story_zahhak := _is_story_zahhak()
 		var story_gale := _is_story_gale_warden()
-		var in_lair: bool = (not story_wyrm or p.global_position.y >= WYRM_LAIR_NORTH_EDGE) \
+		var in_lair: bool = (not story_arzhang or p.global_position.y >= ARZHANG_ARENA_NORTH_EDGE) \
+			and (not story_wyrm or p.global_position.y >= WYRM_LAIR_NORTH_EDGE) \
 			and (not story_zahhak or p.global_position.y >= ZAHHAK_LAIR_NORTH_EDGE) \
 			and (not story_gale or p.global_position.x >= GALE_ARENA_WEST_EDGE)
 		var in_range: bool = (p.global_position + Vector2(0, -17)).distance_to(center()) < radius
 		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale)
 		if in_lair and (in_range or took_hit):
 			_engage()
-			if (story_wyrm or story_zahhak) and get_tree().paused:
+			if (story_arzhang or story_wyrm or story_zahhak) and get_tree().paused:
 				# The intro owns this frame; do not wind up behind the card.
 				velocity = Vector2.ZERO
 				return
