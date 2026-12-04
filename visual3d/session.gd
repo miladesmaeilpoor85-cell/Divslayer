@@ -32,4 +32,7 @@ func objective() -> String:
    "DuelQuickStart":
     if is_defeated("boss"):return t("Arzhang defeated.", "ارژنگ شکست خورد.")
     return t("Lure Arzhang into the pillars.", "ارژنگ را به سوی ستون‌ها بکشان.")
+   "ShadowfenWaterTrial":
+    if state.get("shadowfen_trial_complete",false):return t("Shelter reached. Return by the open crossing.", "به پناهگاه رسیدی. از گذر باز برگرد.")
+    return t("Reach the shelter across the fen", "از مرداب بگذر و به پناهگاه برس")
  return super.objective()

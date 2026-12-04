@@ -82,12 +82,12 @@ var stats := {"walls": 0, "objects": 0, "exits": 0, "npcs": 0, "enemies": 0, "ha
 var enemy_tactics_clock := 0.0
 var enemy_volley_ready_at := 0.0
 
-func build(map_key: String) -> void:
+func build(map_key: String, map_layout: Dictionary = {}) -> void:
 	key = map_key
 	Game.on_map_entered(map_key)
 	name = "World_" + map_key
 	rush = not Game.rush.is_empty() and str(Game.rush.get("map", "")) == map_key
-	var md: Dictionary = Game.map_data(map_key)
+	var md := Game.map_data(map_key) if map_layout.is_empty() else map_layout
 	data = md.get("data", {})
 	size = Vector2(float(data.get("w", 1000)), float(data.get("h", 800)))
 	configure_wind_zones(data.get("windGusts", []))

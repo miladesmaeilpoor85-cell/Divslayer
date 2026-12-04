@@ -96,7 +96,7 @@ func _on_start(cls: String, cont: bool) -> void:
 		menu_bg = null
 	start_world()
 
-func start_world() -> void:
+func start_world(map_layout: Dictionary = {}) -> void:
 	player = Player.new()
 	player.setup()
 	player.died.connect(_on_died)
@@ -109,13 +109,13 @@ func start_world() -> void:
 	hud.quit_to_title.connect(_quit_to_title)
 	# (v0.20) what an older save already did counts toward the achievements (quietly, then one line about it)
 	var came: int = Game.Ach.sync()
-	goto_map(str(Game.state.get("map", "village")), Vector2(float(Game.state.get("x", 433)), float(Game.state.get("y", 524))))
+	goto_map(str(Game.state.get("map", "village")), Vector2(float(Game.state.get("x", 433)), float(Game.state.get("y", 524))), map_layout)
 	_safe_arrival()
 	if came > 0:
 		hud.toast(Game.t("Achievements earned so far: %d — see Menu → Hero" % came,
 			"%s دستاورد از سفرت تا این‌جا به دست آمد — فهرست ← قهرمان" % Game.num(came)), "trophy", UI.GOLD_HI)
 
-func goto_map(key: String, feet: Vector2) -> void:
+func goto_map(key: String, feet: Vector2, map_layout: Dictionary = {}) -> void:
 	if player.get_parent():
 		player.get_parent().remove_child(player)
 	if world:
@@ -128,7 +128,7 @@ func goto_map(key: String, feet: Vector2) -> void:
 		preload("res://scripts/sheets.gd").forget_enemies()
 	world = World.new()
 	add_child(world)
-	world.build(key)
+	world.build(key, map_layout)
 	world.exit_reached.connect(_on_exit)
 	world.message.connect(func(t): hud.toast(t, "lock"))
 	world.notice.connect(func(t, ic): hud.toast(t, ic, UI.GOLD_HI))
