@@ -42,7 +42,7 @@ func _probe(blocked: bool, held: bool, alternate := false) -> void:
 	var space: PhysicsDirectSpaceState2D = p.get_world_2d().direct_space_state
 	var query := PhysicsRayQueryParameters2D.create(a, b, 1)
 	var result := space.intersect_ray(query)
-	check("real_geometry_matches_fixture_" + str([blocked, held]), result.is_empty() == not blocked, [a, b])
+	check("real_geometry_matches_fixture_" + str([blocked, held]), result.is_empty() != blocked, [a, b])
 	var pre: int = p.sig_uses
 	if held:
 		p.joy = (b-a).normalized()
