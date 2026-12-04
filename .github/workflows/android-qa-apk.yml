@@ -11,6 +11,9 @@ on:
       - ".github/scripts/android-qa-touch-emulator.sh"
       - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
+      - ".github/scripts/android-qa-hom-touch.sh"
+      - ".github/scripts/verify_hom_swipe.py"
+      - "tests/android_hom_scroll_checkpoint.gd"
       - "tests/android_matriarch_checkpoint.gd"
       - "tests/android_rostam_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
@@ -29,6 +32,9 @@ on:
       - ".github/scripts/android-qa-touch-emulator.sh"
       - ".github/scripts/android-qa-touch-with-recovery.sh"
       - ".github/scripts/android-qa-image.py"
+      - ".github/scripts/android-qa-hom-touch.sh"
+      - ".github/scripts/verify_hom_swipe.py"
+      - "tests/android_hom_scroll_checkpoint.gd"
       - "tests/android_matriarch_checkpoint.gd"
       - "tests/android_rostam_checkpoint.gd"
       - "ci/android-qa-export-presets.cfg"
@@ -218,6 +224,23 @@ jobs:
           test -s "$root/fixture/settings.json"
           echo "DIVSLAYER_ROSTAM_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
 
+      # This new visual check is diagnostic until it has been calibrated on Android.
+      # Do not let a missing fixture masquerade as a successful swipe.
+      - name: Generate the isolated Hom QA checkpoint
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d "$RUNNER_TEMP/hom-fixture.XXXXXX")
+          mkdir -p "$root/fixture"
+          DIVSLAYER_HOM_FIXTURE_DIR="$root/fixture" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" \
+            timeout 65s godot --headless --fixed-fps 60 --path . -- --test res://tests/android_hom_scroll_checkpoint.gd 2>&1 | tee build/android/fixture-hom.txt
+          grep -Fx 'DIVSLAYER_HOM_CHECKPOINT_LOCAL_PASS' build/android/fixture-hom.txt
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script' build/android/fixture-hom.txt; then exit 1; fi
+          test -s "$root/fixture/save.json"
+          test -s "$root/fixture/settings.json"
+          echo "DIVSLAYER_HOM_FIXTURE_DIR=$root/fixture" >> "$GITHUB_ENV"
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
@@ -243,7 +266,8 @@ jobs:
           disable-spellchecker: true
           disable-linux-hw-accel: false
           script: >-
-            bash .github/scripts/android-qa-touch-with-recovery.sh
+            bash .github/scripts/android-qa-touch-with-recovery.sh &&
+            bash .github/scripts/android-qa-hom-touch.sh --ci-observe
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
@@ -264,6 +288,17 @@ jobs:
             build/android/emulator-rostam-*.png
             build/android/transport-attempt-*.log
             build/android/transport-first-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload separate Hom swipe evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Android-Hom-Swipe-Evidence
+          path: |
+            build/android/fixture-hom.txt
+            build/android/hom-swipe/
           if-no-files-found: warn
           retention-days: 7
 
