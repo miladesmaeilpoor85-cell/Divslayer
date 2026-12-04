@@ -166,6 +166,17 @@ func _process(_dt: float) -> void:
 			# appear; clear it so the hero and the safe gap stay unobstructed.
 			if banner_a.text == nm and banner_showing():
 				clear_msgs()
+	elif boss.type == "ignarok" and boss.world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty():
+		if _boss_warning_threatens_player("lane", "charge"):
+			action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
+		elif boss.bfx.move_cue(boss, "volley") == "windup":
+			# The circle is the source of the bolts, not their impact area.
+			# Players outside the circle also need this warning.
+			action = Game.t("Firebolts spread outward", "گلوله‌های آتش به هر سو می‌روند")
+		if not action.is_empty():
+			cue_color = Color8(255, 195, 115)
+			if banner_a.text == nm and banner_showing():
+				clear_msgs()
 	elif boss.type == "matriarch":
 		if _boss_warning_threatens_player("lane", "tongue"):
 			action = Game.t("Dodge the tongue lash", "از مسیر زبان جاخالی بده")

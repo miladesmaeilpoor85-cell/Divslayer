@@ -267,6 +267,9 @@ func _is_story_arzhang() -> bool:
 func _is_story_pulad() -> bool:
 	return type == "anvilward" and world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty()
 
+func _is_story_puladvand() -> bool:
+	return type == "ignarok" and world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty()
+
 func _is_story_wyrm() -> bool:
 	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
 
@@ -297,6 +300,8 @@ func _wait_for_story_approach() -> bool:
 			return _is_story_arzhang()
 		"anvilward":
 			return _is_story_pulad()
+		"ignarok":
+			return _is_story_puladvand()
 		"matriarch":
 			return world.key == "shadowfen" and Game.q(3) == "active"
 	return false
@@ -416,15 +421,16 @@ func _physics_process(dt: float) -> void:
 		var story_wyrm := _is_story_wyrm()
 		var story_zahhak := _is_story_zahhak()
 		var story_gale := _is_story_gale_warden()
+		var story_puladvand := _is_story_puladvand()
 		var in_lair: bool = (not story_arzhang or p.global_position.y >= ARZHANG_ARENA_NORTH_EDGE) \
 			and (not story_wyrm or p.global_position.y >= WYRM_LAIR_NORTH_EDGE) \
 			and (not story_zahhak or p.global_position.y >= ZAHHAK_LAIR_NORTH_EDGE) \
 			and (not story_gale or p.global_position.x >= GALE_ARENA_WEST_EDGE)
 		var in_range: bool = (p.global_position + Vector2(0, -17)).distance_to(center()) < radius
-		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale)
+		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale or story_puladvand)
 		if in_lair and (in_range or took_hit):
 			_engage()
-			if (story_arzhang or story_wyrm or story_zahhak) and get_tree().paused:
+			if (story_arzhang or story_wyrm or story_zahhak or story_puladvand) and get_tree().paused:
 				# The intro owns this frame; do not wind up behind the card.
 				velocity = Vector2.ZERO
 				return
