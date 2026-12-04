@@ -255,6 +255,7 @@ func _is_story_akvan() -> bool:
 const WYRM_LAIR_NORTH_EDGE := 750.0
 const ZAHHAK_LAIR_NORTH_EDGE := 505.0
 const GALE_ARENA_WEST_EDGE := 365.0
+const GALE_VORTEX_WARNING_SECONDS := 1.24
 
 func _is_story_wyrm() -> bool:
 	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
@@ -1513,8 +1514,9 @@ func _ai_alborz(dt: float, d: float, to: Vector2) -> void:
 			return
 		if d < 175.0 and _ready_move("vortex"):
 			_use("vortex", 6.8)
-			busy = 1.0
-			bfx.circle(c, 148.0, 0.88, Color8(128, 205, 241), _fire_gale_vortex, self, "", true)
+			# Preserve the post-impact recovery when stretching the walking window.
+			busy = GALE_VORTEX_WARNING_SECONDS + 0.12
+			bfx.circle(c, 148.0, GALE_VORTEX_WARNING_SECONDS, Color8(128, 205, 241), _fire_gale_vortex, self, "", true)
 			return
 		if d > 150.0 and d < 445.0 and _ready_move("crosswind"):
 			var axis: Vector2 = to / maxf(d, 1.0)

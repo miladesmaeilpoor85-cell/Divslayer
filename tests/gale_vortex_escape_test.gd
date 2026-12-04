@@ -7,11 +7,11 @@ const POINTS := {
 	"southwest": Vector2(390, 390), "southeast": Vector2(610, 390),
 	"core": Vector2(500, 399),
 }
-const CASES := ["stand", "stand_spent", "walk_radial", "walk_south", "roll_radial_early", "roll_south_early", "roll_radial_late"]
+const CASES := ["stand", "stand_spent", "walk_radial", "walk_south", "walk_south_spent", "roll_radial_early", "roll_south_early", "roll_radial_late"]
 func run(m: Node) -> void:
 	main = m
 	get_tree().root.size = Vector2i(1280, 576)
-	Game.new_game("warrior")
+	Game.new_game(OS.get_environment("GALE_CLASS") if OS.has_environment("GALE_CLASS") else "warrior")
 	Game.set_lang(OS.get_environment("GALE_LANG") if OS.has_environment("GALE_LANG") else "fa")
 	Game.set_setting("left_hand", Game.lang == "en")
 	Game.set_setting("fx", 0)
@@ -57,7 +57,7 @@ func _probe_one(loc: String, windy: bool, mode: String) -> void:
 	else:
 		gust.advance(gust.remaining_seconds + gust.active_seconds + 0.04)
 	Game.hp = Game.max_hp()
-	p.stamina = 0.0 if mode == "stand_spent" else Game.max_stamina()
+	p.stamina = 0.0 if mode.ends_with("spent") else Game.max_stamina()
 	p.invuln = 0.0
 	p.dodge_cd = 0.0
 	p.dodge_iframes = 0.0
@@ -84,7 +84,9 @@ func _probe_one(loc: String, windy: bool, mode: String) -> void:
 	var button: Vector2 = pad.buttons()["dodge"]["pos"]
 	var stick := Vector2(pad.size.x * (0.82 if Game.lang == "en" else 0.18), pad.size.y * 0.63)
 	var steering := false
-	var response_frame := (38 if mode.ends_with("late") else 12)
+	var response_frame := 12
+	var response_seen := false
+	var other_warning := false
 	var before_last := origin
 	var was_outside := false
 	var elapsed := 0
@@ -98,7 +100,9 @@ func _probe_one(loc: String, windy: bool, mode: String) -> void:
 			var expected := Game.t("Leave the wind ring", "از حلقهٔ باد بیرون برو") if mode == "stand_spent" \
 				else Game.t("Roll toward open ground", "به فضای باز غلت بزن")
 			check("gale_ring_prompts_for_available_action_" + tag, action.visible and action.text == expected, action.text)
-		if i == response_frame and not mode.begins_with("stand"):
+		var should_respond := float(ring["t"]) <= 0.25 if mode.ends_with("late") else i >= response_frame
+		if not response_seen and should_respond and not mode.begins_with("stand"):
+			response_seen = true
 			touch(1, stick, true)
 			drag(1, stick + direction * 52.0)
 			steering = p.joy.dot(direction) > 0.75
@@ -109,6 +113,8 @@ func _probe_one(loc: String, windy: bool, mode: String) -> void:
 		before_last = p.pc()
 		was_outside = not bfx.in_circle(ring)
 		await frames(1)
+		if not bool(ring["done"]) and bfx.tele.any(func(other): return other.get("src") != "vortex"):
+			other_warning = true
 		elapsed += 1
 	if not mode.begins_with("stand"):
 		touch(1, stick, false)
@@ -116,12 +122,17 @@ func _probe_one(loc: String, windy: bool, mode: String) -> void:
 	var perfect := int(bfx.counts["perfect"]) - perfect0
 	check("gale_ring_resolves_with_expected_input_" + tag, bool(ring["done"]) and not p.dead and p.joy.is_zero_approx()
 		and (mode.begins_with("stand") or steering) and (p.rolls_n - roll0 == (1 if mode.begins_with("roll") else 0))
-		and (absf(actual_drift.y) > 0.1) == windy,
-		[elapsed, steering, p.rolls_n - roll0, actual_drift])
+		and (absf(actual_drift.y) > 0.1) == windy and not other_warning and b.busy > 0.05,
+		[elapsed, steering, p.rolls_n - roll0, actual_drift, b.busy])
 	if mode.begins_with("stand"):
 		check("gale_ring_standing_inside_is_positive_control_" + tag, loss > 0.0 and not was_outside and perfect == 0)
+	elif mode == "walk_south_spent":
+		check("gale_ring_open_side_walk_escapes_without_a_roll_" + tag, loss == 0.0 and was_outside and perfect == 0
+			and before_last.distance_to(center) >= bfx._circle_warning_radius(ring) + 4.0, before_last.distance_to(center))
 	elif mode == "roll_south_early":
 		check("gale_ring_open_side_roll_escapes_by_displacement_" + tag, loss == 0.0 and was_outside and perfect == 0)
+	elif mode == "roll_radial_late":
+		check("gale_ring_release_relative_roll_avoids_damage_" + tag, loss == 0.0 and (was_outside or perfect == 1))
 	print("GALE_ESCAPE ", JSON.stringify([loc, windy, mode, loss, perfect, was_outside,
 		snappedf(origin.distance_to(center), 0.01), snappedf(delay_dist, 0.01),
 		snappedf(before_last.distance_to(center), 0.01), [before_last.x, before_last.y], actual_drift.y]))

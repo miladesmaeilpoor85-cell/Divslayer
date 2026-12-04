@@ -72,7 +72,7 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
       r+=$'\n'"$vortex"
     done
   elif [[ "$t" == "gale_vortex_escape_test" && $status -eq 0 ]]; then
-    mirrored=$(GALE_LANG=en run_godot -- --test "res://tests/$t.gd" 2>&1)
+    mirrored=$(GALE_LANG=en GALE_CLASS=paladin run_godot -- --test "res://tests/$t.gd" 2>&1)
     status=$?
     r+=$'\n'"$mirrored"
   fi

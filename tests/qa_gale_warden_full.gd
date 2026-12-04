@@ -114,9 +114,15 @@ func run(m: Node) -> void:
 			active += 1
 		if i % 6 == 0:
 			if not fan_case.is_empty() and b.ph == 3 and not fan_checked and fan_setup_frames < 300:
+				if fan_setup_frames == 0:
+					# The campaign test owns the ordinary route. Here fix the
+					# geometry only, so a pillar cannot prevent exercising the
+					# actual phase-III fan, regardless of earlier boss movement.
+					b.global_position += Vector2(500, 335) - b.center()
+					p.global_position = Vector2(500, 557)
 				fan_setup_frames += 6
 				var away: Vector2 = p.pc() - b.center()
-				p.joy = Vector2.DOWN if away.length() < 200.0 else Vector2.ZERO
+				p.joy = Vector2.DOWN if away.length() < 200.0 and p.global_position.y < 575.0 else Vector2.ZERO
 			else:
 				_bot_step(b, p, bfx, st, t)
 		await frames(1)
