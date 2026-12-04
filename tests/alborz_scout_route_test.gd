@@ -3,7 +3,7 @@ extends "res://tests/wyrm_door_route_test.gd"
 
 func run(m: Node) -> void:
 	main = m
-	seed(31)
+	seed(OS.get_environment("ALBORZ_SCOUT_SEED").to_int() if OS.has_environment("ALBORZ_SCOUT_SEED") else 31)
 	get_tree().root.size = Vector2i(1280, 576)
 	Game.new_game("warrior")
 	Game.set_lang(OS.get_environment("ALBORZ_SCOUT_LANG") if OS.has_environment("ALBORZ_SCOUT_LANG") else "fa")
@@ -40,6 +40,10 @@ func run(m: Node) -> void:
 	check("scout_live_starts_with_three_authored_guards_and_locked_eyrie",
 		initial.size() == 3 and not Game.Ch4.guards_cleared(main.world)
 		and not Game.Ch4.exit_block("alborz_eyrie").is_empty())
+	if OS.has_environment("SCOUT_REJOIN_FROM_SHELTER"):
+		await verify_scout_shelter_rejoin(p, initial)
+		done()
+		return
 	var route_only := OS.has_environment("SCOUT_ROUTE_ONLY")
 	if route_only:
 		for en in initial:
@@ -53,6 +57,7 @@ func run(m: Node) -> void:
 	var arrow: Node2D = w.fx.overlay.get_node("Compass")
 	var path: Array[Vector2] = []
 	var found := false
+	var hunt_remaining := false
 	var cooldown := 0.0
 	var start_gold := int(Game.state["gold"])
 	for i in 2350:
@@ -60,9 +65,14 @@ func run(m: Node) -> void:
 			path.append(p.global_position)
 		if p.dead:
 			break
-		if is_instance_valid(p.near_npc) and p.near_npc.get_meta("id") == "alborz_scout" and guards().is_empty():
-			found = true
-			break
+		var at_scout: bool = is_instance_valid(p.near_npc) and p.near_npc.get_meta("id") == "alborz_scout"
+		if at_scout:
+			if guards().is_empty():
+				found = true
+				break
+			# The test player must seek a remaining guard rather than follow
+			# the rescue arrow in place. The real quest still requires all three.
+			hunt_remaining = true
 		p.joy = Vector2.from_angle(arrow.rotation)
 		var drift: Vector2 = w.wind_drift(p.global_position, false)
 		if Rect2(360, 350, 840, 440).has_point(p.global_position):
@@ -72,7 +82,7 @@ func run(m: Node) -> void:
 				max_drift = maxf(max_drift, drift.x)
 		if not route_only:
 			var target: Node = null
-			var distance := 150.0
+			var distance := INF if hunt_remaining else 150.0
 			for en in guards():
 				var d: float = p.pc().distance_to(en.center())
 				if d < distance:
@@ -82,6 +92,10 @@ func run(m: Node) -> void:
 				var to: Vector2 = target.center() - p.pc()
 				p.facing = p._dir_name(to)
 				p.joy = to.normalized() if distance > 47.0 else Vector2.ZERO
+				# Use open ground north of the lower pillar when returning
+				# from the scout to a guard that retreated east of it.
+				if hunt_remaining and p.global_position.x < 625.0 and target.global_position.x > 619.0:
+					p.joy = (Vector2(628.0, 583.0) - p.global_position).normalized()
 				if distance < 63.0:
 					p.attack()
 			if Game.hp < Game.max_hp() * 0.35 and int(Game.state["potions"]) > 0 and cooldown <= 0.0:
@@ -126,6 +140,35 @@ func run(m: Node) -> void:
 		exposed.y > 20.0 and exposed.y < 24.0 and sheltered.y > 2.0 and sheltered.y < 2.5
 		and sheltered.y < exposed.y * 0.15, [exposed, sheltered])
 	done()
+
+## Reproduce the feet positions reached by combat near the central baffle.
+## Only the start position is seeded; the live arrow, wind, and walls move the hero.
+func verify_scout_shelter_rejoin(p: Node, initial: Array) -> void:
+	for en in initial:
+		en.queue_free()
+	await frames(3)
+	var w: Node = main.world
+	var arrow: Node2D = w.fx.overlay.get_node("Compass")
+	var wind = w.wind_zones[0]["controller"]
+	for start in [Vector2(889.08, 571.0), Vector2(945.0, 615.0), Vector2(918.0, 480.0)]:
+		p.global_position = start
+		p.joy = Vector2.ZERO
+		wind.reset()
+		await frames(5)
+		var contacts := 0
+		var reached := false
+		for i in 410:
+			if is_instance_valid(p.near_npc) and p.near_npc.get_meta("id") == "alborz_scout":
+				reached = true
+				break
+			if p.get_slide_collision_count() > 0:
+				contacts += 1
+			p.joy = Vector2.from_angle(arrow.rotation)
+			await frames(1)
+		p.joy = Vector2.ZERO
+		check("shelter_rejoins_scout_route_%d_%d" % [start.x, start.y],
+			reached and contacts == 0 and not p.dead and Game.Ch4.step() == "rescue",
+			[p.global_position, contacts])
 
 func wind_timing(p: Node, wind: WindGust, start: Vector2) -> Vector2:
 	# Restart an isolated cycle here, not during the full passage.

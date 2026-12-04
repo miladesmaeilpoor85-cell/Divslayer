@@ -82,6 +82,18 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
     escape=$(PULAD_WALK_OUT=1 run_godot -- --test "res://tests/$t.gd" 2>&1)
     status=$?
     r+=$'\n'"$escape"
+  elif [[ "$t" == "alborz_scout_route_test" && $status -eq 0 ]]; then
+    rejoin=$(SCOUT_REJOIN_FROM_SHELTER=1 run_godot -- --test "res://tests/$t.gd" 2>&1)
+    status=$?
+    r+=$'\n'"$rejoin"
+    for scout_seed in 37 46; do
+      if [[ $status -ne 0 ]]; then
+        break
+      fi
+      chase=$(ALBORZ_SCOUT_SEED="$scout_seed" run_godot -- --test "res://tests/$t.gd" 2>&1)
+      status=$?
+      r+=$'\n'"$chase"
+    done
   elif [[ "$t" == "gale_vortex_escape_test" && $status -eq 0 ]]; then
     mirrored=$(GALE_LANG=en GALE_CLASS=paladin run_godot -- --test "res://tests/$t.gd" 2>&1)
     status=$?

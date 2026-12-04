@@ -222,6 +222,10 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	if map_key == "alborz" and target.get("pos") == Vector2(239.0, 554.0):
 		if Rect2(1015.0, 472.0, 80.0, 143.0).has_point(feet):
 			return Vector2(1045.0, 439.0)
+		# A fight can pull the hero into the shelter between the two
+		# baffles. Rejoin the same north lane before pointing west.
+		if Rect2(886.0, 472.0, 88.0, 164.0).has_point(feet):
+			return Vector2(clampf(feet.x, 895.0, 960.0), 431.0)
 		if Rect2(816.0, 431.0, 280.0, 41.0).has_point(feet):
 			return Vector2(810.0, 444.0)
 	# Hold south of the west pillar before pointing into the Warden arena.
