@@ -15,6 +15,7 @@ var switching := false
 var quiet_until := -1.0     # after a rematch the boss is met again without a card or banner
 var rush_run: Node = null   # (v0.21) the Boss Rush in progress (scripts/rush.gd)
 var clock := 0.0
+var _crypt_lesson_offset := -1
 
 func _ready() -> void:
 	# (v0.27, engineering) a store build runs no test hook
@@ -81,9 +82,8 @@ func _menu_backdrop() -> void:
 	tw.tween_property(cam, "position", Vector2(300, 330), 18.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _on_start(cls: String, cont: bool) -> void:
-	if cont and Game.load_game():
-		pass
-	else:
+	var loaded := cont and Game.load_game()
+	if not loaded:
 		if cont and FileAccess.file_exists(Game.SAVE_PATH):
 			# (v0.27, engineering) neither the save nor its .bak can be read: keep it for the developer, do not overwrite it
 			DirAccess.rename_absolute(Game.SAVE_PATH, "user://save.broken.json")
@@ -95,8 +95,11 @@ func _on_start(cls: String, cont: bool) -> void:
 		menu_bg.queue_free()
 		menu_bg = null
 	start_world()
+	if loaded and world.key == "dungeon":
+		_resume_crypt_lesson()
 
 func start_world() -> void:
+	_crypt_lesson_offset = -1
 	player = Player.new()
 	player.setup()
 	player.died.connect(_on_died)
@@ -193,6 +196,7 @@ func _quit_to_title() -> void:
 	# (code review) not out of a Boss Rush memory (its abort has already set the Sanctum's spot), nor from the middle
 	# of a boss fight (he would come back beside a boss at full health)
 	if keep_spot and player and is_instance_valid(player) and not player.dead and world:
+		_snapshot_crypt_lesson()
 		Game.state["x"] = player.global_position.x
 		Game.state["y"] = player.global_position.y
 	Game.save_game()
@@ -258,6 +262,37 @@ func _respawn() -> void:
 	player.revive()
 	goto_map("village", Vector2(433, 524))
 	_safe_arrival()
+
+## Only an interrupted current-version lesson resumes. Legacy, finished and
+## unrelated saves have no page marker and keep their original Continue path.
+func _resume_crypt_lesson() -> void:
+	if Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready":
+		return
+	var pending: Variant = Game.quest_progress("q1").get("inscription_page")
+	if not (pending is int or pending is float):
+		return
+	var point := Game.quest_point_definition("dungeon", "crypt_inscription")
+	if point.is_empty():
+		return
+	var title := Game.t(str(point["title_en"]), str(point["title_fa"]))
+	var intro := Game.t(str(point["text_en"]), str(point["text_fa"]))
+	intro += "\n" + Game.t(str(point["completion_en"]), str(point["completion_fa"]))
+	var counters := Game.t(str(point["followup_en"]), str(point["followup_fa"]))
+	_open_crypt_lesson(title, [intro, counters], clampi(int(pending), 0, 1))
+
+func _open_crypt_lesson(title: String, pages: Array, page: int) -> void:
+	_crypt_lesson_offset = page
+	hud.dialogue.finished.connect(_complete_crypt_lesson, CONNECT_ONE_SHOT)
+	hud.dialogue.open(title, pages.slice(page), "")
+
+func _snapshot_crypt_lesson() -> void:
+	if _crypt_lesson_offset >= 0 and hud.dialogue.visible and world.key == "dungeon":
+		Game.quest_progress("q1")["inscription_page"] = _crypt_lesson_offset + hud.dialogue.idx
+
+func _complete_crypt_lesson() -> void:
+	_crypt_lesson_offset = -1
+	Game.quest_progress("q1").erase("inscription_page")
+	Game.save_game()
 
 ## (v0.23, playtest: "after a load or a retry a foe stands 3 px away and hits at once") a moment's grace on arrival, and
 ## the foes on the doorstep (not a boss) are pushed back
@@ -396,6 +431,7 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if player and world:
+			_snapshot_crypt_lesson()
 			Game.state["x"] = player.global_position.x
 			Game.state["y"] = player.global_position.y
 			Game.save_game()
@@ -419,10 +455,23 @@ func _on_interact(npc: Node) -> void:
 	var who := Game.t(str(npc.get_meta("name_en", id)))
 	match id:
 		"quest_point":
-			var result: Dictionary = Game.quest_point_interact(world.key, str(npc.get_meta("point_id", "")))
+			var point_id := str(npc.get_meta("point_id", ""))
+			var crypt_lesson: bool = world.key == "dungeon" and point_id == "crypt_inscription" \
+				and Game.quest_point_available(world.key, point_id)
+			# Store progress with the same write that advances the quest.
+			if crypt_lesson:
+				Game.quest_progress("q1")["inscription_page"] = 0
+				Game.state["x"] = player.global_position.x
+				Game.state["y"] = player.global_position.y
+			var result: Dictionary = Game.quest_point_interact(world.key, point_id)
 			if result.is_empty():
 				return
-			hud.dialogue.open(str(result.get("title", who)), result.get("pages", [str(result.get("text", ""))]), "")
+			var title := str(result.get("title", who))
+			var pages: Array = result.get("pages", [str(result.get("text", ""))])
+			if crypt_lesson:
+				_open_crypt_lesson(title, pages, 0)
+			else:
+				hud.dialogue.open(title, pages, "")
 			if world and world.has_method("_ensure_q1_boss"):
 				world.call("_ensure_q1_boss")
 			hud.refresh()
