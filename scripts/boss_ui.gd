@@ -152,6 +152,8 @@ func _process(_dt: float) -> void:
 	var cue_color := UI.GOLD_HI
 	var story_arzhang: bool = boss.type == "boss" and boss.world.key == "dungeon" and Game.q(1) == "active" \
 		and not Game.rehearsal and Game.rush.is_empty()
+	var hold_shield_row: bool = story_arzhang and (boss.motion.get("kind") == "dash" \
+		or boss.fight_t < boss.pillar_impact_cue_until)
 	if boss.type == "boss":
 		if _boss_warning_threatens_player("lane", "charge"):
 			action = Game.t("Move sideways out of the charge lane", "به پهلو از مسیر یورش بیرون برو")
@@ -217,8 +219,9 @@ func _process(_dt: float) -> void:
 			nm += Game.t("  · Bait into pillar (%d)" % pillars, "، یورش را به ستون بکشان (%s)" % Game.num(pillars))
 		elif story_arzhang:
 			nm += Game.t("  · shielded (%d)" % pillars, "، سپر دارد (%s)" % Game.num(pillars))
-			# The live attack cue wins; show the shield lesson again once the danger passes.
-			if action.is_empty():
+			# Live danger takes priority. While Arzhang dashes or collides with a
+			# pillar, keep the shield count but leave room for the world feedback.
+			if action.is_empty() and not hold_shield_row:
 				action = Game.t("Break pillars or lure a charge into one", "ستون‌ها را بشکن یا یورش را به یکی بکشان")
 				cue_color = UI.GOLD_HI
 		else:
@@ -235,6 +238,9 @@ func _process(_dt: float) -> void:
 	if action_l.text != action:
 		action_l.text = action
 		action_l.visible = not action.is_empty()
+		if hold_shield_row and not action_l.visible:
+			# The PanelContainer keeps its last height even after hiding a child.
+			bar.set_deferred("size", Vector2(bar.size.x, 0.0))
 		action_l.add_theme_color_override("font_color", cue_color)
 
 func _draw_pips() -> void:

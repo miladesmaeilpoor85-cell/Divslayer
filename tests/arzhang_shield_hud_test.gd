@@ -46,6 +46,23 @@ func _route(spec: Array) -> void:
 	lane["done"] = true
 	await frames(3)
 	check("shield_help_returns_after_charge_warning_" + locale, ui.action_l.text == hint)
+	var bar_before: Rect2 = ui.bar.get_global_rect()
+	var health_before: Rect2 = ui.hp.get_global_rect()
+	# Suppress only the guidance row between mark release and pillar response.
+	# Movement/hit testing uses the native encounter in the visual fixture.
+	b._dash(0.0, 7.6, 0.9, 1.3)
+	await frames(4)
+	check("shield_row_collapses_without_moving_hp_during_dash_" + locale,
+		not ui.action_l.visible and ui.bar.get_global_rect().size.y < bar_before.size.y
+		and health_before.is_equal_approx(ui.hp.get_global_rect()) and Game.num(3) in ui.name_l.text)
+	b.motion.clear()
+	b.pillar_impact_cue_until = b.fight_t + 0.45
+	await frames(4)
+	check("shield_row_does_not_cover_pillar_impact_" + locale, not ui.action_l.visible and ui.hp.is_visible_in_tree())
+	b.pillar_impact_cue_until = b.fight_t
+	await frames(4)
+	check("shield_help_returns_after_impact_" + locale, ui.action_l.visible and ui.action_l.text == hint
+		and health_before.is_equal_approx(ui.hp.get_global_rect()))
 	for pillar in b.pillars:
 		if is_instance_valid(pillar):
 			pillar.hurt(9999.0, false, Vector2.ZERO)

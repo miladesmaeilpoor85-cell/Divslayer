@@ -66,6 +66,8 @@ var vent := 0.0
 var vent_t := 2.6
 var burn_bonus := 1.0
 var pillars: Array = []
+# Presentation only: the shield instruction should not cover the pillar impact.
+var pillar_impact_cue_until := 0.0
 var over: Node2D
 var minions: Array = []            # (v0.19) Akvan's icelings, the Wyrm's wyrmlings
 
@@ -567,6 +569,8 @@ func _motion_step(dt: float) -> bool:
 			if pillar != null or moved < v.length() * dt * 0.25:
 				if pillar != null:
 					pillar.hurt(pillar.hp + 1.0, true, Vector2.ZERO)
+					if type == "boss":
+						pillar_impact_cue_until = fight_t + 0.45
 				world.shake(12.0)
 				world.burst(center(), Color(0.85, 0.78, 0.69), 20, 170.0)
 				Sfx.play("trap")
