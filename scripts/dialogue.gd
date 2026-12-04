@@ -26,6 +26,10 @@ var arrow: Control
 var _block_until := 0
 var _choice_box: VBoxContainer
 var _choice_scroll: ScrollContainer
+var _choice_finger := -1
+var _choice_touch_start := Vector2.ZERO
+var _choice_touch_scroll := 0
+var _choice_touch_dragged := false
 var _chars := 0.0
 const CPS := 55.0               # characters per second
 
@@ -106,6 +110,7 @@ func _ready() -> void:
 func open(who: String, ls: Array, sheet := "", page_ids := PackedInt32Array()) -> void:
 	if ls.is_empty():
 		return
+	_choice_finger = -1
 	if _choice_scroll:
 		_choice_scroll.hide()
 	speaker = who
@@ -286,6 +291,54 @@ func advance() -> void:
 func skip_typing() -> void:
 	_chars = 99999.0
 	text_l.visible_characters = -1
+
+## Godot 4.7.2 ScrollContainer drags through mouse input; a choice Button can consume
+## the emulated press. Own the native finger gesture only while choices overflow.
+func _input(ev: InputEvent) -> void:
+	if not is_visible_in_tree() or not choosing() or not _choice_scroll.get_v_scroll_bar().visible:
+		_choice_finger = -1
+		return
+	if not (ev is InputEventMouse or ev is InputEventScreenTouch or ev is InputEventScreenDrag):
+		return
+	var local: Vector2 = _choice_scroll.get_global_transform_with_canvas().affine_inverse() * ev.position
+	var inside := Rect2(Vector2.ZERO, _choice_scroll.size).has_point(local)
+	if ev.device == InputEvent.DEVICE_ID_EMULATION:
+		# Touch-generated mouse events precede their native touch counterparts.
+		if ev is InputEventMouse and (inside or _choice_finger >= 0):
+			get_viewport().set_input_as_handled()
+		return
+	if ev is InputEventScreenTouch:
+		if ev.pressed and inside:
+			if _choice_finger < 0:
+				_choice_finger = ev.index
+				_choice_touch_start = local
+				_choice_touch_scroll = _choice_scroll.scroll_vertical
+				_choice_touch_dragged = false
+			get_viewport().set_input_as_handled()
+		elif not ev.pressed and ev.index == _choice_finger:
+			_choice_finger = -1
+			get_viewport().set_input_as_handled()
+			if ev.canceled or _choice_touch_dragged or not inside or local.distance_to(_choice_touch_start) > _choice_scroll.scroll_deadzone:
+				return
+			var bar := _choice_scroll.get_v_scroll_bar()
+			var press: Vector2 = _choice_scroll.get_global_transform_with_canvas() * _choice_touch_start
+			if _choice_view_hit(bar, ev.position) or _choice_view_hit(bar, press):
+				return
+			for i in _choice_box.get_child_count():
+				var row := _choice_box.get_child(i) as Button
+				if not row.disabled and _choice_view_hit(row, ev.position) and _choice_view_hit(row, press):
+					_pick(i)
+					return
+	elif ev is InputEventScreenDrag and ev.index == _choice_finger:
+		var offset := local - _choice_touch_start
+		if offset.length() > _choice_scroll.scroll_deadzone:
+			_choice_touch_dragged = true
+		if _choice_touch_dragged:
+			_choice_scroll.scroll_vertical = _choice_touch_scroll - roundi(offset.y)
+		get_viewport().set_input_as_handled()
+
+func _choice_view_hit(control: Control, point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, control.size).has_point(control.get_global_transform_with_canvas().affine_inverse() * point)
 
 func _gui_input(ev: InputEvent) -> void:
 	if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):

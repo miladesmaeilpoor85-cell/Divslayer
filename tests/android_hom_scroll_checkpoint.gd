@@ -87,7 +87,15 @@ func run(m: Node) -> void:
 	check("hom_touch_opens_real_review", options.get_child_count() == 5 and scroll.get_v_scroll_bar().visible)
 	check("no_journal_mark_reveals_any_answer", not dlg.page_badge.visible)
 	await _capture(out, "before.png")
-	scroll.ensure_control_visible(options.get_child(4))  # desktop reference, not a touch gesture
+	# Match the Android runner's gesture in viewport coordinates, starting on a row.
+	var view := get_viewport().get_visible_rect().size
+	var start := view * Vector2(0.5, 0.463)
+	var finish := view * Vector2(0.5, 0.237)
+	check("hom_swipe_begins_over_a_choice", Rect2(Vector2.ZERO, scroll.size).has_point(scroll.get_global_transform_with_canvas().affine_inverse() * start))
+	await _swipe(view * Vector2(0.5, 0.79), start)
+	check("hom_swipe_starting_outside_choices_leaves_scroll_alone", scroll.scroll_vertical == 0 and dlg.choosing())
+	await _swipe(start, finish)
+	check("hom_swipe_keeps_the_same_question_open", dlg.choosing() and scroll.scroll_vertical > 0)
 	await frames(8)
 	var last: Button = options.get_child(4)
 	check("hom_fixture_can_reach_last_option", scroll.scroll_vertical > 0
@@ -95,13 +103,57 @@ func run(m: Node) -> void:
 	check("hom_first_row_really_moves", options.get_child(0).get_global_rect().position.y < before.position.y - 20)
 	await _capture(out, "after.png")
 	dlg._block_until = 0
-	last.pressed.emit()
+	var last_center: Vector2 = last.get_global_transform_with_canvas() * (last.size * 0.5)
+	await _choice_tap(last_center, true)
+	check("hom_cancelled_touch_does_not_pick_an_answer", dlg.choosing())
+	await _choice_tap(last_center, false)
 	await frames(5)
 	check("hom_later_keeps_evidence_and_opens_shop", main.hud.shop.visible and Game.Ch2.expedition_review_pending())
 	await _capture(out, "later.png")
 	if fails.is_empty():
 		print("DIVSLAYER_HOM_CHECKPOINT_LOCAL_PASS")
 	get_tree().quit(0 if fails.is_empty() else 1)
+
+func _choice_tap(at: Vector2, canceled: bool) -> void:
+	for pressed in [true, false]:
+		# Android dispatches the synthetic mouse event before the native touch.
+		var mouse := InputEventMouseButton.new()
+		mouse.device = InputEvent.DEVICE_ID_EMULATION
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.position = at
+		mouse.pressed = pressed
+		mouse.canceled = not pressed and canceled
+		get_viewport().push_input(mouse, true)
+		if not main.hud.dialogue.choosing():
+			return
+		var event := InputEventScreenTouch.new()
+		event.position = at
+		event.pressed = pressed
+		event.canceled = not pressed and canceled
+		get_viewport().push_input(event, true)
+		await frames(1)
+
+func _swipe(start: Vector2, finish: Vector2) -> void:
+	var down := InputEventScreenTouch.new()
+	down.index = 0
+	down.position = start
+	down.pressed = true
+	get_viewport().push_input(down, true)
+	await frames(1)
+	var previous := start
+	for i in range(1, 21):
+		var drag := InputEventScreenDrag.new()
+		drag.index = down.index
+		drag.position = start.lerp(finish, i / 20.0)
+		drag.relative = drag.position - previous
+		drag.screen_relative = drag.relative
+		previous = drag.position
+		get_viewport().push_input(drag, true)
+		await frames(1)
+	var up := InputEventScreenTouch.new()
+	up.index = down.index
+	up.position = finish
+	get_viewport().push_input(up, true)
 
 func _capture(out: String, name: String) -> void:
 	if DisplayServer.get_name() == "headless":
