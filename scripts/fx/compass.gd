@@ -46,6 +46,15 @@ func setup(w: Node, parent: Node) -> void:
 	parent.add_child(self)
 
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	# After the second clue, take the clear central Forest lane from the
+	# wagon or the south-east stone. A direct arrow drives into tree trunks.
+	# Leave the minimap marker on the real north gate.
+	if map_key == "forest" and target.get("kind") == "exit" and target.get("pos") == Vector2(560.0, 10.0):
+		# Clear the south-east oak before turning north-west.
+		if Rect2(832.0, 660.0, 163.0, 130.0).has_point(feet):
+			return Vector2(805.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(575.0, 510.0, 257.0, 280.0).has_point(feet):
+			return Vector2(560.0, 500.0)
 	if map_key == "peaks":
 		var exit_key: String = target.get("to", "")
 		# The north-east pass has a clear eastern lane. The diagonal from
