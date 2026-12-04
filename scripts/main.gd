@@ -134,6 +134,7 @@ func goto_map(key: String, feet: Vector2) -> void:
 	world.notice.connect(_on_world_notice)
 	world.lore.connect(_on_lore.bind(""))
 	world.lore_sheet.connect(_on_lore)
+	world.journal_page_found.connect(_on_journal_page)
 	world.boss_down.connect(_on_boss_down)
 	world.parley_started.connect(_on_parley)
 	if not Game.item_found.is_connected(_on_item_found):
@@ -346,9 +347,12 @@ func _on_level_up(lv: int) -> void:
 
 ## a talk that opens from the game itself (not from a tap on Talk): a little longer before a tap can skip it, so the
 ## blows and shields still being pressed do not throw it away unread (v0.24, playtest)
-func _on_lore(title: String, ls: Array, sheet: String) -> void:
-	hud.dialogue.open(title, ls, sheet)
+func _on_lore(title: String, ls: Array, sheet: String, page_ids := PackedInt32Array()) -> void:
+	hud.dialogue.open(title, ls, sheet, page_ids)
 	hud.dialogue._block_until = Time.get_ticks_msec() + 700
+
+func _on_journal_page(index: int) -> void:
+	_on_lore(Game.Ch2.line("page_title"), Game.Ch2.page_lines(index), "", PackedInt32Array([index]))
 
 func _on_victory(b: Node) -> void:
 	Game.fight = {}
@@ -737,7 +741,8 @@ func _pick_hesk_review(i: int) -> void:
 			if C.expedition_solve():
 				_talk_hesk(who)
 		3:
-			hud.dialogue.open(C.line("page_title"), C.page_lines(1) + C.page_lines(2) + C.page_lines(3), "")
+			hud.dialogue.open(C.line("page_title"), C.page_lines(1) + C.page_lines(2) + C.page_lines(3),
+				"", PackedInt32Array([1, 2, 3]))
 			hud.dialogue.finished.connect(_show_hesk_review, CONNECT_ONE_SHOT)
 		4:
 			hud.shop.open("hesk")  # Deferred, not declined; Hom still has news.

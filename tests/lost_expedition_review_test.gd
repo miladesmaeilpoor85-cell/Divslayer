@@ -68,6 +68,12 @@ func _expedition(loc: String) -> void:
 		check("expedition_native_page_%d_%s" % [n, loc], main.hud.dialogue.visible
 			and main.hud.dialogue.lines == C.page_lines(n) and C.hesk()["pages"] == page_count,
 			[p.global_position, point, C.hesk()])
+		if main.hud.dialogue.visible:
+			var page_dialogue: Control = main.hud.dialogue
+			await frames(2)
+			page_dialogue.skip_typing()
+			check("pickup_badge_matches_its_page_%d_%s" % [n, loc], has_page_mark(page_dialogue, n))
+			await _shot("%s_pickup_%d" % [loc, n])
 		await finish_dialogue()
 		if page_count < 3:
 			check("expedition_cannot_solve_before_all_pages_%d_%s" % [page_count, loc], not C.expedition_solve())
@@ -94,6 +100,7 @@ func _expedition(loc: String) -> void:
 			widest = maxf(widest, btn.get_global_rect().size.x)
 	check("expedition_all_choices_are_visible_on_narrow_screen_" + loc, choices_ok, [frame, widest])
 	check("expedition_choice_does_not_show_an_unusable_advance_arrow_" + loc, not d.arrow.visible)
+	check("no_page_marks_in_the_answer_choices_" + loc, not d.page_badge.visible)
 	await _shot(loc + "_choice")
 	check("expedition_wrong_answer_gives_specific_clue_" + loc, await _click_choice(0)
 		and d.lines == [C.line("h_case_road_hint")] and C.expedition_review_pending()
@@ -104,6 +111,14 @@ func _expedition(loc: String) -> void:
 	await finish_dialogue()
 	check("expedition_reread_presents_original_pages_in_order_" + loc, await _click_choice(3)
 		and d.lines == C.page_lines(1) + C.page_lines(2) + C.page_lines(3))
+	for n in [1, 2, 3]:
+		d.skip_typing()
+		check("reread_badge_matches_its_page_%d_%s" % [n, loc], d.idx == n - 1 and has_page_mark(d, n))
+		await _shot("%s_reread_%d" % [loc, n])
+		if n < 3:
+			d._block_until = 0
+			d.advance()
+			await frames(2)
 	await finish_dialogue()
 	check("expedition_can_defer_and_revisit_without_losing_pages_" + loc, await _click_choice(4)
 		and main.hud.shop.visible and C.hesk()["pages"] == 3 and C.expedition_review_pending()
@@ -141,6 +156,13 @@ func _expedition(loc: String) -> void:
 	await finish_dialogue()
 	main.hud.shop.close()
 	check("expedition_payment_cannot_repeat_" + loc, int(Game.state["gold"]) == purse + reward)
+
+func has_page_mark(dialogue: Control, n: int) -> bool:
+	var badge: TextureRect = dialogue.page_badge
+	var atlas := badge.texture as AtlasTexture
+	return badge.visible and atlas != null and atlas.atlas.get_size() == Vector2(144, 48) \
+		and atlas.region == Rect2((n - 1) * 48, 0, 48, 48) \
+		and get_viewport().get_visible_rect().encloses(dialogue.name_tab.get_global_rect())
 
 func _page(n: int) -> Node:
 	for p in get_tree().get_nodes_in_group("pickups"):

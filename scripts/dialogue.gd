@@ -16,6 +16,10 @@ var panel: PanelContainer
 var portrait: Control
 var name_tab: PanelContainer
 var name_l: Label
+var page_badge: TextureRect
+const PAGE_MARKS = preload("res://assets/art/UI/hom-journal-marks.png")
+const PAGE_MARK_SIZE := 48
+var _page_mark_ids := PackedInt32Array()
 var text_l: Label
 var hint_l: Label               # page counter "2 / 5"
 var arrow: Control
@@ -75,14 +79,30 @@ func _ready() -> void:
 	add_child(name_tab)
 	name_l = UI.label("", 14, UI.GOLD_HI)
 	name_l.add_theme_font_override("font", UI.font_bold)
-	name_tab.add_child(name_l)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_tab.add_child(name_row)
+	page_badge = TextureRect.new()
+	page_badge.custom_minimum_size = Vector2(26, 26)
+	page_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	page_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	page_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var marks := AtlasTexture.new()
+	marks.atlas = PAGE_MARKS
+	marks.region = Rect2(0, 0, PAGE_MARK_SIZE, PAGE_MARK_SIZE)
+	marks.filter_clip = true
+	page_badge.texture = marks
+	page_badge.hide()
+	name_row.add_child(page_badge)
+	name_row.add_child(name_l)
 	arrow = Control.new()
 	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arrow.size = Vector2(16, 12)
 	arrow.draw.connect(_draw_arrow)
 	add_child(arrow)
 
-func open(who: String, ls: Array, sheet := "") -> void:
+func open(who: String, ls: Array, sheet := "", page_ids := PackedInt32Array()) -> void:
 	if ls.is_empty():
 		return
 	if _choice_box:
@@ -90,6 +110,7 @@ func open(who: String, ls: Array, sheet := "") -> void:
 	speaker = who
 	look = sheet
 	lines = ls
+	_page_mark_ids = page_ids if page_ids.size() == ls.size() else PackedInt32Array()
 	idx = 0
 	visible = true
 	get_tree().paused = true
@@ -124,6 +145,12 @@ func _render() -> void:
 	hint_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	name_l.text = speaker
 	text_l.text = str(lines[idx])
+	var page_id := _page_mark_ids[idx] if idx < _page_mark_ids.size() else 0
+	page_badge.visible = page_id >= 1 and page_id <= 3
+	name_tab.layout_direction = dir if page_badge.visible else Control.LAYOUT_DIRECTION_INHERITED
+	if page_badge.visible:
+		(page_badge.texture as AtlasTexture).region = Rect2((page_id - 1) * PAGE_MARK_SIZE, 0,
+			PAGE_MARK_SIZE, PAGE_MARK_SIZE)
 	_chars = 0.0
 	text_l.visible_characters = 0
 	hint_l.text = Game.num("%d / %d" % [idx + 1, lines.size()]) if lines.size() > 1 else ""

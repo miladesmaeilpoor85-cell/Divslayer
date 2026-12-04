@@ -12,7 +12,8 @@ signal banner(big: String, small: String, col: Color, sec: float)
 signal tip_shown(text: String)
 signal level_up(level: int)
 signal notice(text: String, icon: String)          # (v0.19) a toast with its own icon (chapter 2)
-signal lore(title: String, lines: Array)           # (v0.19) a text to read (the expedition's journal pages)
+signal lore(title: String, lines: Array)           # (v0.19) a text to read
+signal journal_page_found(index: int)
 signal lore_sheet(title: String, lines: Array, sheet: String)   # (v0.24) the same, with the speaker's portrait
 
 const Sheets = preload("res://scripts/sheets.gd")
@@ -1222,7 +1223,7 @@ func _items_tick() -> void:
 					Sfx.play("chest")
 				if kind.begins_with("page"):
 					Sfx.play("book")
-					lore.emit(Game.Ch2.line("page_title"), Game.Ch2.page_lines(int(kind.substr(4))))
+					journal_page_found.emit(int(kind.substr(4)))
 				else:
 					Sfx.play("coin", -3.0)
 				if fx:
