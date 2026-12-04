@@ -150,8 +150,11 @@ func _process(_dt: float) -> void:
 	var nm := Game.boss_name(boss.type)
 	var action := ""
 	var cue_color := UI.GOLD_HI
-	if boss.type == "boss" and _boss_warning_threatens_player("lane", "charge"):
-		action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
+	if boss.type == "boss":
+		if _boss_warning_threatens_player("lane", "charge"):
+			action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
+		elif _boss_warning_threatens_player("cone", "sweep"):
+			action = Game.t("Step out of the sweep", "از محدودهٔ ضربه بیرون برو")
 		cue_color = Color8(255, 195, 115)
 	elif boss.type == "matriarch":
 		if _boss_warning_threatens_player("lane", "tongue"):
