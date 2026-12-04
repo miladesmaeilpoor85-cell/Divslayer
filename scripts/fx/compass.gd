@@ -55,6 +55,15 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(805.0, feet.y - HERO_ARROW_RISE)
 		if Rect2(575.0, 510.0, 257.0, 280.0).has_point(feet):
 			return Vector2(560.0, 500.0)
+	# From the Crypt exit, pass south of the west oak before cutting
+	# toward Zabol. Keep the actual west exit marked on the minimap.
+	if map_key == "forest" and target.get("to") == "village" and Rect2(255.0, 72.0, 326.0, 178.0).has_point(feet):
+		return Vector2(270.0, 252.0)
+	# From Zal's side of Zabol's well, clear its west edge before
+	# turning down toward Jamshid. The final target is still his NPC.
+	if map_key == "village" and target.get("kind") == "npc" and target.get("pos") == Vector2(213.0, 504.0):
+		if Rect2(394.0, 306.0, 131.0, 89.0).has_point(feet):
+			return Vector2(385.0, 347.0)
 	if map_key == "peaks":
 		var exit_key: String = target.get("to", "")
 		# The north-east pass has a clear eastern lane. The diagonal from
