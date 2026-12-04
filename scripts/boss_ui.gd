@@ -150,6 +150,8 @@ func _process(_dt: float) -> void:
 	var nm := Game.boss_name(boss.type)
 	var action := ""
 	var cue_color := UI.GOLD_HI
+	var story_arzhang: bool = boss.type == "boss" and boss.world.key == "dungeon" and Game.q(1) == "active" \
+		and not Game.rehearsal and Game.rush.is_empty()
 	if boss.type == "boss":
 		if _boss_warning_threatens_player("lane", "charge"):
 			action = Game.t("Step out of the charge lane", "از مسیر یورش کنار برو")
@@ -194,6 +196,12 @@ func _process(_dt: float) -> void:
 		var pillars: int = int(boss.shield)
 		if boss.type == "boss" and Game.rehearsal and Game.practice_stage == "DuelQuickStart":
 			nm += Game.t("  · Bait into pillar (%d)" % pillars, "، یورش را به ستون بکشان (%s)" % Game.num(pillars))
+		elif story_arzhang:
+			nm += Game.t("  · shielded (%d)" % pillars, "، سپر دارد (%s)" % Game.num(pillars))
+			# The live attack cue wins; show the shield lesson again once the danger passes.
+			if action.is_empty():
+				action = Game.t("Break pillars or lure a charge into one", "ستون‌ها را بشکن یا یورش را به یکی بکشان")
+				cue_color = UI.GOLD_HI
 		else:
 			nm += Game.t("  · shielded: break the pillars (%d)" % pillars, "، سپر دارد: ستون‌ها را بشکن (%s)" % Game.num(pillars))
 	elif boss.type == "boss" and full and action.is_empty():
