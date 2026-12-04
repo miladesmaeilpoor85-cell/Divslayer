@@ -78,6 +78,8 @@ func in_circle(t: Dictionary, pad := 8.0) -> bool:
 
 func in_lane(t: Dictionary) -> bool:
 	var p := pc()
+	if t.has("footprint"):
+		return Geometry2D.is_point_in_polygon(p, t["footprint"])
 	var a: Vector2 = t["pos"]
 	var v: Vector2 = t["b"] - a
 	var l2: float = max(1.0, v.length_squared())
@@ -331,13 +333,17 @@ func _draw() -> void:
 				var b: Vector2 = t["b"]
 				var w: float = t["w"]
 				var span := a.distance_to(b)
+				if t.has("footprint"):
+					draw_colored_polygon(t["footprint"], Color(c, 0.19 + 0.11 * k))
+					draw_polyline(t["footprint"], Color(c, 0.50 + 0.35 * k), 2.0, true)
 				draw_set_transform(a, (b - a).angle())
-				var steps := 6
-				for i in steps:
-					var x0 := span * i / steps
-					draw_rect(Rect2(x0, -w * 0.5, span / steps, w), Color(c, 0.30 - 0.22 * float(i) / steps))
-				draw_rect(Rect2(0, -w * 0.5, span * k, w), Color(c, 0.14))
-				draw_rect(Rect2(0, -w * 0.5, span, w), Color(c, 0.4 + 0.4 * k), false, 1.5)
+				if not t.has("footprint"):
+					var steps := 6
+					for i in steps:
+						var x0 := span * i / steps
+						draw_rect(Rect2(x0, -w * 0.5, span / steps, w), Color(c, 0.30 - 0.22 * float(i) / steps))
+					draw_rect(Rect2(0, -w * 0.5, span * k, w), Color(c, 0.14))
+					draw_rect(Rect2(0, -w * 0.5, span, w), Color(c, 0.4 + 0.4 * k), false, 1.5)
 				var off := fmod(clock * 166.0, 26.0)
 				var d := off
 				while d < span - 6.0:

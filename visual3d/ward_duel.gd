@@ -93,8 +93,7 @@ func _physics_process(dt):
   b._use("charge",3.4,1.3)
   b.busy=.98
   b.windup=true
-  var t=b.bfx.lane(a,a+direction*325.,50.,.88,Color("#ff754c"),b._fire_charge.bind(direction.angle(),7.6,.73),b)
-  t["src"]="charge"
+  b.mark_guardian_charge(direction,.73,.88,Color("#ff754c"))
   cooldown=3.4
   break
 func _draw_sigil(sigil,index):

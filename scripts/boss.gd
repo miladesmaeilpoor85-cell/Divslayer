@@ -23,6 +23,7 @@ extends "res://scripts/enemy.gd"
 ##                   his serpents. The chains hold him near his lair: one breaks at each phase, and his reach grows.
 
 const STAG_MAX := 100.0
+const GUARDIAN_CHARGE_SPEED := 7.6
 
 var cfg := {}
 var reworked := false
@@ -44,6 +45,7 @@ var phase_at := {1: 0.0}
 # brain
 var busy := 0.0
 var motion := {}
+var _guardian_warning: Dictionary = {}
 var cd := {}
 var gcd := 1.2
 var windup := false
@@ -118,6 +120,7 @@ func add_stagger(amt: float) -> void:
 		stagger()
 
 func stagger(sec := 0.0, label := "") -> void:
+	_cancel_guardian_warning()
 	n_stag += 1
 	staggered = sec if sec > 0.0 else (2.6 if mini else 3.2)
 	stag = 0.0
@@ -183,7 +186,8 @@ func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
 	super.hurt(amount * mult, crit or staggered > 0.0, from_dir, heavy)
 	# the HTML knock: 6 px/frame x knockMult for 120 ms, during which the AI sits out
 	knock = Vector2.ZERO
-	if from_dir.length() > 0.01 and knock_mult > 0.0:
+	# Normal hits still fill stagger, but cannot move the body off a marked charge path.
+	if from_dir.length() > 0.01 and knock_mult > 0.0 and _guardian_warning.is_empty() and not motion.has("charge_end"):
 		knock_v = from_dir.normalized() * 6.0 * Game.PXS * knock_mult * (1.4 if heavy else 1.0)
 		knock_t = 0.12
 	if not dead:
@@ -223,6 +227,7 @@ func _check_phase() -> void:
 	motion = {}
 	busy = 0.9
 	windup = false
+	_cancel_guardian_warning()
 	bfx.clear()
 	world.shake(12.0)
 	Sfx.play("phase")
@@ -349,6 +354,11 @@ func _physics_process(dt: float) -> void:
 		_estatus(dt)
 		if dead:
 			return
+	if not _guardian_warning.is_empty() or motion.has("charge_end"):
+		_check_phase()
+		if not _guardian_warning.is_empty() and (not bfx.tele.has(_guardian_warning) \
+				or not center().is_equal_approx(_guardian_warning["pos"])):
+			_cancel_guardian_warning()
 	var p := player()
 	var crypt_quest: bool = type == "boss" and world.key == "dungeon" and not world.rush and Game.q(1) == "active"
 	if not engaged and p and not p.dead:
@@ -466,6 +476,8 @@ func _motion_step(dt: float) -> bool:
 	var p := player()
 	match str(m["kind"]):
 		"dash":
+			if m.has("charge_end"):
+				return _guardian_charge_step(m, p, dt)
 			m["t"] = float(m["t"]) - dt
 			var o := global_position
 			var v: Vector2 = m["v"]
@@ -474,12 +486,7 @@ func _motion_step(dt: float) -> bool:
 			if randf() < 0.5:
 				world.burst(global_position, Color(0.78, 0.72, 0.66), 1, 40.0)
 			if not m["hit"] and hit_rect().intersects(p.body_rect()):
-				m["hit"] = true
-				bfx.cur_src = last_move + ":dash"
-				var landed: bool = bfx.hit(self, float(m["mult"]))
-				bfx.cur_src = ""
-				if landed:
-					bfx.knock(v / Game.PXS * 6.0)
+				_hit_dash_hero(m)
 			var pillar: Node = null
 			for a in get_tree().get_nodes_in_group("arena"):
 				if a.type == "gravepillar" and not a.dead and hit_rect().intersects(a.hit_rect()):
@@ -487,15 +494,7 @@ func _motion_step(dt: float) -> bool:
 					break
 			var moved := global_position.distance_to(o)
 			if pillar != null or moved < v.length() * dt * 0.25:
-				if pillar != null:
-					pillar.hurt(pillar.hp + 1.0, true, Vector2.ZERO)
-				world.shake(12.0)
-				world.burst(center(), Color(0.85, 0.78, 0.69), 20, 170.0)
-				Sfx.play("trap")
-				if m["crash"] == "busy":
-					busy = 0.5
-				else:
-					stagger(0.0, Game.t("Smashed the pillar — STAGGERED!", "ستون را شکست — گیج شد!") if pillar != null else Game.t("Hit the wall — STAGGERED!", "به دیوار خورد — گیج شد!"))
+				_finish_dash_crash(m, pillar)
 				return true
 			if float(m["t"]) <= 0.0:
 				busy = 0.65
@@ -540,7 +539,140 @@ func _motion_step(dt: float) -> bool:
 			return true
 	return true
 
+func _hit_dash_hero(m: Dictionary) -> void:
+	m["hit"] = true
+	bfx.cur_src = last_move + ":dash"
+	var landed: bool = bfx.hit(self, float(m["mult"]))
+	bfx.cur_src = ""
+	if landed:
+		bfx.knock(m["v"] / Game.PXS * 6.0)
+
+func _finish_dash_crash(m: Dictionary, pillar: Node) -> void:
+	if pillar != null:
+		pillar.hurt(pillar.hp + 1.0, true, Vector2.ZERO)
+	world.shake(12.0)
+	world.burst(center(), Color(0.85, 0.78, 0.69), 20, 170.0)
+	Sfx.play("trap")
+	if m["crash"] == "busy":
+		busy = 0.5
+	else:
+		stagger(0.0, Game.t("Smashed the pillar — STAGGERED!", "ستون را شکست — گیج شد!") if pillar != null else Game.t("Hit the wall — STAGGERED!", "به دیوار خورد — گیج شد!"))
+
 # ================================================================ 1) THE DUNGEON GUARDIAN
+## Both Arzhang encounters mark the actual swept body. A pillar can be broken
+## during the tell, so only static collision clips the planned endpoint.
+func mark_guardian_charge(direction: Vector2, duration: float, delay: float, color: Color) -> void:
+	var axis := direction.normalized()
+	var travel := axis * GUARDIAN_CHARGE_SPEED * Game.PXS * duration
+	var collision := KinematicCollision2D.new()
+	var stops_at_wall := test_move(global_transform, travel, collision, safe_margin)
+	if stops_at_wall:
+		var length := travel.length()
+		var distance := clampf(collision.get_travel().dot(axis), 0.0, length)
+		# The safe fraction of a long sweep can round short of the wall.
+		# Resolve contact again over a short distance so the planned stop reaches it.
+		var from := global_transform
+		from.origin += axis * distance
+		var probe := minf(length - distance, maxf(4.0, length / 64.0))
+		if probe > 0.0 and test_move(from, axis * probe, collision, safe_margin):
+			distance += clampf(collision.get_travel().dot(axis), 0.0, probe)
+		travel = axis * distance
+	var head := hit_rect()
+	var tail := Rect2(head.position + travel, head.size)
+	var footprint := PackedVector2Array()
+	for body in [head, tail]:
+		footprint.append(body.position)
+		footprint.append(Vector2(body.end.x, body.position.y))
+		footprint.append(body.end)
+		footprint.append(Vector2(body.position.x, body.end.y))
+	_guardian_warning = bfx.lane(center(), center() + travel, box.x, delay, color,
+		_fire_guardian_charge.bind(axis, duration, stops_at_wall), self)
+	_guardian_warning["footprint"] = Geometry2D.convex_hull(footprint)
+
+func _cancel_guardian_warning() -> void:
+	if _guardian_warning.is_empty():
+		return
+	bfx.cancel_telegraph(_guardian_warning)
+	_guardian_warning = {}
+	windup = false
+
+func _fire_guardian_charge(mark: Dictionary, axis: Vector2, duration: float, stops_at_wall: bool) -> void:
+	if not is_same(_guardian_warning, mark) or not bfx.tele.has(mark):
+		return
+	_guardian_warning = {}
+	if dead or staggered > 0.0 or inv > 0.0 or not center().is_equal_approx(mark["pos"]):
+		windup = false
+		return
+	Sfx.play("roar", -6.0)
+	_dash(axis.angle(), GUARDIAN_CHARGE_SPEED, duration, 1.3)
+	motion["charge_end"] = mark["b"]
+	motion["charge_center"] = mark["pos"]
+	motion["charge_wall"] = stops_at_wall
+
+## Sweep the boss center against a target enlarged by half of the boss body.
+func _guardian_contact_fraction(origin: Vector2, step: Vector2, target: Rect2) -> float:
+	var bounds := Rect2(target.position - box * 0.5, target.size + box)
+	var enter := 0.0
+	var leave := 1.0
+	for axis in 2:
+		if is_zero_approx(step[axis]):
+			if origin[axis] < bounds.position[axis] or origin[axis] > bounds.end[axis]:
+				return INF
+			continue
+		var first := (bounds.position[axis] - origin[axis]) / step[axis]
+		var last := (bounds.end[axis] - origin[axis]) / step[axis]
+		enter = maxf(enter, minf(first, last))
+		leave = minf(leave, maxf(first, last))
+	return enter if enter <= leave else INF
+
+func _guardian_charge_step(m: Dictionary, p: Node, dt: float) -> bool:
+	var origin := center()
+	if not origin.is_equal_approx(m["charge_center"]):
+		velocity = Vector2.ZERO
+		busy = 0.65
+		windup = false
+		return true
+	var v: Vector2 = m["v"]
+	var axis := v.normalized()
+	var end: Vector2 = m["charge_end"]
+	var remaining := maxf(0.0, (end - origin).dot(axis))
+	var step := axis * minf(v.length() * dt, remaining)
+	var fraction := 1.0
+	var pillar: Node
+	for candidate in pillars:
+		if not is_instance_valid(candidate) or candidate.dead or candidate.world != world:
+			continue
+		var contact := _guardian_contact_fraction(origin, step, candidate.hit_rect())
+		if contact <= fraction:
+			fraction = contact
+			pillar = candidate
+	velocity = v
+	# A wall can shorten a dash, but cannot deflect it outside the mark.
+	var wall := move_and_collide(step * fraction, false, safe_margin)
+	if wall != null:
+		pillar = null
+	var moved := center() - origin
+	m["charge_center"] = center()
+	m["t"] = maxf(0.0, float(m["t"]) - dt)
+	if randf() < 0.5:
+		world.burst(global_position, Color(0.78, 0.72, 0.66), 1, 40.0)
+	if not m["hit"] and _guardian_contact_fraction(origin, moved, p.body_rect()) <= 1.0:
+		_hit_dash_hero(m)
+		if motion.is_empty():
+			return true
+	var at_end := center().distance_squared_to(end) < 0.01
+	# A planned wall stop ends just before contact because of the body margin.
+	var hit_wall := wall != null or (at_end and bool(m["charge_wall"])
+		and test_move(global_transform, axis * (safe_margin + 0.1)))
+	if pillar != null or hit_wall:
+		_finish_dash_crash(m, pillar)
+		return true
+	if at_end:
+		velocity = Vector2.ZERO
+		busy = 0.65
+		return true
+	return false
+
 func _alive_pillars() -> int:
 	var n := 0
 	for pl in pillars:
@@ -596,12 +728,10 @@ func _ai_guardian(dt: float, d: float, to: Vector2) -> void:
 			bfx.cone(c + Vector2(0, 6), 112.0, a, 1.05, ms, col, _fire_sweep.bind(a, c), self)
 			return
 		if d > 130.0 and d < 470.0 and _ready_move("charge"):
-			var a := to.angle()
-			var span: float = min(520.0, d + 160.0)
 			var ms := 0.6 if ph >= 2 else 0.72
 			_use("charge", 2.6 if ph >= 3 else 3.6)
 			busy = ms + 0.05
-			bfx.lane(c, c + Vector2.from_angle(a) * span, 50.0, ms, Color8(255, 80, 60), _fire_charge.bind(a, 7.6, 0.9), self)
+			mark_guardian_charge(to, 0.9, ms, Color8(255, 80, 60))
 			if not has_node("Arzhang3D"):
 				world.tip("bait", "Dodge his charge so he slams into a wall — he will be stunned.", "از یورشش جاخالی بده تا به دیوار بکوبد — گیج می‌شود.")
 			return
@@ -1559,6 +1689,7 @@ func _fire_volley(_t: Dictionary) -> void:
 func die() -> void:
 	if dead:
 		return
+	_cancel_guardian_warning()
 	bfx.clear()
 	for a in get_tree().get_nodes_in_group("arena"):
 		if not a.dead:
