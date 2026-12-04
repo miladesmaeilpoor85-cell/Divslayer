@@ -35,8 +35,10 @@ func tap_roll() -> bool:
 		await frames(1)
 	return true
 
-func attempt(phase: int, rolling: bool) -> Dictionary:
+func attempt(phase: int, rolling: bool, tutorial: Dictionary = {}) -> Dictionary:
 	Game.new_game("warrior")
+	if not tutorial.is_empty():
+		Game.state["tut"] = tutorial.duplicate(true)
 	Game.set_q(1, "active")
 	Game.begin_quest_progress("q1", "boss_ready")
 	Game.v18()["seen"]["boss"] = true

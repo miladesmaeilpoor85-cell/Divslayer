@@ -1119,7 +1119,7 @@ func _rostam_pick(i: int) -> void:
 		"train":
 			if T.fresh():
 				T.start()
-			hud.toast(T.line("t_" + T.step()) if T.step() != "" else "", "sword", UI.GOLD_HI)
+			hud.toast(T.roll_hint() if T.step() == "roll" else (T.line("t_" + T.step()) if T.step() != "" else ""), "sword", UI.GOLD_HI)
 			Sfx.play("quest", -4.0)
 		"skip":
 			T.skip()
