@@ -84,7 +84,9 @@ func run(m: Node) -> void:
 	await frames(10)
 	await snap("06d_pause_map")
 	main.hud.pause.close()
-	main.goto_map("dungeon", Vector2(850 - 200 + 13, 650 + 80 + 34))
+	Game.set_q(1, "active")
+	Game.set_quest_step("q1", "boss_ready")
+	main.goto_map("dungeon", Vector2(745, 704))
 	await frames(40)
 	await snap("07_boss")
 	Game.hp = 1.0

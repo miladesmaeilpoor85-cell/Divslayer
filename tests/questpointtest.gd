@@ -37,6 +37,37 @@ func live_arzhangs() -> Array[Node]:
 			bosses.append(enemy)
 	return bosses
 
+func approach_crypt_exit(to: String, wait_until_armed := true) -> bool:
+	var source: Node = main.world
+	var gate: Area2D = null
+	for node in get_tree().get_nodes_in_group("exits"):
+		if node.get_parent() == source and node.get_meta("to") == to:
+			gate = node
+			break
+	if gate == null:
+		return false
+	if wait_until_armed:
+		for i in 60:
+			if source.exits_armed:
+				break
+			await frames(1)
+	var entered := [false]
+	gate.body_entered.connect(func(body: Node2D): entered[0] = body == main.player, CONNECT_ONE_SHOT)
+	var bounds: Rect2 = gate.get_meta("rect")
+	var feet := bounds.get_center()
+	if to == "dungeon":
+		# The hero overlaps the northern Area at the closest legal feet position.
+		feet.y = maxf(feet.y, main.player.body_rect().size.y)
+	main.player.global_position = feet + (Vector2.DOWN if to == "dungeon" else Vector2.UP) * 70.0
+	await frames(3)
+	main.player.global_position = feet
+	for i in 75:
+		await frames(1)
+		if main.world.key == to:
+			break
+	await frames(3)
+	return entered[0]
+
 func finish_dialogue() -> void:
 	var dialogue = main.hud.dialogue
 	var guard := 0
@@ -78,9 +109,29 @@ func run(m: Node) -> void:
 	Game.new_game("warrior")
 	# The tutorial remains optional, but this regression suite focuses on Zal's quest.
 	Game.state["tut"] = {"step": "skipped", "hits": 0, "rolls": 0}
-	main.start_world()
+	# Resume a historical save made inside the Crypt before Zal's quest was available.
+	Game.state["map"] = "dungeon"
+	Game.state["x"] = 470.0
+	Game.state["y"] = 700.0
+	Game.save_game()
+	main._on_start("", true)
 	await frames(5)
 	main.player.invuln = 99999.0
+	check("prequest_crypt_save_loads_without_arzhang_or_inscription", main.world.key == "dungeon"
+		and Game.q(1) == "not_started" and live_arzhangs().is_empty() and quest_point("crypt_inscription") == null)
+	var crossed := await approach_crypt_exit("forest")
+	check("prequest_crypt_save_can_return_through_the_real_exit", crossed and main.world.key == "forest"
+		and Game.q(1) == "not_started")
+	if main.world.key != "forest":
+		main.goto_map("forest", Vector2(560, 130))
+		await frames(5)
+	var gate_messages: Array[String] = []
+	var record_gate_message := func(message: String): gate_messages.append(message)
+	main.world.message.connect(record_gate_message, CONNECT_ONE_SHOT)
+	crossed = await approach_crypt_exit("dungeon")
+	check("crypt_area_blocks_entry_before_zal", crossed and main.world.key == "forest" and not main.switching
+		and Game.q(1) == "not_started")
+	check("crypt_gate_directs_the_player_to_zal", gate_messages.size() == 1 and gate_messages[0].contains("Speak with Zal"))
 	main.goto_map("village", Vector2(600, 560))
 	await frames(5)
 
@@ -101,6 +152,12 @@ func run(m: Node) -> void:
 	# All three clue points appear in the forest.
 	main.goto_map("forest", Vector2(560, 470))
 	await frames(5)
+	crossed = await approach_crypt_exit("dungeon")
+	check("crypt_area_blocks_entry_with_zero_clues", crossed and main.world.key == "forest" and not main.switching
+		and Game.quest_step("q1") == "forest_clues" and Game.quest_collection("q1", "forest_clues").is_empty())
+	if main.world.key != "forest":
+		main.goto_map("forest", Vector2(560, 470))
+		await frames(5)
 	var wagon := quest_point("forest_wagon")
 	var banner := quest_point("forest_banner")
 	var stone := quest_point("forest_stone")
@@ -127,6 +184,20 @@ func run(m: Node) -> void:
 	check("one_clue_survives_save_load",
 		loaded and Game.quest_step("q1") == "forest_clues"
 		and Game.quest_collection("q1", "forest_clues").size() == 1)
+	Game.lang = "fa"
+	gate_messages.clear()
+	main.world.message.connect(record_gate_message, CONNECT_ONE_SHOT)
+	crossed = await approach_crypt_exit("dungeon")
+	check("crypt_area_blocks_entry_with_one_clue_after_reload", crossed and main.world.key == "forest" and not main.switching
+		and Game.quest_step("q1") == "forest_clues" and Game.quest_collection("q1", "forest_clues").size() == 1)
+	check("crypt_gate_shows_remaining_progress_in_persian", gate_messages.size() == 1
+		and gate_messages[0].contains("۱/۲") and gate_messages[0].contains("پژواک"), gate_messages)
+	Game.lang = "en"
+	if main.world.key != "forest":
+		main.goto_map("forest", Vector2(560, 470))
+		await frames(5)
+		banner = quest_point("forest_banner")
+		stone = quest_point("forest_stone")
 
 	# The second clue is sufficient; the third must remain optional.
 	if banner != null:
@@ -146,9 +217,13 @@ func run(m: Node) -> void:
 		not Game.quest_point_available("forest", "forest_stone")
 		and (stone == null or not stone.visible))
 
-	# Entering the Crypt changes the stage to the inscription; Arzhang stays locked.
-	main.goto_map("dungeon", Vector2(470, 700))
-	await frames(5)
+	# Enter before the Area is armed and remain there to exercise its normal watcher.
+	main.goto_map("forest", Vector2(560, 130))
+	crossed = await approach_crypt_exit("dungeon", false)
+	check("crypt_area_allows_entry_after_the_second_clue", crossed and main.world.key == "dungeon")
+	if main.world.key != "dungeon":
+		main.goto_map("dungeon", Vector2(470, 700))
+		await frames(5)
 	var inscription := quest_point("crypt_inscription")
 	check("crypt_entry_advances_to_inscription",
 		Game.quest_step("q1") == "crypt_inscription"
@@ -190,16 +265,29 @@ func run(m: Node) -> void:
 	check("completed_quest_points_back_to_zal",
 		Game.objective() == Game.t("Return to Zal", "Return to Zal"),
 		Game.objective())
+	crossed = await approach_crypt_exit("forest")
+	check("victory_leaves_the_return_to_forest_open", crossed and main.world.key == "forest")
+	if main.world.key == "forest":
+		crossed = await approach_crypt_exit("dungeon")
+		check("victory_leaves_the_crypt_open_for_revisits", crossed and main.world.key == "dungeon"
+			and Game.q(1) == "complete" and live_arzhangs().is_empty())
 
 	# A previous save with active q1 but no new progress must skip the new clue route.
 	Game.new_game("rogue")
 	Game.state["tut"] = {"step": "skipped", "hits": 0, "rolls": 0}
 	Game.set_q(1, "active")
 	Game.state.erase("quest_progress")
-	check("legacy_active_save_migrates_to_boss_ready",
-		Game.quest_step("q1") == "boss_ready", Game.quest_step("q1"))
-	main.goto_map("dungeon", Vector2(470, 700))
+	Game.state["map"] = "forest"
+	Game.state["x"] = 560.0
+	Game.state["y"] = 130.0
+	Game.save_game()
+	var legacy_loaded := Game.load_game()
+	main.goto_map("forest", Vector2(560, 130))
 	await frames(5)
+	crossed = await approach_crypt_exit("dungeon")
+	check("legacy_active_save_migrates_to_boss_ready",
+		legacy_loaded and Game.quest_step("q1") == "boss_ready", Game.quest_step("q1"))
+	check("legacy_save_uses_the_real_crypt_exit", crossed and main.world.key == "dungeon")
 	check("legacy_save_spawns_exactly_one_arzhang",
 		live_arzhangs().size() == 1, live_arzhangs().size())
 

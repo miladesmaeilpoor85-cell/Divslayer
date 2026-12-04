@@ -65,6 +65,7 @@ func run(m: Node) -> void:
 	main.hud.dialogue.visible = false
 	get_tree().paused = false
 	Game.v18()["seen"].erase("boss")
+	Game.set_quest_step("q1", "boss_ready")
 	main.goto_map("dungeon", Vector2(663, 764))
 	await frames(10)
 	for b in get_tree().get_nodes_in_group("bosses"):

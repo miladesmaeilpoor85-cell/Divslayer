@@ -12,6 +12,7 @@ var main: Node
 var results := {}
 var fails: Array = []
 
+const ARZHANG_APPROACH := Vector2(745, 704)
 const SPEC := {  # boss: map, spawn top-left in the HTML map, level, weapon tier, armour tier, HTML hero hp/atk
 	"boss": ["dungeon", Vector2(850, 650), 4, 1, 0, 64.0, 20.0],
 	"boss2": ["peaks", Vector2(560, 120), 7, 2, 1, 118.0, 31.0],
@@ -53,7 +54,7 @@ func run(m: Node) -> void:
 	print("BOSSTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit()
 
-## a fresh hero at the HTML route's level and gear, standing where the HTML bot stood
+## A fresh hero at the reference level and gear, near enough to start the encounter.
 func arena(t: String, intro_seen := true, html_stats := true) -> Node:
 	var s: Array = SPEC.get(t, ["dungeon", Vector2(850, 650), 4, 1, 0, 64.0, 20.0])
 	Game.new_game("warrior")
@@ -64,13 +65,16 @@ func arena(t: String, intro_seen := true, html_stats := true) -> Node:
 	Game.test_hp = float(s[5]) if html_stats and float(s[5]) > 0.0 else -1.0
 	Game.test_atk = float(s[6]) if html_stats and float(s[6]) > 0.0 else -1.0
 	Game.hp = Game.max_hp()
+	if t == "boss":
+		Game.set_q(1, "active")
+		Game.set_quest_step("q1", "boss_ready")
 	if t == "zahhak":
 		Game.Ch3.st()["banner"] = true
 	if intro_seen:
 		Game.v18()["seen"][t] = true
 	main.player.revive()
 	main.player.refresh_look()
-	main.goto_map(s[0], s[1] + Vector2(-200 + 13, 80 + 34))
+	main.goto_map(s[0], ARZHANG_APPROACH if t == "boss" else s[1] + Vector2(-200 + 13, 80 + 34))
 	await frames(2)
 	var b: Node = null
 	for e in get_tree().get_nodes_in_group("bosses"):
@@ -112,7 +116,7 @@ func mechanics() -> void:
 	await real(3.1)
 	check("intro_plays_and_ends", shown and name_ok and not main.hud.intro.on and not get_tree().paused and Game.v18()["seen"].has("boss"),
 		{"shown": shown, "paused_after": get_tree().paused})
-	main.goto_map("dungeon", Vector2(650 + 13, 730 + 34))
+	main.goto_map("dungeon", ARZHANG_APPROACH)
 	await frames(4)
 	check("second_meeting_banner_not_card", not main.hud.intro.on and main.hud.boss_ui.showing() and main.hud.boss_ui.banner_box.modulate.a > 0.0)
 

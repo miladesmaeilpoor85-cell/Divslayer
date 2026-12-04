@@ -196,7 +196,8 @@ func build(map_key: String) -> void:
 	for s in _arr(data.get("enemySpawns")):
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
 			continue
-		if not rush and str(s["type"]) == "boss" and key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") != "boss_ready":
+		# The campaign guardian is spawned only by the inscription's quest state.
+		if not rush and key == "dungeon" and str(s["type"]) == "boss":
 			continue
 		if not rush and Game.is_boss_type(str(s["type"])) and Game.is_defeated(str(s["type"])):
 			continue
@@ -328,6 +329,13 @@ func _exit(ex: Dictionary) -> void:
 func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 	if not (exits_armed and b.is_in_group("player")) or is_queued_for_deletion():
 		return
+	if key == "forest" and to == "dungeon":
+		var crypt_block := _q1_crypt_exit_block()
+		if not crypt_block.is_empty():
+			message.emit(crypt_block)
+			Sfx.play("latch")
+			b.global_position += Vector2.DOWN * 40.0
+			return
 	# the sealed eastern path: closed until Zal sends you to the peaks
 	if to == "peaks" and Game.q(2) == "not_started":
 		message.emit(Game.t("A searing seal blocks the eastern path.\n(Zal may know more)", "مهری سوزان راه شرق را بسته است.\n(شاید زال چیزی بداند)"))
@@ -370,6 +378,15 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 	else:
 		Sfx.play("dodge", -4.0)
 	exit_reached.emit(to, spawn)
+
+func _q1_crypt_exit_block() -> String:
+	if Game.q(1) == "not_started":
+		return Game.t("The Crypt passage is sealed. Speak with Zal in Zabol.", "راهِ سرداب بسته است. در زابل با زال سخن بگو.")
+	if Game.q(1) == "active" and Game.quest_step("q1") == "forest_clues":
+		var count := Game.quest_collection("q1", "forest_clues").size()
+		return Game.t("Find two signs of the echo to open the Crypt passage (%d/2)." % count,
+			"برای گشودن راهِ سرداب، دو نشانه از پژواک پیدا کن (%s/۲)." % Game.num(count))
+	return ""
 
 ## the ground mirrored a little past each edge and corner, darkening outward: the camera may slide there (game_camera.gd)
 const APRON_W := 520.0
@@ -612,7 +629,7 @@ func _draw_quest_point(glyph: Node2D) -> void:
 
 ## Once an inscription unlocks the encounter, create the existing boss at its authored map spawn.
 func _ensure_q1_boss() -> void:
-	if key != "dungeon" or Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready" or Game.is_defeated("boss"):
+	if rush or key != "dungeon" or Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready" or Game.is_defeated("boss"):
 		return
 	for enemy in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(enemy) and enemy.world == self and enemy.type == "boss" and not enemy.dead:
