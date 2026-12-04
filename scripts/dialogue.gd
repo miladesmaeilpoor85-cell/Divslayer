@@ -156,7 +156,8 @@ func _process(dt: float) -> void:
 		var count_width := hint_l.get_minimum_size().x
 		ax = count_rect.position.x + count_width + 8.0 if fa else count_rect.end.x - count_width - arrow.size.x - 8.0
 	arrow.position = Vector2(ax, pr.end.y - 22.0 + bob)
-	arrow.visible = typing_done()
+	# Choice menus must not show a continue arrow that cannot be used.
+	arrow.visible = not choosing() and typing_done()
 	arrow.queue_redraw()
 
 func typing_done() -> bool:
