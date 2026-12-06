@@ -197,7 +197,10 @@ func _input(event: InputEvent) -> void:
 			if held.has(event.index):
 				if held[event.index] == "attack":
 					player.hold_attack = false
-					player.attack_release()
+					if event.canceled:
+						player.cancel_attack_charge()
+					else:
+						player.attack_release()
 				elif held[event.index] == "block":
 					player.hold_block = false
 					player.block_end()
