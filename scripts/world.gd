@@ -1011,7 +1011,8 @@ func _camp_setup() -> void:
 	if fight_started:
 		camp_noticed = true
 		raise_alarm()
-	elif Game.toll_st() == "active" and bool(Game.toll().get("truce", false)):
+	elif Game.toll_st() in ["active", "box"] and bool(Game.toll().get("truce", false)):
+		# The paid-for safe passage still holds while carrying the box.
 		_set_truce(true)
 	if how == "dragon" or how == "fight" or Game.is_defeated("captain") or Game.toll_st() == "done":
 		scatter(false)
@@ -1143,9 +1144,11 @@ func truce_broken() -> void:
 		return
 	truce = false
 	Game.toll()["truce"] = false
-	if Game.toll_st() == "active":
+	var st := Game.toll_st()
+	if st == "active":
 		Game.toll()["how"] = ""
-		# Violence breaks the deal into combat; do not invite Ashkbus to parley again.
+	if st in ["active", "box"]:
+		# Persist violence, but keep the resolved strongbox method after pickup.
 		Game.toll()["fight_started"] = true
 		Game.save_game()
 	for e in camp_foes():

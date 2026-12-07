@@ -231,6 +231,38 @@ func run(m: Node) -> void:
 	check("truce_breaks_on_attack", not main.world.truce and main.world.camp_foes().all(func(e): return not e.parley))
 	check("truce_break_clears_how", Game.toll()["how"] == "")
 
+	# A lawful strongbox pickup must not end the agreement on Continue/camp return.
+	# Breaking that deal after pickup must not erase the already chosen reward route.
+	await camp_ready("warrior", "active")
+	Game.state["gold"] = 500
+	main._parley_resolve("pay")
+	await finish_dialogue()
+	talk("strongbox")
+	await frames(2)
+	check("paid_box_keeps_deal_in_session", Game.toll_st() == "box"
+		and Game.toll().get("truce") and main.world.truce and int(Game.state["gold"]) == 300)
+	var box_loaded := Game.load_game()
+	main.goto_map("village", Vector2(300, 260))
+	await frames(4)
+	main.goto_map("camp", Vector2(120, 60))
+	await frames(6)
+	check("paid_box_keeps_deal_on_camp_return", box_loaded and main.world.truce
+		and main.world.camp_foes().size() == 8
+		and main.world.camp_foes().all(func(e): return e.parley and not e.alert),
+		[main.world.truce, main.world.camp_foes().filter(func(e): return e.parley).size()])
+	check("paid_box_return_no_replay", npc_named("strongbox") == null and Game.toll_st() == "box"
+		and Game.toll().get("how") == "pay" and int(Game.state["gold"]) == 300)
+	main.world.camp_foes()[0].hurt(1.0, false, Vector2.RIGHT)
+	var post_box_break := Game.load_game()
+	main.goto_map("camp", Vector2(120, 60))
+	await frames(6)
+	check("paid_box_breach_persists_without_erasing_method", post_box_break and Game.toll_st() == "box"
+		and Game.toll().get("how") == "pay" and not Game.toll().get("truce")
+		and Game.toll().get("fight_started", false) and not main.world.truce
+		and main.world.camp_foes().size() == 8
+		and main.world.camp_foes().all(func(e): return e.alert and e.rally and not e.parley),
+		Game.toll())
+
 	# ---- class options
 	for pair in [["paladin", "oath"], ["rogue", "hand"], ["mage", "dragon"]]:
 		await camp_ready(pair[0], "active")
