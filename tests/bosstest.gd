@@ -815,7 +815,7 @@ func _danger(bfx: Node, p: Node) -> Variant:
 			return pc - l["to"]
 	return null
 
-func _bot_step(b: Node, p: Node, bfx: Node, st: Dictionary, now: float) -> void:
+func _bot_step(b: Node, p: Node, bfx: Node, st: Dictionary, now: float, allow_attack := true) -> void:
 	if Game.hp < Game.max_hp() * 0.35 and int(Game.state["potions"]) > 0 and now > st["pt"]:
 		p.drink()
 		st["pt"] = now + 0.9
@@ -863,4 +863,5 @@ func _bot_step(b: Node, p: Node, bfx: Node, st: Dictionary, now: float) -> void:
 	else:
 		st["inreach"] = st.get("inreach", 0.0) + 0.1
 		p.joy = Vector2.ZERO
-		p.attack()
+		if allow_attack:
+			p.attack()

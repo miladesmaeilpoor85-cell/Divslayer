@@ -113,7 +113,11 @@ func run(m: Node) -> void:
 		if main.world.wind_drift(p.global_position, false).length() > 0.0:
 			active += 1
 		if i % 6 == 0:
-			_bot_step(b, p, bfx, st, t)
+			# In this coverage run, use patient single strikes rather than a
+			# damage race. A critical combo can kill the Warden before the
+			# final phase; the unpaced scenario above still covers a normal win.
+			var phase_probe: bool = modest_gear and fan_case.is_empty() and b.ph < 3
+			_bot_step(b, p, bfx, st, t, not phase_probe or p.combo_t <= 0.0)
 		await frames(1)
 	p.joy = Vector2.ZERO
 	var won: bool = b.dead and not p.dead
