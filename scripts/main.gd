@@ -63,6 +63,10 @@ func _menu_backdrop() -> void:
 	menu_bg = World.new()
 	add_child(menu_bg)
 	menu_bg.build("village")
+	# The title scene shares the physics space with the next map for one
+	# tick on Continue. Decorative village walls must not shove the hero.
+	for body: StaticBody2D in menu_bg.find_children("*", "StaticBody2D", true, false):
+		body.collision_layer = 0
 	# the title shows Zabol by night: lamps lit, fireflies out
 	menu_bg.lighting.forced_phase = 3
 	menu_bg.atmos.calm = true
