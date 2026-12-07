@@ -42,6 +42,7 @@ const UI_SCALES := [0.88, 1.0, 1.15]
 const CAM_ZOOMS := [1.0, 1.15, 1.32]
 var cls := "warrior"
 var state := {}
+var _new_hero_pending_save := false
 var hp := 1.0
 var mp := 0.0          # mana (saved with the hero, like hp)
 var args := PackedStringArray()
@@ -358,7 +359,7 @@ const START_PURSE := 40
 func new_game(c: String) -> void:
 	cls = c
 	fight = {}
-	DirAccess.remove_absolute(SAVE_PATH + ".bak")     # (code review) the hero before this one is not a fallback for it
+	_new_hero_pending_save = true
 	var cdef := class_def()
 	# (v0.23, playtest: "the first visit to the shops is window-shopping") Zabol's purse: 40 gold more to start with
 	state = {"level": 1, "xp": 0, "xp_next": 40, "gold": int(cdef.get("startGold", 0)) + START_PURSE,
@@ -1824,12 +1825,19 @@ const INT_KEYS := ["level", "xp", "xp_next", "gold", "potions", "mana_potions", 
 	"obsidian", "elites", "ng"]
 
 func save_game() -> void:
-	write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}), _is_usable_hero_save)
+	var written := write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}),
+		_is_usable_hero_save, not _new_hero_pending_save)
+	# Keep both old files intact until the first new primary is in place.
+	# During that write, never rotate the previous hero into the new hero's backup.
+	if written and _new_hero_pending_save:
+		var backup := SAVE_PATH + ".bak"
+		if not FileAccess.file_exists(backup) or DirAccess.remove_absolute(backup) == OK:
+			_new_hero_pending_save = false
 	Ach.save_if_dirty()
 
 ## (v0.27, engineering: "Android kills the app while the save is written: the file is left empty, Continue starts a new
 ## game and saves over it") written to a side file first, then put in place; the last good file is kept as .bak
-static func write_safe(path: String, text: String, validate_previous := Callable()) -> bool:
+static func write_safe(path: String, text: String, validate_previous := Callable(), rotate_previous := true) -> bool:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -1838,7 +1846,7 @@ static func write_safe(path: String, text: String, validate_previous := Callable
 	f.close()
 	if FileAccess.get_file_as_string(tmp) != text:
 		return false
-	if FileAccess.file_exists(path):
+	if rotate_previous and FileAccess.file_exists(path):
 		var previous = _parse_quiet(FileAccess.get_file_as_string(path))
 		# Continue may have loaded a good backup despite a malformed primary.
 		# Don't replace that backup with a document we couldn't Continue from.
@@ -1900,6 +1908,7 @@ func load_game() -> bool:
 	var d = read_game_save(SAVE_PATH)
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
+	_new_hero_pending_save = false
 	cls = d.get("cls", "warrior")
 	state = d["state"]
 	_recover_toll_truce()
