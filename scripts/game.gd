@@ -1650,9 +1650,7 @@ func toll() -> Dictionary:
 	if typeof(d) != TYPE_DICTIONARY:
 		d = {"st": "none", "how": "", "ledger": false, "truce": false, "fight_started": false}
 		state["toll"] = d
-	elif not d.has("fight_started"):
-		# Existing saves predate the explicit combat lock; preserve their state safely.
-		d["fight_started"] = false
+	# Readers default a missing combat lock to false without rewriting unknown history.
 	return d
 
 func toll_st() -> String:
@@ -1876,12 +1874,28 @@ static func read_game_save(path: String) -> Variant:
 func has_save() -> bool:
 	return typeof(read_game_save(SAVE_PATH)) == TYPE_DICTIONARY
 
+## Older parley saves could record an accepted deal a moment before recording the truce.
+## Restore only an explicit, still-active peaceful agreement; never replay the choice or its reward.
+func _recover_toll_truce() -> void:
+	var record = state.get("toll")
+	if typeof(record) != TYPE_DICTIONARY:
+		return
+	# Saves without an explicit combat lock cannot distinguish every older history.
+	if not is_same(record.get("fight_started"), false) or not is_same(record.get("truce"), false):
+		return
+	if record.get("st") != "active" or record.get("how", "") not in ["pay", "fame", "oath", "hand", "ledger"]:
+		return
+	var defeated = state.get("defeated")
+	if typeof(defeated) == TYPE_DICTIONARY and not defeated.has("captain"):
+		record["truce"] = true
+
 func load_game() -> bool:
 	var d = read_game_save(SAVE_PATH)
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
 	cls = d.get("cls", "warrior")
 	state = d["state"]
+	_recover_toll_truce()
 	# (v0.23) JSON gives every number back as a float: the counts and tiers are whole numbers again (a weapon tier read as
 	# "1.0" found no row in WEAPON_TIERS, so after a reload the hero lost his weapon's attack and his armour's defence)
 	for k in INT_KEYS:

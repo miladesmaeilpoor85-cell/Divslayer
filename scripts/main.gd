@@ -1010,8 +1010,8 @@ func _parley_resolve(id: String) -> void:
 	else:
 		# Choosing to fight resolves the parley permanently, even before Ashkbus falls.
 		Game.toll()["fight_started"] = true
-	Game.save_game()
 	world.parley_done(id)
+	Game.save_game()
 	hud.dialogue.open(who, lines, "")
 	hud.refresh()
 

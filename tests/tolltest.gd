@@ -350,5 +350,48 @@ func run(m: Node) -> void:
 	Game.state.erase("toll")
 	check("old_save_default", Game.toll_st() == "none")
 
+	# An accepted peaceful branch from the old pre-truce write order restores
+	# only the camp flag, without replaying the gold, potion, or charm award.
+	var before_migration: Dictionary = Game.state.duplicate(true)
+	var save_before := FileAccess.get_file_as_bytes(Game.SAVE_PATH)
+	var backup_before := FileAccess.get_file_as_bytes(Game.SAVE_PATH + ".bak")
+	var saved_gold := int(Game.state.get("gold", 0))
+	var saved_potions := int(Game.state.get("potions", 0))
+	Game.state["defeated"] = {}
+	Game.state["toll"] = {"st":"active", "how":"oath", "truce":false, "fight_started":false, "charm":true}
+	Game.save_game()
+	check("truce_restored_from_stale_accepted_oath", Game.load_game() and Game.toll().get("truce") == true)
+	check("truce_migration_does_not_replay_rewards", int(Game.state["gold"]) == saved_gold
+		and int(Game.state["potions"]) == saved_potions and bool(Game.toll().get("charm", false)))
+
+	Game.toll().erase("fight_started")
+	Game.toll()["truce"] = false
+	Game.save_game()
+	for pass_no in [1, 2]:
+		var loaded := Game.load_game()
+		var old_record: Dictionary = Game.toll()
+		check("ambiguous_legacy_truce_not_inferred_%d" % pass_no, loaded and not old_record.get("truce", false)
+			and not old_record.has("fight_started"))
+		Game.save_game()
+
+	Game.toll()["fight_started"] = true
+	Game.save_game()
+	check("committed_combat_wins_over_peaceful_method", Game.load_game() and not Game.toll().get("truce", false)
+		and Game.toll().get("fight_started", false))
+	Game.toll()["fight_started"] = false
+	Game.state["defeated"]["captain"] = true
+	Game.save_game()
+	check("defeated_captain_never_rejoins_truce", Game.load_game() and not Game.toll().get("truce", false))
+
+	Game.state = before_migration
+	for pair in [[Game.SAVE_PATH, save_before], [Game.SAVE_PATH + ".bak", backup_before]]:
+		if pair[1].is_empty():
+			if FileAccess.file_exists(pair[0]):
+				DirAccess.remove_absolute(pair[0])
+		else:
+			var saved := FileAccess.open(pair[0], FileAccess.WRITE)
+			saved.store_buffer(pair[1])
+			saved.close()
+
 	print("TOLLTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit()
