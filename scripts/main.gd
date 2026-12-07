@@ -327,7 +327,7 @@ func _rematch() -> void:
 	var f: Dictionary = Game.fight
 	_lost = 0
 	player.revive()
-	for kind in ["potions", "mana_potions"]:
+	for kind in ["potions", "mana_potions", "greater"]:
 		var current := int(Game.state.get(kind, 0))
 		Game.state[kind] = maxi(current, int(f.get(kind, current)))
 	quiet_until = clock + 4.0
@@ -341,7 +341,8 @@ func _rematch() -> void:
 func _fight_snapshot(boss_type: String, retries: int) -> Dictionary:
 	return {
 		"type": boss_type, "map": world.key, "feet": player.global_position, "retries": retries,
-		"potions": int(Game.state.get("potions", 0)), "mana_potions": int(Game.state.get("mana_potions", 0))
+		"potions": int(Game.state.get("potions", 0)), "mana_potions": int(Game.state.get("mana_potions", 0)),
+		"greater": int(Game.state.get("greater", 0))
 	}
 
 ## the hero walks into a boss's arena (V18.engage): remember the fight for a rematch,
