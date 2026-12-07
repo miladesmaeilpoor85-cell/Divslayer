@@ -36,11 +36,19 @@ def completed_fa_page(path, *, resumed=False):
     if w < 960 or h < 432 or not 2.18 <= w / h <= 2.25:
         return False
     sx, sy = w / 2400, h / 1080
-    # The 1280x576 native run lays out the badge closer to the panel edge
-    # than the hosted 2400x1080 capture. Keep both proven narrow slots;
-    # do not relax the shape/color rule or use them for the restored page.
-    x_bounds = (170, 270) if resumed else ((245, 449) if (w, h) == (1280, 576) else (364, 449))
-    allowed_centroids = ((195, 245),) if resumed else (((268, 297), (388, 418)) if (w, h) == (1280, 576) else ((388, 418),))
+    # On a restored lesson, main.gd opens pages.slice(page), so there is
+    # only one line and dialogue.gd uses the panel inset rather than
+    # putting the glyph beside a page count. The panel inset differs
+    # between the native and hosted fixtures: keep disjoint proven slots.
+    native = (w, h) == (1280, 576)
+    if resumed:
+        x_bounds, allowed_centroids = (
+            ((170, 270), ((195, 245),)) if native
+            else ((303, 373), ((324, 352),))
+        )
+    else:
+        x_bounds = (245, 449) if native else (364, 449)
+        allowed_centroids = ((268, 297), (388, 418)) if native else ((388, 418),)
     x0, x1 = (round(value * sx) for value in x_bounds)
     y0, y1 = round(975 * sy), round(1048 * sy)
     points = set()
