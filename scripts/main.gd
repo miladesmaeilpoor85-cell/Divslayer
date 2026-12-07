@@ -437,8 +437,11 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if player and world:
 			_snapshot_crypt_lesson()
-			Game.state["x"] = player.global_position.x
-			Game.state["y"] = player.global_position.y
+			# Like Save & quit, a story boss restarts from the saved encounter
+			# entry, not from beside the boss with fresh health.
+			if rush_run != null or Game.fight.get("map", "") != world.key:
+				Game.state["x"] = player.global_position.x
+				Game.state["y"] = player.global_position.y
 			Game.save_game()
 
 # ---------------------------------------------------------------- people
