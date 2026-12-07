@@ -83,6 +83,35 @@ await_ready() {
   echo "No completed dialogue arrow: $name" >&2
   return 1
 }
+# The first screencap after a tap may still show the first page's ready
+# arrow. Only accept readiness and a changed page from the SAME captured
+# frame. Never re-send input while waiting.
+await_distinct_ready() {
+  local attempt first=$1 name=$2 first_post=0
+  local last="$out/$name-last.png" timeline="$out/$name-observations.txt"
+  : >"$timeline"
+  for attempt in {1..14}; do
+    printf 'CRYPT_ANDROID_PAGE_PROBE attempt=%s\n' "$attempt" >>"$timeline"
+    if shot "$name-last"; then
+      if [[ "$first_post" == 0 ]]; then
+        cp "$last" "$out/$name-first-post.png"
+        first_post=1
+      fi
+      if python3 "$verify" --ready-image "$last" >>"$timeline" 2>&1 &&
+         python3 "$verify" --distinct-pages "$out/$first.png" "$last" >>"$timeline" 2>&1; then
+        cp "$last" "$out/$name.png"
+        tail -2 "$timeline"
+        return 0
+      fi
+    else
+      echo 'No focused screenshot' >>"$timeline"
+    fi
+    sleep 1
+  done
+  cat "$timeline" >&2
+  echo 'No ready, distinct second page after one native tap; HOME not sent.' >&2
+  return 1
+}
 await_state() {
   local stage=$1
   for unused in {1..22}; do
@@ -113,8 +142,7 @@ tap 730 550
 await_state opened
 await_ready first-page
 tap 500 830
-await_ready counter-before-restart
-python3 "$verify" --distinct-pages "$out/first-page.png" "$out/counter-before-restart.png"
+await_distinct_ready first-page counter-before-restart
 pid_before="$(adbqa shell pidof "$package" | tr -d '\r')"
 [[ "$pid_before" =~ ^[0-9]+$ ]]
 printf "%s\n" "$pid_before" >"$out/pid-before.txt"
