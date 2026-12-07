@@ -57,7 +57,7 @@ shot() {
 }
 start_title() {
   adbqa shell monkey -p "$package" 1
-  for unused in {1..9}; do
+  for unused in {1..30}; do
     if shot "$1" && python3 "$img" continue "$out/$1.png"; then return 0; fi
     sleep 2
   done
@@ -72,38 +72,72 @@ state() {
   adbqa exec-out run-as "$package" cat files/save.json > "$out/$1.json"
   python3 "$verify" --save "$out/$1.json" --state "$1"
 }
+# A tap during the typewriter only finishes that page. Wait for its
+# rendered advance arrow before tapping, then independently verify the save.
+await_ready() {
+  local name=$1 mode=${2:---ready-image}
+  for unused in {1..28}; do
+    if shot "$name" && python3 "$verify" "$mode" "$out/$name.png"; then return 0; fi
+    sleep 1
+  done
+  echo "No completed dialogue arrow: $name" >&2
+  return 1
+}
+await_state() {
+  local stage=$1
+  for unused in {1..22}; do
+    if state "$stage" >"$out/check-$stage.txt" 2>&1; then cat "$out/check-$stage.txt"; return 0; fi
+    sleep 1
+  done
+  cat "$out/check-$stage.txt" >&2
+  return 1
+}
+
+await_focused_frame() {
+  local name=$1
+  for unused in {1..30}; do
+    if shot "$name"; then return 0; fi
+    sleep 1
+  done
+  echo "No focused frame: $name" >&2
+  return 1
+}
+
 start_title first-title
 read -r w h < <(python3 "$img" size "$out/first-title.png")
 (( w * 9 >= 19 * h ))
 tap 760 605
-sleep 3
-shot before-inscription
+sleep 6
+await_focused_frame before-inscription
 tap 730 550
-sleep 7
-state opened
-shot first-page
+await_state opened
+await_ready first-page
 tap 500 830
-sleep 4
-shot counter-before-restart
+await_ready counter-before-restart
+python3 "$verify" --distinct-pages "$out/first-page.png" "$out/counter-before-restart.png"
 pid_before="$(adbqa shell pidof "$package" | tr -d '\r')"
-test -n "$pid_before"
+[[ "$pid_before" =~ ^[0-9]+$ ]]
+printf "%s\n" "$pid_before" >"$out/pid-before.txt"
 adbqa shell input keyevent KEYCODE_HOME
-sleep 2
-state paused
+# The game snapshots the current page during application pause, not on
+# every Next tap. Wait for the observed persisted second page before stop.
+await_state paused
 adbqa shell am force-stop "$package"
 if adbqa shell pidof "$package" | grep -q '[0-9]'; then echo "Package did not stop"; exit 1; fi
 start_title second-title
 pid_after="$(adbqa shell pidof "$package" | tr -d '\r')"
-test -n "$pid_after"
+[[ "$pid_after" =~ ^[0-9]+$ ]]
+printf "%s\n" "$pid_after" >"$out/pid-after.txt"
 [[ "$pid_before" != "$pid_after" ]]
 tap 760 605
-sleep 4
-shot counter-after-restart
+await_ready counter-after-restart --ready-image-resumed
 python3 "$verify" "$out/first-page.png" "$out/counter-before-restart.png" "$out/counter-after-restart.png"
 state paused
 tap 500 830
-sleep 1
-state completed
+await_state completed
 adbqa logcat -d -v time > "$out/logcat.txt"
-! grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:' "$out/logcat.txt"
+if grep -E 'FATAL EXCEPTION|Fatal signal|SIGSEGV|SCRIPT ERROR:|Parse Error:' "$out/logcat.txt"; then
+  echo "Fatal or script error during Android Crypt restart" >&2
+  exit 1
+fi
 echo DIVSLAYER_ANDROID_CRYPT_RESUME_PASS

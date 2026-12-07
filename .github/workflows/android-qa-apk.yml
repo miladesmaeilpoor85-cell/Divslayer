@@ -366,3 +366,19 @@ jobs:
             build/android/transport-attempt-*.log
           if-no-files-found: warn
           retention-days: 14
+
+      # Keep evidence and the APK available even when the independent Crypt
+      # scenario is unverified. Evaluate its acceptance gate only afterward.
+      - name: Require verified Crypt restart in Android emulator
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          result=build/android/crypt-resume/result.txt
+          transcript=build/android/crypt-resume/run.txt
+          if [[ ! -s "$result" || ! -s "$transcript" ]] ||
+              [[ $(<"$result") != 'Crypt Android resume: PASS' ]] ||
+              ! grep -Fxq 'DIVSLAYER_ANDROID_CRYPT_RESUME_PASS' "$transcript"; then
+            echo "::error::Crypt Android restart did not pass. Inspect the separate Crypt evidence artifact."
+            exit 1
+          fi
