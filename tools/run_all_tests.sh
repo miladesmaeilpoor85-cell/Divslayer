@@ -45,7 +45,7 @@ run_godot() {
 }
 
 test_index=0
-for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest clue_touch_layout_test texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest touch_hud_scale_test skilltest animationtest warriorreviewtest caravanambushtest cryptecho_test arzhang_clarity_test arzhang_charge_equivalence_test arzhang_offscreen_cue_test arzhang_entry_test arzhang_retry_test king_eruption_test king_boulder_boundary_test chapter_route_test peaks_compass_route_test sanctum_compass_handoff_test sanctum_first_shard_test frostvale_compass_route_test memory_vault_route_test wyrm_door_route_test qa_wyrm_full wyrm_epilogue_route_test kavian_damavand_route_test qa_kondrow_full damavand_temple_route_test qaren_jewel_route_test kavian_banner_route_test qa_zahhak_full zahhak_epilogue_route_test alborz_opening_route_test alborz_scout_route_test alborz_report_route_test qa_gale_warden_full gale_vortex_escape_test rudabeh_optional_route_test matriarch_surface_test matriarch_combat_cue_test shadowfen_order_test shadowfen_brood_cleanup_test poison_boundary_test shadowfen_timed_poison_test peaks_lava_edge_test crypt_gate_route_test crypt_compass_route_test crypt_inscription_handoff_test arzhang_first_warning_test arzhang_sweep_charge_route_test arzhang_shield_lesson_test arzhang_shield_hud_test arzhang_zal_return_test jamshid_forge_route_test pulad_first_warning_test pulad_return_test puladvand_first_warning_test hom_wolf_trail_test lost_expedition_review_test lost_expedition_large_ui_test rostam_charge_lesson_test rostam_keyboard_hint_test android_rostam_checkpoint signature_touch_aim_test lasso_cover_test crypt_ambience_scope_test touch_attack_cancel_test title_continue_collision_test crypt_lesson_resume_test arzhang_pillar_impact_fx_test arzhang_lifecycle_checkpoint_test; do
+for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest clue_touch_layout_test texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest touch_hud_scale_test skilltest animationtest warriorreviewtest caravanambushtest cryptecho_test arzhang_clarity_test arzhang_charge_equivalence_test arzhang_offscreen_cue_test arzhang_entry_test arzhang_retry_test king_eruption_test king_boulder_boundary_test chapter_route_test peaks_compass_route_test sanctum_compass_handoff_test sanctum_first_shard_test frostvale_compass_route_test memory_vault_route_test wyrm_door_route_test qa_wyrm_full wyrm_epilogue_route_test kavian_damavand_route_test qa_kondrow_full damavand_temple_route_test qaren_jewel_route_test kavian_banner_route_test qa_zahhak_full zahhak_epilogue_route_test alborz_opening_route_test alborz_scout_route_test alborz_report_route_test qa_gale_warden_full gale_vortex_escape_test rudabeh_optional_route_test matriarch_surface_test matriarch_combat_cue_test shadowfen_order_test shadowfen_brood_cleanup_test poison_boundary_test shadowfen_timed_poison_test peaks_lava_edge_test crypt_gate_route_test crypt_compass_route_test crypt_inscription_handoff_test arzhang_first_warning_test arzhang_sweep_charge_route_test arzhang_shield_lesson_test arzhang_shield_hud_test arzhang_zal_return_test jamshid_forge_route_test pulad_first_warning_test pulad_return_test puladvand_first_warning_test hom_wolf_trail_test lost_expedition_review_test lost_expedition_large_ui_test rostam_charge_lesson_test rostam_keyboard_hint_test android_rostam_checkpoint signature_touch_aim_test lasso_cover_test crypt_ambience_scope_test touch_attack_cancel_test title_continue_collision_test crypt_lesson_resume_test arzhang_pillar_impact_fx_test arzhang_lifecycle_checkpoint_test save_backup_rotation_test; do
   current_index=$test_index
   test_index=$((test_index + 1))
   if (( current_index % shard_count != shard_index )); then
@@ -95,6 +95,32 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
             [[ $status -ne 0 ]] || status=$phase_status
             break
           fi
+        done
+        rm -rf -- "$fresh"
+      done
+    done
+    printf '%s\n' "$r" > "/tmp/ei_tests/${label}.${t}.raw.log"
+  elif [[ "$t" == "save_backup_rotation_test" ]]; then
+    r=""
+    status=0
+    for save_lang in fa en; do
+      for bad_field in state class; do
+        if ! fresh=$(mktemp -d); then
+          status=1
+          r+=$'\nFAIL cannot create isolated backup test profile'
+          break 2
+        fi
+        args=()
+        [[ "$save_lang" == "fa" ]] || args+=(--en)
+        [[ "$bad_field" == "state" ]] || args+=(--bad-class)
+        for phase in recover reload; do
+          phase_args=()
+          [[ "$phase" == "recover" ]] || phase_args+=(--fresh-reload)
+          sample=$(XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache" \
+            run_godot -- --test "res://tests/$t.gd" "${args[@]}" "${phase_args[@]}" 2>&1)
+          phase_status=$?
+          r+=$'\n'"SAVE_BACKUP_CASE $save_lang $bad_field $phase exit=$phase_status"$'\n'"$sample"
+          [[ $phase_status -eq 0 || $status -ne 0 ]] || status=$phase_status
         done
         rm -rf -- "$fresh"
       done

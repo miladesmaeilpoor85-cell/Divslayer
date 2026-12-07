@@ -1824,12 +1824,12 @@ const INT_KEYS := ["level", "xp", "xp_next", "gold", "potions", "mana_potions", 
 	"obsidian", "elites", "ng"]
 
 func save_game() -> void:
-	write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}))
+	write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}), _is_usable_hero_save)
 	Ach.save_if_dirty()
 
 ## (v0.27, engineering: "Android kills the app while the save is written: the file is left empty, Continue starts a new
 ## game and saves over it") written to a side file first, then put in place; the last good file is kept as .bak
-static func write_safe(path: String, text: String) -> bool:
+static func write_safe(path: String, text: String, validate_previous := Callable()) -> bool:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -1838,9 +1838,14 @@ static func write_safe(path: String, text: String) -> bool:
 	f.close()
 	if FileAccess.get_file_as_string(tmp) != text:
 		return false
-	if FileAccess.file_exists(path) and typeof(_parse_quiet(FileAccess.get_file_as_string(path))) == TYPE_DICTIONARY:
-		DirAccess.remove_absolute(path + ".bak")
-		DirAccess.rename_absolute(path, path + ".bak")
+	if FileAccess.file_exists(path):
+		var previous = _parse_quiet(FileAccess.get_file_as_string(path))
+		# Continue may have loaded a good backup despite a malformed primary.
+		# Don't replace that backup with a document we couldn't Continue from.
+		var usable: bool = validate_previous.call(previous) if validate_previous.is_valid() else typeof(previous) == TYPE_DICTIONARY
+		if usable:
+			DirAccess.remove_absolute(path + ".bak")
+			DirAccess.rename_absolute(path, path + ".bak")
 	return DirAccess.rename_absolute(tmp, path) == OK
 
 ## the file's JSON, or its .bak's when the file is damaged
@@ -1857,18 +1862,20 @@ static func _parse_quiet(text: String) -> Variant:
 	var j := JSON.new()
 	return j.data if j.parse(text) == OK else null
 
+static func _is_usable_hero_save(data: Variant) -> bool:
+	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("state")) != TYPE_DICTIONARY:
+		return false
+	var saved_class = data.get("cls", "warrior")
+	return typeof(saved_class) == TYPE_STRING and HEROES.has(saved_class)
+
 ## Return the newest structurally usable hero save. A parseable but malformed main file must not hide a good backup.
 static func read_game_save(path: String) -> Variant:
 	for p in [path, path + ".bak"]:
 		if not FileAccess.file_exists(p):
 			continue
 		var d = _parse_quiet(FileAccess.get_file_as_string(p))
-		if typeof(d) != TYPE_DICTIONARY or typeof(d.get("state")) != TYPE_DICTIONARY:
-			continue
-		var saved_class = d.get("cls", "warrior")
-		if typeof(saved_class) != TYPE_STRING or not HEROES.has(saved_class):
-			continue
-		return d
+		if _is_usable_hero_save(d):
+			return d
 	return null
 
 func has_save() -> bool:
