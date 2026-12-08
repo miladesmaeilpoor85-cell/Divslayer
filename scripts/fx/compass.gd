@@ -46,6 +46,11 @@ func setup(w: Node, parent: Node) -> void:
 	parent.add_child(self)
 
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	# The Weight Shrine returns west of the long wall. Lead along its
+	# southern edge before pointing up to the inscription.
+	if map_key == "dungeon" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 540):
+		if Rect2(74, 690, 282, 40).has_point(feet):
+			return Vector2(365, 690)
 	# The first Forest bearing from Zabol crosses the optional shrine
 	# portal. Guide below its approach; the real wagon stays on the map.
 	if map_key == "forest" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 560):
