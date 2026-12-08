@@ -440,6 +440,10 @@ func _notification(what: int) -> void:
 		elif menu == null or not menu.has_method("back") or not menu.back():
 			get_tree().quit()
 		return
+	# A touch release can be lost when another app takes over the screen.
+	# Clear the gesture without firing it before saving the living hero.
+	if what == NOTIFICATION_APPLICATION_PAUSED and is_instance_valid(hud) and is_instance_valid(hud.pad):
+		hud.pad.release_all()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		# An interruption is not a respawn choice: keep the last living save.
 		if player and world and not player.dead:
