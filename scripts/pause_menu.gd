@@ -19,6 +19,7 @@ const Skills = preload("res://scripts/skills.gd")
 const ClassShowcase = preload("res://scripts/ui/class_showcase.gd")
 
 var hud: Node = null
+var save_before_quit_signal := true
 var panel: PanelContainer
 var nav: VBoxContainer
 var body: VBoxContainer
@@ -163,7 +164,9 @@ func _pass_drags(n: Node) -> void:
 		_pass_drags(c)
 
 func _quit() -> void:
-	Game.save_game()
+	# In the Trial, Main first finalizes the run and then writes one checkpoint.
+	if save_before_quit_signal:
+		Game.save_game()
 	close()
 	quit_requested.emit()
 

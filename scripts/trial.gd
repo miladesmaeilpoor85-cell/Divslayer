@@ -142,29 +142,40 @@ func _clear_wave() -> void:
 	mode = "rest"
 	timer = REST
 
-## the run is over: the hero died, left by the gate, or the map is going away
+## Explicit Pause → Save & quit: settle a genuinely finished wave before Main's
+## checkpoint. The subsequent tree exit sees an inactive run and writes nothing.
+func finish_for_save_and_quit() -> void:
+	if not active:
+		return
+	_finish_run(true, true)
+	run_ended.emit(cleared)
+
+## The hero died, left by the gate, or the map is going away.
 func end_run(resume_after_defeat := false) -> void:
 	if not active:
 		return
-	var settle_last_clear := (resume_after_defeat and mode == "fighting"
-		and wave > cleared and not foes.is_empty() and _unconfirmed_foe_ids.is_empty())
-	active = false
-	mode = "over"
-	if settle_last_clear:
-		# The last real foe died before the normal poll. The hero is already defeated.
-		cleared = wave
-		var pl := plan(wave)
-		var gold := int(round(float(pl["gold"]) * Game.gold_mul()))
-		var xp := int(round(float(pl["xp"]) * Game.xp_mul()))
-		Game.state["gold"] = int(Game.state.get("gold", 0)) + gold
-		Game.add_xp(xp, false)
-		if bool(pl["champion"]):
-			Game.Gear.add(Game.Gear.roll("epic" if wave >= 10 else "rare"))
-	var tr := Game.trial()
-	tr["best"] = maxi(int(tr.get("best", 0)), cleared)
-	tr["runs"] = int(tr.get("runs", 0)) + 1
+	_finish_run(resume_after_defeat, false)
 	if resume_after_defeat:
 		Game.save_trial_defeat()
 	else:
 		Game.save_game()
 	run_ended.emit(cleared)
+
+func _finish_run(settle_pending: bool, restore_vitals: bool) -> void:
+	var settle_last_clear := (settle_pending and mode == "fighting"
+		and wave > cleared and not foes.is_empty() and _unconfirmed_foe_ids.is_empty())
+	active = false
+	mode = "over"
+	if settle_last_clear:
+		cleared = wave
+		var pl := plan(wave)
+		var gold := int(round(float(pl["gold"]) * Game.gold_mul()))
+		var xp := int(round(float(pl["xp"]) * Game.xp_mul()))
+		Game.state["gold"] = int(Game.state.get("gold", 0)) + gold
+		Game.add_xp(xp, restore_vitals)
+		if bool(pl["champion"]):
+			# Grant directly: the checkpoint below (or Main's) writes gear once.
+			Game.Gear.add(Game.Gear.roll("epic" if wave >= 10 else "rare"))
+	var tr := Game.trial()
+	tr["best"] = maxi(int(tr.get("best", 0)), cleared)
+	tr["runs"] = int(tr.get("runs", 0)) + 1

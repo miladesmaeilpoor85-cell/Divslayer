@@ -136,6 +136,7 @@ func goto_map(key: String, feet: Vector2) -> void:
 	world = World.new()
 	add_child(world)
 	world.build(key)
+	hud.pause.save_before_quit_signal = world.trial == null
 	world.exit_reached.connect(_on_exit)
 	world.message.connect(func(t): hud.toast(t, "lock"))
 	world.notice.connect(_on_world_notice)
@@ -209,6 +210,8 @@ func _quit_to_title() -> void:
 		_snapshot_crypt_lesson()
 		Game.state["x"] = player.global_position.x
 		Game.state["y"] = player.global_position.y
+	if world and world.trial:
+		world.trial.finish_for_save_and_quit()
 	Game.save_game()
 	Game.fight = {}
 	if world:
