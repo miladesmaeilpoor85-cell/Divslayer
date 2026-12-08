@@ -238,7 +238,7 @@ func _on_died() -> void:
 		return
 	var in_trial: bool = world != null and world.key == "trial"
 	if in_trial and world.trial:
-		world.trial.end_run()
+		world.trial.end_run(true)
 	# Keep the purse unchanged while the player chooses. The respawn option applies this loss;
 	# a rematch costs nothing and therefore never needs a temporary refund.
 	_lost = 0 if in_trial else int(floor(int(Game.state.get("gold", 0)) * 0.2))
@@ -270,7 +270,7 @@ func _respawn() -> void:
 		_lost = 0
 		Game.stats_changed.emit()
 	player.revive()
-	goto_map("village", Vector2(433, 524))
+	goto_map("village", Game.ZABOL_RESPAWN)
 	_safe_arrival()
 
 ## Only an interrupted current-version lesson resumes. Legacy, finished and

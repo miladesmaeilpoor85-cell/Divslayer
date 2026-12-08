@@ -1824,8 +1824,20 @@ func shop_catalog(vendor: String) -> Array:
 const INT_KEYS := ["level", "xp", "xp_next", "gold", "potions", "mana_potions", "greater", "weapon", "armor", "herbs", "essence",
 	"obsidian", "elites", "ng"]
 
+const ZABOL_RESPAWN := Vector2(433, 524)
+
 func save_game() -> void:
-	var written := write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}),
+	_store_hero_checkpoint(state, hp, mp)
+
+func save_trial_defeat() -> void:
+	# The Trial is over and has no rematch. Save the ordinary Zabol
+	# respawn with earned rewards while leaving the live defeat UI alone.
+	var checkpoint := state.merged({"map": "village", "x": ZABOL_RESPAWN.x, "y": ZABOL_RESPAWN.y}, true)
+	_store_hero_checkpoint(checkpoint, max_hp(), max_mp())
+
+func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: float) -> void:
+	var checkpoint := {"v": 2, "cls": cls, "state": saved_state, "hp": saved_hp, "mp": saved_mp}
+	var written := write_safe(SAVE_PATH, JSON.stringify(checkpoint),
 		_is_usable_hero_save, not _new_hero_pending_save)
 	# Keep both old files intact until the first new primary is in place.
 	# During that write, never rotate the previous hero into the new hero's backup.

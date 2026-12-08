@@ -133,7 +133,7 @@ func _clear_wave() -> void:
 	timer = REST
 
 ## the run is over: the hero died, left by the gate, or the map is going away
-func end_run() -> void:
+func end_run(resume_after_defeat := false) -> void:
 	if not active:
 		return
 	active = false
@@ -141,5 +141,8 @@ func end_run() -> void:
 	var tr := Game.trial()
 	tr["best"] = maxi(int(tr.get("best", 0)), cleared)
 	tr["runs"] = int(tr.get("runs", 0)) + 1
-	Game.save_game()
+	if resume_after_defeat:
+		Game.save_trial_defeat()
+	else:
+		Game.save_game()
 	run_ended.emit(cleared)
