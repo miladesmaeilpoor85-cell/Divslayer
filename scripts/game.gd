@@ -581,7 +581,7 @@ func elite_chance() -> float:
 
 ## the story begins again: the hero keeps his level, gear, gold, skills, talents, sigils and forge; the quests, the
 ## bosses, the Toll, chapter 2 and the things lying about the maps come back. Achievements and looks are the profile's.
-const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "picked"]
+const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "c4", "picked"]
 
 func start_ng() -> void:
 	state["ng"] = ng() + 1
