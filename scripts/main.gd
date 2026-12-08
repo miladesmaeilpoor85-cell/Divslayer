@@ -173,7 +173,7 @@ func goto_map(key: String, feet: Vector2) -> void:
 		hud.shop.bought.connect(player.refresh_look)
 
 func _on_exit(to: String, spawn: Vector2) -> void:
-	if switching:
+	if switching or player.dead:
 		return
 	switching = true
 	_travel.call_deferred(to, spawn)
@@ -183,6 +183,12 @@ func _travel(to: String, spawn: Vector2) -> void:
 	var returning_from_binding: bool = world.key == "zahhakcave" and to == "damavand" and Game.is_defeated("zahhak")
 	hud.pad.release_all()
 	await hud.fade_out()
+	# Conditions and enemies still tick during the fade. A fall belongs to
+	# the source map; do not write a destination checkpoint with zero health.
+	if player.dead:
+		switching = false
+		hud.fade_in()
+		return
 	goto_map(to, spawn)
 	if returning_from_binding:
 		# Two guards can strike as control returns at the north gate.
