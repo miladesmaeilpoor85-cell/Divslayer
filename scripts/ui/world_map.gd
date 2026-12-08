@@ -10,7 +10,7 @@ const Portrait = preload("res://scripts/ui/portrait.gd")
 const LAYOUT := {
 	"trial": Vector2(0.0, 0.0), "dungeon": Vector2(0.333, 0.0), "sanctum": Vector2(0.667, 0.0), "frostvale": Vector2(1.0, 0.0),
 	"village": Vector2(0.0, 0.5), "forest": Vector2(0.333, 0.5), "peaks": Vector2(0.667, 0.5), "emberforge": Vector2(1.0, 0.5),
-	"camp": Vector2(0.333, 1.0), "shadowfen": Vector2(0.667, 1.0), "damavand": Vector2(1.0, 1.0),
+	"camp": Vector2(0.0, 1.0), "shadowfen": Vector2(0.333, 1.0), "damavand": Vector2(0.667, 1.0), "alborz": Vector2(1.0, 1.0),
 }
 
 var here := ""
@@ -38,9 +38,55 @@ func _pos(k: String) -> Vector2:
 	var area := size - m * 2.0 - Vector2(0, 16)
 	return m + LAYOUT[k] * area
 
+func _column_stride() -> float:
+	return (size.x - tile().x - 20.0) / 3.0
+
+func _hit_rect(k: String) -> Rect2:
+	var t := tile()
+	var rect := Rect2(_pos(k) - t * 0.5, t).grow(6.0)
+	var overlap := maxf(0.0, rect.size.x - _column_stride() + 1.0) * 0.5
+	return rect.grow_individual(-overlap, 0.0, -overlap, 0.0)
+
+## Keep neighboring names inside their columns even in the large interface.
+func _caption(k: String) -> Array:
+	var nm := Game.map_title(k)
+	var c := _pos(k)
+	var half_column := _column_stride() * 0.5
+	var lo := 3.0 if LAYOUT[k].x == 0.0 else c.x - half_column + 3.0
+	var hi := size.x - 3.0 if LAYOUT[k].x == 1.0 else c.x + half_column - 3.0
+	var room := hi - lo
+	var candidates := [[nm]]
+	var best: Array = []
+	var smallest := INF
+	var words := nm.split(" ", false)
+	for i in range(1, words.size()):
+		var pair := [" ".join(words.slice(0, i)), " ".join(words.slice(i))]
+		var widest := maxf(_name_width(pair[0], 10), _name_width(pair[1], 10))
+		if widest < smallest:
+			smallest = widest
+			best = pair
+	if not best.is_empty():
+		candidates.append(best)
+	for fs in [10, 9, 8, 7]:
+		for lines in candidates:
+			var runs: Array = []
+			for i in lines.size():
+				var w := _name_width(lines[i], fs)
+				if w > room:
+					break
+				var x := clampf(c.x - w * 0.5, lo, hi - w)
+				runs.append([lines[i], fs, Vector2(x, c.y + tile().y * 0.5 + 11.0 + i * 10.0), w])
+			if runs.size() == lines.size():
+				return runs
+	return []
+
+func _name_width(line: String, fs: int) -> float:
+	return UI.font_bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+
 func _ground(k: String) -> Texture2D:
 	if not _tex.has(k):
-		_tex[k] = load(Game.ART + "Maps/" + k + "_ground.jpg")
+		var ground_file := str(Game.map_data(k).get("groundFile", k + "_ground.jpg"))
+		_tex[k] = load(Game.ART + "Maps/" + ground_file)
 	return _tex[k]
 
 ## the region a map belongs to on the parchment: a shrine shows as its region, the Wyrm's Hollow as the Sanctum (v0.19)
@@ -51,11 +97,18 @@ static func region_of(k: String) -> String:
 		return "sanctum"
 	if k == "zahhakcave":
 		return "damavand"
+	if k == "alborz_eyrie":
+		return "alborz"
 	var sd: Dictionary = Game.shrine_def(k)
 	return str(sd.get("parent", k)) if not sd.is_empty() else k
 
+static func marker_region(target: Dictionary) -> String:
+	var key := str(target.get("map", ""))
+	# The eyrie shares Alborz’s tile; other existing quest projections stay unchanged.
+	return region_of(key) if key == "alborz_eyrie" else key
+
 static func visited(k: String) -> bool:
-	return Game.state.get("visited", {}).has(k) or k == str(Game.state.get("map", ""))
+	return Game.state.get("visited", {}).has(k) or k == marker_region({"map": Game.state.get("map", "")})
 
 func _gui_input(ev: InputEvent) -> void:
 	var p := Vector2(-1, -1)
@@ -66,7 +119,7 @@ func _gui_input(ev: InputEvent) -> void:
 	if p.x < 0:
 		return
 	for k in LAYOUT:
-		if Rect2(_pos(k) - tile() * 0.5, tile()).grow(6).has_point(p):
+		if _hit_rect(k).has_point(p):
 			picked = k
 			region_picked.emit(k)
 			Sfx.play("ui", -6.0)
@@ -94,8 +147,9 @@ func _draw() -> void:
 			var known: bool = visited(k) or visited(to)
 			_road(_pos(k), _pos(to), known)
 	var t := Game.quest_target()
+	var goal_region := marker_region(t)
 	for k in LAYOUT:
-		_tile(k, t)
+		_tile(k, t, goal_region)
 
 func _road(a: Vector2, b: Vector2, known: bool) -> void:
 	var n := int(a.distance_to(b) / 9.0)
@@ -105,7 +159,7 @@ func _road(a: Vector2, b: Vector2, known: bool) -> void:
 			var p1: Vector2 = a.lerp(b, float(i + 1) / n)
 			draw_line(p0, p1, Color(0.85, 0.7, 0.42, 0.75 if known else 0.25), 2.5, true)
 
-func _tile(k: String, t: Dictionary) -> void:
+func _tile(k: String, t: Dictionary, goal_region: String) -> void:
 	var c := _pos(k)
 	var tl := tile()
 	var r := Rect2(c - tl * 0.5, tl)
@@ -123,12 +177,9 @@ func _tile(k: String, t: Dictionary) -> void:
 		draw_string(f, c + Vector2(-5, 7), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(UI.CREAM, 0.55))
 	# region name under the tile (only for places you have been)
 	if seen:
-		var nm := Game.map_title(k)
-		var fs := 10
-		var w := UI.font_bold.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var x0: float = clamp(c.x - w * 0.5, 2.0, size.x - w - 2.0)
-		draw_string_outline(UI.font_bold, Vector2(x0, r.end.y + 12), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85))
-		draw_string(UI.font_bold, Vector2(x0, r.end.y + 12), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.GOLD_HI if k == here else UI.CREAM)
+		for run in _caption(k):
+			draw_string_outline(UI.font_bold, run[2], run[0], HORIZONTAL_ALIGNMENT_LEFT, -1, run[1], 4, Color(0, 0, 0, 0.85))
+			draw_string(UI.font_bold, run[2], run[0], HORIZONTAL_ALIGNMENT_LEFT, -1, run[1], UI.GOLD_HI if k == here else UI.CREAM)
 	# you are here
 	if k == here:
 		var pul := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
@@ -136,7 +187,7 @@ func _tile(k: String, t: Dictionary) -> void:
 		draw_circle(c, 9.0, Color(0.1, 0.07, 0.05))
 		draw_circle(c, 7.0, UI.GOLD_HI)
 	# the quest goal
-	if not t.is_empty() and str(t["map"]) == k:
+	if goal_region == k:
 		var pc := r.position + Vector2(tl.x - 10, 10)
 		var pul2 := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
 		draw_circle(pc, 10.0 + pul2 * 2.0, Color(0, 0, 0, 0.6))
