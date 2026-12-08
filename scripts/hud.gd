@@ -161,6 +161,7 @@ func build(p: Node) -> void:
 	root.add_child(ach_card)
 	pad = TouchPad.new()
 	pad.player = p
+	pad.minimap = minimap
 	root.add_child(pad)
 	dialogue = Dialogue.new()
 	root.add_child(dialogue)

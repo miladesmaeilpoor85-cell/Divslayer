@@ -8,6 +8,7 @@ extends Control
 const Skills = preload("res://scripts/skills.gd")
 
 var player: Node = null
+var minimap: Control = null
 var joy_id := -1
 var joy_origin := Vector2.ZERO
 var joy_knob := Vector2.ZERO
@@ -174,6 +175,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var pos := _local(event.position)
 		if event.pressed:
+			# Let the visible HUD receive a new tap, even on the mirrored movement half.
+			# Drags and releases still belong to the finger that started the gesture.
+			if is_instance_valid(minimap) and minimap.is_visible_in_tree() and minimap.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+				var point: Vector2 = minimap.get_global_transform_with_canvas().affine_inverse() * event.position
+				if Rect2(Vector2.ZERO, minimap.size).has_point(point):
+					return
 			var bs := buttons()
 			var best := _button_at(pos, bs)
 			if best != "":
