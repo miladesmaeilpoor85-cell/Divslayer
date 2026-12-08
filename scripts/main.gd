@@ -855,11 +855,13 @@ func _brann_frost() -> void:
 
 ## the end of the chapter: a card with what the hero did, then back to the world
 func _chapter_end(ch := 2) -> void:
-	await get_tree().create_timer(0.4).timeout
-	if hud == null:
-		return
+	var chapter_hud := hud
+	# Do not stack an ending card underneath Pause (or another modal).
+	await get_tree().create_timer(0.4, false).timeout
+	if not is_instance_valid(chapter_hud) or hud != chapter_hud:
+		return # This chapter card belonged to a session that already ended.
 	Sfx.play("victory")
-	hud.ending.open(ch)
+	chapter_hud.ending.open(ch)
 
 func _on_world_notice(line: String, icon: String) -> void:
 	if world.key == "damavand" and line == Game.Ch3.line("t_temple"):
