@@ -343,16 +343,35 @@ static func keeper_done() -> Array:
 	var out := []
 	match step():
 		"keeper":
-			set_step("shards")
+			var s := st()
+			s["step"] = "shards"
 			out.append(line("t_east"))
-			if Game.is_defeated("arbiter"):
+			# The newly available shard and the stage must enter the same
+			# checkpoint. Otherwise the rotated backup points at a dead boss.
+			if Game.is_defeated("arbiter") and not bool(s["shards"].get("judgement", false)):
 				out.append(take_shard("judgement"))
-			if shards_have() >= 3:
-				set_step("forge")
+			else:
+				if shards_have() >= 3:
+					s["step"] = "forge"
+				Game.save_game()
+				Game.stats_changed.emit()
 		"forge":
 			set_step("descend")
 			out.append(line("t_key"))
 	return out
+
+## Repair only the old checkpoint with a certified White Div victory
+## and an already accepted shard hunt. Do not replay loot or save here.
+static func recover_saved_judgement() -> void:
+	var record = Game.state.get("c2")
+	if not open() or not Game.is_defeated("arbiter") or typeof(record) != TYPE_DICTIONARY or record.get("step") != "shards":
+		return
+	var s := st()
+	if bool(s["shards"].get("judgement", false)):
+		return
+	s["shards"]["judgement"] = true
+	if shards_have() >= 3:
+		s["step"] = "forge"
 
 ## a shard comes to the hero: the toast line
 static func take_shard(k: String) -> String:

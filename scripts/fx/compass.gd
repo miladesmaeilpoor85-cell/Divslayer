@@ -146,6 +146,11 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 			return Vector2(760.0, feet.y - HERO_ARROW_RISE)
 		if Rect2(758.0, 130.0, 12.0, 357.0).has_point(feet):
 			return Vector2(760.0, 495.0 - HERO_ARROW_RISE)
+	# From the vault, stay in the clear eastern aisle until below the
+	# middle pillars before turning toward Sorush. Keep his actual map pin.
+	if map_key == "sanctum" and target.get("kind") == "npc" and target.get("pos") == Vector2(613.0, 534.0):
+		if Rect2(1112.0, 40.0, 54.0, 446.0).has_point(feet):
+			return Vector2(feet.x, 511.0 - HERO_ARROW_RISE)
 	if map_key == "sanctum" and target.get("to") == "wyrmhollow":
 		if Rect2(560.0, 485.0, 196.0, 105.0).has_point(feet):
 			return Vector2(SANCTUM_WYRM_LANE_X, feet.y - HERO_ARROW_RISE)
