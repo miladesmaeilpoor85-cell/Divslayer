@@ -190,6 +190,10 @@ func _travel(to: String, spawn: Vector2) -> void:
 		switching = false
 		hud.fade_in()
 		return
+	# The authored Trial south gate returns to Zabol. Settle the active run
+	# before that destination checkpoint, not during the old world teardown.
+	if world.key == "trial" and to == "village" and world.trial:
+		world.trial.finish_for_voluntary_exit()
 	goto_map(to, spawn)
 	if returning_from_binding:
 		# Two guards can strike as control returns at the north gate.
@@ -211,7 +215,7 @@ func _quit_to_title() -> void:
 		Game.state["x"] = player.global_position.x
 		Game.state["y"] = player.global_position.y
 	if world and world.trial:
-		world.trial.finish_for_save_and_quit()
+		world.trial.finish_for_voluntary_exit()
 	Game.save_game()
 	Game.fight = {}
 	if world:

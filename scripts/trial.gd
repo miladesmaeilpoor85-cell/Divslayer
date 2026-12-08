@@ -142,15 +142,15 @@ func _clear_wave() -> void:
 	mode = "rest"
 	timer = REST
 
-## Explicit Pause → Save & quit: settle a genuinely finished wave before Main's
-## checkpoint. The subsequent tree exit sees an inactive run and writes nothing.
-func finish_for_save_and_quit() -> void:
+## An explicit Save & quit or south-gate exit settles a genuinely finished wave
+## before Main writes the checkpoint. The subsequent tree exit writes nothing.
+func finish_for_voluntary_exit() -> void:
 	if not active:
 		return
 	_finish_run(true, true)
 	run_ended.emit(cleared)
 
-## The hero died, left by the gate, or the map is going away.
+## The hero died, or the map is being torn down without an explicit exit.
 func end_run(resume_after_defeat := false) -> void:
 	if not active:
 		return
