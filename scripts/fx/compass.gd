@@ -46,6 +46,11 @@ func setup(w: Node, parent: Node) -> void:
 	parent.add_child(self)
 
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	# The first Forest bearing from Zabol crosses the optional shrine
+	# portal. Guide below its approach; the real wagon stays on the map.
+	if map_key == "forest" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 560):
+		if Rect2(42, 300, 253, 153).has_point(feet):
+			return Vector2(286, 443)
 	# After the second clue, take the clear central Forest lane from the
 	# wagon or the south-east stone. A direct arrow drives into tree trunks.
 	# Leave the minimap marker on the real north gate.
