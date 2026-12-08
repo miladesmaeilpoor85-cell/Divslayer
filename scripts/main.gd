@@ -449,7 +449,10 @@ func _notification(what: int) -> void:
 			if rush_run != null or Game.fight.get("map", "") != world.key:
 				Game.state["x"] = player.global_position.x
 				Game.state["y"] = player.global_position.y
-			Game.save_game()
+			# A completed Rush counts even if the app stops before the
+			# victory presentation finishes. A pause does not end the live run.
+			if rush_run == null or not rush_run.save_completed_interruption():
+				Game.save_game()
 
 # ---------------------------------------------------------------- people
 const PLACEHOLDER := {

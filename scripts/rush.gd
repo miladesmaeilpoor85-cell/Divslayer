@@ -35,6 +35,7 @@ var _tick := 0.0
 var busy := false                 # between fights (the trip to the next memory)
 var over := false
 var _clear: Dictionary = {}       # earned at the last boss; settled once on leaving the run
+var _reward_settled := false
 
 # ---------------------------------------------------------------- static: for the menus, the HUD and the save
 ## after chapter 2; in New Game+ whenever Sorush has no part of the story to tell (he does at "keeper" and "forge")
@@ -220,17 +221,33 @@ func _end() -> void:
 	Game.rush = {}
 	Game.fight = {}
 	restore_kept()
-	_settle_clear()
+	if not _clear.is_empty() and not _reward_settled:
+		Game.state["gold"] = int(Game.state.get("gold", 0)) + int(_clear["gold"])
+		_record_clear()
+	_clear = {}
 	Game.save_game()
 
-## Both normal return and Save & quit settle only a completed last memory,
-## after restoring the hero's kept checkpoint and before saving it.
-func _settle_clear() -> void:
-	if _clear.is_empty():
-		return
+## If the application suspends after the last victory, save its purse without
+## ending the live return sequence. rush_keep still restores Sorush on Continue.
+## Return true when this owns the checkpoint attempt, even if the disk write failed.
+func save_completed_interruption() -> bool:
+	if _clear.is_empty() or _reward_settled:
+		return false
+	var original_gold := int(Game.state.get("gold", 0))
+	Game.state["gold"] = original_gold + int(_clear["gold"])
+	if Game.try_save_game():
+		_record_clear()
+		# A repeat clear may unlock nothing; its changed stats still need
+		# writing now, even if the application never sends another save.
+		Game.Ach.save_if_dirty()
+	else:
+		# A subsequent notification or ordinary return can still settle it.
+		Game.state["gold"] = original_gold
+	return true
+
+func _record_clear() -> void:
+	_reward_settled = true # latch before any achievement signals or another save
 	var result := _clear
-	_clear = {} # consume before signals from achievements or another caller
-	Game.state["gold"] = int(Game.state.get("gold", 0)) + int(result["gold"])
 	if bool(result["new_best"]):
 		Game.Ach.p()["stats"]["rush_best_ms"] = int(float(result["sec"]) * 1000.0)
 	Game.Ach.add("rush_clears")

@@ -7,6 +7,9 @@ var pre_award_purse := -1
 var completed := true
 var repeat := false
 var final_delay := false
+var lifecycle := 0
+var resume_after_pause := false
+var prior_all_badges := false
 
 func tap(b: Button) -> bool:
 	if not is_instance_valid(b) or not b.is_visible_in_tree() or b.disabled:
@@ -32,9 +35,17 @@ func run(m: Node) -> void:
 	var quit_early := Game.has_arg("--early-quit")
 	completed = not Game.has_arg("--pre-final")
 	repeat = Game.has_arg("--repeat")
+	prior_all_badges = Game.has_arg("--prior-all-badges")
 	final_delay = Game.has_arg("--final-delay")
+	if Game.has_arg("--application-pause"):
+		lifecycle = NOTIFICATION_APPLICATION_PAUSED
+	elif Game.has_arg("--window-close"):
+		lifecycle = NOTIFICATION_WM_CLOSE_REQUEST
+	resume_after_pause = lifecycle == NOTIFICATION_APPLICATION_PAUSED and Game.has_arg("--finish-after-pause")
 	var reload := Game.has_arg("--reload")
 	var label := "%s_%s_%s" % [loc, "repeat" if repeat else "first", "pre_final" if not completed else ("final_delay" if final_delay else ("early_quit" if quit_early else "wait"))]
+	if lifecycle != 0:
+		label += "_lifecycle_%s" % ("pause" if lifecycle == NOTIFICATION_APPLICATION_PAUSED else "close")
 	Game.set_lang(loc)
 	Game.set_setting("left_hand", loc == "en")
 	Game.set_setting("ui", 1)
@@ -67,12 +78,17 @@ func _summary() -> Array:
 func _result_awarded() -> bool:
 	var expected_gain: int = (R.GOLD if repeat else R.FIRST_GOLD) if completed else 0
 	var expected_clears := (1 if repeat else 0) + (1 if completed else 0)
+	var best_ms := Game.Ach.stat("rush_best_ms")
+	var best_ok := (best_ms > 0) == completed
+	if repeat:
+		var expected_repeat_best := int((R.FAST_SEC + 1.0) * 1000.0) if prior_all_badges else 1
+		best_ok = best_ms == expected_repeat_best
 	return (int(Game.state["gold"]) == pre_award_purse + expected_gain
 		and Game.Ach.stat("rush_clears") == expected_clears
-		and (Game.Ach.stat("rush_best_ms") == 1 if repeat else ((Game.Ach.stat("rush_best_ms") > 0) == completed))
+		and best_ok
 		and Game.Ach.has("rush") == (completed or repeat)
-		and Game.Ach.has("rush_clean") == (completed and not repeat)
-		and Game.Ach.has("rush_fast") == (completed and not repeat)
+		and Game.Ach.has("rush_clean") == (prior_all_badges or (completed and not repeat))
+		and Game.Ach.has("rush_fast") == (prior_all_badges or (completed and not repeat))
 		and Game.Looks.unlocked("pahlavan") == (completed or repeat))
 
 func _restored() -> bool:
@@ -88,7 +104,10 @@ func _rush_case(label: String, quit_early: bool) -> void:
 		# Isolated prior-clear profile, with a much faster best to preserve and no clean/fast badges.
 		Game.Ach.unlock("rush")
 		Game.Ach.add("rush_clears")
-		Game.Ach.p()["stats"]["rush_best_ms"] = 1
+		if prior_all_badges:
+			Game.Ach.unlock("rush_clean")
+			Game.Ach.unlock("rush_fast")
+		Game.Ach.p()["stats"]["rush_best_ms"] = int((R.FAST_SEC + 2.0) * 1000.0) if prior_all_badges else 1
 		Game.Ach.save()
 	endgame_hero()
 	Game.Tut.skip()
@@ -154,6 +173,45 @@ func _rush_case(label: String, quit_early: bool) -> void:
 		return
 	witness.store_string(str(pre_award_purse))
 	witness.close()
+	if lifecycle != 0:
+		var live_run: Node = main.rush_run
+		var live_world: Node = main.world
+		var live_rush: Dictionary = Game.rush.duplicate(true)
+		var live_pouch: Array = [Game.state["potions"], Game.state["mana_potions"], Game.state["greater"]]
+		# Deliver the Godot notifications directly. Quitting the test process
+		# immediately afterwards models a background termination, not a UI abort.
+		if Game.has_arg("--fault-first"):
+			var prior_save := FileAccess.get_file_as_bytes(Game.SAVE_PATH)
+			var prior_outcome := _summary()
+			var temp := Game.SAVE_PATH + ".tmp"
+			check("blocked_checkpoint_temp_in_isolated_profile_" + label, DirAccess.make_dir_absolute(temp) == OK)
+			main.notification(lifecycle)
+			check("failed_checkpoint_keeps_save_and_clear_retryable_" + label,
+				FileAccess.get_file_as_bytes(Game.SAVE_PATH) == prior_save and _summary() == prior_outcome
+				and main.rush_run == live_run and not Game.rush.is_empty(), _summary())
+			var saved_profile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Game.Ach.path()))
+			# Ordinary dirty kill counters may be saved by the existing API;
+			# the completed run and highscore must not appear without the purse.
+			check("failed_checkpoint_does_not_publish_rush_achievement_" + label,
+				not saved_profile.get("ach", {}).has("rush")
+				and int(saved_profile.get("stats", {}).get("rush_clears", 0)) == 0
+				and int(saved_profile.get("stats", {}).get("rush_best_ms", 0)) == 0)
+			check("unblocks_isolated_checkpoint_temp_" + label, DirAccess.remove_absolute(temp) == OK)
+		main.notification(lifecycle)
+		if not Game.has_arg("--single-notification"):
+			main.notification(lifecycle)
+		check("lifecycle_leaves_live_result_and_pouch_" + label,
+			main.rush_run == live_run and main.world == live_world and Game.rush == live_rush
+			and [Game.state["potions"], Game.state["mana_potions"], Game.state["greater"]] == live_pouch)
+		check("lifecycle_awards_exactly_once_" + label, _result_awarded(), _summary())
+		var saved: Dictionary = Game.read_game_save(Game.SAVE_PATH)
+		check("lifecycle_persists_purse_with_restorable_inventory_" + label,
+			int(saved.state.gold) == pre_award_purse + ((R.GOLD if repeat else R.FIRST_GOLD) if completed else 0)
+			and int(saved.state.rush_keep.potions) == 9 and int(saved.state.rush_keep.mana_potions) == 3
+			and int(saved.state.rush_keep.greater) == 2 and saved.state.rush_keep.map == "sanctum",
+			[saved.state.gold, saved.state.get("rush_keep")])
+		if not resume_after_pause:
+			return
 	if quit_early:
 		var opened := await tap(main.hud.menu_btn)
 		await frames(4)

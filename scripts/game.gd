@@ -1827,7 +1827,12 @@ const INT_KEYS := ["level", "xp", "xp_next", "gold", "potions", "mana_potions", 
 const ZABOL_RESPAWN := Vector2(433, 524)
 
 func save_game() -> void:
-	_store_hero_checkpoint(state, hp, mp)
+	try_save_game()
+
+## Existing save shape, with the write result available to a caller that
+## must not commit a reward to the profile when the hero checkpoint failed.
+func try_save_game() -> bool:
+	return _store_hero_checkpoint(state, hp, mp)
 
 func save_trial_defeat() -> void:
 	# The Trial is over and has no rematch. Save the ordinary Zabol
@@ -1835,7 +1840,7 @@ func save_trial_defeat() -> void:
 	var checkpoint := state.merged({"map": "village", "x": ZABOL_RESPAWN.x, "y": ZABOL_RESPAWN.y}, true)
 	_store_hero_checkpoint(checkpoint, max_hp(), max_mp())
 
-func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: float) -> void:
+func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: float) -> bool:
 	var checkpoint := {"v": 2, "cls": cls, "state": saved_state, "hp": saved_hp, "mp": saved_mp}
 	var written := write_safe(SAVE_PATH, JSON.stringify(checkpoint),
 		_is_usable_hero_save, not _new_hero_pending_save)
@@ -1846,6 +1851,7 @@ func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: 
 		if not FileAccess.file_exists(backup) or DirAccess.remove_absolute(backup) == OK:
 			_new_hero_pending_save = false
 	Ach.save_if_dirty()
+	return written
 
 ## (v0.27, engineering: "Android kills the app while the save is written: the file is left empty, Continue starts a new
 ## game and saves over it") written to a side file first, then put in place; the last good file is kept as .bak

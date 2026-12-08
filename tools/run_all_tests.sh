@@ -305,7 +305,9 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
     r=""
     status=0
     # Fresh process pairs retain actual profile writes via --playtest.
-    for rush_spec in fa:early en:early fa:wait en:pre-final en:repeat fa:final-delay; do
+    for rush_spec in fa:early en:early fa:wait en:pre-final en:repeat fa:final-delay \
+      fa:application-banner en:window-delay en:application-before fa:application-repeat en:application-delay fa:window-banner \
+      en:application-menuquit fa:application-fault en:application-allbadges; do
       if ! fresh=$(mktemp -d); then
         status=1
         r+=$'\nFAIL cannot create isolated Boss Rush test profile'
@@ -315,8 +317,20 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
       rush_mode=${rush_spec#*:}
       args=()
       [[ "$rush_locale" != "fa" ]] || args+=(--fa)
-      [[ "$rush_mode" == "wait" ]] || args+=(--early-quit)
-      case "$rush_mode" in pre-final|repeat|final-delay) args+=("--$rush_mode");; esac
+      case "$rush_mode" in
+        wait) ;;
+        early) args+=(--early-quit);;
+        pre-final|repeat|final-delay) args+=(--early-quit "--$rush_mode");;
+        application-banner) args+=(--application-pause);;
+        window-banner) args+=(--window-close);;
+        application-delay) args+=(--application-pause --final-delay);;
+        window-delay) args+=(--window-close --final-delay);;
+        application-before) args+=(--application-pause --pre-final);;
+        application-repeat) args+=(--application-pause --repeat --finish-after-pause);;
+        application-menuquit) args+=(--application-pause --finish-after-pause --early-quit);;
+        application-fault) args+=(--application-pause --finish-after-pause --fault-first);;
+        application-allbadges) args+=(--application-pause --repeat --prior-all-badges --single-notification);;
+      esac
       for phase in write reload; do
         phase_args=()
         [[ "$phase" != "reload" ]] || phase_args+=(--reload)
