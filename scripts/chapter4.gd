@@ -178,6 +178,19 @@ static func guards_cleared(world: Node) -> bool:
 			return false
 	return true
 
+## This authored squad is a quest encounter, not general map population.
+static func guards_saved() -> bool:
+	return path_open() and (bool(st().get("guards_cleared", false)) or bool(st().get("scout_rescued", false)))
+
+static func on_guard_defeat(world: Node, type: String) -> void:
+	if not open() or step() != "rescue" or type not in GUARDS or not is_instance_valid(world) \
+			or world.is_queued_for_deletion() or world.key != "alborz" or world.rush:
+		return
+	if not guards_saved() and guards_cleared(world):
+		# Keep the normal save boundary: Save & quit or travelling records
+		# the clear, without unexpectedly changing the current checkpoint.
+		st()["guards_cleared"] = true
+
 static func scout_lines(world: Node) -> Array:
 	if step() != "rescue":
 		return [line("e_done")]

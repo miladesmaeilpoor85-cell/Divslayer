@@ -138,6 +138,14 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 		if feet.y > 499.0:
 			return Vector2(feet.x, VALE_RETURN_JOIN.y)
 		return VALE_BANK_WEST
+	# After a north-side White Div finish, pass east of the inner ice
+	# and below the outer pillar before pointing to Frostvale. The
+	# on-character arrow moves; the actual exit and map pin do not.
+	if map_key == "sanctum" and target.get("to") == "frostvale":
+		if Rect2(674.0, 130.0, 84.0, 70.0).has_point(feet):
+			return Vector2(760.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(758.0, 130.0, 12.0, 357.0).has_point(feet):
+			return Vector2(760.0, 495.0 - HERO_ARROW_RISE)
 	if map_key == "sanctum" and target.get("to") == "wyrmhollow":
 		if Rect2(560.0, 485.0, 196.0, 105.0).has_point(feet):
 			return Vector2(SANCTUM_WYRM_LANE_X, feet.y - HERO_ARROW_RISE)

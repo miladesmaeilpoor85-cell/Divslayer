@@ -210,6 +210,8 @@ func build(map_key: String) -> void:
 	if not rush:
 		_refresh_quest_points()
 	for s in _arr(data.get("enemySpawns")):
+		if key == "alborz" and not rush and str(s["type"]) in Game.Ch4.GUARDS and Game.Ch4.guards_saved():
+			continue
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
 			continue
 		# Story Arzhang has a single spawn path, after the inscription.
