@@ -4,6 +4,7 @@ extends "res://tests/wyrm_door_route_test.gd"
 const Atlas = preload("res://scripts/ui/world_map.gd")
 const ALBORZ := "alborz"
 const EYRIE := "alborz_eyrie"
+var prior_local_map: WeakRef
 
 func run(m: Node) -> void:
 	main = m
@@ -66,6 +67,14 @@ func appraise(map_key: String, kind: String, locale: String) -> void:
 	for node in pause.body.find_children("*", "Control", true, false):
 		if node.get_script() == Atlas:
 			wm = node
+	var local_map: Control = wm.get_parent().get_child(0) if is_instance_valid(wm) else null
+	var title: Label = pause.body.get_child(0).get_child(1) if pause.body.get_child_count() > 0 else null
+	check("new_local_map_and_current_region_title_" + prefix, is_instance_valid(local_map) and local_map.is_visible_in_tree()
+		and is_instance_valid(title) and title.text == Game.map_title(map_key))
+	if map_key == ALBORZ and is_instance_valid(local_map):
+		prior_local_map = weakref(local_map)
+	elif map_key == EYRIE:
+		check("old_pause_map_control_freed_after_travel_" + prefix, prior_local_map != null and prior_local_map.get_ref() == null)
 	var goal: Dictionary = Game.quest_target()
 	check("authored_goal_is_unmodified_" + prefix, goal.get("map") == map_key and goal.get("kind") == kind, goal)
 	check("current_region_has_visible_tile_" + prefix, is_instance_valid(wm) and wm.here == ALBORZ and Atlas.LAYOUT.has(ALBORZ))
@@ -98,6 +107,25 @@ func appraise(map_key: String, kind: String, locale: String) -> void:
 				await tap_control(node)
 				break
 	check("real_resume_preserves_player_and_objective_" + prefix, not pause.visible and not get_tree().paused and main.world.key == map_key and main.player.global_position.is_equal_approx(prev) and Game.quest_target() == goal, tally)
+	if map_key == EYRIE:
+		var pad: Control = main.hud.pad
+		var point: Vector2 = pad.get_global_transform_with_canvas() * Vector2(pad.size.x * (.78 if locale == "en" else .22), pad.size.y * .60)
+		var press := InputEventScreenTouch.new()
+		press.index = 9
+		press.position = point
+		press.pressed = true
+		get_viewport().push_input(press, true)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 9
+		drag.position = point + Vector2(30, 0)
+		drag.relative = Vector2(30, 0)
+		get_viewport().push_input(drag, true)
+		await frames(9)
+		check("fresh_stick_moves_after_eyrie_map_resume_" + prefix, main.player.global_position.x > prev.x + .1 and pad.joy_id == 9, [main.player.global_position, prev])
+		press.pressed = false
+		press.position = drag.position
+		get_viewport().push_input(press, true)
+		check("fresh_stick_releases_after_eyrie_map_resume_" + prefix, pad.joy_id == -1 and main.player.joy == Vector2.ZERO)
 
 func atlas_fits(wm: Control) -> bool:
 	var canvas := Rect2(Vector2.ZERO, wm.size)

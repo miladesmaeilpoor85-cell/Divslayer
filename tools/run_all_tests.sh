@@ -240,6 +240,10 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
       sample=$(XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache" \
         run_godot -- --test "res://tests/$t.gd" "${args[@]}" 2>&1)
       case_status=$?
+      if [[ "$t" == "alborz_world_map_test" ]] && grep -qE 'Lambda capture at index [0-9]+ was freed' <<< "$sample"; then
+        case_status=1
+        sample+=$'\nFAIL previous region was still captured when reopening the map'
+      fi
       r+=$'\n'"$marker $intro_locale exit=$case_status"$'\n'"$sample"
       [[ $case_status -eq 0 || $status -ne 0 ]] || status=$case_status
       rm -rf -- "$fresh"
