@@ -441,7 +441,8 @@ func _notification(what: int) -> void:
 			get_tree().quit()
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
-		if player and world:
+		# An interruption is not a respawn choice: keep the last living save.
+		if player and world and not player.dead:
 			_snapshot_crypt_lesson()
 			# Like Save & quit, a story boss restarts from the saved encounter
 			# entry, not from beside the boss with fresh health.
