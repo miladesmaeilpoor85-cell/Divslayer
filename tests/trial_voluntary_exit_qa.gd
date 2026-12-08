@@ -131,7 +131,7 @@ func _write(loc: String) -> void:
 	var xp_next0 := int(Game.state.xp_next)
 	var wave0 := int(Game.trial().best)
 	var runs0 := int(Game.trial().runs)
-	check("true_last_foe_and_pending_poll_" + loc, last.dead == not unfinished and tr.active and tr.cleared == prior and tr.timer > 0.0
+	check("true_last_foe_and_pending_poll_" + loc, last.dead != unfinished and tr.active and tr.cleared == prior and tr.timer > 0.0
 		and tr._unconfirmed_foe_ids.size() == (1 if unfinished else 0), [last.dead, tr.timer, tr._unconfirmed_foe_ids.size()])
 	if wait_for_poll:
 		await frames(32)
