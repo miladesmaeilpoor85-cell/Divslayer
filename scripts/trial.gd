@@ -17,6 +17,7 @@ var mode := "idle"            # idle | countdown | fighting | rest | over
 var timer := 0.0
 var active := false
 var foes: Array = []
+var _unconfirmed_foe_ids := {}
 
 ## what wave n holds (pure: tests read it)
 static func plan(n: int) -> Dictionary:
@@ -43,6 +44,7 @@ func _ready() -> void:
 	start_run()
 
 func start_run() -> void:
+	_unconfirmed_foe_ids.clear()
 	wave = 0
 	cleared = 0
 	active = true
@@ -68,6 +70,7 @@ func _process(dt: float) -> void:
 					_clear_wave()
 
 func start_wave() -> void:
+	_unconfirmed_foe_ids.clear()
 	wave += 1
 	var pl := plan(wave)
 	foes = []
@@ -108,6 +111,13 @@ func _spawn(type: String, pl: Dictionary, hero, elite: bool, champion := false) 
 	if world.fx:
 		world.fx.ring(e.global_position + Vector2(0, -12), Color(1, 0.6, 0.3), 16.0, 0.4)
 	foes.append(e)
+	var id: int = e.get_instance_id()
+	_unconfirmed_foe_ids[id] = true
+	e.normal_defeat_completed.connect(_confirm_foe_defeat.bind(id), CONNECT_ONE_SHOT)
+
+func _confirm_foe_defeat(id: int) -> void:
+	if active and mode == "fighting":
+		_unconfirmed_foe_ids.erase(id)
 
 func _clear_wave() -> void:
 	cleared = wave
@@ -136,8 +146,20 @@ func _clear_wave() -> void:
 func end_run(resume_after_defeat := false) -> void:
 	if not active:
 		return
+	var settle_last_clear := (resume_after_defeat and mode == "fighting"
+		and wave > cleared and not foes.is_empty() and _unconfirmed_foe_ids.is_empty())
 	active = false
 	mode = "over"
+	if settle_last_clear:
+		# The last real foe died before the normal poll. The hero is already defeated.
+		cleared = wave
+		var pl := plan(wave)
+		var gold := int(round(float(pl["gold"]) * Game.gold_mul()))
+		var xp := int(round(float(pl["xp"]) * Game.xp_mul()))
+		Game.state["gold"] = int(Game.state.get("gold", 0)) + gold
+		Game.add_xp(xp, false)
+		if bool(pl["champion"]):
+			Game.Gear.add(Game.Gear.roll("epic" if wave >= 10 else "rare"))
 	var tr := Game.trial()
 	tr["best"] = maxi(int(tr.get("best", 0)), cleared)
 	tr["runs"] = int(tr.get("runs", 0)) + 1

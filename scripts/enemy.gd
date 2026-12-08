@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+signal normal_defeat_completed
+
 const Gear = preload("res://scripts/gear.gd")
 ## A basic enemy: stats from ENEMY_TYPES with region/boss scaling, chases the hero when close,
 ## contact damage (+ its poison/freeze/burn), knockback, hit flash, health bar, XP and gold on death.
@@ -872,3 +874,4 @@ func die() -> void:
 	tw.tween_property(self, "scale", Vector2(1.18, 0.86), 0.08)
 	tw.tween_property(self, "modulate:a", 0.0, 0.3).set_delay(0.06)
 	tw.chain().tween_callback(queue_free)
+	normal_defeat_completed.emit()

@@ -601,7 +601,7 @@ func start_ng() -> void:
 	save_game()
 	stats_changed.emit()
 
-func add_xp(n: int) -> bool:
+func add_xp(n: int, restore_vitals := true) -> bool:
 	state["xp"] = int(state["xp"]) + n
 	var up := false
 	while int(state["xp"]) >= int(state["xp_next"]):
@@ -609,7 +609,7 @@ func add_xp(n: int) -> bool:
 		state["level"] = lvl() + 1
 		state["xp_next"] = int(floor(int(state["xp_next"]) * 1.35))
 		up = true
-	if up:
+	if up and restore_vitals:
 		hp = max_hp()
 		mp = max_mp()
 	stats_changed.emit()
