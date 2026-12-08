@@ -341,7 +341,9 @@ func _choice_view_hit(control: Control, point: Vector2) -> bool:
 	return Rect2(Vector2.ZERO, control.size).has_point(control.get_global_transform_with_canvas().affine_inverse() * point)
 
 func _gui_input(ev: InputEvent) -> void:
-	if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):
+	if (ev is InputEventScreenTouch and ev.pressed) or (
+		ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
+	):
 		advance()
 		accept_event()
 

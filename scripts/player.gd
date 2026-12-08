@@ -1013,7 +1013,6 @@ func revive() -> void:
 	caster.spin_t = 0.0
 	caster.dance = {}
 	body.rotation = 0.0
-	stamina = 100.0
 	invuln = 1.5
 	statuses.clear()
 	if world and world.has_method("reset_wind"):
