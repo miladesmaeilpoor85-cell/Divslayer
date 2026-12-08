@@ -617,6 +617,7 @@ func add_xp(n: int) -> bool:
 
 # ---------------------------------------------------------------- quests (Zal's main line)
 const BOSS_QUEST := {"boss": 1, "boss2": 2, "matriarch": 3}
+const STORY_BOUNTY := [0, 30, 60, 80]
 
 func q(n: int) -> String:
 	return str(state.get("q%d" % n, "not_started"))
@@ -941,6 +942,12 @@ func boss_defeated(type: String) -> String:
 	var d: Dictionary = state.get("defeated", {})
 	d[type] = true
 	state["defeated"] = d
+	var late_quest: int = BOSS_QUEST.get(type, 0)
+	var report_to_zal := late_quest in [2, 3] and q(late_quest) not in ["complete", "done"]
+	# Relic/chapter hooks can save before the final checkpoint. From the
+	# first such write, the defeated flag and its quest/bounty must agree.
+	if report_to_zal:
+		_set_story_boss_return(late_quest)
 	var msg := t("%s defeated!" % enemy_def(type).get("name", type), "%s شکست خورد!" % enemy_name(type))
 	# (v0.26, the critic: "no card, banner or message says echo") an echo does not lose: it goes back to dust
 	if is_echo(type):
@@ -977,14 +984,13 @@ func boss_defeated(type: String) -> String:
 	Ach.on_boss(type)
 	if type == "ancientwyrm" and ng() > 0:
 		Ach.unlock("ng_wyrm")
-	if BOSS_QUEST.has(type):
-		var n: int = BOSS_QUEST[type]
-		if q(n) != "done":
-			set_q(n, "complete")
-			if n == 1:
-				set_quest_step("q1", "complete")
-			state["gold"] = int(state.get("gold", 0)) + [0, 30, 60, 80][n]
-			msg += "\n" + t("Return to Zal.", "نزد زال برگرد.")
+	if type == "boss" and q(1) != "done":
+		set_q(1, "complete")
+		set_quest_step("q1", "complete")
+		state["gold"] = int(state.get("gold", 0)) + STORY_BOUNTY[1]
+		report_to_zal = true
+	if report_to_zal:
+		msg += "\n" + t("Return to Zal.", "نزد زال برگرد.")
 	save_game()
 	stats_changed.emit()
 	return msg
@@ -1922,6 +1928,21 @@ func _recover_toll_truce() -> void:
 	if typeof(defeated) == TYPE_DICTIONARY and not defeated.has("captain"):
 		record["truce"] = true
 
+func _set_story_boss_return(quest: int) -> void:
+	state["q%d" % quest] = "complete"
+	state["gold"] = int(state.get("gold", 0)) + STORY_BOUNTY[quest]
+
+## The old save order could leave defeat written before quest settlement.
+## Active is deliberately required; completed or unaccepted quests are untouched.
+func _recover_story_boss_return() -> void:
+	var defeated = state.get("defeated")
+	if typeof(defeated) != TYPE_DICTIONARY:
+		return
+	for type: String in ["boss2", "matriarch"]:
+		var quest: int = BOSS_QUEST[type]
+		if q(quest) == "active" and is_same(defeated.get(type), true):
+			_set_story_boss_return(quest)
+
 func load_game() -> bool:
 	var d = read_game_save(SAVE_PATH)
 	if typeof(d) != TYPE_DICTIONARY:
@@ -1948,6 +1969,7 @@ func load_game() -> bool:
 	rush = {}
 	Rush.restore_kept()        # (v0.21) a Boss Rush cut short by quitting gives back what it set aside
 	Ch2.recover_saved_judgement()
+	_recover_story_boss_return()
 	return true
 
 func _load_settings() -> void:
