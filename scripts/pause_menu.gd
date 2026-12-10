@@ -19,6 +19,7 @@ const Skills = preload("res://scripts/skills.gd")
 const ClassShowcase = preload("res://scripts/ui/class_showcase.gd")
 
 var hud: Node = null
+var save_before_quit_signal := true
 var panel: PanelContainer
 var nav: VBoxContainer
 var body: VBoxContainer
@@ -163,7 +164,9 @@ func _pass_drags(n: Node) -> void:
 		_pass_drags(c)
 
 func _quit() -> void:
-	Game.save_game()
+	# In the Trial, Main first finalizes the run and then writes one checkpoint.
+	if save_before_quit_signal:
+		Game.save_game()
 	close()
 	quit_requested.emit()
 
@@ -870,10 +873,14 @@ func _map() -> void:
 	local.custom_minimum_size = Vector2(150, 200)
 	local.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	local.size_flags_stretch_ratio = 0.8
+	# A hidden Map can queue one last draw when reopened after traveling.
+	# Its old world was freed, so capture a weak reference and draw only the current one.
+	var map_world_ref: WeakRef = weakref(w) if is_instance_valid(w) else null
 	local.draw.connect(func():
 		local.draw_style_box(UI.box(Color(0.05, 0.035, 0.025, 0.9), Color(UI.GOLD, 0.5), 1, 10, 0), Rect2(Vector2.ZERO, local.size))
-		if w:
-			Minimap.draw_region(local, w, Rect2(Vector2(6, 6), local.size - Vector2(12, 12)), hud.player))
+		var map_world: Node = map_world_ref.get_ref() if map_world_ref else null
+		if is_instance_valid(map_world) and is_instance_valid(hud.player) and hud.player.world == map_world:
+			Minimap.draw_region(local, map_world, Rect2(Vector2(6, 6), local.size - Vector2(12, 12)), hud.player))
 	row.add_child(local)
 	var wm := WorldMap.new()
 	wm.here = wm.region_of(str(w.key)) if w else ""

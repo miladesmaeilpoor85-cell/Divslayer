@@ -1,25 +1,30 @@
 # External Android QA — Divslayer 0.43.0-qa
 # آزمون بیرونی اندروید — دیوکش 0.43.0-qa
 
-**Baseline date / تاریخ مبنا:** 27 November 2026  
-**Source commit / commit سورس:** `2ed61c97dc83b91ff5ebb6ae4d96541d33af1864`  
-**Current main HEAD / آخرین main:** [live commit history / تاریخچهٔ زندهٔ main](https://github.com/miladesmaeilpoor85-cell/Divslayer/commits/main/)  
-**Status / وضعیت:** latest installable QA artifact found is from game-code commit `2ed61c...`; current `main` also contains a later importer/QA-tool update, which does not change gameplay or Android export settings; it has not been re-exported as an Android APK from the current HEAD. Emulator startup is verified; physical-device tester results and title-menu/gameplay checks are still required. This is not a production release.
+**QA evidence date / تاریخ شواهد آزمون:** 10 December 2026
+
+**Draft PR #116 head / شناسهٔ نسخهٔ پیشنهادی:** `6ecee4825b633d99b4eb50c74e6666f47fc04924`
+
+**Exact CI checkout / شناسهٔ ترکیب آزمایشی CI:** `144fd9b3fef86bbd608babe108c55601025f366c` (GitHub's test merge with `main`, not a merge into `main`).
+
+**Status / وضعیت:** The standard Android emulator checks passed for this QA APK. The optional in-place upgrade test was skipped, and there is no recorded physical-device result for this APK. This is not a production release.
+
+آزمون‌های عادی این APK در شبیه‌ساز اندروید موفق بودند. آزمون اختیاری به‌روزرسانی روی نصب قبلی اجرا نشد و هنوز گزارشی از آزمون این APK روی گوشی واقعی ثبت نشده است. این نسخهٔ رسمی انتشار نیست.
 
 ## Download / دریافت
 
-- Android QA workflow: [run 46054264277](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277)
-- Installable artifact: [Divslayer-Android-QA-APK — 15225259008](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277/artifacts/15225259008)
-- Artifact retention: **11 December 2026, 19:09:27 UTC**
+- Android QA workflow: [run 48498192674](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/48498192674).
+- Download after signing in to GitHub: [Divslayer-Android-QA-APK — 16379951088](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/48498192674/artifacts/16379951088).
+- ZIP size: **199,974,306 bytes** (about 200 MB). GitHub lists expiry as **24 December 2026, 07:53:53 UTC**.
 - APK filename inside ZIP: `Divslayer-QA.apk`
 - Package ID: `com.example.divslayer.qa`
 - Version: `0.43.0-qa` (version code 1)
 - Android manifest: minimum SDK 24; target SDK 36; ABIs ARM64-v8a, ARMv7, x86_64.
-- APK SHA-256: `935a941ac6a9c696979c89b42bdc90b6a07c57d505965ab7f9bd6df4bd6352ac`
+- APK SHA-256: `bc6ac819c810618db3eca9040f1aa46a1360aa6fbf44adca782d8583332924b7`
 
-The APK was extracted from the GitHub Actions artifact and its SHA-256 was independently recomputed; it matches the checksum file included in the ZIP. The workflow's package/signature verification step passed. The artifact also includes APK badging metadata, emulator logcat, and a launch screenshot.
+The job verified the APK package and signature and printed the APK SHA-256 above. The ZIP also includes package metadata, emulator logs and selected QA screenshots. The SHA-256 above is for the extracted APK, not the ZIP.
 
-این APK از Artifact واقعی GitHub Actions استخراج و SHA-256 آن دوباره محاسبه شد؛ مقدار با فایل checksum داخل ZIP یکسان است. مرحلهٔ بررسی package و امضای APK در workflow موفق شده است. فایل ZIP علاوه بر APK شامل اطلاعات Manifest، لاگ شبیه‌ساز و تصویر اجرای برنامه است.
+در اجرای GitHub، شناسهٔ بسته و امضای APK بررسی شد و مقدار SHA-256 بالا ثبت شد. این مقدار برای APK پس از استخراج است، نه برای فایل ZIP.
 
 ## Installation / نصب
 
@@ -37,9 +42,9 @@ The APK was extracted from the GitHub Actions artifact and its SHA-256 was indep
 
 ### Important signing/save warning / هشدار مهم امضا و ذخیره
 
-This workflow generates a new temporary debug signing key for every run. A later QA APK may not install as an update over an earlier QA build. If Android reports a signature conflict, uninstall the older **Divslayer QA** app before installing this build. **Uninstalling deletes the old QA app's local save data.** Back up any important QA save first.
+This workflow generates a new temporary debug signing key for every run. A later QA APK may not install as an update over an earlier QA build. If Android reports a signature conflict, stop rather than uninstalling to force an update. **Uninstalling deletes the old QA app's local save data.** For a clean-install test, use a fresh device/profile or first make and verify a backup of any important QA save. Never uninstall the production app to install a QA build.
 
-کلید Debug این workflow برای هر اجرا به‌صورت موقت و جدید ساخته می‌شود. ممکن است APK جدید روی نسخهٔ آزمایشی قبلی نصبِ به‌روزرسانی نشود. در صورت خطای تعارض امضا، نسخهٔ قبلی **Divslayer QA** را حذف کن؛ **این کار ذخیره‌های محلی همان برنامهٔ آزمایشی را پاک می‌کند.** پیش از حذف از ذخیرهٔ مهم پشتیبان بگیر.
+کلید Debug این workflow برای هر اجرا به‌صورت موقت و جدید ساخته می‌شود. ممکن است APK جدید روی نسخهٔ آزمایشی قبلی نصبِ به‌روزرسانی نشود. در صورت تعارض امضا، نصب را متوقف کن. **حذف نسخهٔ آزمایشی، ذخیره‌های محلی همان برنامه را پاک می‌کند.** برای آزمون نصب تازه از دستگاه یا پروفایل تازه استفاده کن، یا ابتدا از ذخیرهٔ مهم پشتیبان بگیر و مطمئن شو قابل بازیابی است. نسخهٔ رسمی را برای نصب QA حذف نکن.
 
 This QA APK is not signed with the production key. It must not be used for production update continuity, production save migration, Google Play submission, or as proof of store acceptance. Do not share it as an official public release.
 
@@ -62,7 +67,7 @@ Get-FileHash .\Divslayer-QA.apk -Algorithm SHA256
 Expected SHA-256:
 
 ```text
-935a941ac6a9c696979c89b42bdc90b6a07c57d505965ab7f9bd6df4bd6352ac
+bc6ac819c810618db3eca9040f1aa46a1360aa6fbf44adca782d8583332924b7
 ```
 
 ## Physical-device test checklist / چک‌لیست آزمایش روی گوشی واقعی
@@ -86,7 +91,8 @@ Please record only tests you actually performed. Report failures with steps to r
 
 ```text
 Divslayer QA version: 0.43.0-qa
-Source commit: 2ed61c97dc83b91ff5ebb6ae4d96541d33af1864
+PR head: 6ecee4825b633d99b4eb50c74e6666f47fc04924
+CI checkout: 144fd9b3fef86bbd608babe108c55601025f366c
 Device model:
 Android version:
 RAM / storage (if known):
@@ -114,16 +120,14 @@ Share bug reports through [GitHub Issues](https://github.com/miladesmaeilpoor85-
 
 ## What the automated run proves / نتیجهٔ تست خودکار
 
-- Godot 4.7.2 CI [run 46312856632](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46312856632) passed all four headless test shards.
-- Android QA [run 46054264277](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/46054264277) completed successfully on game-code commit `2ed61c97dc83b91ff5ebb6ae4d96541d33af1864`; later changes through the current `main` include documentation and a non-gameplay importer/QA-tool update, not gameplay or Android export changes.
-- The workflow exported and package/signature-checked the APK, installed/launched it in the Android emulator, detected `OnGodotSetupCompleted`, confirmed the game Activity remained in the foreground, checked captured logs for fatal native signals and Godot script/parse errors, and uploaded the installable artifact.
-- The captured emulator screenshot shows the **Godot splash screen**, not the title menu or gameplay. A tester must confirm those screens on a physical device.
-- This does not establish compatibility with every Android device, completion of the gameplay checklist, production signing, Google Play approval, or commercial asset clearance.
+- [Run 48498192674](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/48498192674) exported and signed the debug APK, verified the package and installed it on the **Android API 35 x86_64 emulator**. It passed the title → class-selection touch check, synthetic Shadowfen Continue and Matriarch dodge, Rostam Continue and charge lane, Hom swipe, and the Crypt restart/Continue check.
+- [Hom swipe evidence](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/48498192674/artifacts/16380016703) and [Crypt restart evidence](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/runs/48498192674/artifacts/16380801383) are separate artifacts. The older November run's splash screenshot is historical; it is not the evidence for the checks above.
+- The optional `upgrade_qa` lane was **skipped** on this pull-request run. The same-build synthetic Continue checks do not prove an old APK can be updated in place and keep its save. There is no physical-device, production-signing, store-acceptance, or commercial-rights clearance in this run.
 
-آزمون Godot 4.7.2 در اجرای بالا هر چهار بخش headless را گذرانده است. اجرای Android QA نیز ساخت APK، بررسی package و امضا، نصب و اجرای شبیه‌ساز، ثبت نشانگر راه‌اندازی Godot، باقی‌ماندن Activity در پیش‌زمینه و بررسی لاگ‌های خطا را با موفقیت گذرانده است. تصویر ذخیره‌شده صفحهٔ آغاز Godot است، نه منوی اصلی یا گیم‌پلی؛ تأیید این بخش‌ها به آزمایش واقعی روی گوشی نیاز دارد.
+در شبیه‌ساز API 35، بازشدن انتخاب شخصیت با لمس، ادامه از ذخیرهٔ مصنوعی Shadowfen و جاخالی در نبرد Matriarch، ادامه در میدان رستم، کشیدن صفحهٔ Hom و ادامه پس از راه‌اندازی دوبارهٔ سرداب تأیید شد. آزمون به‌روزرسانی از APK قبلی اجرا نشد. این نتایج تأیید گوشی واقعی یا آمادگی انتشار رسمی نیست.
 
 ## Physical testing still outstanding / آزمایش فیزیکی باقی‌مانده
 
-The previous device reports in `ANDROID_DEVICE_QA.md` refer to older QA versions and must not be counted as tests of this 0.43.0-qa artifact. Record a fresh report for this build before treating external QA as complete.
+The previous device reports in `ANDROID_DEVICE_QA.md` refer to older QA builds and do not count for artifact `16379951088`, even though the version label is also `0.43.0-qa`. Record the artifact ID and APK checksum with fresh results.
 
 گزارش‌های قدیمی‌تر ثبت‌شده در `ANDROID_DEVICE_QA.md` مربوط به نسخه‌های قبلی QA هستند و نباید به‌عنوان آزمایش این APK جدید محسوب شوند. پیش از تکمیل مرحلهٔ QA بیرونی، گزارش تازه‌ای برای همین نسخه ثبت کن.

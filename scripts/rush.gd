@@ -34,6 +34,8 @@ var main: Node = null
 var _tick := 0.0
 var busy := false                 # between fights (the trip to the next memory)
 var over := false
+var _clear: Dictionary = {}       # earned at the last boss; settled once on leaving the run
+var _reward_settled := false
 
 # ---------------------------------------------------------------- static: for the menus, the HUD and the save
 ## after chapter 2; in New Game+ whenever Sorush has no part of the story to tell (he does at "keeper" and "forge")
@@ -130,10 +132,18 @@ func drank() -> void:
 
 ## the boss of this memory fell
 func on_victory(b: Node) -> void:
-	if over or Game.rush.is_empty() or b.type != str(Game.rush.get("type", "")):
+	if over or busy or Game.rush.is_empty() or b.type != str(Game.rush.get("type", "")):
 		return
 	busy = true
 	var i := int(Game.rush["i"])
+	if i + 1 == ORDER.size():
+		# The last matching boss death ends the timed challenge. Snapshot
+		# eligibility before the unscored presentation and any menu exit.
+		var sec := float(Game.rush.get("elapsed", 0.0))
+		var prev := best()
+		_clear = {"sec": sec, "prev": prev, "new_best": prev <= 0.0 or sec < prev,
+			"clean": int(Game.rush.get("drank", 0)) == 0,
+			"gold": GOLD if Game.Ach.has("rush") else FIRST_GOLD}
 	# the memory is won: nothing left in it can hurt the hero (a burn ticking, a wyrmling still flying)
 	if main and main.player:
 		main.player.clear_statuses()
@@ -180,16 +190,10 @@ func on_died() -> void:
 ## all seven: the time, the gold, the achievements, back to Sorush
 func _complete() -> void:
 	over = true
-	var sec := float(Game.rush.get("elapsed", 0.0))
-	var clean := int(Game.rush.get("drank", 0)) == 0
-	var first := not Game.Ach.has("rush")
-	var g := FIRST_GOLD if first else GOLD
-	var prev := best()
-	var new_best := prev <= 0.0 or sec < prev
-	if new_best:
-		Game.Ach.p()["stats"]["rush_best_ms"] = int(sec * 1000.0)
-		Game.Ach.save()
-	Game.Ach.add("rush_clears")
+	var sec := float(_clear["sec"])
+	var prev := float(_clear["prev"])
+	var new_best := bool(_clear["new_best"])
+	var g := int(_clear["gold"])
 	Music.set_boss(false)
 	Sfx.play("victory")
 	main.hud.banner(Game.t("THE BATTLES REMEMBERED", "نبردها به یاد ماندند"), Game.t("All seven · %s%s" % [clock(sec), "  · new best!" if new_best and prev > 0.0 else ""],
@@ -198,13 +202,9 @@ func _complete() -> void:
 	if main == null or main.hud == null:
 		return
 	await main.hud.fade_out()
+	if _clear.is_empty() or main == null or main.hud == null:
+		return # Save & quit already settled this clear during the fade.
 	_end()
-	Game.state["gold"] = int(Game.state.get("gold", 0)) + g
-	Game.Ach.unlock("rush")
-	if sec < FAST_SEC:
-		Game.Ach.unlock("rush_fast")
-	if clean:
-		Game.Ach.unlock("rush_clean")
 	main.player.revive()
 	main.goto_map("sanctum", WAKE)
 	main.hud.fade_in()
@@ -221,7 +221,41 @@ func _end() -> void:
 	Game.rush = {}
 	Game.fight = {}
 	restore_kept()
+	if not _clear.is_empty() and not _reward_settled:
+		Game.state["gold"] = int(Game.state.get("gold", 0)) + int(_clear["gold"])
+		_record_clear()
+	_clear = {}
 	Game.save_game()
+
+## If the application suspends after the last victory, save its purse without
+## ending the live return sequence. rush_keep still restores Sorush on Continue.
+## Return true when this owns the checkpoint attempt, even if the disk write failed.
+func save_completed_interruption() -> bool:
+	if _clear.is_empty() or _reward_settled:
+		return false
+	var original_gold := int(Game.state.get("gold", 0))
+	Game.state["gold"] = original_gold + int(_clear["gold"])
+	if Game.try_save_game():
+		_record_clear()
+		# A repeat clear may unlock nothing; its changed stats still need
+		# writing now, even if the application never sends another save.
+		Game.Ach.save_if_dirty()
+	else:
+		# A subsequent notification or ordinary return can still settle it.
+		Game.state["gold"] = original_gold
+	return true
+
+func _record_clear() -> void:
+	_reward_settled = true # latch before any achievement signals or another save
+	var result := _clear
+	if bool(result["new_best"]):
+		Game.Ach.p()["stats"]["rush_best_ms"] = int(float(result["sec"]) * 1000.0)
+	Game.Ach.add("rush_clears")
+	Game.Ach.unlock("rush")
+	if float(result["sec"]) < FAST_SEC:
+		Game.Ach.unlock("rush_fast")
+	if bool(result["clean"]):
+		Game.Ach.unlock("rush_clean")
 
 ## the game is quitting to the title mid-run
 func abort() -> void:

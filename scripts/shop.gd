@@ -95,6 +95,7 @@ func _ready() -> void:
 	scroll.add_child(grid)
 
 func open(v: String) -> void:
+	_armed = ""
 	set_meta("opened_at", Time.get_ticks_msec())
 	vendor = v
 	visible = true
@@ -104,6 +105,7 @@ func open(v: String) -> void:
 	Sfx.play("ui")
 
 func close() -> void:
+	_armed = ""
 	visible = false
 	get_tree().paused = false
 	closed.emit()

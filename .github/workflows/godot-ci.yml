@@ -57,7 +57,9 @@ jobs:
           from pathlib import Path
           data = json.loads(Path("data/audio_credits.json").read_text(encoding="utf-8"))
           assert len(data.get("music", [])) == 30, "Expected 30 soundtrack entries"
-          assert len(data.get("ambience", [])) == 6, "Expected 6 ambience entries"
+          ambience = [item["use"] for item in data["ambience"]]
+          expected = {"crickets", "wind", "birds", "fire", "cave", "crypt_cave", "water"}
+          assert len(ambience) == len(expected) and set(ambience) == expected, "Expected one credit per ambience channel"
           assert len(data.get("sfx", [])) == 8, "Expected 8 sound-effect entries"
           assert all(item.get("license", "").startswith("Suno") for item in data["music"])
           PY

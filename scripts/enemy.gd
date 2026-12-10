@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+signal normal_defeat_completed
+
 const Gear = preload("res://scripts/gear.gd")
 ## A basic enemy: stats from ENEMY_TYPES with region/boss scaling, chases the hero when close,
 ## contact damage (+ its poison/freeze/burn), knockback, hit flash, health bar, XP and gold on death.
@@ -789,6 +791,19 @@ func _voice(dying: bool) -> void:
 ## foes in plate or stone ring like metal when struck (V17.ARMORED); (v0.34) the elephant and the divs of flesh no longer do
 const ARMORED := {"frostknight": 1, "moltencore": 1, "captain": 1, "anvilward": 1, "boss2": 1, "kondrow": 1, "zahhak": 1}
 
+## Retreat an arena summon without giving a kill, XP, gold or loot.
+func dismiss_arena_summon() -> void:
+	if dead:
+		return
+	dead = true
+	remove_from_group("enemies")
+	set_physics_process(false)
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.28)
+	tw.tween_callback(queue_free)
+
 func die() -> void:
 	dead = true
 	remove_from_group("enemies")
@@ -816,11 +831,15 @@ func die() -> void:
 		fx.emit("shine", c, 6, Color(0.85, 0.95, 1.0), Vector2.UP, 40.0, 70.0)
 		fx.flash_light(c, 110.0 if not boss else 260.0, 0.8, Color(1, 0.9, 0.7), 0.35 if not boss else 0.8)
 	Loot.spawn(world, c, g, x, boss)
+	# A lethal reflected kill can still drop gear before Player emits died.
+	# Let the Trial defeat checkpoint persist those rewards together, without
+	# rotating a temporary zero-HP arena save over the previous good backup.
+	var save_drop: bool = not (world.trial != null and world.trial.active and Game.hp <= 0.0)
 	if elite != "":
 		Game.state["elites"] = Game.elites_slain() + 1
-		Gear.grant(Gear.roll("rare"))
+		Gear.grant(Gear.roll("rare"), save_drop)
 		world.float_text(global_position + Vector2(0, -66), Game.t("Elite slain!", "نخبه کشته شد!"), Color(1, 0.85, 0.45), true)
-	Gear.drop_from(type, boss)
+	Gear.drop_from(type, boss, save_drop)
 	var c2k: String = Game.Ch2.on_kill(type)
 	if c2k != "":
 		world.float_text(global_position + Vector2(0, -40), c2k, Color(0.75, 0.9, 1.0), true)
@@ -836,6 +855,8 @@ func die() -> void:
 		Sfx.play("quest", -4.0)
 	if not boss and Game.herb_drop(world.key):
 		world.float_text(global_position + Vector2(0, -34), Game.t("+1 Bogbloom", "+۱ گلِ مرداب"), Color(0.6, 0.95, 0.55))
+	if world.key == "alborz":
+		Game.Ch4.on_guard_defeat(world, type)
 	if type == "captain" or type == "anvilward":     # the mini bosses: Ashkbus (his men scatter) and Pulad of Ghandi
 		world.boss_down.emit(Game.boss_defeated(type))
 		if type == "captain":
@@ -857,3 +878,4 @@ func die() -> void:
 	tw.tween_property(self, "scale", Vector2(1.18, 0.86), 0.08)
 	tw.tween_property(self, "modulate:a", 0.0, 0.3).set_delay(0.06)
 	tw.chain().tween_callback(queue_free)
+	normal_defeat_completed.emit()

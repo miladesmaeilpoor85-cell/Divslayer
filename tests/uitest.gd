@@ -297,5 +297,31 @@ func run(m: Node) -> void:
 	await frames(8)
 	check("boss_rematch_does_not_change_gold", int(Game.state["gold"]) == 14, Game.state["gold"])
 
+	# A Greater Potion is consumed by the same button as a normal Potion.
+	# Snapshot at encounter start and run the real rematch/save handoff.
+	Game.state["potions"] = 2
+	Game.state["mana_potions"] = 3
+	Game.state["greater"] = 2
+	Game.fight = main._fight_snapshot("boss", 0)
+	Game.state["potions"] = 1
+	Game.state["mana_potions"] = 4 # an earned surplus must not be discarded
+	Game.state["greater"] = 1
+	main._rematch()
+	await frames(8)
+	var saved: Dictionary = Game.read_game_save(Game.SAVE_PATH)
+	check("boss_rematch_restores_spent_greater_potion_and_saves",
+		int(Game.state.get("greater", 0)) == 2 and int(saved.state.get("greater", 0)) == 2,
+		[int(Game.state.get("greater", 0)), int(saved.state.get("greater", 0))])
+	check("boss_rematch_preserves_regular_refill_and_new_surplus",
+		int(Game.state.get("potions", 0)) == 2 and int(Game.state.get("mana_potions", 0)) == 4)
+
+	# In-memory snapshots without a Greater count have no basis for a refill.
+	Game.state["greater"] = 3
+	Game.fight = {"type":"boss", "map":"forest", "feet":Vector2(500,500), "retries":0}
+	main._rematch()
+	await frames(8)
+	check("boss_rematch_missing_greater_snapshot_preserves_inventory",
+		int(Game.state.get("greater", 0)) == 3)
+
 	print("UITEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit()

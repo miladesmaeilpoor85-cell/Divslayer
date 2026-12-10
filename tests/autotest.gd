@@ -9,6 +9,17 @@ func frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
 
+func finish_story_dialogue() -> int:
+	var dialogue = main.hud.dialogue
+	var pages := 0
+	while dialogue.visible and not dialogue.choosing() and pages < 24:
+		dialogue.skip_typing()
+		dialogue._block_until = 0
+		dialogue.advance()
+		pages += 1
+		await get_tree().process_frame
+	return pages
+
 func map_keys() -> Array:
 	var out := []
 	var d := DirAccess.open("res://data/Maps")
@@ -152,14 +163,16 @@ func run(m: Node) -> void:
 	main.player.atk_cd = 0.0
 	var h0: float = dummy.hp
 	main.player.attack(false)
-	var light: float = h0 - dummy.hp
+	# Multi-frame attacks apply damage on the impact frame, not at input time.
 	await frames(40)
+	var light: float = h0 - dummy.hp
 	dummy.global_position = main.player.global_position + Vector2(36, 0)
 	dummy.knock = Vector2.ZERO
 	await frames(2)
 	main.player.combo_t = 0.0
 	h0 = dummy.hp
 	main.player.attack(true)
+	await frames(40)
 	var heavy: float = h0 - dummy.hp
 	report["heavy_vs_light"] = [snapped(light, 0.1), snapped(heavy, 0.1)]
 	dummy.queue_free()
@@ -188,11 +201,7 @@ func run(m: Node) -> void:
 			elder = n
 	main._on_interact(elder)
 	var opened: bool = main.hud.dialogue.visible and get_tree().paused
-	var pages := 0
-	while main.hud.dialogue.visible and pages < 10:
-		await get_tree().create_timer(0.3, true, false, true).timeout
-		main.hud.dialogue.advance()
-		pages += 1
+	var pages := await finish_story_dialogue()
 	report["elder_talk"] = {"opened": opened, "pages": pages, "q1": Game.q(1), "unpaused": not get_tree().paused}
 	report["quest_clue_stage_started"] = Game.quest_step("q1") == "forest_clues" and Game.quest_collection("q1", "forest_clues").is_empty()
 	main.goto_map("forest", Vector2(560, 470))
@@ -204,20 +213,18 @@ func run(m: Node) -> void:
 	var wagon_visible: bool = wagon_point != null and wagon_point.visible
 	if wagon_point:
 		main._on_interact(wagon_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
+		await finish_story_dialogue()
+	var first_clue_count := Game.quest_collection("q1", "forest_clues").size()
 	var duplicate_clue: Dictionary = Game.quest_point_interact("forest", "forest_wagon")
+	var duplicate_blocked := first_clue_count == 1 and duplicate_clue.is_empty()
 	var banner_point = null
 	for n in get_tree().get_nodes_in_group("quest_points"):
 		if str(n.get_meta("point_id", "")) == "forest_banner":
 			banner_point = n
 	if banner_point:
 		main._on_interact(banner_point)
-		while main.hud.dialogue.visible:
-			await get_tree().create_timer(0.3, true, false, true).timeout
-			main.hud.dialogue.advance()
-	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_clue.is_empty(),
+		await finish_story_dialogue()
+	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_blocked,
 		"count": Game.quest_collection("q1", "forest_clues").size(), "next_step": Game.quest_step("q1")}
 	var forest_target := Game.quest_target()
 	report["crypt_exit_target"] = forest_target.get("map", "") == "forest" and forest_target.get("kind", "") == "exit"
@@ -336,5 +343,10 @@ func run(m: Node) -> void:
 	var lv := Game.lvl()
 	report["save_ok"] = Game.load_game() and Game.lvl() == lv
 
+	var damage_ok := light > 0.0 and heavy > light
+	var clues_ok: bool = (report["elder_talk"]["unpaused"] and duplicate_blocked and report["quest_clues"]["count"] == 2
+		and report["quest_clues"]["next_step"] == "crypt_entry")
+	print(("%s " % ("PASS" if damage_ok else "FAIL")) + "autotest_heavy_damage_exceeds_light " + str([light, heavy]))
+	print(("%s " % ("PASS" if clues_ok else "FAIL")) + "autotest_distinct_clues_unlock_crypt " + str(report["quest_clues"]))
 	print("AUTOTEST_JSON " + JSON.stringify(report))
-	get_tree().quit()
+	get_tree().quit(0 if damage_ok and clues_ok else 1)

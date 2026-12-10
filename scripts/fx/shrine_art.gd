@@ -257,7 +257,7 @@ static func glyph(ci: CanvasItem, c: Vector2, g: int, s: float, col: Color) -> v
 			ci.draw_polyline(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.8, 0), c + Vector2(0, s), c + Vector2(-s * 0.8, 0), c + Vector2(0, -s)]), col, 2.5, true)
 
 ## the mosaic: the room in miniature with its four runes' glyphs, each with the dots that tell when to step on it
-static func mosaic(ci: CanvasItem, r: Rect2, base: Color, runes: Array, room: Rect2) -> void:
+static func mosaic(ci: CanvasItem, r: Rect2, base: Color, runes: Array, room: Rect2, dots_in_front := false) -> void:
 	_rect(ci, r.grow(-4.0), base.darkened(0.45), 3.0)
 	ci.draw_rect(r.grow(-9.0), base.darkened(0.3))
 	var inner := r.grow(-14.0)
@@ -266,9 +266,16 @@ static func mosaic(ci: CanvasItem, r: Rect2, base: Color, runes: Array, room: Re
 		var p: Vector2 = inner.position + rel * inner.size
 		ci.draw_circle(p, 11.0, base.darkened(0.55))
 		glyph(ci, p + Vector2(0, -1), int(ru["g"]), 5.5, Color(0.95, 0.85, 0.6))
-		var n: int = int(ru["n"])
-		for i in n:
-			ci.draw_circle(p + Vector2(-(n - 1) * 3.0 + i * 6.0, 15.0), 2.2, GOLD)
+		if not dots_in_front:
+			_mosaic_dots(ci, p, int(ru["n"]))
+	if dots_in_front:
+		for ru in runes:
+			var rel: Vector2 = (ru["c"] - room.position) / room.size
+			_mosaic_dots(ci, inner.position + rel * inner.size, int(ru["n"]))
+
+static func _mosaic_dots(ci: CanvasItem, p: Vector2, n: int) -> void:
+	for i in n:
+		ci.draw_circle(p + Vector2(-(n - 1) * 3.0 + i * 6.0, 15.0), 2.2, GOLD)
 
 ## deep water (or the ice frost made of it), shallow pools, oil
 static func water(ci: CanvasItem, r: Rect2, t: float, seed: float) -> void:

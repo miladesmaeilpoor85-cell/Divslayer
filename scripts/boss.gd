@@ -66,6 +66,8 @@ var vent := 0.0
 var vent_t := 2.6
 var burn_bonus := 1.0
 var pillars: Array = []
+# Presentation only: the shield instruction should not cover the pillar impact.
+var pillar_impact_cue_until := 0.0
 var over: Node2D
 var minions: Array = []            # (v0.19) Akvan's icelings, the Wyrm's wyrmlings
 
@@ -246,6 +248,66 @@ func _check_phase() -> void:
 			bfx.knock(off.normalized() * 55.0)
 	world.banner.emit(Game.t("Phase II", "مرحلهٔ دوم") if ph == 2 else Game.t("Final phase", "واپسین مرحله"), Game.boss_name(type), rgb, 1.8)
 
+func _is_story_arbiter() -> bool:
+	return type == "arbiter" and world.key == "sanctum" and not Game.rehearsal and Game.rush.is_empty()
+
+func _is_story_akvan() -> bool:
+	return type == "glaciertitan" and world.key == "frostvale" and not Game.rehearsal and Game.rush.is_empty()
+
+# The inscription's 52 px interaction reach ends at y=592. Keep the
+# first encounter south of the reading area, even inside the normal radius.
+const ARZHANG_ARENA_NORTH_EDGE := 625.0
+const WYRM_LAIR_NORTH_EDGE := 750.0
+const ZAHHAK_LAIR_NORTH_EDGE := 505.0
+const GALE_ARENA_WEST_EDGE := 365.0
+const GALE_VORTEX_WARNING_SECONDS := 1.24
+
+func _is_story_arzhang() -> bool:
+	return type == "boss" and world.key == "dungeon" and not Game.rehearsal and Game.rush.is_empty() \
+		and Game.q(1) == "active" and Game.quest_step("q1") == "boss_ready"
+
+func _is_story_pulad() -> bool:
+	return type == "anvilward" and world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty()
+
+func _is_story_puladvand() -> bool:
+	return type == "ignarok" and world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty()
+
+func _is_story_wyrm() -> bool:
+	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
+
+func _is_story_kondrow() -> bool:
+	return type == "kondrow" and world.key == "damavand" and not Game.rehearsal and Game.rush.is_empty()
+
+func _is_story_zahhak() -> bool:
+	return type == "zahhak" and world.key == "zahhakcave" and not Game.rehearsal and Game.rush.is_empty()
+
+func _is_story_gale_warden() -> bool:
+	return type == "alborzwarden" and world.key == "alborz_eyrie" and not Game.rehearsal and Game.rush.is_empty()
+
+func _wait_for_story_approach() -> bool:
+	match type:
+		"arbiter":
+			return _is_story_arbiter()
+		"glaciertitan":
+			return _is_story_akvan()
+		"ancientwyrm":
+			return _is_story_wyrm()
+		"kondrow":
+			return _is_story_kondrow()
+		"zahhak":
+			return _is_story_zahhak()
+		"alborzwarden":
+			return _is_story_gale_warden()
+		"boss":
+			return _is_story_arzhang()
+		"anvilward":
+			return _is_story_pulad()
+		"ignarok":
+			return _is_story_puladvand()
+		"matriarch":
+			return world.key == "shadowfen" and Game.q(3) == "active"
+	return false
+
 func _engage() -> void:
 	engaged = true
 	world.boss_engaged.emit(self)
@@ -351,8 +413,34 @@ func _physics_process(dt: float) -> void:
 			return
 	var p := player()
 	if not engaged and p and not p.dead:
-		if (p.global_position + Vector2(0, -17)).distance_to(center()) < (260.0 if mini else 330.0):
+		var sanctum_arbiter := _is_story_arbiter()
+		# Approach the arena or deliberately hit the chapter-two boss. The
+		# fights should not begin by themselves along Sorush's and Hom's routes.
+		var radius := 260.0 if mini or sanctum_arbiter else 330.0
+		# The central rock puts the approach corridor within the nominal
+		# radius. Wait for the hero to reach the lair beyond its south edge.
+		var story_arzhang := _is_story_arzhang()
+		var story_wyrm := _is_story_wyrm()
+		var story_zahhak := _is_story_zahhak()
+		var story_gale := _is_story_gale_warden()
+		var story_puladvand := _is_story_puladvand()
+		var in_lair: bool = (not story_arzhang or p.global_position.y >= ARZHANG_ARENA_NORTH_EDGE) \
+			and (not story_wyrm or p.global_position.y >= WYRM_LAIR_NORTH_EDGE) \
+			and (not story_zahhak or p.global_position.y >= ZAHHAK_LAIR_NORTH_EDGE) \
+			and (not story_gale or p.global_position.x >= GALE_ARENA_WEST_EDGE)
+		var in_range: bool = (p.global_position + Vector2(0, -17)).distance_to(center()) < radius
+		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale or story_puladvand)
+		if in_lair and (in_range or took_hit):
 			_engage()
+			if (story_arzhang or story_wyrm or story_zahhak or story_puladvand) and get_tree().paused:
+				# The intro owns this frame; do not wind up behind the card.
+				velocity = Vector2.ZERO
+				return
+	# Don't let these story bosses chase or begin an attack before their fight intro.
+	# Their rehearsal/Rush encounters use their own spawn and engagement rules.
+	if not engaged and not Game.rehearsal and Game.rush.is_empty() and _wait_for_story_approach():
+		velocity = Vector2.ZERO
+		return
 	over.queue_redraw()
 	if staggered > 0.0 or inv > 0.0:
 		if staggered > 0.0:
@@ -481,8 +569,13 @@ func _motion_step(dt: float) -> bool:
 			if pillar != null or moved < v.length() * dt * 0.25:
 				if pillar != null:
 					pillar.hurt(pillar.hp + 1.0, true, Vector2.ZERO)
+					if type == "boss":
+						pillar_impact_cue_until = fight_t + 0.45
 				world.shake(12.0)
-				world.burst(center(), Color(0.85, 0.78, 0.69), 20, 170.0)
+				if pillar != null and type == "boss" and world.fx:
+					world.fx.arzhang_pillar_impact(pillar.center())
+				else:
+					world.burst(center(), Color(0.85, 0.78, 0.69), 20, 170.0)
 				Sfx.play("trap")
 				if m["crash"] == "busy":
 					busy = 0.5
@@ -502,7 +595,7 @@ func _motion_step(dt: float) -> bool:
 			m["t"] = float(m["t"]) - dt
 			if float(m["t"]) > 0.0:
 				return false
-			bfx.circle(shadow, 80.0, 0.56 if int(m["ph"]) >= 3 else 0.68, rgb, _fire_surface, self)
+			bfx.circle(shadow, 80.0, 0.56 if int(m["ph"]) >= 3 else 0.68, rgb, _fire_surface, self, "", true)
 			busy = 0.9
 			return true
 		"fly":
@@ -665,12 +758,11 @@ func _ai_colossus(dt: float, d: float, to: Vector2) -> void:
 			var p: Vector2 = bfx.pc()
 			for i in 2:
 				var pos := p + Vector2((randf() - 0.5) * 160.0, (randf() - 0.5) * 120.0)
-				bfx.circle(pos, 52.0, 0.95, col, _fire_vent, self)
+				bfx.circle(pos, 52.0, 0.95, col, _fire_vent, self, "vent")
 	if gcd <= 0.0:
 		if _ready_move("erupt") and d < 360.0:
 			_use("erupt", 12.0 if ph >= 3 else 15.0)
 			busy = 1.85
-			world.float_text(global_position + Vector2(0, -box.y - 24), Game.t("The mountain stirs…", "کوه می‌جنبد…"), Color(1, 0.69, 0.38), true)
 			bfx.circle(c + Vector2(0, 10), 70.0, 1.25, Color8(255, 200, 80), _fire_erupt.bind(c, ph), self)
 			return
 		if d < 170.0 and _ready_move("fist"):
@@ -720,9 +812,7 @@ func _fire_erupt(_t: Dictionary, c: Vector2, phase: int) -> void:
 	vent = 6.0
 	heat = 0.0
 	armor = false
-	world.float_text(global_position + Vector2(0, -box.y - 30), Game.t("CORE EXPOSED!", "هسته‌اش باز شد!"), Color(1, 0.94, 0.63), true)
-	world.tip("core", "Roll through the shockwave, then hit the exposed core. Ice also cools his armour.",
-		"از موج ضربه با غلت رد شو، بعد هستهٔ بازش را بزن. یخ هم زره‌اش را خنک می‌کند.")
+	world.tip("core", "Ice cools the King's magma armour.", "یخ زرهِ مذابِ شاه را خنک می‌کند.")
 
 func _second_wave(c: Vector2) -> void:
 	bfx.wave(c + Vector2(0, 10), 320.0, 6.5, self, 1.0)
@@ -753,7 +843,7 @@ func _throw_boulders(target: Vector2, n: int) -> void:
 	for i in n:
 		var r := 0.0 if i == 0 else 50.0 + randf() * 70.0
 		var a := randf() * TAU
-		bfx.lob(from, target + Vector2(cos(a) * r, sin(a) * r * 0.7), 1.05 + i * 0.14, 48.0, self, 0.9, Color8(255, 150, 70), "", v)
+		bfx.lob(from, target + Vector2(cos(a) * r, sin(a) * r * 0.7), 1.05 + i * 0.14, 48.0, self, 0.9, Color8(255, 150, 70), "", v, true)
 
 # ================================================================ 3) THE MARSH MATRIARCH
 func _ai_matriarch(dt: float, d: float, to: Vector2) -> void:
@@ -815,7 +905,7 @@ func _fire_surface(t: Dictionary) -> void:
 		bfx.hit(self, 1.3, ["poison", 4.5, 3])
 	dazed = 1.6
 	busy = 0.6
-	world.tip("dazed", "She is dazed after surfacing — strike while she shakes off the mud!", "بعد از بیرون آمدن گیج است — تا لجن را می‌تکاند بزنش!")
+	# The boss bar reads this live window; a queued hint can outlast it.
 
 func _fire_tongue(t: Dictionary, a: float, c: Vector2) -> void:
 	Sfx.play("whisper")
@@ -1394,9 +1484,11 @@ func _ai_generic(dt: float, d: float, to: Vector2) -> void:
 				var lane_a: Vector2 = target - axis * 210.0 + shift
 				var lane_b: Vector2 = target + axis * 210.0 + shift
 				bfx.lane(lane_a, lane_b, 48.0, 0.9, Color8(255, 145, 54), _fire_anvil_furrow.bind(vol), self)
-			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("FORGE FURROWS!", "شیارهای آهنگری!"), Color(1.0, 0.62, 0.28), true)
-			world.tip("anvil_furrows", "Three forge lanes are marked. Roll sideways into a gap before they ignite.",
-				"سه مسیرِ آتشین مشخص شده‌اند. پیش از شعله‌ور شدن، به شکاف میانشان جاخالی بده.")
+			# The live story HUD owns this cue without the extra floating text and toast.
+			if not _is_story_pulad():
+				world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("FORGE FURROWS!", "شیارهای آهنگری!"), Color(1.0, 0.62, 0.28), true)
+				world.tip("anvil_furrows", "Three forge lanes are marked. Roll sideways into a gap before they ignite.",
+					"سه مسیرِ آتشین مشخص شده‌اند. پیش از شعله‌ور شدن، به شکاف میانشان جاخالی بده.")
 			Sfx.play("trap", -4.0)
 			return
 		# Ashkbus calls a Turanian arrowfall over the hero's last position. Three marks
@@ -1447,17 +1539,13 @@ func _ai_alborz(dt: float, d: float, to: Vector2) -> void:
 			busy = 1.15
 			bfx.cone(c, 310.0, to.angle(), 0.55, 0.92, Color8(164, 222, 249), _fire_gale_fan, self)
 			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("HIGH-GALE SWEEP!", "یورشِ تندبادِ بلند!"), Color8(188, 232, 255), true)
-			world.tip("gale_fan", "The Warden sweeps a broad cone of wind. Roll behind it or clear the marked arc.",
-				"دیو قوسی پهن از باد می‌فرستد. پشت سرش جاخالی بده یا از کمانِ مشخص‌شده بیرون برو.")
 			Sfx.play("trap", -4.0)
 			return
 		if d < 175.0 and _ready_move("vortex"):
 			_use("vortex", 6.8)
-			busy = 1.0
-			bfx.circle(c, 148.0, 0.88, Color8(128, 205, 241), _fire_gale_vortex, self)
-			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("EYE OF THE GALE!", "چشمِ تندباد!"), Color8(188, 232, 255), true)
-			world.tip("gale_vortex", "The wind coils around the Warden. Leave the expanding circle before it breaks.",
-				"باد دور دیو حلقه می‌زند. پیش از شکستن حلقه، از دایره بیرون برو.")
+			# Preserve the post-impact recovery when stretching the walking window.
+			busy = GALE_VORTEX_WARNING_SECONDS + 0.12
+			bfx.circle(c, 148.0, GALE_VORTEX_WARNING_SECONDS, Color8(128, 205, 241), _fire_gale_vortex, self, "", true)
 			return
 		if d > 150.0 and d < 445.0 and _ready_move("crosswind"):
 			var axis: Vector2 = to / maxf(d, 1.0)
@@ -1472,8 +1560,6 @@ func _ai_alborz(dt: float, d: float, to: Vector2) -> void:
 				var lane_b: Vector2 = target + axis * 235.0 + shift
 				bfx.lane(lane_a, lane_b, 42.0, 0.96, Color8(146, 216, 250), _fire_gale_lane.bind(volley), self)
 			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("CROSSWIND!", "بادِ متقاطع!"), Color8(188, 232, 255), true)
-			world.tip("gale_crosswind", "Three wind lanes are marked. Roll sideways into one of the two clear gaps.",
-				"سه مسیرِ باد مشخص شده‌اند. به پهلو بغلت و وارد یکی از دو شکافِ امن شو.")
 			Sfx.play("trap", -5.0)
 			return
 		if d > 270.0 and d < 480.0 and _ready_move("gust_dash"):
@@ -1552,6 +1638,19 @@ func die() -> void:
 	if dead:
 		return
 	bfx.clear()
+	# Eggs that already hatched are enemies, not arena objects. Retire only
+	# this boss's summons; ordinary marsh inhabitants stay in the world.
+	if type == "matriarch":
+		var owner_id := get_instance_id()
+		for member in get_tree().get_nodes_in_group("enemies"):
+			if member.world == world and member.get_meta("arena_summoner_id", 0) == owner_id:
+				member.dismiss_arena_summon()
+	# Akvan's icelings and the Wyrm's brood are tracked by their summoner;
+	# authored foes remain. Dismissal is not a kill and grants no loot or XP.
+	if _is_story_akvan() or _is_story_wyrm():
+		for member in minions:
+			if is_instance_valid(member) and not member.dead:
+				member.dismiss_arena_summon()
 	for a in get_tree().get_nodes_in_group("arena"):
 		if not a.dead:
 			a.vanish()

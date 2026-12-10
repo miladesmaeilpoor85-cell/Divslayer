@@ -37,8 +37,11 @@ const L := {
 	# the drills
 	"t_strike": ["Strike the post three times — tap Attack.", "سه بار به چوبهٔ تمرین بزن — دکمهٔ حمله را بزن."],
 	"t_heavy": ["Now hold Attack until the ring fills, then let go: a heavy blow on the post.", "حالا دکمهٔ حمله را نگه دار تا حلقه پر شود، بعد رها کن: یک ضربهٔ سنگین بر چوبه."],
-	"t_roll": ["When the ground glows under you, a blow is coming. Roll out of it — or through it, just as it lands. Twice.",
-		"وقتی زمینِ زیرِ پایت روشن شد، ضربه‌ای در راه است. از آن بیرون غلت بزن — یا درست لحظهٔ فرود از میانش. دو بار."],
+	"t_roll": ["First, the ring. Roll out of the lit ground, or through it just as the blow lands.",
+		"اول حلقه. از زمین روشن بیرون غلت بزن یا درست لحظهٔ فرود از میانش بگذر."],
+	"t_roll_lane": ["Now a charge lane. Roll sideways out of the stripe, not along it. Arzhang gives the same warning.",
+		"حالا مسیر یورش. به پهلو از نوار بیرون غلت بزن، نه در امتدادش. یورش ارژنگ هم همین نشانه را دارد."],
+	"roll_lane_again": ["Out to the side of the stripe!", "از پهلوی نوار بیرون برو!"],
 	"t_block": ["Now the shield: hold Block and take my blow on your shield.", "حالا سپر: دکمه‌اش را نگه دار و ضربه‌ام را روی سپرت بگیر."],
 	"t_spell": ["The ember is yours to command too: tap the spell button that now glows, here in the yard.",
 		"اخگر هم به فرمانِ توست: دکمهٔ جادو را که حالا روشن شده، همین‌جا در میدان بزن."],
@@ -68,7 +71,8 @@ const L := {
 	"o_meet": ["Meet Rostam in the training yard — or speak with Zal by the fountain", "نزدِ رستم در میدانِ تمرین برو — یا با زال کنارِ چشمه صحبت کن"],
 	"o_strike": ["Rostam's training: strike the post (%d/%d)", "تمرینِ رستم: به چوبه بزن (%d/%d)"],
 	"o_heavy": ["Rostam's training: a heavy blow on the post (hold Attack)", "تمرینِ رستم: یک ضربهٔ سنگین بر چوبه (حمله را نگه دار)"],
-	"o_roll": ["Rostam's training: roll out of the glowing ground (%d/%d)", "تمرینِ رستم: از زمینِ روشن بیرون غلت بزن (%d/%d)"],
+	"o_roll": ["Rostam's training: roll out of the glowing ring (%d/%d)", "تمرینِ رستم: از حلقهٔ روشن بیرون غلت بزن (%d/%d)"],
+	"o_roll_lane": ["Rostam's training: roll sideways out of the charge lane (%d/%d)", "تمرینِ رستم: به پهلو از مسیر یورش بیرون غلت بزن (%d/%d)"],
 	"o_block": ["Rostam's training: hold Block as his blow falls", "تمرینِ رستم: وقتی ضربه‌اش فرود می‌آید سپر را نگه دار"],
 	# his advice afterwards, by where the tale stands
 	"h_default": ["Roll through a blow just as it lands and the foe staggers. Even I learned that late.", "درست لحظهٔ فرودِ ضربه از میانش غلت بزن تا دشمن گیج شود. من هم دیر یادش گرفتم."],
@@ -177,6 +181,12 @@ static func skip_line() -> String:
 static func done_line() -> String:
 	return line("r_done2") if Game.q(1) == "not_started" else line("r_done2b")
 
+static func roll_lane_next() -> bool:
+	return int(st().get("rolls", 0)) > 0
+
+static func roll_hint() -> String:
+	return line("t_roll_lane" if roll_lane_next() else "t_roll")
+
 static func objective() -> String:
 	if active() and not drilling():
 		return ""
@@ -188,7 +198,7 @@ static func objective() -> String:
 		"heavy":
 			return line("o_heavy")
 		"roll":
-			return fmt("o_roll", [int(st().get("rolls", 0)), ROLLS])
+			return fmt("o_roll_lane" if roll_lane_next() else "o_roll", [int(st().get("rolls", 0)), ROLLS])
 		"block":
 			return line("o_block")
 		"spell":

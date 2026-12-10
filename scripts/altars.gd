@@ -46,7 +46,7 @@ func setup(w: Node) -> void:
 		var f := Node2D.new()
 		f.z_index = 1
 		n.add_child(f)
-		var al := {"pos": feet, "rect": Rect2(feet - Vector2(20, 46), Vector2(40, 48)), "heat": 0.0, "left": 0.0, "node": f, "seed": float(i) * 1.7, "light": null, "ring": ring}
+		var al := {"pos": feet, "rect": Rect2(feet - Vector2(20, 46), Vector2(40, 48)), "heat": 0.0, "left": 0.0, "burn_display_sec": 0.0, "node": f, "seed": float(i) * 1.7, "light": null, "ring": ring}
 		f.draw.connect(_draw_altar.bind(al))
 		ring.draw.connect(_draw_ring.bind(al))
 		if world.lighting:
@@ -96,7 +96,7 @@ func strike(box: Rect2, _fv: Vector2, heavy: bool) -> void:
 		if not a["rect"].grow(8.0).intersects(box):
 			continue
 		if float(a["left"]) > 0.0:
-			a["left"] = max(float(a["left"]), STRUCK_SEC)      # fanned: it burns on
+			_extend_burn(a, STRUCK_SEC)      # fanned: it burns on
 			continue
 		# a burning blade (weapon tier 3 and up) throws one spark more
 		a["heat"] = float(a["heat"]) + (2.0 if heavy else 1.0) + (1.0 if int(Game.state.get("weapon", 1)) >= 3 else 0.0)
@@ -126,9 +126,15 @@ func shot_at(p: Vector2, status: String) -> bool:
 			return true
 	return false
 
+func _extend_burn(a: Dictionary, sec: float) -> void:
+	# Rebase only when the existing max-duration rule actually adds time.
+	if sec > float(a["left"]):
+		a["left"] = sec
+		a["burn_display_sec"] = sec
+
 func light(a: Dictionary, sec: float) -> void:
 	var was := float(a["left"]) > 0.0
-	a["left"] = max(float(a["left"]), sec)
+	_extend_burn(a, sec)
 	a["heat"] = 0.0
 	if was:
 		return
@@ -158,6 +164,7 @@ func _solve() -> void:
 		world.fx.flash_light(chest["rect"].get_center(), 220.0, 1.0, Color(1, 0.75, 0.4), 0.9)
 	world.notice.emit(Game.Ch3.line("t_temple"), "flame")
 	_chest_look()
+	Game.stats_changed.emit()
 
 func _process(dt: float) -> void:
 	clock += dt
@@ -207,7 +214,7 @@ func _draw_altar(a: Dictionary) -> void:
 	var f: Node2D = a["node"]
 	var burning: bool = solved or float(a["left"]) > 0.0
 	if burning:
-		var left_k: float = -1.0 if solved else clamp(float(a["left"]) / (FIRE_SEC if float(a["left"]) > STRUCK_SEC else STRUCK_SEC), 0.0, 1.0)
+		var left_k: float = -1.0 if solved else clamp(float(a["left"]) / float(a["burn_display_sec"]), 0.0, 1.0)
 		f.position = Vector2.ZERO
 		_flame(f, Vector2(0, -44), clock, float(a["seed"]))
 		if left_k >= 0.0:

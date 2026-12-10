@@ -97,16 +97,23 @@ func _step_shots(dt: float) -> void:
 			tr.push_front(s["p"])
 			if tr.size() > 7:
 				tr.pop_back()
-			var sh = world.get("shrine")
-			if sh == null:
-				sh = world.get("vault")
-			if sh == null:
-				sh = world.get("altars")
-			if sh and sh.shot_at(s["p"], str(s.get("status", ""))):
+			var impact := Rect2(s["p"] - Vector2(3, 3), Vector2(6, 6))
+			var status := str(s.get("status", ""))
+			var shrine = world.get("shrine")
+			var vault = world.get("vault")
+			var altars = world.get("altars")
+			var piece_hit := false
+			if shrine:
+				piece_hit = shrine.shot_at(s["p"], status)
+			elif vault:
+				piece_hit = vault.shot_at(impact, status)
+			elif altars:
+				piece_hit = altars.shot_at(s["p"], status)
+			if piece_hit:
 				_pop(s)
 				alive = false
 				break
-			if float(s["left"]) <= 0.0 or world.wall_hit(Rect2(s["p"] - Vector2(3, 3), Vector2(6, 6))):
+			if float(s["left"]) <= 0.0 or world.wall_hit(impact):
 				_pop(s)
 				alive = false
 				break

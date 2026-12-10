@@ -37,11 +37,12 @@ var lang := "fa"
 ## player settings (saved apart from the hero): sound, music, screen shake, phone vibration, UI size 0/1/2,
 ## camera distance 0 far / 1 normal / 2 near, graphics 0 light / 1 full (lighting, weather, particles),
 ## brightness 0 normal / 1 bright / 2 brightest (how dark nights and caves get)
-var settings := {"sound": true, "music": true, "mvol": 1, "svol": 1, "shake": true, "haptics": true, "ui": 1, "cam": 1, "fx": 1, "bright": 0, "compass": 1, "left_hand": false}
+var settings := {"sound": true, "music": true, "mvol": 1, "svol": 1, "shake": true, "haptics": true, "ui": 1, "cam": 1, "fx": 1, "bright": 0, "compass": 1, "left_hand": false, "diff": "normal"}
 const UI_SCALES := [0.88, 1.0, 1.15]
 const CAM_ZOOMS := [1.0, 1.15, 1.32]
 var cls := "warrior"
 var state := {}
+var _new_hero_pending_save := false
 var hp := 1.0
 var mp := 0.0          # mana (saved with the hero, like hp)
 var args := PackedStringArray()
@@ -358,7 +359,7 @@ const START_PURSE := 40
 func new_game(c: String) -> void:
 	cls = c
 	fight = {}
-	DirAccess.remove_absolute(SAVE_PATH + ".bak")     # (code review) the hero before this one is not a fallback for it
+	_new_hero_pending_save = true
 	var cdef := class_def()
 	# (v0.23, playtest: "the first visit to the shops is window-shopping") Zabol's purse: 40 gold more to start with
 	state = {"level": 1, "xp": 0, "xp_next": 40, "gold": int(cdef.get("startGold", 0)) + START_PURSE,
@@ -580,7 +581,7 @@ func elite_chance() -> float:
 
 ## the story begins again: the hero keeps his level, gear, gold, skills, talents, sigils and forge; the quests, the
 ## bosses, the Toll, chapter 2 and the things lying about the maps come back. Achievements and looks are the profile's.
-const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "picked"]
+const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "c4", "picked"]
 
 func start_ng() -> void:
 	state["ng"] = ng() + 1
@@ -600,7 +601,7 @@ func start_ng() -> void:
 	save_game()
 	stats_changed.emit()
 
-func add_xp(n: int) -> bool:
+func add_xp(n: int, restore_vitals := true) -> bool:
 	state["xp"] = int(state["xp"]) + n
 	var up := false
 	while int(state["xp"]) >= int(state["xp_next"]):
@@ -608,7 +609,7 @@ func add_xp(n: int) -> bool:
 		state["level"] = lvl() + 1
 		state["xp_next"] = int(floor(int(state["xp_next"]) * 1.35))
 		up = true
-	if up:
+	if up and restore_vitals:
 		hp = max_hp()
 		mp = max_mp()
 	stats_changed.emit()
@@ -616,6 +617,7 @@ func add_xp(n: int) -> bool:
 
 # ---------------------------------------------------------------- quests (Zal's main line)
 const BOSS_QUEST := {"boss": 1, "boss2": 2, "matriarch": 3}
+const STORY_BOUNTY := [0, 30, 60, 80]
 
 func q(n: int) -> String:
 	return str(state.get("q%d" % n, "not_started"))
@@ -700,6 +702,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 	var point := quest_point_definition(map_key, point_id)
 	if point.is_empty():
 		return false
+	if point.get("kind") == "hom_wolf_trail":
+		return Ch2.wolf_trail_point_available(map_key, point)
 	var quest_id := str(point.get("quest_id", ""))
 	if quest_id == "" or not quest_is_active(quest_id):
 		return false
@@ -714,10 +718,16 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	if not quest_point_available(map_key, point_id):
 		return {}
 	var point := quest_point_definition(map_key, point_id)
-	var quest_id := str(point.get("quest_id", ""))
-	var progress := quest_progress(quest_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if point.get("kind") == "hom_wolf_trail":
+		var advanced_trail := Ch2.wolf_trail_interact(point)
+		if advanced_trail:
+			save_game()
+			stats_changed.emit()
+		return {"title": title, "text": message, "pages": [message], "advanced": advanced_trail}
+	var quest_id := str(point.get("quest_id", ""))
+	var progress := quest_progress(quest_id)
 	var advanced := false
 	if str(point.get("kind", "")) == "collect":
 		var collection_id := str(point.get("collection", ""))
@@ -750,9 +760,17 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 		var completion := t(str(point.get("completion_en", "")), str(point.get("completion_fa", "")))
 		if completion != "":
 			message += "\n" + completion
+	var pages: Array[String] = [message]
+	var followup_en := str(point.get("followup_en", ""))
+	var followup_fa := str(point.get("followup_fa", ""))
+	# Missing optional copy is not a translation key.
+	if not followup_en.is_empty() or (lang == "fa" and not followup_fa.is_empty()):
+		var followup := t(followup_en, followup_fa)
+		if not followup.is_empty():
+			pages.append(followup)
 	save_game()
 	stats_changed.emit()
-	return {"title": title, "text": message, "advanced": advanced}
+	return {"title": title, "text": message, "pages": pages, "advanced": advanced}
 
 func quest_point_target(quest_id: String, step: String) -> Dictionary:
 	for map_key in quest_point_database().keys():
@@ -763,6 +781,16 @@ func quest_point_target(quest_id: String, step: String) -> Dictionary:
 			if quest_point_available(str(map_key), point_id):
 				return {"map": str(map_key), "pos": Vector2(float(point.get("x", 0)), float(point.get("y", 0))), "kind": "quest_point"}
 	return {}
+
+## The north passage belongs to Q1. More recent partial saves keep their
+## clue stage; the existing pre-staging migration lands at boss_ready.
+func q1_crypt_open() -> bool:
+	match q(1):
+		"complete", "done":
+			return true
+		"active":
+			return quest_step("q1") in ["crypt_entry", "crypt_inscription", "boss_ready"]
+	return false
 
 func on_map_entered(map_key: String) -> void:
 	if map_key == "dungeon" and q(1) == "active" and quest_step("q1") == "crypt_entry":
@@ -809,7 +837,9 @@ func is_boss_type(type: String) -> bool:
 func elder_lines() -> Array:
 	var lines := []
 	if q(1) == "not_started":
-		set_q(1, "active")
+		# Save and signal only after the stage exists. An active q1 with no
+		# stage is reserved for old saves and otherwise migrates to boss_ready.
+		state["q1"] = "active"
 		begin_quest_progress("q1", "forest_clues")
 		# (v0.24) Zal, lord of Zabol, Rostam's father: he knows whom he speaks to
 		lines = [t("Welcome to Zabol, ember-bearer. I am Zal, son of Sam.", "به زابل خوش آمدی، اخگردار. من زالم، پسرِ سام."),
@@ -822,8 +852,8 @@ func elder_lines() -> Array:
 				"از آن روز که زنجیرهای دماوند ترک برداشت، بدی‌های کهن چون پژواک بازگشته‌اند. پژواکِ ارژنگ دیو — همان که پسرم در مازندران کشت — آن سوی جنگلِ شمالی در سردابِ فرورفته سایه می‌بافد."),
 			t("Rostam's blade passes through an echo like mist; only the ember can return it to dust. Sindokht sells blades and provisions, Kavian forges armour, and Rostam will teach you what he can.",
 				"تیغِ رستم از پژواک می‌گذرد، چنان‌که از مه؛ تنها اخگر آن را به خاک برمی‌گرداند. سیندخت تیغ و توشه می‌فروشد، کاویان زره می‌سازد، و رستم هر چه بتواند یادت می‌دهد."),
-			t("The road to the Crypt runs through the Whispering Forest. Find two of the three signs left by the echo; each will bring you closer to the sealed hall.",
-				"راهِ سرداب از جنگل نجواگر می‌گذرد. دو نشانه از سه نشانهٔ به‌جامانده از پژواک را پیدا کن؛ هرکدام تو را به تالار مهرگاه نزدیک‌تر می‌کند.")]
+			t("The road to the Crypt runs through the Whispering Forest. Find two of the three signs left by the echo. Together they open the northern passage.",
+				"راهِ سرداب از جنگل نجواگر می‌گذرد. دو نشانه از سه نشانهٔ به‌جامانده از پژواک را پیدا کن. با دو نشانه، گذرگاه شمالی باز می‌شود.")]
 	elif q(1) == "active":
 		match quest_step("q1"):
 			"forest_clues":
@@ -837,8 +867,13 @@ func elder_lines() -> Array:
 	elif q(1) == "complete":
 		# (v0.24, critic: Rostam slew the white elephant as a child — no one in Zabol was "quicker at your age")
 		lines = [t("Arzhang's echo is dust! Take this gold, ember-bearer. Sam himself would be glad of this news.", "پژواکِ ارژنگ خاک شد! این سکه‌ها را بگیر، اخگردار. سام هم اگر بود، از این خبر شاد می‌شد."),
-			t("Yet... as it fell, an ancient seal cracked with it.", "اما... با افتادنش، مُهری کهن هم ترک برداشت."),
-			t("Rest well. Come speak with me again soon.", "خوب بیاسا. به‌زودی دوباره نزدم بیا.")]
+			t("Yet... as it fell, an ancient seal cracked with it.", "اما... با افتادنش، مُهری کهن هم ترک برداشت.")]
+		# The HUD points to Jamshid immediately after Zal finishes paying the reward.
+		if q(2) != "complete" and q(3) != "complete" and brann_sync() == "core":
+			lines.append(t("The Warden Core is still warm. Take it to Jamshid here in Zabol; he'll know what to make of it.",
+				"هستهٔ نگهبان هنوز گرم است. آن را همین‌جا در زابل به جمشید برسان؛ او می‌داند با آن چه کند."))
+		else:
+			lines.append(t("Rest well. Come speak with me again soon.", "خوب بیاسا. به‌زودی دوباره نزدم بیا."))
 	elif q(2) == "not_started":
 		set_q(2, "active")
 		lines = [t("The seal east of the forest is broken. Ash chokes the wind.", "مُهرِ شرقِ جنگل شکسته است. خاکستر نفسِ باد را بند آورده."),
@@ -854,12 +889,12 @@ func elder_lines() -> Array:
 		set_q(3, "active")
 		lines = [t("Whispers spread of a deeper darkness — the Shadowfen Bog west of the peaks.", "زمزمهٔ تاریکیِ ژرف‌تری پیچیده — مردابِ سایه، غربِ قله‌ها."),
 			t("The Sorceress's echo poisons the land, and Bid the Div haunts the bog in the shape of a toad.", "پژواکِ زنِ جادو زمین را زهرآگین می‌کند، و دیو بید به پیکرِ وزغ در مرداب می‌گردد."),
-			t("Rudabeh, my wife, brews potions and scrolls from herbs. The day Rostam was born, a feather of the Simorgh saved her life — she has known the herbs ever since. Speak with her! Then hunt the Sorceress.",
-				"رودابه، همسرم، از گیاه معجون و طومار دم می‌کند. روزی که رستم زاده شد، پرِ سیمرغ جانش را خرید و از آن روز گیاهان را می‌شناسد. با او سخن بگو! بعد زنِ جادو را شکار کن.")]
+			t("Hunt the Sorceress. If you'd like to brew potions or scrolls, ask my wife Rudabeh about her herbs. She learned their secrets when a feather of the Simorgh saved her life at Rostam's birth.",
+				"زنِ جادو را شکار کن. اگر خواستی معجون یا طوماری بسازی، با همسرم رودابه دربارهٔ گیاهان دارویی سخن بگو. از روزی که پرِ سیمرغ هنگام زاده‌شدنِ رستم جانش را نجات داد، رازِ آن گیاهان را می‌داند.")]
 	elif q(3) == "active":
 		lines = [t("The Shadowfen lies west through the Ashen Peaks. Beware its poison.", "مردابِ سایه در غرب است، از میانِ قله‌های خاکستر. از زهرش بپرهیز.")]
 	elif q(3) == "complete":
-		lines = [t("The Sorceress's echo is dust! The bog is cleansed.", "پژواکِ زنِ جادو خاک شد! مرداب پاک شد."),
+		lines = [t("The Sorceress's echo is dust. If you return to the bog, tread carefully: the pools are still poisonous.", "پژواکِ زنِ جادو خاک شد. اگر به مرداب برگشتی، مراقب باش: آبگیرها هنوز زهرآگین‌اند."),
 			t("The ember burns hotter on your hand. Whatever you are, it has not let you go. Take this last reward!", "اخگر روی دستت داغ‌تر می‌سوزد. هر که باشی، رهایت نکرده است. این پاداشِ آخر را بگیر!")]
 	else:
 		# (v0.19) chapter 2 speaks through the Elder once his three quests are done
@@ -879,20 +914,24 @@ func elder_lines() -> Array:
 	save_game()
 	return lines
 
+## Some older saves recorded a Sorceress victory before the King's turn-in.
+## Keep that victory, but don't advertise or pay it until Zal finishes the King.
+func _sorceress_reward_ready() -> bool:
+	return q(2) == "done" and q(3) == "complete"
+
 ## does Zal have something new to say (a quest to give, a reward to pay)? -> the "!" marker
 func elder_has_news() -> bool:
 	if q(1) == "not_started":
 		return true
-	for n in [1, 2, 3]:
-		if q(n) == "complete":
-			return true
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
+		return true
 	return (q(1) == "done" and q(2) == "not_started") or (q(2) == "done" and q(3) == "not_started") or Ch2.has_news("elder") or Ch3.has_news("elder") or Ch4.has_news("elder")
 
 ## rewards are paid when the conversation ends; returns a message to show, or ""
 func elder_dialog_done() -> String:
 	var rewards := {1: 100, 2: 300, 3: 500}
 	for n in [1, 2, 3]:
-		if q(n) == "complete":
+		if q(n) == "complete" and (n != 3 or _sorceress_reward_ready()):
 			set_q(n, "done")
 			state["gold"] = int(state.get("gold", 0)) + rewards[n]
 			save_game()
@@ -907,13 +946,22 @@ func boss_defeated(type: String) -> String:
 	var d: Dictionary = state.get("defeated", {})
 	d[type] = true
 	state["defeated"] = d
+	var late_quest: int = BOSS_QUEST.get(type, 0)
+	var report_to_zal := late_quest in [2, 3] and q(late_quest) not in ["complete", "done"]
+	# Relic/chapter hooks can save before the final checkpoint. From the
+	# first such write, the defeated flag and its quest/bounty must agree.
+	if report_to_zal:
+		_set_story_boss_return(late_quest)
 	var msg := t("%s defeated!" % enemy_def(type).get("name", type), "%s شکست خورد!" % enemy_name(type))
 	# (v0.26, the critic: "no card, banner or message says echo") an echo does not lose: it goes back to dust
 	if is_echo(type):
 		msg = t("The echo of %s is dust again!" % no_the(str(enemy_def(type).get("name", type))), "پژواکِ %s به خاک برگشت!" % enemy_name(type))
 	if type == "boss" and brann() == "none":
 		brann_set("core")
-		msg += "\n" + Story.line("core_got")
+		if q(1) != "done" or q(2) == "complete" or _sorceress_reward_ready():
+			msg += "\n" + t("Warden Core recovered. Report to Zal first.", "هستهٔ نگهبان به دست آمد. اول نزد زال برگرد.")
+		else:
+			msg += "\n" + Story.line("core_got")
 	elif type == "anvilward" and brann() == "anvil":
 		brann_set("anvil_done")
 		msg += "\n" + Story.line("o_anvil_back")
@@ -940,17 +988,20 @@ func boss_defeated(type: String) -> String:
 	Ach.on_boss(type)
 	if type == "ancientwyrm" and ng() > 0:
 		Ach.unlock("ng_wyrm")
-	if BOSS_QUEST.has(type):
-		var n: int = BOSS_QUEST[type]
-		if q(n) != "done":
-			set_q(n, "complete")
-			if n == 1:
-				set_quest_step("q1", "complete")
-			state["gold"] = int(state.get("gold", 0)) + [0, 30, 60, 80][n]
-			msg += "\n" + t("Return to Zal.", "نزد زال برگرد.")
+	if type == "boss" and q(1) != "done":
+		set_q(1, "complete")
+		set_quest_step("q1", "complete")
+		state["gold"] = int(state.get("gold", 0)) + STORY_BOUNTY[1]
+		report_to_zal = true
+	if report_to_zal:
+		msg += "\n" + t("Return to Zal.", "نزد زال برگرد.")
 	save_game()
 	stats_changed.emit()
 	return msg
+
+## The active King hunt owns guidance inside the Peaks; the pending core still owns guidance outside.
+func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
+	return jamshid_stage == "core" and str(state.get("map", "")) == "peaks" and q(1) == "done" and q(2) == "active"
 
 ## the current objective for the HUD
 func objective() -> String:
@@ -964,16 +1015,16 @@ func objective() -> String:
 	if c4o != "":
 		return c4o
 	# (v0.24, playtest: after Arzhang the compass sent the hero to Jamshid first) Zal's reward and the tale lead
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
 	var bo := brann_objective()
-	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()):
+	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()) and not _prefer_peaks_king_to_pending_core(brann()):
 		return bo
 	if q(1) == "not_started":
 		return t("Speak with Zal in the village", "با زال در دهکده صحبت کن")
 	if q(1) == "active":
 		return _q1_objective()
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
 	if q(2) == "not_started":
 		return t("Speak with Zal", "با زال صحبت کن")
@@ -1079,7 +1130,7 @@ func region_open(map_key: String) -> bool:
 		"alborz":
 			return Ch4.path_open()
 		"alborz_eyrie":
-			return Ch4.step() in ["return", "done"]
+			return Ch4.eyrie_open()
 	return true
 
 ## where the compass points for the shrines: the altar inside an unfinished shrine, else the nearest unfinished
@@ -1345,6 +1396,8 @@ func brann_lines() -> Array:
 	match brann_sync():
 		"core":
 			ids = ["d_core1", "d_core2", "d_core3", "d_core4"]
+			if q(2) == "not_started":
+				ids.insert(3, "d_core_road")
 		"anvil":
 			ids = ["d_anvil"]
 		"anvil_done":
@@ -1612,9 +1665,7 @@ func toll() -> Dictionary:
 	if typeof(d) != TYPE_DICTIONARY:
 		d = {"st": "none", "how": "", "ledger": false, "truce": false, "fight_started": false}
 		state["toll"] = d
-	elif not d.has("fight_started"):
-		# Existing saves predate the explicit combat lock; preserve their state safely.
-		d["fight_started"] = false
+	# Readers default a missing combat lock to false without rewriting unknown history.
 	return d
 
 func toll_st() -> String:
@@ -1655,11 +1706,12 @@ func quest_target() -> Dictionary:
 		return c4t
 	var g := world_graph()
 	var elder := {"map": "village", "pos": _v(g.get("village", {}).get("npcs", {}).get("elder", [443, 334])), "kind": "npc"}
-	if q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder            # (v0.24) as the objective: Zal's reward first
-	if ["core", "anvil_done", "ignarok_done"].has(brann_sync()):
+	var jamshid_stage := brann_sync()
+	if ["core", "anvil_done", "ignarok_done"].has(jamshid_stage) and not _prefer_peaks_king_to_pending_core(jamshid_stage):
 		return brann_target()
-	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or q(3) == "complete":
+	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder
 	if q(1) == "active":
 		return _q1_target(g)
@@ -1787,13 +1839,38 @@ func shop_catalog(vendor: String) -> Array:
 const INT_KEYS := ["level", "xp", "xp_next", "gold", "potions", "mana_potions", "greater", "weapon", "armor", "herbs", "essence",
 	"obsidian", "elites", "ng"]
 
+const ZABOL_RESPAWN := Vector2(433, 524)
+
 func save_game() -> void:
-	write_safe(SAVE_PATH, JSON.stringify({"v": 2, "cls": cls, "state": state, "hp": hp, "mp": mp}))
+	try_save_game()
+
+## Existing save shape, with the write result available to a caller that
+## must not commit a reward to the profile when the hero checkpoint failed.
+func try_save_game() -> bool:
+	return _store_hero_checkpoint(state, hp, mp)
+
+func save_trial_defeat() -> void:
+	# The Trial is over and has no rematch. Save the ordinary Zabol
+	# respawn with earned rewards while leaving the live defeat UI alone.
+	var checkpoint := state.merged({"map": "village", "x": ZABOL_RESPAWN.x, "y": ZABOL_RESPAWN.y}, true)
+	_store_hero_checkpoint(checkpoint, max_hp(), max_mp())
+
+func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: float) -> bool:
+	var checkpoint := {"v": 2, "cls": cls, "state": saved_state, "hp": saved_hp, "mp": saved_mp}
+	var written := write_safe(SAVE_PATH, JSON.stringify(checkpoint),
+		_is_usable_hero_save, not _new_hero_pending_save)
+	# Keep both old files intact until the first new primary is in place.
+	# During that write, never rotate the previous hero into the new hero's backup.
+	if written and _new_hero_pending_save:
+		var backup := SAVE_PATH + ".bak"
+		if not FileAccess.file_exists(backup) or DirAccess.remove_absolute(backup) == OK:
+			_new_hero_pending_save = false
 	Ach.save_if_dirty()
+	return written
 
 ## (v0.27, engineering: "Android kills the app while the save is written: the file is left empty, Continue starts a new
 ## game and saves over it") written to a side file first, then put in place; the last good file is kept as .bak
-static func write_safe(path: String, text: String) -> bool:
+static func write_safe(path: String, text: String, validate_previous := Callable(), rotate_previous := true) -> bool:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -1802,9 +1879,14 @@ static func write_safe(path: String, text: String) -> bool:
 	f.close()
 	if FileAccess.get_file_as_string(tmp) != text:
 		return false
-	if FileAccess.file_exists(path) and typeof(_parse_quiet(FileAccess.get_file_as_string(path))) == TYPE_DICTIONARY:
-		DirAccess.remove_absolute(path + ".bak")
-		DirAccess.rename_absolute(path, path + ".bak")
+	if rotate_previous and FileAccess.file_exists(path):
+		var previous = _parse_quiet(FileAccess.get_file_as_string(path))
+		# Continue may have loaded a good backup despite a malformed primary.
+		# Don't replace that backup with a document we couldn't Continue from.
+		var usable: bool = validate_previous.call(previous) if validate_previous.is_valid() else typeof(previous) == TYPE_DICTIONARY
+		if usable:
+			DirAccess.remove_absolute(path + ".bak")
+			DirAccess.rename_absolute(path, path + ".bak")
 	return DirAccess.rename_absolute(tmp, path) == OK
 
 ## the file's JSON, or its .bak's when the file is damaged
@@ -1821,29 +1903,63 @@ static func _parse_quiet(text: String) -> Variant:
 	var j := JSON.new()
 	return j.data if j.parse(text) == OK else null
 
+static func _is_usable_hero_save(data: Variant) -> bool:
+	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("state")) != TYPE_DICTIONARY:
+		return false
+	var saved_class = data.get("cls", "warrior")
+	return typeof(saved_class) == TYPE_STRING and HEROES.has(saved_class)
+
 ## Return the newest structurally usable hero save. A parseable but malformed main file must not hide a good backup.
 static func read_game_save(path: String) -> Variant:
 	for p in [path, path + ".bak"]:
 		if not FileAccess.file_exists(p):
 			continue
 		var d = _parse_quiet(FileAccess.get_file_as_string(p))
-		if typeof(d) != TYPE_DICTIONARY or typeof(d.get("state")) != TYPE_DICTIONARY:
-			continue
-		var saved_class = d.get("cls", "warrior")
-		if typeof(saved_class) != TYPE_STRING or not HEROES.has(saved_class):
-			continue
-		return d
+		if _is_usable_hero_save(d):
+			return d
 	return null
 
 func has_save() -> bool:
 	return typeof(read_game_save(SAVE_PATH)) == TYPE_DICTIONARY
 
+## Older parley saves could record an accepted deal a moment before recording the truce.
+## Restore only an explicit, still-active peaceful agreement; never replay the choice or its reward.
+func _recover_toll_truce() -> void:
+	var record = state.get("toll")
+	if typeof(record) != TYPE_DICTIONARY:
+		return
+	# Saves without an explicit combat lock cannot distinguish every older history.
+	if not is_same(record.get("fight_started"), false) or not is_same(record.get("truce"), false):
+		return
+	if record.get("st") != "active" or record.get("how", "") not in ["pay", "fame", "oath", "hand", "ledger"]:
+		return
+	var defeated = state.get("defeated")
+	if typeof(defeated) == TYPE_DICTIONARY and not defeated.has("captain"):
+		record["truce"] = true
+
+func _set_story_boss_return(quest: int) -> void:
+	state["q%d" % quest] = "complete"
+	state["gold"] = int(state.get("gold", 0)) + STORY_BOUNTY[quest]
+
+## The old save order could leave defeat written before quest settlement.
+## Active is deliberately required; completed or unaccepted quests are untouched.
+func _recover_story_boss_return() -> void:
+	var defeated = state.get("defeated")
+	if typeof(defeated) != TYPE_DICTIONARY:
+		return
+	for type: String in ["boss2", "matriarch"]:
+		var quest: int = BOSS_QUEST[type]
+		if q(quest) == "active" and is_same(defeated.get(type), true):
+			_set_story_boss_return(quest)
+
 func load_game() -> bool:
 	var d = read_game_save(SAVE_PATH)
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
+	_new_hero_pending_save = false
 	cls = d.get("cls", "warrior")
 	state = d["state"]
+	_recover_toll_truce()
 	# (v0.23) JSON gives every number back as a float: the counts and tiers are whole numbers again (a weapon tier read as
 	# "1.0" found no row in WEAPON_TIERS, so after a reload the hero lost his weapon's attack and his armour's defence)
 	for k in INT_KEYS:
@@ -1861,6 +1977,9 @@ func load_game() -> bool:
 	fight = {}
 	rush = {}
 	Rush.restore_kept()        # (v0.21) a Boss Rush cut short by quitting gives back what it set aside
+	Ch2.recover_saved_judgement()
+	Ch2.recover_saved_memory()
+	_recover_story_boss_return()
 	return true
 
 func _load_settings() -> void:
@@ -1914,7 +2033,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
 		"attack": [KEY_SPACE, KEY_J], "dodge": [KEY_V, KEY_K], "potion": [KEY_Q], "interact": [KEY_E],
-		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_V, KEY_B], "shove": [KEY_F, KEY_H],
+		"skill1": [KEY_SHIFT, KEY_1, KEY_L], "skill2": [KEY_X, KEY_2, KEY_I], "ult": [KEY_R, KEY_3, KEY_U], "mana": [KEY_T], "block": [KEY_C, KEY_N], "sneak": [KEY_Z, KEY_CTRL], "scroll": [KEY_B], "shove": [KEY_F, KEY_H],
 	}
 	for a in keys:
 		if not InputMap.has_action(a):

@@ -6,6 +6,7 @@ extends Node2D
 ## sway in the wind (a small vertex shader). Off-screen props are not redrawn.
 
 const Tex = preload("res://scripts/fx/tex.gd")
+const SOFT_STEAM = preload("res://assets/art/VFX/peaks-soft-steam.tres")
 const SWAY_SHADER := """
 shader_type canvas_item;
 uniform float amp = 6.0;
@@ -74,7 +75,10 @@ func add_prop(o: Dictionary, spr: Sprite2D, meta: Dictionary) -> void:
 				spec = {"fire": Vector2(0, -top + 8.0), "s": 8.0}
 		"lamp": spec = {"lamp": Vector2(0, -44)}
 		"cauldron": spec = {"bubbles": Vector2(0, -22)}
-		"vent": spec = {"smoke": Vector2(0, -8)}
+		"vent":
+			spec = {"smoke": Vector2(0, -8)}
+			if world.key == "peaks" and not world.rush and o.get("visualSteam") == "soft":
+				spec["soft_steam"] = true
 		"glowshroom": spec = {"pulse": Vector2(0, -6), "c": Color(0.48, 1, 0.82)}
 		"smallcrystal": spec = {"pulse": Vector2(0, -10), "c": Color(0.62, 0.86, 1)}
 	if spec.is_empty():
@@ -89,6 +93,8 @@ func add_prop(o: Dictionary, spr: Sprite2D, meta: Dictionary) -> void:
 	var n := Node2D.new()
 	n.position = pos + Vector2(0, 0.5)       # sorts just after its prop
 	n.z_index = 0
+	if spec.get("soft_steam", false):
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if spec.has("fire") or spec.has("lamp") or spec.has("pulse"):
 		n.material = Tex.add_material()
 	var it := {"node": n, "spec": spec, "seed": pos.x * 0.37 + randf() * 3.0}
@@ -135,9 +141,16 @@ func _draw_item(it: Dictionary) -> void:
 			n.draw_circle(c2 + Vector2(-5 + i * 5, -ph * 12.0), 1.5 + ph * 2.0, Color(0.72, 1, 0.56, 1.0 - ph))
 	elif spec.has("smoke"):
 		var c3: Vector2 = spec["smoke"]
-		for i in 3:
-			var ph2: float = fmod(t / 1.5 + i / 3.0 + seed * 0.01, 1.0)
-			n.draw_circle(c3 + Vector2(sin(ph2 * 6.0 + i) * 4.0, -ph2 * 36.0), 4.0 + ph2 * 9.0, Color(0.72, 0.67, 0.64, 0.35 * (1.0 - ph2)))
+		if spec.get("soft_steam", false):
+			var frame := posmod(int(t * SOFT_STEAM.get_animation_speed("default")),
+				SOFT_STEAM.get_frame_count("default"))
+			var atlas: Texture2D = SOFT_STEAM.get_frame_texture("default", frame)
+			n.draw_texture_rect(atlas, Rect2(c3 - Vector2(24, 44), Vector2(48, 48)),
+				false, Color(0.94, 0.88, 0.8, 0.35))
+		else:
+			for i in 3:
+				var ph2: float = fmod(t / 1.5 + i / 3.0 + seed * 0.01, 1.0)
+				n.draw_circle(c3 + Vector2(sin(ph2 * 6.0 + i) * 4.0, -ph2 * 36.0), 4.0 + ph2 * 9.0, Color(0.72, 0.67, 0.64, 0.35 * (1.0 - ph2)))
 		n.draw_texture_rect(Tex.glow(), Rect2(Vector2(-10, -6), Vector2(20, 12)), false, Color(1, 0.48, 0.16, 0.25 + 0.15 * sin(t * 3.0 + seed)))
 	elif spec.has("pulse"):
 		var c4: Vector2 = spec["pulse"]

@@ -134,10 +134,11 @@ func element(p: Vector2, r: float, status: String) -> void:
 		if c["rect"].get_center().distance_to(p) <= r + 20.0:
 			_break(c)
 
-## a spell shot at p: stops at the rimeglass (fire melts it)
-func shot_at(p: Vector2, status: String) -> bool:
+## Match the generic wall footprint: an Emberwall spark must melt rimeglass
+## on the same substep that would otherwise stop it at the solid edge.
+func shot_at(impact: Rect2, status: String) -> bool:
 	for c in intact():
-		if c["rect"].has_point(p):
+		if impact.intersects(c["rect"]):
 			if status == "burn" and Game.Ch2.vault_breakable():
 				_break(c)
 			return true

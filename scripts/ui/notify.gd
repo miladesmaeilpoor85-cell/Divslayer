@@ -10,6 +10,7 @@ var icon_r: TextureRect
 var text_l: Label
 var _tw: Tween
 var _busy := false
+var _revision := 0
 
 func _ready() -> void:
 	add_to_group("notify")
@@ -32,6 +33,10 @@ func _ready() -> void:
 	text_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(text_l)
 
+func clear_boss_action(bottom: float) -> void:
+	# Leave room for the toast's entrance animation as well as a visual gap.
+	position.y = maxf(0.0, bottom + 14.0 - Y0)
+
 ## text, an icon name from data/icons.json, accent colour, seconds on screen
 func push(text: String, icon := "info", col := UI.GOLD, sec := 2.4) -> void:
 	if text == "":
@@ -43,8 +48,20 @@ func push(text: String, icon := "info", col := UI.GOLD, sec := 2.4) -> void:
 	if not _busy:
 		_next()
 
+## Remove just the messages made obsolete by a state transition.
+func discard_texts(texts: Array) -> void:
+	queue = queue.filter(func(q): return not texts.has(q[0]))
+	if not _busy or not texts.has(text_l.text):
+		return
+	_stop_current()
+	_next()
+
 func clear() -> void:
 	queue.clear()
+	_stop_current()
+
+func _stop_current() -> void:
+	_revision += 1
 	if _tw:
 		_tw.kill()
 	panel.modulate.a = 0.0
@@ -75,7 +92,10 @@ func _next() -> void:
 	text_l.custom_minimum_size = Vector2(tw + 4.0 if one_line else maxw - 64.0, 0)
 	panel.size = Vector2.ZERO
 	panel.reset_size()
+	var revision := _revision
 	await get_tree().process_frame
+	if revision != _revision:
+		return
 	panel.reset_size()
 	var w: float = panel.size.x
 	panel.position = Vector2(band_l + max(0.0, (band_w - w) * 0.5), Y0)

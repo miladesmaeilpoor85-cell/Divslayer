@@ -17,6 +17,7 @@ var mode := "idle"            # idle | countdown | fighting | rest | over
 var timer := 0.0
 var active := false
 var foes: Array = []
+var _unconfirmed_foe_ids := {}
 
 ## what wave n holds (pure: tests read it)
 static func plan(n: int) -> Dictionary:
@@ -43,6 +44,7 @@ func _ready() -> void:
 	start_run()
 
 func start_run() -> void:
+	_unconfirmed_foe_ids.clear()
 	wave = 0
 	cleared = 0
 	active = true
@@ -68,6 +70,7 @@ func _process(dt: float) -> void:
 					_clear_wave()
 
 func start_wave() -> void:
+	_unconfirmed_foe_ids.clear()
 	wave += 1
 	var pl := plan(wave)
 	foes = []
@@ -108,6 +111,13 @@ func _spawn(type: String, pl: Dictionary, hero, elite: bool, champion := false) 
 	if world.fx:
 		world.fx.ring(e.global_position + Vector2(0, -12), Color(1, 0.6, 0.3), 16.0, 0.4)
 	foes.append(e)
+	var id: int = e.get_instance_id()
+	_unconfirmed_foe_ids[id] = true
+	e.normal_defeat_completed.connect(_confirm_foe_defeat.bind(id), CONNECT_ONE_SHOT)
+
+func _confirm_foe_defeat(id: int) -> void:
+	if active and mode == "fighting":
+		_unconfirmed_foe_ids.erase(id)
 
 func _clear_wave() -> void:
 	cleared = wave
@@ -132,14 +142,40 @@ func _clear_wave() -> void:
 	mode = "rest"
 	timer = REST
 
-## the run is over: the hero died, left by the gate, or the map is going away
-func end_run() -> void:
+## An explicit Save & quit or south-gate exit settles a genuinely finished wave
+## before Main writes the checkpoint. The subsequent tree exit writes nothing.
+func finish_for_voluntary_exit() -> void:
 	if not active:
 		return
+	_finish_run(true, true)
+	run_ended.emit(cleared)
+
+## The hero died, or the map is being torn down without an explicit exit.
+func end_run(resume_after_defeat := false) -> void:
+	if not active:
+		return
+	_finish_run(resume_after_defeat, false)
+	if resume_after_defeat:
+		Game.save_trial_defeat()
+	else:
+		Game.save_game()
+	run_ended.emit(cleared)
+
+func _finish_run(settle_pending: bool, restore_vitals: bool) -> void:
+	var settle_last_clear := (settle_pending and mode == "fighting"
+		and wave > cleared and not foes.is_empty() and _unconfirmed_foe_ids.is_empty())
 	active = false
 	mode = "over"
+	if settle_last_clear:
+		cleared = wave
+		var pl := plan(wave)
+		var gold := int(round(float(pl["gold"]) * Game.gold_mul()))
+		var xp := int(round(float(pl["xp"]) * Game.xp_mul()))
+		Game.state["gold"] = int(Game.state.get("gold", 0)) + gold
+		Game.add_xp(xp, restore_vitals)
+		if bool(pl["champion"]):
+			# Grant directly: the checkpoint below (or Main's) writes gear once.
+			Game.Gear.add(Game.Gear.roll("epic" if wave >= 10 else "rare"))
 	var tr := Game.trial()
 	tr["best"] = maxi(int(tr.get("best", 0)), cleared)
 	tr["runs"] = int(tr.get("runs", 0)) + 1
-	Game.save_game()
-	run_ended.emit(cleared)
