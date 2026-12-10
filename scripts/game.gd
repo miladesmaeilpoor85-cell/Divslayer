@@ -761,9 +761,13 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 		if completion != "":
 			message += "\n" + completion
 	var pages: Array[String] = [message]
-	var followup := t(str(point.get("followup_en", "")), str(point.get("followup_fa", "")))
-	if not followup.is_empty():
-		pages.append(followup)
+	var followup_en := str(point.get("followup_en", ""))
+	var followup_fa := str(point.get("followup_fa", ""))
+	# Missing optional copy is not a translation key.
+	if not followup_en.is_empty() or (lang == "fa" and not followup_fa.is_empty()):
+		var followup := t(followup_en, followup_fa)
+		if not followup.is_empty():
+			pages.append(followup)
 	save_game()
 	stats_changed.emit()
 	return {"title": title, "text": message, "pages": pages, "advanced": advanced}
