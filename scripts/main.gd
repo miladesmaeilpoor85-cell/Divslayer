@@ -1127,9 +1127,11 @@ func _open_board(who := "") -> void:
 	for i in list.size():
 		var c: Dictionary = list[i]
 		var done := Game.contract_done(c)
-		var lbl: String = Game.contract_label(c) + Game.sep(true) + "%s %s" % [Game.num(int(c["gold"])), Game.t("gold", "سکه")] + Game.sep(true) + "%s %s" % [Game.num(int(c["xp"])), Game.t("XP", "تجربه")]
+		var gold_text := Game.num(int(round(float(c["gold"]) * Game.gold_mul())))
+		var xp_text := Game.num(int(round(float(c["xp"]) * Game.xp_mul())))
+		var lbl: String = Game.contract_label(c) + Game.sep(true) + "%s %s" % [gold_text, Game.t("gold", "سکه")] + Game.sep(true) + "%s %s" % [xp_text, Game.t("XP", "تجربه")]
 		if Game.lang == "fa":
-			lbl = "%s — پاداش: %s سکه و %s تجربه" % [Game.contract_label(c), Game.num(int(c["gold"])), Game.num(int(c["xp"]))]
+			lbl = "%s — پاداش: %s سکه و %s تجربه" % [Game.contract_label(c), gold_text, xp_text]
 		if done:
 			lbl = Game.t("[Claim] ", "[دریافت] ") + lbl
 		_board_opts.append({"id": "c%d" % i, "label": lbl, "ok": done, "note": "%s/%s" % [Game.num(int(c["have"])), Game.num(int(c["need"]))]})
