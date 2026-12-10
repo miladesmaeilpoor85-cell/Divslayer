@@ -1090,7 +1090,7 @@ func _draw_floor() -> void:
 				runes.append({"c": o["rect"].get_center(), "g": o["g"], "n": o["n"]})
 	for o in objs:
 		if o["t"] == "mosaic":
-			Art.mosaic(floor_node, o["rect"], base, runes, room)
+			Art.mosaic(floor_node, o["rect"], base, runes, room, key == "shrine_echoes")
 	if not door_open:
 		for s in sentinels:
 			Art.cone(floor_node, s["pos"], float(s["ang"]), CONE_HALF, CONE_RANGE, _alarm)
