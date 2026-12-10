@@ -993,7 +993,16 @@ func parley_options() -> Array:
 	return opts
 
 func _parley_choices() -> void:
-	_parley_opts = parley_options()
+	# Show available answers first without changing the canonical list.
+	# The displayed snapshot is also the snapshot used when a row is picked.
+	_parley_opts = []
+	var unavailable: Array = []
+	for option: Dictionary in parley_options():
+		if bool(option.get("ok", false)):
+			_parley_opts.append(option)
+		else:
+			unavailable.append(option)
+	_parley_opts.append_array(unavailable)
 	if hud.dialogue.chosen.is_connected(_parley_pick):
 		hud.dialogue.chosen.disconnect(_parley_pick)
 	hud.dialogue.choose(Game.boss_name("captain"), Game.Toll.line("offer"), _parley_opts)
