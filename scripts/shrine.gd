@@ -271,6 +271,7 @@ func _piece(src: Dictionary) -> void:
 			n6.add_to_group("npcs")
 			n6.set_meta("id", "tablet")
 			n6.set_meta("name_en", "Ancient Tablet")
+			n6.set_meta("title_fa", "لوح کهن")
 			n6.draw.connect(func(): Art.tablet(n6, base))
 			_hint(n6, -40.0)
 			o["node"] = n6
