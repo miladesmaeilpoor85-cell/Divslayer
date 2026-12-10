@@ -831,11 +831,15 @@ func die() -> void:
 		fx.emit("shine", c, 6, Color(0.85, 0.95, 1.0), Vector2.UP, 40.0, 70.0)
 		fx.flash_light(c, 110.0 if not boss else 260.0, 0.8, Color(1, 0.9, 0.7), 0.35 if not boss else 0.8)
 	Loot.spawn(world, c, g, x, boss)
+	# A lethal reflected kill can still drop gear before Player emits died.
+	# Let the Trial defeat checkpoint persist those rewards together, without
+	# rotating a temporary zero-HP arena save over the previous good backup.
+	var save_drop: bool = not (world.trial != null and world.trial.active and Game.hp <= 0.0)
 	if elite != "":
 		Game.state["elites"] = Game.elites_slain() + 1
-		Gear.grant(Gear.roll("rare"))
+		Gear.grant(Gear.roll("rare"), save_drop)
 		world.float_text(global_position + Vector2(0, -66), Game.t("Elite slain!", "نخبه کشته شد!"), Color(1, 0.85, 0.45), true)
-	Gear.drop_from(type, boss)
+	Gear.drop_from(type, boss, save_drop)
 	var c2k: String = Game.Ch2.on_kill(type)
 	if c2k != "":
 		world.float_text(global_position + Vector2(0, -40), c2k, Color(0.75, 0.9, 1.0), true)

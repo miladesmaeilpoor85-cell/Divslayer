@@ -45,7 +45,7 @@ run_godot() {
 }
 
 test_index=0
-for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest clue_touch_layout_test texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest touch_hud_scale_test skilltest animationtest warriorreviewtest caravanambushtest cryptecho_test arzhang_clarity_test arzhang_charge_equivalence_test arzhang_offscreen_cue_test arzhang_entry_test arzhang_retry_test king_eruption_test king_boulder_boundary_test chapter_route_test peaks_compass_route_test sanctum_compass_handoff_test sanctum_first_shard_test frostvale_compass_route_test memory_vault_route_test wyrm_door_route_test qa_wyrm_full wyrm_epilogue_route_test kavian_damavand_route_test qa_kondrow_full damavand_temple_route_test qaren_jewel_route_test kavian_banner_route_test qa_zahhak_full zahhak_epilogue_route_test alborz_opening_route_test alborz_scout_route_test alborz_report_route_test qa_gale_warden_full gale_vortex_escape_test rudabeh_optional_route_test matriarch_surface_test matriarch_combat_cue_test shadowfen_order_test shadowfen_brood_cleanup_test poison_boundary_test shadowfen_timed_poison_test peaks_lava_edge_test crypt_gate_route_test crypt_compass_route_test crypt_inscription_handoff_test arzhang_first_warning_test arzhang_sweep_charge_route_test arzhang_shield_lesson_test arzhang_shield_hud_test arzhang_zal_return_test jamshid_forge_route_test pulad_first_warning_test pulad_return_test puladvand_first_warning_test hom_wolf_trail_test lost_expedition_review_test lost_expedition_large_ui_test rostam_charge_lesson_test rostam_keyboard_hint_test android_rostam_checkpoint signature_touch_aim_test lasso_cover_test crypt_ambience_scope_test touch_attack_cancel_test title_continue_collision_test crypt_lesson_resume_test arzhang_pillar_impact_fx_test arzhang_lifecycle_checkpoint_test save_backup_rotation_test new_hero_backup_test vault_emberwall_contact_test exit_fade_death_test death_lifecycle_checkpoint_test crypt_dialogue_mouse_buttons_test respawn_gear_stamina_test rush_reward_settlement_test arzhang_intro_skip_test alborz_world_map_test minimap_touch_priority_test ngplus_chapter4_reset_test trial_defeat_continue_test chapter_ending_pause_test alborz_guard_checkpoint_test sanctum_east_compass_test white_div_backup_test sanctum_sorush_ice_test story_boss_backup_test held_touch_suspend_test forest_wagon_compass_test crypt_shrine_return_compass_test shop_reopen_test trial_champion_controls_qa trial_voluntary_exit_qa trial_south_gate_qa; do
+for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest clue_touch_layout_test texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest touch_hud_scale_test skilltest animationtest warriorreviewtest caravanambushtest cryptecho_test arzhang_clarity_test arzhang_charge_equivalence_test arzhang_offscreen_cue_test arzhang_entry_test arzhang_retry_test king_eruption_test king_boulder_boundary_test chapter_route_test peaks_compass_route_test sanctum_compass_handoff_test sanctum_first_shard_test frostvale_compass_route_test memory_vault_route_test wyrm_door_route_test qa_wyrm_full wyrm_epilogue_route_test kavian_damavand_route_test qa_kondrow_full damavand_temple_route_test qaren_jewel_route_test kavian_banner_route_test qa_zahhak_full zahhak_epilogue_route_test alborz_opening_route_test alborz_scout_route_test alborz_report_route_test qa_gale_warden_full gale_vortex_escape_test rudabeh_optional_route_test matriarch_surface_test matriarch_combat_cue_test shadowfen_order_test shadowfen_brood_cleanup_test poison_boundary_test shadowfen_timed_poison_test peaks_lava_edge_test crypt_gate_route_test crypt_compass_route_test crypt_inscription_handoff_test arzhang_first_warning_test arzhang_sweep_charge_route_test arzhang_shield_lesson_test arzhang_shield_hud_test arzhang_zal_return_test jamshid_forge_route_test pulad_first_warning_test pulad_return_test puladvand_first_warning_test hom_wolf_trail_test lost_expedition_review_test lost_expedition_large_ui_test rostam_charge_lesson_test rostam_keyboard_hint_test android_rostam_checkpoint signature_touch_aim_test lasso_cover_test crypt_ambience_scope_test touch_attack_cancel_test title_continue_collision_test crypt_lesson_resume_test arzhang_pillar_impact_fx_test arzhang_lifecycle_checkpoint_test save_backup_rotation_test new_hero_backup_test vault_emberwall_contact_test exit_fade_death_test death_lifecycle_checkpoint_test crypt_dialogue_mouse_buttons_test respawn_gear_stamina_test rush_reward_settlement_test arzhang_intro_skip_test alborz_world_map_test minimap_touch_priority_test ngplus_chapter4_reset_test trial_defeat_continue_test chapter_ending_pause_test alborz_guard_checkpoint_test sanctum_east_compass_test white_div_backup_test sanctum_sorush_ice_test story_boss_backup_test held_touch_suspend_test forest_wagon_compass_test crypt_shrine_return_compass_test shop_reopen_test trial_champion_controls_qa trial_voluntary_exit_qa trial_south_gate_qa trial_reflected_backup_qa crypt_gallery_return_probe; do
   current_index=$test_index
   test_index=$((test_index + 1))
   if (( current_index % shard_count != shard_index )); then
@@ -450,6 +450,78 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
           SHARD_EARLY="$early" SHARD_LOCALE="$save_lang" run_godot -- --playtest --test "res://tests/$t.gd" "${args[@]}" 2>&1)
         phase_status=$?
         r+=$'\n'"WHITE_DIV_BACKUP_CASE $save_case $phase exit=$phase_status"$'\n'"$sample"
+        [[ $phase_status -eq 0 || $status -ne 0 ]] || status=$phase_status
+        if [[ "$phase" == produce && $phase_status -ne 0 ]]; then
+          break
+        fi
+      done
+      rm -rf -- "$fresh"
+    done
+    printf '%s\n' "$r" > "/tmp/ei_tests/${label}.${t}.raw.log"
+  elif [[ "$t" == "trial_reflected_backup_qa" ]]; then
+    r=""
+    status=0
+    for save_lang in fa en; do
+      for trial_arm in death at_threshold above_threshold nonlethal; do
+        if ! fresh=$(mktemp -d); then
+          status=1
+          break 2
+        fi
+        stages=(write)
+        [[ "$trial_arm" != death ]] || stages+=(read backup)
+        for stage in "${stages[@]}"; do
+          profile="$fresh"
+          if [[ "$stage" != write ]]; then
+            # Continue itself checkpoints. Each reader needs the unchanged writer files.
+            profile="$fresh/$stage"
+            if ! mkdir -p "$profile" || ! cp -a "$fresh/data" "$profile/data"; then
+              status=1
+              break
+            fi
+          fi
+          sample=$(XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache"             TRIAL_LANG="$save_lang" TRIAL_ARM="$trial_arm" TRIAL_STAGE="$stage"             run_godot -- --test "res://tests/$t.gd" 2>&1)
+          phase_status=$?
+          r+=$'\n'"REFLECTED_TRIAL_CASE $save_lang $trial_arm $stage exit=$phase_status"$'\n'"$sample"
+          [[ $phase_status -eq 0 || $status -ne 0 ]] || status=$phase_status
+          [[ $stage != write || $phase_status -eq 0 ]] || break
+        done
+        rm -rf -- "$fresh"
+      done
+    done
+    printf '%s\n' "$r" > "/tmp/ei_tests/${label}.${t}.raw.log"
+  elif [[ "$t" == "crypt_gallery_return_probe" ]]; then
+    r=""
+    status=0
+    for x in 825 850 900; do
+      if ! fresh=$(mktemp -d); then
+        status=1
+        break
+      fi
+      sample=$(XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache"         GALLERY_X="$x" run_godot -- --test "res://tests/$t.gd" 2>&1)
+      case_status=$?
+      r+=$'\n'"CRYPT_GALLERY_CASE x=$x exit=$case_status"$'\n'"$sample"
+      [[ $case_status -eq 0 || $status -ne 0 ]] || status=$case_status
+      rm -rf -- "$fresh"
+    done
+    printf '%s\n' "$r" > "/tmp/ei_tests/${label}.${t}.raw.log"
+  elif [[ "$t" == "memory_vault_route_test" ]]; then
+    r=""
+    status=0
+    for save_case in fa:0 en:1; do
+      if ! fresh=$(mktemp -d); then
+        status=1
+        break
+      fi
+      for phase in produce legacy unopened rollback; do
+        options=()
+        [[ "$phase" == produce ]] || options+=(--vault-resume)
+        [[ "$phase" != unopened ]] || options+=(--unopened)
+        [[ "$phase" != rollback ]] || options+=(--rollback)
+        sample=$(XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache" \
+          MEMORY_LOCALE="${save_case%:*}" MEMORY_WEST="${save_case#*:}" \
+          run_godot -- --test "res://tests/$t.gd" "${options[@]}" 2>&1)
+        phase_status=$?
+        r+=$'\n'"MEMORY_VAULT_CASE $save_case $phase exit=$phase_status"$'\n'"$sample"
         [[ $phase_status -eq 0 || $status -ne 0 ]] || status=$phase_status
         if [[ "$phase" == produce && $phase_status -ne 0 ]]; then
           break

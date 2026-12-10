@@ -373,6 +373,19 @@ static func recover_saved_judgement() -> void:
 	if shards_have() >= 3:
 		s["step"] = "forge"
 
+## Certified old chest checkpoints already paid the treasure. Restore only story progress.
+static func recover_saved_memory() -> void:
+	var record = Game.state.get("c2")
+	if not open() or typeof(record) != TYPE_DICTIONARY or record.get("step") != "shards" \
+			or not is_same(record.get("vault_open"), true):
+		return
+	var s := st()
+	if bool(s["shards"].get("memory", false)):
+		return
+	s["shards"]["memory"] = true
+	if shards_have() >= 3:
+		s["step"] = "forge"
+
 ## a shard comes to the hero: the toast line
 static func take_shard(k: String) -> String:
 	var s := st()
@@ -577,12 +590,14 @@ static func open_vault() -> Array:
 	var g := int(round(150.0 * Game.gold_mul()))
 	Game.state["gold"] = int(Game.state.get("gold", 0)) + g
 	Game.state["greater"] = int(Game.state.get("greater", 0)) + 1
-	Game.Gear.grant(Game.Gear.roll("epic"))
+	# Save the chest, treasure and story shard together.
+	Game.Gear.grant(Game.Gear.roll("epic"), false)
 	out.append(fmt("t_vault_gold", [g]) + Game.t(" · +1 Greater Potion", "، +۱ معجون بزرگ"))
 	var m := take_shard("memory")
 	if m != "":
 		out.append(m)
-	Game.save_game()
+	else:
+		Game.save_game()
 	return out
 
 # ---------------------------------------------------------------- the quest log (Hero page): [icon, title, status, done]

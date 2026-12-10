@@ -51,6 +51,13 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	if map_key == "dungeon" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 540):
 		if Rect2(74, 690, 282, 40).has_point(feet):
 			return Vector2(365, 690)
+	# From the upper-east gallery, take the clear end of the long wall
+	# before turning toward the existing Forest exit.
+	if map_key == "dungeon" and target.get("to") == "forest":
+		if Rect2(804.0, 300.0, 126.0, 154.0).has_point(feet):
+			if feet.x < 845.0:
+				return Vector2(850.0, feet.y - HERO_ARROW_RISE)
+			return Vector2(maxf(feet.x, 850.0), 459.0 - HERO_ARROW_RISE)
 	# The first Forest bearing from Zabol crosses the optional shrine
 	# portal. Guide below its approach; the real wagon stays on the map.
 	if map_key == "forest" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 560):

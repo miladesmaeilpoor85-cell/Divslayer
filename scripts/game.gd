@@ -1969,6 +1969,7 @@ func load_game() -> bool:
 	rush = {}
 	Rush.restore_kept()        # (v0.21) a Boss Rush cut short by quitting gives back what it set aside
 	Ch2.recover_saved_judgement()
+	Ch2.recover_saved_memory()
 	_recover_story_boss_return()
 	return true
 
