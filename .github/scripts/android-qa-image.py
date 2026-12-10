@@ -165,33 +165,115 @@ def check_boss(before, after):
     print("DIVSLAYER_ANDROID_MATRIARCH_ENCOUNTER_VISIBLE")
 
 
-def stamina_run(path):
-    # The green 180x5 stamina bar sits below HP and mana in the QA HUD.
-    # Measure its longest contiguous run, not the surrounding swamp colors.
-    width, height, channels, rows = decode_rgba(path, rows_through=0.176)
-    longest = 0
-    for y in range(int(height * 0.126), int(height * 0.176)):
-        current = 0
+# Fractions are projected from the 400-unit logical viewport of the
+# 20:9, default-UI-scale Matriarch QA fixture.  In each layout the filled
+# width excludes the Bar's two one-unit margins (scripts/ui/bar.gd).
+# The new 128x15 labelled bar and old 180x5 strip have distinct y bands.
+_STAMINA_LAYOUTS = (("labelled", 126, (60, 66)), ("legacy", 178, (54, 59)))
+
+
+def _red(r, g, b):
+    return r >= 170 and r - g >= 60 and r - b >= 70
+
+
+def _blue(r, g, b):
+    return b >= 185 and b - g >= 45 and b - r >= 45
+
+
+def _green(r, g, b):
+    return g >= 155 and g - r >= 45 and g - b >= 42
+
+
+def _bar_runs(frame, y_band, x_band, color, minimum, maximum):
+    width, height, channels, rows = frame
+    unit = height / 400
+    left = max(0, round(x_band[0]))
+    # Scan beyond every allowed start so an out-of-range wide streak is
+    # rejected, not accidentally clipped to the expected bar width.
+    right = min(width, round(x_band[1] + maximum + 5 * unit))
+    candidates = []
+    for y in range(round(y_band[0] * unit), round(y_band[1] * unit)):
         row = rows[y]
-        for x in range(int(width * 0.06), int(width * 0.34)):
-            i = x * channels
-            r, g, b = row[i], row[i + 1], row[i + 2]
-            current = current + 1 if g >= 155 and g - r >= 45 and g - b >= 42 else 0
-            longest = max(longest, current)
-    return longest / width
+        start = None
+        for x in range(left, right + 1):
+            on = x < right and color(*row[x * channels:x * channels + 3])
+            if on and start is None:
+                start = x
+            elif not on and start is not None:
+                # A line entering the scan from outside is not an anchor.
+                if left < start <= x_band[1] and x < right and minimum <= x - start <= maximum:
+                    candidates.append((y, start, x - start))
+                start = None
+    return candidates
+
+
+def _stamina_anchor(frame):
+    width, height, _, _ = frame
+    if not 2.18 <= width / height <= 2.25:
+        raise SystemExit("Matriarch Dodge check requires the 20:9 landscape QA viewport.")
+    unit = height / 400
+    # x=72 in HeroStatus plus the one-unit bar margin and the Android
+    # inset; allow 0–60 logical units of inset in this fixture. Explicitly
+    # detect a relocated/mirrored copy, but this fixture expects left.
+    sides = (
+        ("left", (68 * unit, 137 * unit)),
+        ("right", (width - 195 * unit, width - 130 * unit)),
+    )
+    candidates = []
+    for side, x_band in sides:
+        for layout, inner, y_band in _STAMINA_LAYOUTS:
+            expected = inner * unit
+            minimum, maximum = expected - 8 * unit, expected + 5 * unit
+            # This fixture starts with both health and mana filled. The
+            # stack's aligned red/blue bars distinguish real HUD from grass
+            # or a standalone green streak in the warning graphics.
+            health = _bar_runs(frame, (24, 30), x_band, _red, minimum, maximum)
+            mana = _bar_runs(frame, (43, 49), x_band, _blue, minimum, maximum)
+            green = _bar_runs(frame, y_band, x_band, _green, minimum, maximum)
+            matching = [
+                g for g in green
+                if any(abs(h[1] - g[1]) <= 4 * unit for h in health)
+                and any(abs(m[1] - g[1]) <= 4 * unit for m in mana)
+            ]
+            if len({g[0] for g in matching}) >= max(2, round(unit)):
+                # Accept only one anchored bar in a side/layout profile.
+                starts = [g[1] for g in matching]
+                if max(starts) - min(starts) > 5 * unit:
+                    raise SystemExit("Multiple Matriarch stamina bars matched the same HUD layout.")
+                best = max(matching, key=lambda g: g[2])
+                candidates.append((side, layout, y_band, best))
+    if len(candidates) != 1 or candidates[0][0] != "left":
+        seen = ", ".join(f"{side}/{layout}" for side, layout, _, _ in candidates) or "none"
+        raise SystemExit(f"Expected one left Matriarch stamina HUD; matched {seen}.")
+    return candidates[0]
 
 
 def check_roll(before, *captures):
-    base = stamina_run(before)
-    values = [stamina_run(capture) for capture in captures]
-    # Compare in capture order. Android can deliver/render this input later
-    # than the first two screenshots when the CI emulator is busy.
+    initial = decode_rgba(before, rows_through=0.17)
+    width, height, _, _ = initial
+    unit = height / 400
+    _, layout, y_band, (_, start, base_px) = _stamina_anchor(initial)
+    base = base_px / width
+    values = []
+    for cap in captures:
+        frame = decode_rgba(cap, rows_through=0.17)
+        if frame[:2] != initial[:2]:
+            raise SystemExit("Matriarch Dodge screenshot dimensions changed.")
+        # Follow the same left edge, in the same HUD row band, for every
+        # sample. Only the meter's right edge may move during Dodge.
+        runs = _bar_runs(frame, y_band, (start - 4 * unit, start + 4 * unit),
+                         _green, 0.45 * base_px, 1.07 * base_px)
+        if len({y for y, _, _ in runs}) < max(2, round(unit)):
+            raise SystemExit("The anchored Matriarch stamina meter disappeared during Dodge.")
+        values.append(max(n for _, _, n in runs) / width)
+    # Compare in capture order. Android can render the Dodge touch later
+    # than the first two samples when the CI emulator is busy.
     drop = next((i for i, v in enumerate(values) if 0.60 * base <= v <= 0.90 * base), None)
     recovered = (next((i for i in range(drop + 1, len(values)) if 0.92 * base <= values[i] <= 1.05 * base), None)
                  if drop is not None else None)
     series = "/".join(f"{value:.4f}" for value in values)
-    print(f"ANDROID_MATRIARCH_DODGE_STAMINA before={base:.4f} series={series} drop={drop} recovery={recovered}")
-    if not (0.155 <= base <= 0.24 and drop is not None and recovered is not None):
+    print(f"ANDROID_MATRIARCH_DODGE_STAMINA before={base:.4f} series={series} drop={drop} recovery={recovered} layout={layout}")
+    if drop is None or recovered is None:
         raise SystemExit("No bounded stamina drop followed by recovery was visible after the Dodge touch.")
     print("DIVSLAYER_ANDROID_MATRIARCH_DODGE_PASS")
 
