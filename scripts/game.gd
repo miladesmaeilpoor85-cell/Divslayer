@@ -999,6 +999,10 @@ func boss_defeated(type: String) -> String:
 	stats_changed.emit()
 	return msg
 
+## The active King hunt owns guidance inside the Peaks; the pending core still owns guidance outside.
+func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
+	return jamshid_stage == "core" and str(state.get("map", "")) == "peaks" and q(1) == "done" and q(2) == "active"
+
 ## the current objective for the HUD
 func objective() -> String:
 	if not rush.is_empty():
@@ -1014,7 +1018,7 @@ func objective() -> String:
 	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
 	var bo := brann_objective()
-	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()):
+	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()) and not _prefer_peaks_king_to_pending_core(brann()):
 		return bo
 	if q(1) == "not_started":
 		return t("Speak with Zal in the village", "با زال در دهکده صحبت کن")
@@ -1704,7 +1708,8 @@ func quest_target() -> Dictionary:
 	var elder := {"map": "village", "pos": _v(g.get("village", {}).get("npcs", {}).get("elder", [443, 334])), "kind": "npc"}
 	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder            # (v0.24) as the objective: Zal's reward first
-	if ["core", "anvil_done", "ignarok_done"].has(brann_sync()):
+	var jamshid_stage := brann_sync()
+	if ["core", "anvil_done", "ignarok_done"].has(jamshid_stage) and not _prefer_peaks_king_to_pending_core(jamshid_stage):
 		return brann_target()
 	if q(1) == "not_started" or q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder
