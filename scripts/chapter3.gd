@@ -40,6 +40,7 @@ const L := {
 	"o_qaren_back": [": return to Qaren", ": نزدِ قارن برگرد"],
 	"o_forge": ["Bring the three jewels to Kavian in Zabol", "سه گوهر را نزدِ کاویان در زابل ببر"],
 	"o_descend": ["Raise the banner at the Gate of Damavand and go down to Zahhak", "درفش را پیشِ دروازهٔ دماوند برافراز و به سراغِ ضحاک پایین برو"],
+	"o_bind_zahhak": ["Bind Zahhak again in the Cave of Chains", "ضحاک را در غارِ زنجیرها دوباره به بند بکش"],
 	"o_bound": ["Zahhak is bound — return to Zal", "ضحاک دوباره در بند است — نزدِ زال برگرد"],
 	# ---- toasts
 	"t_road": ["The road east of the Ashen Peaks is open — to Damavand.", "راهِ شرقِ قله‌های خاکستر باز شد — به سوی دماوند."],
@@ -203,7 +204,7 @@ static func objective() -> String:
 		"forge":
 			return line("o_forge")
 		"descend":
-			return line("o_descend")
+			return line("o_bind_zahhak" if str(Game.state.get("map", "")) == "zahhakcave" else "o_descend")
 		"bound":
 			return line("o_bound")
 	return ""
