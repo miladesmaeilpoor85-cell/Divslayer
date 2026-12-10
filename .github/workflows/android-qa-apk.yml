@@ -58,6 +58,11 @@ on:
       - "scripts/**"
       - "visual3d/**"
   workflow_dispatch:
+    inputs:
+      upgrade_qa:
+        description: "Also test old-main save → candidate Continue on a separate API 35 emulator"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -382,3 +387,55 @@ jobs:
             echo "::error::Crypt Android restart did not pass. Inspect the separate Crypt evidence artifact."
             exit 1
           fi
+
+      # The default runner and its artifacts are already complete, even if this optional lane stalls.
+      - name: Prepare optional Android upgrade QA pair
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'miladesmaeilpoor85-cell/Divslayer' && github.ref == 'refs/heads/fix/zal-jamshid-handoff' && inputs.upgrade_qa
+        timeout-minutes: 18
+        continue-on-error: true
+        shell: bash
+        run: bash .github/scripts/android-qa-upgrade-prepare.sh
+
+      - name: Run the separately bounded opt-in Android migration QA
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'miladesmaeilpoor85-cell/Divslayer' && github.ref == 'refs/heads/fix/zal-jamshid-handoff' && inputs.upgrade_qa
+        timeout-minutes: 14
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu auto -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          disable-spellchecker: true
+          disable-linux-hw-accel: false
+          script: bash .github/scripts/android-qa-upgrade-emulator.sh
+
+      - name: Upload optional Android upgrade QA evidence
+        if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && github.repository == 'miladesmaeilpoor85-cell/Divslayer' && github.ref == 'refs/heads/fix/zal-jamshid-handoff' && inputs.upgrade_qa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Android-Upgrade-QA-Evidence
+          path: |
+            build/android-upgrade-evidence/result.txt
+            build/android-upgrade-evidence/no-save-title.png
+            build/android-upgrade-evidence/no-save-class.png
+            build/android-upgrade-evidence/after-swipe.png
+            build/android-upgrade-evidence/title.png
+            build/android-upgrade-evidence/resumed.png
+            build/android-upgrade-evidence/screenshot-sha256.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Require opt-in Android migration and Continue
+        if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && github.repository == 'miladesmaeilpoor85-cell/Divslayer' && github.ref == 'refs/heads/fix/zal-jamshid-handoff' && inputs.upgrade_qa
+        shell: bash
+        run: |
+          set -euo pipefail
+          result=build/android-upgrade-evidence/result.txt
+          grep -Fxq DIVSLAYER_ANDROID_UPGRADE_BYTES_PASS "$result"
+          grep -Fxq DIVSLAYER_ANDROID_UPGRADE_NO_SAVE_VISUAL_PASS "$result"
+          grep -Fxq DIVSLAYER_ANDROID_UPGRADE_CONTINUE_PASS "$result"
+          grep -Fxq DIVSLAYER_ANDROID_UPGRADE_ROUTE_PASS "$result"
