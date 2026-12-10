@@ -37,6 +37,7 @@ var gold_chip: HBoxContainer
 var pot_chip: HBoxContainer
 var status_row: HBoxContainer
 var quest: PanelContainer
+var _hide_tides_external_tracker := false
 var quest_l: Label
 var _roll_key_hint: HBoxContainer
 var _roll_key_text: Label
@@ -482,6 +483,11 @@ func refresh() -> void:
 	gold_chip.get_node("Value").text = Game.num(int(Game.state.get("gold", 0)))
 	pot_chip.get_node("Value").text = Game.num(int(Game.state.get("potions", 0)))
 	quest_l.text = Game.objective()
+	# Only the active Shadowfen boss tracker is unrelated to the Tides crossing.
+	_hide_tides_external_tracker = false
+	if is_instance_valid(player) and is_instance_valid(player.world) and player.world.key == "shrine_tides" and Game.q(3) == "active":
+		var target := Game.quest_target()
+		_hide_tides_external_tracker = target.get("map", "") == "shadowfen" and target.get("kind", "") == "boss"
 	quest_l.text_direction = Control.TEXT_DIRECTION_RTL if Game.lang == "fa" else Control.TEXT_DIRECTION_LTR
 	_refresh_roll_key_hint()
 	quest.reset_size()
@@ -554,7 +560,7 @@ func _process(_dt: float) -> void:
 	else:
 		_heart_t = 0.0
 	hp_bar.glow = 1.0 if f < 0.3 else 0.0
-	quest.visible = not boss_ui.showing() and quest_l.text != ""
+	quest.visible = not boss_ui.showing() and quest_l.text != "" and not _hide_tides_external_tracker
 	_update_sky()
 
 ## time of day (sun, sunset, moon) and the weather under the minimap
