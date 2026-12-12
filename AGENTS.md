@@ -13,7 +13,7 @@
   godot --version
   godot --headless --editor --path . --quit
   godot --headless --fixed-fps 60 --path . -- --test res://tests/shrinetest.gd
-  for n in 1 2 3 4; do bash tools/run_all_tests.sh "ci-shard-$n" || exit; done
+  for n in 0 1 2 3; do bash tools/run_all_tests.sh "ci-shard-$n" || exit; done
   git diff --check
   ```
 - Check the focused Godot test report and logs; a successful process exit alone is not proof of passing assertions. Copy CI commands and version pins from the workflows if they change.
