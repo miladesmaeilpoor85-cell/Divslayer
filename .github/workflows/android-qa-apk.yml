@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "main"
+      - "codex/2d-android-qa"
       - "feature/quest-point-framework"
       - "feat/animation-pipeline-warrior-attack"
     paths:
