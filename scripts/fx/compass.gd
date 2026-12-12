@@ -63,6 +63,12 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	if map_key == "forest" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 560):
 		if Rect2(42, 300, 253, 153).has_point(feet):
 			return Vector2(286, 443)
+	# Round the south-west edge of the eastern oak between the two clues.
+	if map_key == "forest" and target.has("alternate"):
+		if target["pos"] == Vector2(950, 730) and Rect2(683, 490, 150, 156).has_point(feet):
+			return Vector2(810, 665 - HERO_ARROW_RISE)
+		if target["pos"] == Vector2(760, 560) and Rect2(826, 659, 208, 151).has_point(feet):
+			return Vector2(805, feet.y - HERO_ARROW_RISE)
 	# After the second clue, take the clear central Forest lane from the
 	# wagon or the south-east stone. A direct arrow drives into tree trunks.
 	# Leave the minimap marker on the real north gate.

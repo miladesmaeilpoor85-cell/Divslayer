@@ -862,7 +862,11 @@ func _map() -> void:
 	var title := UI.label(Game.map_title(w.key) if w else "", 17, UI.GOLD_HI)
 	title.add_theme_font_override("font", UI.display_font())
 	head.add_child(title)
-	var obj := UI.label(Game.objective(), 12, UI.MUTED)
+	var objective := Game.objective()
+	if w and w.key == "forest" and Game.compass_point(w.key, hud.player.global_position).has("alternate"):
+		objective = Game.t("Find one more sign. Gold ring = nearer sign. Turquoise ring = other sign.",
+			"یک نشانهٔ دیگر پیدا کن. حلقهٔ طلایی نشانهٔ نزدیک‌تر و حلقهٔ فیروزه‌ای نشانهٔ دیگر است.")
+	var obj := UI.label(objective, 12, UI.MUTED)
 	obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(obj)
 	var row := HBoxContainer.new()
