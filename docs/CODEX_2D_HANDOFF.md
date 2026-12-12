@@ -1,5 +1,9 @@
 # Divslayer 2D / Android: Codex handoff
 
+Divslayer is a classic fantasy action-adventure RPG in development for Android. Its world draws on Iranian mythology, Persian folktales, the Shahnameh and One Thousand and One Nights.
+
+دیوکش یک بازی اکشن‌ماجراجویی و نقش‌آفرینی در سبک فانتزی کلاسیک است که با موتور گودوت برای اندروید ساخته می‌شود. دنیای بازی از اساطیر و افسانه‌های ایرانی، شاهنامه و داستان‌های هزار و یک شب الهام می‌گیرد.
+
 ## Start here
 
 - **Source baseline:** draft [PR #116](https://github.com/miladesmaeilpoor85-cell/Divslayer/pull/116), head `f0899f7be8c5d564f6fe48973270032b236cf8af` on `fix/zal-jamshid-handoff`. This handoff branch starts there, not at `main`, and now restores the executable changes from QA-1510. Neither the PR nor this handoff is merged into `main`.

@@ -1,8 +1,8 @@
 # Divslayer | دیوکش
 
-A Persian-mythology-inspired action RPG made with Godot.
+Divslayer is a classic fantasy action-adventure RPG in development for Android. Its world draws on Iranian mythology, Persian folktales, the Shahnameh and One Thousand and One Nights. It is built in Godot.
 
-یک بازی اکشن نقش‌آفرینی با الهام از شاهنامه و اسطوره‌های ایرانی، ساخته‌شده با Godot.
+دیوکش یک بازی اکشن‌ماجراجویی و نقش‌آفرینی در سبک فانتزی کلاسیک است که با موتور گودوت برای اندروید ساخته می‌شود. دنیای بازی از اساطیر و افسانه‌های ایرانی، شاهنامه و داستان‌های هزار و یک شب الهام می‌گیرد.
 
 [![Godot CI](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/workflows/godot-ci.yml/badge.svg?branch=main)](https://github.com/miladesmaeilpoor85-cell/Divslayer/actions/workflows/godot-ci.yml)
 
