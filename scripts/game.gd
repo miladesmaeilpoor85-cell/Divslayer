@@ -761,6 +761,20 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 		if completion != "":
 			message += "\n" + completion
 	var pages: Array[String] = [message]
+	if quest_id == "q1" and point.get("collection") == "forest_clues":
+		var signs := quest_collection("q1", "forest_clues")
+		if not advanced:
+			pages.append(t("Pick either ring on the map. The compass follows the closer trail.",
+				"یکی از دو حلقهٔ نقشه را دنبال کن. قطب‌نما مسیر نزدیک‌تر را نشان می‌دهد."))
+		elif not signs.has("stone"):
+			pages.append(t("Six cuts, all from below. When Arzhang charges, lead him into a pillar.",
+				"شش بریدگی، همه از پایین. وقتی ارژنگ یورش برد، او را به سوی ستون بکشان."))
+		elif not signs.has("banner"):
+			pages.append(t("The same ash fills the broken wheel. In the crypt, break the pillars to strip away the shield.",
+				"همین خاکستر لای چرخ شکسته هم بود. در سرداب ستون‌ها را بشکن تا سپر فرو بریزد."))
+		else:
+			pages.append(t("Ash clings to all six cuts. The pillars shield the echo. Let its own charge break them.",
+				"روی هر شش بریدگی خاکستر نشسته. ستون‌ها سپر پژواک‌اند. بگذار با یورش خودش آن‌ها را بشکند."))
 	var followup_en := str(point.get("followup_en", ""))
 	var followup_fa := str(point.get("followup_fa", ""))
 	# Missing optional copy is not a translation key.
@@ -1777,12 +1791,26 @@ func next_hop(from: String, to: String) -> String:
 	return ""
 
 ## where the compass points in `map`: the target itself, or the exit towards it; {} when nowhere
-func compass_point(map: String) -> Dictionary:
+func compass_point(map: String, feet := Vector2.INF) -> Dictionary:
 	var t := quest_target()
 	if t.is_empty():
 		return {}
 	if t["map"] == map:
-		return {"pos": t["pos"], "kind": t["kind"], "exit": str(t.get("kind", "")) == "exit"}
+		var pin := {"pos": t["pos"], "kind": t["kind"], "exit": str(t.get("kind", "")) == "exit"}
+		# Keep the opening wagon bearing. Once a clue is found, show both remaining trails.
+		if map == "forest" and t["kind"] == "quest_point" and quest_step("q1") == "forest_clues" and quest_collection("q1", "forest_clues").size() == 1:
+			for clue in quest_points_for_map(map):
+				if clue.get("collection") != "forest_clues" or not quest_point_available(map, clue.id):
+					continue
+				var other := Vector2(clue.x, clue.y)
+				if other == t["pos"]:
+					continue
+				pin["alternate"] = other
+				if feet.is_finite() and feet.distance_squared_to(other) < feet.distance_squared_to(t["pos"]):
+					pin["alternate"] = t["pos"]
+					pin["pos"] = other
+				break
+		return pin
 	var hop := next_hop(map, str(t["map"]))
 	for e in world_graph().get(map, {}).get("exits", []):
 		if str(e["to"]) == hop:

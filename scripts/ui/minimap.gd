@@ -59,7 +59,7 @@ static func draw_region(ci: CanvasItem, w: Node, box: Rect2, hero: Node) -> void
 		elif h["type"] == "poison":
 			hc = Color(0.4, 0.85, 0.35, 0.8)
 		ci.draw_rect(Rect2(o + hr.position * k, hr.size * k), hc)
-	var cp: Dictionary = Game.compass_point(w.key)
+	var cp: Dictionary = Game.compass_point(w.key, hero.global_position if is_instance_valid(hero) else Vector2.INF)
 	for a in w.get_tree().get_nodes_in_group("exits"):
 		if not a.is_inside_tree() or not w.is_ancestor_of(a):
 			continue
@@ -83,6 +83,9 @@ static func draw_region(ci: CanvasItem, w: Node, box: Rect2, hero: Node) -> void
 			ci.draw_circle(ep, 1.9, Color(0.95, 0.3, 0.25))
 	# the objective in this region: a pulsing ring
 	if not cp.is_empty() and not cp.get("exit", false):
+		if cp.has("alternate"):
+			var alternate: Vector2 = o + cp["alternate"] * k
+			ci.draw_arc(alternate, 4.5, 0, TAU, 20, Color(0.4, 0.94, 0.9), 1.6, true)
 		var tp: Vector2 = o + cp["pos"] * k
 		var pul := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
 		ci.draw_arc(tp, 4.0 + 3.0 * pul, 0, TAU, 20, Color(1, 0.86, 0.45, 0.9 - 0.5 * pul), 1.5, true)

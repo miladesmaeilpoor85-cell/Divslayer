@@ -81,6 +81,22 @@ func run(m:Node)->void:
 		check("phone_talk_opens_real_wagon",main.hud.dialogue.visible)
 		await finish_dialogue()
 		check("first_clue_once_and_crypt_sealed",Game.quest_collection("q1","forest_clues")==["wagon"] and not Game.q1_crypt_open())
+		await frames(24)
+		check("both_trails_at_wagon",compass.point.get("pos")==Vector2(950,730) and compass.point.get("alternate")==Vector2(420,250),compass.point)
+		for i in 210:
+			var p:Node=main.player
+			if is_instance_valid(p.near_npc) and p.near_npc.get_meta("point_id","")=="forest_stone":break
+			p.joy=Vector2.from_angle(compass.rotation)
+			await frames(1)
+		main.player.joy=Vector2.ZERO
+		await frames(4)
+		var near:Node=main.player.near_npc
+		check("walk_to_ash_stone",is_instance_valid(near) and near.get_meta("point_id","")=="forest_stone",main.player.global_position)
+		if is_instance_valid(near):
+			await tap_talk()
+			await finish_dialogue()
+			await frames(24)
+			check("stone_replaces_fork_with_gate",Game.q1_crypt_open() and compass.point.get("exit",false) and not compass.point.has("alternate"))
 	if main.world.key!="forest":
 		main.goto_map("forest",Vector2(330,459))
 	else:

@@ -91,17 +91,25 @@ func _fresh_route(locale: String) -> void:
 
 func _check_clue_orders(locale: String) -> void:
 	var points := ["forest_wagon", "forest_banner", "forest_stone"]
+	var lessons := {}
 	for first in points:
 		for second in points:
 			if first == second:
 				continue
 			Game.begin_quest_progress("q1", "forest_clues")
 			var one: Dictionary = Game.quest_point_interact("forest", first)
+			var loc := Game.quest_point_definition("forest",second)
+			var pin := Game.compass_point("forest",Vector2(loc.x,loc.y))
+			check("trail_%s_%s_%s" % [locale,first,second], one.pages.size()==2 and pin.get("pos")==Vector2(loc.x,loc.y) and pin.has("alternate"))
 			var two: Dictionary = Game.quest_point_interact("forest", second)
+			if two.pages.size()==2:
+				lessons[two.pages[1]]=true
 			check("paired_clues_point_north_%s_%s_%s" % [locale, first, second],
 				not one.get("advanced", true) and two.get("advanced", false)
 				and Game.q1_crypt_open() and Game.quest_step("q1") == "crypt_entry"
 				and str(two.get("text", "")).contains(Game.t("lies north", "در شمال است.")), two)
+
+	check("three_pair_lessons_"+locale, lessons.size()==3, lessons)
 
 func _legacy_routes() -> void:
 	for spec in ["active_elsewhere", "active_inside", "unstarted_inside", "reward_pending", "rewarded"]:

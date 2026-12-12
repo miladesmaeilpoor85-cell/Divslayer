@@ -69,9 +69,11 @@ var _rune_on = null
 var _wrong_t := 0.0
 var _caught_t := 0.0
 var _ember_t := 0.0
+var _cold_hint_at := 0.0
 var _zap_t := 0.0
 var _alarm := 0.0
 var _harmony_t := 0.0
+var _tides_plate_held := false
 
 func setup(w: Node) -> void:
 	world = w
@@ -453,6 +455,18 @@ func pressed(p: Dictionary) -> bool:
 		return true
 	return false
 
+## The far plate alone cannot open the Tides door. Explain why on contact.
+func _tides_plate_feedback() -> void:
+	var plate: Dictionary = by_id.get("p0", {})
+	var held := not plate.is_empty() and pressed(plate)
+	if held and not _tides_plate_held:
+		var left := alive_foes()
+		if left > 0 and hero:
+			_say(hero.global_position + Vector2(0, -50), Game.t(
+				"Toads left: %d. Defeat them to open the door." % left,
+				"وزغ‌های باقی‌مانده: %s. شکستشان بده تا در باز شود." % Game.num(left)), Color(0.85, 0.89, 1.0))
+	_tides_plate_held = held
+
 func _on_heavy_plate(b: Dictionary) -> bool:
 	for o in objs:
 		if o["t"] == "plate" and o["cell"] == b.get("cell", Vector2i(-1, -1)):
@@ -484,6 +498,8 @@ func _process(dt: float) -> void:
 	_oil(dt)
 	_lava_foes()
 	_beam()
+	if key == "shrine_tides" and not door_open:
+		_tides_plate_feedback()
 	if not door_open and door_k <= 0.0:
 		var nd := needs()
 		if not nd.is_empty() and nd.all(func(n): return need_met(n)):
@@ -544,12 +560,19 @@ func strike(box: Rect2, _fv: Vector2, _heavy: bool) -> void:
 			"brazier":
 				if fire_t > 0.0:
 					light(o)
+				elif key == "shrine_embers" and not door_open and not bool(o["lit"]) and clock >= _cold_hint_at:
+					_cold_hint_at = clock + 2.0
+					_say(o["rect"].get_center() + Vector2(0, -40),
+						Game.t("Strike the eternal flame first.", "اول به شعلهٔ جاودان ضربه بزن."), Art.EMBER)
 			"bramble":
 				if fire_t > 0.0:
 					burn(o)
 			"barrel":
 				if fire_t > 0.0:
 					ignite_barrel(o)
+				elif key == "shrine_fuse" and not door_open and not o.get("lit", false) and clock >= _cold_hint_at:
+					_cold_hint_at = clock + 2.0
+					_say(o["rect"].get_center() + Vector2(0, -40), Game.t("Light the blade at the flame.", "تیغت را با شعله روشن کن."), Art.EMBER)
 			"icewall":
 				if fire_t > 0.0:
 					melt(o)
@@ -663,6 +686,9 @@ func reset_stones() -> void:
 	for o in objs:
 		if o["t"] == "lever":
 			o["flip"] = 1.0
+	if key == "shrine_weight":
+		_reset_weight_stones()
+		return
 	var moved := false
 	for o in objs:
 		if o.get("push", false) and o.get("on", true) and o["cell"] != o["home"]:
@@ -676,6 +702,40 @@ func reset_stones() -> void:
 	Sfx.play("latch")
 	if moved:
 		_say(hero.global_position + Vector2(0, -50) if hero else Vector2(340, 300), Game.t("The stones return to their places."), Color(0.9, 0.85, 0.7))
+
+# Resolve the whole batch before moving anything: one stone may occupy another's
+# home, even in a cycle. Keep any stone that cannot move safely as a real blocker.
+func _reset_weight_stones() -> void:
+	var pending: Array[Dictionary] = []
+	var displaced := 0
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	for o in objs:
+		if o["t"] != "block" or not o.get("on", true) or o["cell"] == o["home"]:
+			continue
+		displaced += 1
+		var home := cell_rect(o["home"])
+		if o.get("moving", false) or (hero and hero.body_rect().intersects(home)):
+			continue
+		if enemies.any(func(e): return is_instance_valid(e) and not e.dead and e.world == world and e.hit_rect().intersects(home)):
+			continue
+		pending.append(o)
+	var changed := true
+	while changed:
+		changed = false
+		for i in range(pending.size() - 1, -1, -1):
+			var o := pending[i]
+			var other: Variant = solid_at(o["home"], o)
+			if other != null and not pending.has(other):
+				pending.remove_at(i)
+				changed = true
+	for o in pending:
+		_place(o, o["home"], false)
+	Sfx.play("latch")
+	var at: Vector2 = hero.global_position + Vector2(0, -50) if hero else Vector2(340, 300)
+	if pending.size() < displaced:
+		_say(at, Game.t("A stone is still blocked. Clear the way and strike again.", "راهِ برگشتِ یک سنگ بسته است. راه را باز کن و دوباره به اهرم ضربه بزن."), Color(0.9, 0.85, 0.7))
+	elif not pending.is_empty():
+		_say(at, Game.t("The stones return to their places."), Color(0.9, 0.85, 0.7))
 
 func _say(p: Vector2, text: String, col: Color) -> void:
 	world.float_text(p, text, col)
@@ -995,11 +1055,11 @@ func catch(how: String) -> void:
 	_alarm = 1.0
 	Sfx.play("error")
 	Sfx.play("roar", -14.0)
-	_say(hero.global_position + Vector2(0, -52), Game.t("A Watcher saw you!") if how == "saw" else Game.t("A Watcher heard your steps!"), Color(1, 0.45, 0.35))
 	if world.fx:
 		world.fx.ring(hero.pc(), Color(1, 0.4, 0.3), 30.0, 0.4)
 	hero.global_position = world.start_feet()
 	_safe = hero.global_position
+	_say(hero.global_position + Vector2(0, -52), Game.t("A Watcher saw you!") if how == "saw" else Game.t("A Watcher heard your steps!"), Color(1, 0.45, 0.35))
 	world.shake(3.0)
 
 # ---------------------------------------------------------------- the light

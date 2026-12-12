@@ -292,11 +292,11 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	return target["pos"]
 
 func _process(dt: float) -> void:
+	var p = world.get_tree().get_first_node_in_group("player")
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.3
-		point = Game.compass_point(world.key)
-	var p = world.get_tree().get_first_node_in_group("player")
+		point = Game.compass_point(world.key, p.global_position if p and p.world == world else Vector2.INF)
 	var want := 0.0
 	if p != null and p.world == world and not p.dead and not point.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
 		var c: Vector2 = p.global_position + Vector2(0, -HERO_ARROW_RISE)
