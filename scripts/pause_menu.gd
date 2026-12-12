@@ -866,6 +866,8 @@ func _map() -> void:
 	if w and w.key == "forest" and Game.compass_point(w.key, hud.player.global_position).has("alternate"):
 		objective = Game.t("Find one more sign. Gold ring = nearer sign. Turquoise ring = other sign.",
 			"یک نشانهٔ دیگر پیدا کن. حلقهٔ طلایی نشانهٔ نزدیک‌تر و حلقهٔ فیروزه‌ای نشانهٔ دیگر است.")
+	if w and w.key == "forest" and Game.forest_deed_stage() > 0:
+		objective += "\n" + Game.forest_deed_hint()
 	var obj := UI.label(objective, 12, UI.MUTED)
 	obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(obj)

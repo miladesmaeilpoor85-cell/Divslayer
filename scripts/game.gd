@@ -775,6 +775,7 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 		else:
 			pages.append(t("Ash clings to all six cuts. The pillars shield the echo. Let its own charge break them.",
 				"روی هر شش بریدگی خاکستر نشسته. ستون‌ها سپر پژواک‌اند. بگذار با یورش خودش آن‌ها را بشکند."))
+		pages[1] += "\n" + forest_deed_hint()
 	var followup_en := str(point.get("followup_en", ""))
 	var followup_fa := str(point.get("followup_fa", ""))
 	# Missing optional copy is not a translation key.
@@ -785,6 +786,53 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	save_game()
 	stats_changed.emit()
 	return {"title": title, "text": message, "pages": pages, "advanced": advanced}
+
+# Each sign opens one optional challenge. Advancing the story never needs a deed.
+func forest_deed_stage() -> int:
+	if q(1) != "active":
+		return 0
+	match quest_step("q1"):
+		"forest_clues":
+			return 1 if quest_collection("q1", "forest_clues").size() == 1 else 0
+		"crypt_entry":
+			return 2
+	return 0
+
+func forest_deed_hint() -> String:
+	var stage := forest_deed_stage()
+	if stage == 0:
+		return ""
+	if quest_progress("q1").get("deed_%d" % stage, false):
+		return t("Zal’s trial complete", "آزمون زال انجام شد")
+	var first := stage == 1
+	var task := ""
+	match cls:
+		"warrior":
+			task = t("Land a heavy hit", "ضربهٔ سنگین بزن") if first else t("Hit two foes in one heavy swing", "با یک ضربهٔ سنگین دو دشمن را بزن")
+		"mage":
+			task = t("Hit a foe with magic", "با جادو به دشمن بزن") if first else t("Hit with magic from three body lengths away", "از فاصلهٔ سه قدِ قهرمان با جادو بزن")
+		"rogue":
+			task = t("Strike while sneaking", "در پنهان‌روی ضربه بزن") if first else t("Defeat a foe while sneaking", "در پنهان‌روی ضربهٔ آخر را بزن")
+		"paladin":
+			task = t("Block or parry a blow", "ضربه‌ای را با سپر بگیر") if first else t("Perfectly parry a blow", "دفاع بی‌نقص انجام بده")
+	var window := t("Before sign 2", "پیش از نشانهٔ دوم") if first else t("Before the Crypt", "پیش از سرداب")
+	return window + Game.sep() + task + t(" (optional, +10 ult)", " (اختیاری، ۱۰ قدرت ویژه)")
+
+func forest_deed(w: Node, hero_class: String, advanced: bool) -> void:
+	if not is_instance_valid(w) or w.key != "forest" or cls != hero_class or hp <= 0 or get("rehearsal"):
+		return
+	var stage := forest_deed_stage()
+	if stage == 0 or (stage == 2 and not advanced):
+		return
+	var progress := quest_progress("q1")
+	var flag := "deed_%d" % stage
+	if progress.get(flag, false):
+		return
+	progress[flag] = true
+	add_ult(10.0)
+	save_game()
+	stats_changed.emit()
+	w.notice.emit(forest_deed_hint(), "sparkles")
 
 func quest_point_target(quest_id: String, step: String) -> Dictionary:
 	for map_key in quest_point_database().keys():

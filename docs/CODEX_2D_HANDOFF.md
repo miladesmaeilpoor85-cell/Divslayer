@@ -33,3 +33,16 @@ A prior exact-source run on normal difficulty with simulated touch completed fiv
 1. **Observe a real game start and a save/resume.** Test fresh start and Continue on physical Android if available, including the route from Zabol through the forest to Arzhang. Record base/head/build, the device and exact result. Verify HP, stamina, mana and coins can be read while moving and during boss UI. Exercise the crypt retry, no duplicate one-time rewards, and the existing save upgrade path. On narrow screens and safe areas, check Persian and English without assuming headless layout asserts prove readability.
 2. **Improve what players do between fights.** Inventory main and side quests; flag those that repeat objective, route, rhythm and consequence. Make later challenges teach and combine skills rather than merely inflate enemy HP or length. Compare four classes on the same encounter: melee action, ranged magic, agile stealth, and heavy defense. Each should have a real tradeoff and viable choices. Audit earnings and costs from playthroughs before adjusting the economy.
 3. **Keep release gated.** Use [Android QA workflow](../.github/workflows/android-qa-apk.yml) and [headless CI workflow](../.github/workflows/godot-ci.yml) as the current build/test definitions. On a non-default branch verify what actually triggers; do not assume the branch push exports an APK. Check the exact run SHA, APK digest and signer; do not present debug signing as release signing. Track old-to-new saves, physical-device input/performance, rendered HUD and heard audio, and the artwork/music rights audit separately. A green run does not clear any of those gates by itself.
+
+## Zal’s optional forest trials
+
+After sign one, try a class skill before inspecting sign two. The second sign opens a harder challenge until first Crypt entry, even if the first trial was skipped. The map repeats the current task. Both are optional. Each grants 10 base ultimate charge once, subject to gear and the 100 cap. Existing saves without deed flags remain valid.
+
+| Class | First window | Second window |
+| --- | --- | --- |
+| Warrior | Land a heavy swing | Catch two enemies with one heavy swing |
+| Mage | Land a spell | Keep three hero body lengths of separation at impact |
+| Rogue | Strike from sneak | Finish an enemy from sneak |
+| Paladin | Block or parry a forest contact hit | Perfectly parry one |
+
+Check forest_deeds_test in both locales and forest_deed_save_test. These use staged targets and checkpoints. On Android check the second dialogue page, map text, live encounter availability, charge timing and touch parries with a fresh hero. Critical path remains two signs, north gate and inscription.

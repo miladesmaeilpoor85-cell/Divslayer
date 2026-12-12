@@ -708,6 +708,8 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 	var landed := false
 	var any_crit := false
 	var stabbed := false
+	var forest_hits := 0
+	var sneak_finish := false
 	var impact_pos := body_c + fv * (reach * 0.72)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.dead or not e.targetable():
@@ -722,6 +724,9 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 				stabbed = true
 				world.float_text(e.global_position + Vector2(0, -e.box.y - 22), Game.t("Backstab!", "ضربهٔ از پشت!"), Color(1, 0.55, 0.35), true)
 			e.hurt(dmg, crit, fv * (2.2 if heavy else 1.0), heavy)
+			if world.key == "forest" and e.world == world:
+				forest_hits += 1
+				sneak_finish = sneak_finish or (sneak_attack and e.dead)
 			impact_pos = e.center()
 			if crit:
 				Game.Ach.add("crits")
@@ -740,6 +745,11 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 			world.fx.class_impact(impact_pos, fv, str(Game.cls), heavy)
 		Game.mp = min(Game.max_mp(), Game.mp + Game.Skills.MP_PER_HIT)
 		Game.add_ult(3.0 + (2.0 if heavy else 0.0) + (2.0 if any_crit else 0.0))
+		if forest_hits > 0:
+			if heavy:
+				Game.forest_deed(world, "warrior", forest_hits >= 2)
+			if sneak_attack:
+				Game.forest_deed(world, "rogue", sneak_finish)
 		Sfx.play("crit" if any_crit else "hit")
 		world.hitstop(0.08 if heavy else (0.05 if any_crit else 0.028))
 		if heavy or any_crit:

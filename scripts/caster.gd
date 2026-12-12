@@ -295,6 +295,9 @@ func hit(e: Node, dmg: float, dir: Vector2, status := "", sec := 0.0) -> void:
 	spell_hits += 1
 	if not ult_active():
 		Game.add_ult(1.5)
+	if Game.cls == "mage" and player.world == e.world and e.world.key == "forest":
+		var origin: Vector2 = player.global_position + Vector2(0, -17)
+		Game.forest_deed(e.world, "mage", origin.distance_to(e.center()) >= player.body_rect().size.y * 3.0)
 
 ## everything within r of p
 func aoe(p: Vector2, r: float, dmg: float, status := "", sec := 0.0, _col := Color.WHITE) -> int:

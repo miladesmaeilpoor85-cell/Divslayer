@@ -654,7 +654,11 @@ func _contact(p: Node) -> void:
 	var h0: float = Game.hp
 	if _forest_contact_enabled():
 		var source := Game.t("Boar", "گراز") if type == "slime" else Game.t("Sorcerer", "جادوگر")
+		var parries_before := int(p.parries)
+		var blocks_before := int(p.blocks)
 		p.take_hit(dmg, false, source)
+		if p.parries > parries_before or p.blocks > blocks_before:
+			Game.forest_deed(world, "paladin", p.parries > parries_before)
 	else:
 		p.take_hit(dmg)
 	if Game.hp < h0:
