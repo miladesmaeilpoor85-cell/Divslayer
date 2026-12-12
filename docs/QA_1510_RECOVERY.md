@@ -26,3 +26,10 @@ The owner requested that the 15 local fixes from the existing private 2D Android
 ## Verification and release boundary
 
 Godot headless source import and pack export were completed. Godot tokenizer buffer equality is evidence that the recovered executable code corresponds to the original private QA build; it is not a physical Android playtest or an APK signing/release procedure.
+
+### Local test results
+
+- All four headless shards executed 133 named suites plus the automatic playtest. 132 suites passed on the first run. The single failure, `v27fixtest: android_preset_read`, came from the temporary Linux comparison-export preset. Removed that scratch preset and reran the suite: 25 PASS / 0 FAIL. No signing settings or preset were committed.
+- The recovered Alborz fixture's optional repeated-kill arm originally steered straight into the stone wall at x≈1026 and never reached another enemy (both locales). A diagnostic run recorded the player stuck in collision. A test-only follow-up routes around the wall and schedules repeat/reload phases in the normal suite. Both localized partial → repeat → reload checks passed; the complete expanded Alborz suite recheck passed 90 assertions with no failures. Summoned same-type guard probes passed in both locales. No runtime gameplay was changed in this follow-up.
+- Across the 133 suites, substituting the passing rechecks for the initial affected suites yields 6,395 logged PASS assertions and zero FAIL assertions. The separate automatic playtest also exited successfully. This is desktop headless/simulated input evidence, not physical Android validation.
+- The source recovery commit is [02f00b8](https://github.com/miladesmaeilpoor85-cell/Divslayer/commit/02f00b8af68e4553947854e47e8b0c1332f319d1). The 240-buffer comparison applies to that exact revision. The follow-up edits only the Alborz test driver, test runner and documentation.

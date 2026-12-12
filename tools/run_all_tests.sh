@@ -410,9 +410,14 @@ for t in windgusttest quittest achtest rushtest audiotest shrinetest chapter2tes
       route_mode=${route_case#*:}
       args=()
       case "$route_mode" in partial|rescued|north) args+=("--$route_mode");; esac
-      for phase in produce consume; do
+      phases=(produce consume)
+      if [[ "$t" == "alborz_guard_checkpoint_test" && "$route_mode" == "partial" ]]; then
+        phases+=(repeat reload)
+      fi
+      for phase in "${phases[@]}"; do
         phase_args=()
-        [[ "$phase" != "consume" ]] || phase_args+=(--consume)
+        [[ "$phase" == "produce" ]] || phase_args+=(--consume)
+        [[ "$phase" != "repeat" ]] || phase_args+=(--repeat)
         sample=$(XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache" \
           ALBORZ_SCOUT_LANG="$route_locale" ALBORZ_SCOUT_SEED=31 SHARD_LOCALE="$route_locale" \
           run_godot -- --playtest --test "res://tests/$t.gd" "${args[@]}" "${phase_args[@]}" 2>&1)

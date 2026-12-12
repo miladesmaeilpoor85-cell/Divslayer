@@ -208,7 +208,13 @@ func consume()->void:
 	check("saved_id_does_not_respawn_other_same_type_can", ids.all(func(id): return id != "" and not spec.defeated.has(id))
 		and ids.size() == ids.duplicate().filter(func(id): return ids.count(id) == 1).size(), [ids, spec.defeated])
 	if spec.kind == "partial" and Game.has_arg("--repeat"):
-		var purse:= int(Game.state.gold)
+		var purse := int(Game.state.gold)
+		# The partial checkpoint can be east of the stone wall. Guide the
+		# test player around its north end rather than steering into it.
+		# This changes only the fixture's navigation, not the live game.
+		var route: Array[Vector2] = []
+		if p.global_position.x >= 1026.0:
+			route.assign([Vector2(1040, 468), Vector2(1040, 430), Vector2(810, 430)])
 		for _i in 850:
 			var pack:= guards()
 			if pack.size() < present or p.dead:
@@ -219,6 +225,10 @@ func consume()->void:
 					target = en
 			var to: Vector2 = target.center() - p.pc()
 			p.joy = to.normalized() if to.length() > 47.0 else Vector2.ZERO
+			if not route.is_empty() and p.global_position.distance_to(route[0]) < 12.0:
+				route.pop_front()
+			if not route.is_empty():
+				p.joy = (route[0] - p.global_position).normalized()
 			p.facing = p._dir_name(to)
 			if to.length() < 63.0:
 				p.attack()
