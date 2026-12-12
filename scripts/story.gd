@@ -4,7 +4,8 @@ extends RefCounted
 const L := {
 	"core_got": ["Warden Core recovered — bring it to Jamshid.", "هستهٔ نگهبان به دست آمد — به جمشید برسان."],
 	"ign_out": ["Puladvand is extinguished. Return to Jamshid.", "پولادوند خاموش شد. نزد جمشید برگرد."],
-	"key_got": ["Kindling Key received — the Peaks door is open.", "کلیدِ افروزنده را گرفتی — درِ قله‌ها باز شد."],
+	"key_got": ["Kindling Key received. The Emberforge door is unlocked.", "کلیدِ افروزنده را گرفتی. درِ آهنگرخانهٔ اخگر باز شد."],
+	"key_got_road_locked": ["Kindling Key received. Speak to Zal to open the eastern road.", "کلیدِ افروزنده را گرفتی. برای گشودن راه شرق با زال صحبت کن."],
 	"reward1": ["+350 Gold · weapon and armour refined", "+۳۵۰ سکه، سلاح و زره تقویت شد"],
 	"reward2": ["Jamshid's masterwork: +2/+2 forge, 3 talent points", "شاهکار جمشید: +۲/+۲ آهنگری، ۳ امتیاز استعداد"],
 	"title": ["The Shade of Jamshid", "روانِ جمشید"],

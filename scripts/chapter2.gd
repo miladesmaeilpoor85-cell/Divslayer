@@ -127,7 +127,7 @@ const L := {
 	"h_case2": ["The pages don't say what happened to him after that. I won't pretend they do. But you brought back his last words.", "برگ‌ها نمی‌گویند بعد از آن چه به سرش آمد. نمی‌خواهم وانمود کنم که می‌گویند. اما تو آخرین کلماتش را برگرداندی."],
 	"h_p1": ["His hand... this is his hand. So he reached the old watch-post.", "دست‌خطِ اوست... این دست‌خطِ اوست. پس تا پاسگاه کهن رسیده بود."],
 	"h_p2": ["He wrote that the Wyrm only dreams while its seals hold. He was right, wasn't he.", "نوشته بود اژدها فقط تا وقتی مُهرهایش برجاست در خواب است. حق با او بود، نه؟"],
-	"h_p3": ["Take his compass charm. He'd want it to go where he couldn't.", "طلسمِ قطب‌نمایش را بگیر. دلش می‌خواست این به جایی برسد که خودش نرسید."],
+	"h_p3": ["Take this in memory of my brother. He'd have wanted someone to carry on where he left off.", "این را به یادِ برادرم بگیر. دلش می‌خواست کسی راهش را ادامه بدهد."],
 	"h_done": ["Mind the ice, friend. And if you see my brother's ghost down there... tell him I kept the fire lit.", "مراقبِ یخ باش، دوستِ من. و اگر آن پایین روحِ برادرم را دیدی... بگو آتش را روشن نگه داشتم."],
 	# ---- the journal pages
 	"page_title": ["A frozen journal page", "برگه‌ای یخ‌زده از دفترچه"],

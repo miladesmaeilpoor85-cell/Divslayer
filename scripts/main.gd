@@ -111,6 +111,7 @@ func start_world() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.build(player)
+	hud.intro.acknowledged.connect(_on_boss_intro_acknowledged)
 	hud.death.rematch.connect(_rematch)
 	hud.death.respawn.connect(_respawn)
 	hud.quit_to_title.connect(_quit_to_title)
@@ -368,7 +369,6 @@ func _on_engage(b: Node) -> void:
 	if clock < quiet_until:
 		quiet_until = -1.0
 	elif not b.mini and not Game.v18()["seen"].has(b.type):
-		Game.v18()["seen"][b.type] = true
 		hud.pad.release_all()
 		# (v0.24, critic: the letterbox cut Zahhak's serpents off) the card frames the boss's upper body, not the hero
 		if player and player.cam and player.cam.has_method("frame"):
@@ -384,6 +384,11 @@ func _on_engage(b: Node) -> void:
 	Game.state["x"] = player.global_position.x
 	Game.state["y"] = player.global_position.y
 	Game.save_game()
+
+func _on_boss_intro_acknowledged(boss_type: String) -> void:
+	Game.v18()["seen"][boss_type] = true
+	if not Game.rehearsal:
+		Game.save_intro_ack_without_rotating()
 
 ## level up: a pillar of light on the hero and a banner with what grew
 func _on_level_up(lv: int) -> void:

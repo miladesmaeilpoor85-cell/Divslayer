@@ -67,8 +67,8 @@ func open(lost: int, boss_type: String) -> void:
 		story_btn.visible = int(Game.fight.get("retries", 0)) >= 1 and Game.diff() != "story"
 		story_btn.text = "  " + Game.t("Story difficulty — then fight again", "سختی را «داستانی» کن و دوباره بجنگ") + "  "
 		re_btn.text = "  " + Game.t("Rematch — %s" % Game.boss_name(boss_type), "نبردِ دوباره با %s" % Game.boss_name(boss_type)) + "  "
-		text_l.text = Game.t("Fight again right here — no gold lost, your potions come back. Or respawn in Zabol and lose %d gold." % lost,
-			"همین‌جا دوباره بجنگ — سکه‌ای از دست نمی‌دهی و معجون‌هایت برمی‌گردند. یا در زابل زنده شو و %s سکه از دست بده." % Game.num(lost))
+		text_l.text = Game.t("Rematch: free; potions refill up to your starting stock.\nReturn to Zabol: lose %d gold; spent potions don't come back." % lost,
+			"نبرد دوباره: رایگان؛ معجون‌ها تا موجودیِ آغاز نبرد جبران می‌شوند.\nبازگشت به زابل: %s سکه کم می‌شود؛ معجون‌های مصرف‌شده برنمی‌گردند." % Game.num(lost))
 	else:
 		re_btn.visible = false
 		story_btn.visible = false

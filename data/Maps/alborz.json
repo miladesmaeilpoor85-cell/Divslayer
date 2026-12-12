@@ -144,17 +144,20 @@
       {
         "type": "serpentguard",
         "x": 1010,
-        "y": 525
+        "y": 525,
+        "alborzGuardId": "east_guard"
       },
       {
         "type": "serpentarcher",
         "x": 735,
-        "y": 520
+        "y": 520,
+        "alborzGuardId": "central_archer"
       },
       {
         "type": "serpentguard",
         "x": 520,
-        "y": 660
+        "y": 660,
+        "alborzGuardId": "west_guard"
       }
     ],
     "items": [],

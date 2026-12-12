@@ -1418,7 +1418,7 @@ func brann_step() -> String:
 	match brann_sync():
 		"core":
 			brann_set("anvil")
-			return Story.line("key_got")
+			return Story.line("key_got_road_locked" if q(2) == "not_started" else "key_got")
 		"anvil_done":
 			state["gold"] = int(state.get("gold", 0)) + 350
 			forge()["w"] = maxi(forge_level("w"), 1)
@@ -1539,7 +1539,19 @@ func craft_name(r: Dictionary) -> String:
 	var f: Array = table("V12_CRAFT").get(str(r["id"]), [])
 	return t(str(r["name"]), str(f[0]) if f.size() > 0 else str(r["name"]))
 
+func health_potion_heal(greater: bool) -> float:
+	var cap:= max_hp()
+	return (50.0 + floorf(cap * 0.3) if greater else 20.0 + floorf(cap * 0.2)) + Gear.sum("potionBonus")
+
+func health_potion_quote(greater: bool) -> String:
+	var amount:= minf(max_hp(), health_potion_heal(greater))
+	var shown:= num(int(amount)) if is_equal_approx(amount, floorf(amount)) else dec(amount)
+	return t("Up to %s HP" % shown, "تا %s جان" % shown)
+
 func craft_desc(r: Dictionary) -> String:
+	var kind:= str(r.get("result", {}).get("type", ""))
+	if kind == "potion" or kind == "greater_potion":
+		return health_potion_quote(kind == "greater_potion")
 	var f: Array = table("V12_CRAFT").get(str(r["id"]), [])
 	return t(str(r["desc"]).strip_edges(), str(f[1]) if f.size() > 1 else str(r["desc"]))
 
@@ -1849,16 +1861,19 @@ func save_game() -> void:
 func try_save_game() -> bool:
 	return _store_hero_checkpoint(state, hp, mp)
 
+func save_intro_ack_without_rotating() -> void:
+	_store_hero_checkpoint(state, hp, mp, false)
+
 func save_trial_defeat() -> void:
 	# The Trial is over and has no rematch. Save the ordinary Zabol
 	# respawn with earned rewards while leaving the live defeat UI alone.
 	var checkpoint := state.merged({"map": "village", "x": ZABOL_RESPAWN.x, "y": ZABOL_RESPAWN.y}, true)
 	_store_hero_checkpoint(checkpoint, max_hp(), max_mp())
 
-func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: float) -> bool:
+func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: float, rotate_previous:= true) -> bool:
 	var checkpoint := {"v": 2, "cls": cls, "state": saved_state, "hp": saved_hp, "mp": saved_mp}
 	var written := write_safe(SAVE_PATH, JSON.stringify(checkpoint),
-		_is_usable_hero_save, not _new_hero_pending_save)
+		_is_usable_hero_save, rotate_previous and not _new_hero_pending_save)
 	# Keep both old files intact until the first new primary is in place.
 	# During that write, never rotate the previous hero into the new hero's backup.
 	if written and _new_hero_pending_save:

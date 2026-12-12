@@ -45,6 +45,10 @@ func _ready() -> void:
 	v.add_child(top)
 	top.add_child(UI.icon_rect("skull", 14, UI.GOLD))
 	name_l = UI.label("", 13, UI.GOLD_HI, 3)
+
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(name_l)
 	hp = Bar.new()
 	hp.custom_minimum_size = Vector2(0, 12)
@@ -70,6 +74,7 @@ func _ready() -> void:
 	low.add_child(pips)
 	action_l = UI.label("", 13, UI.GOLD_HI, 3)
 	action_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	action_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_l.hide()
 	v.add_child(action_l)
 
@@ -112,8 +117,8 @@ func track(b: Node) -> void:
 	bar.visible = true
 
 ## A temporary action row is taller than the default boss bar; keep toasts below it.
-func action_bottom() -> float:
-	return bar.position.y + bar.size.y if bar.visible and action_l.visible else 0.0
+func visible_bar_bottom() -> float:
+	return bar.position.y + bar.size.y if bar.is_visible_in_tree() else 0.0
 
 ## (v0.26, the critic: "«سطح ۱۵!» shows through the victory message") a banner is never under a tall toast: it sits just
 ## below whatever the message bar is showing
@@ -159,6 +164,8 @@ func _process(_dt: float) -> void:
 			action = Game.t("Move sideways out of the charge lane", "به پهلو از مسیر یورش بیرون برو")
 		elif _boss_warning_threatens_player("cone", "sweep"):
 			action = Game.t("Step out of the sweep", "از محدودهٔ ضربه بیرون برو")
+		elif story_arzhang and _boss_warning_threatens_player("circle", "eclipse"):
+			action = Game.t("Move out of the marked circle", "از دایرهٔ مشخص‌شده بیرون برو")
 		cue_color = Color8(255, 195, 115)
 	elif boss.type == "anvilward" and boss.world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty():
 		if _boss_warning_threatens_player("lane", "furrows"):
@@ -207,7 +214,7 @@ func _process(_dt: float) -> void:
 				action = Game.t("Dodge the shockwaves", "از موج‌ها جاخالی بده")
 				cue_color = Color8(255, 171, 130)
 			_:
-				if boss.vent > 0.0 and boss.inv <= 0.0:
+				if (boss.vent > 0.0 or boss.eruption_core_exposed) and boss.inv <= 0.0:
 					action = Game.t("Strike the core", "هسته را بزن")
 					cue_color = Color8(202, 249, 203)
 				elif boss.armor:

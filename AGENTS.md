@@ -3,7 +3,7 @@
 ## Scope
 - The priority is the **2D Godot action-adventure RPG for Android**. Treat it as a playable demo, not a release candidate. Keep 3D secondary; do not expand 3D scope in a 2D task.
 - Preserve the Persian fantasy identity and Persian/English support. Prefer meaningful choices in objectives, navigation, combat, quests, class play, and rewards over cosmetic changes.
-- Start with [the 2D Codex handoff](docs/CODEX_2D_HANDOFF.md). It identifies the exact source base, the separate QA APK, reproduction targets, and the first task.
+- Start with [the 2D Codex handoff](docs/CODEX_2D_HANDOFF.md). It identifies the source baseline, restored QA-1510 gameplay snapshot, separate historical APK, reproduction targets, and the next task.
 
 ## Change and test
 - Make small changes on a working branch. Do not merge, force-push, change signing material, alter distribution settings, or publish releases without explicit owner approval.

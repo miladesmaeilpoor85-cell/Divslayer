@@ -3,6 +3,7 @@ extends Control
 ## the boss's title and name fade up over a coloured line. The world pauses for 2.8 s; tap to skip.
 
 signal done
+signal acknowledged(boss_type: String)
 
 var top_bar: ColorRect
 var bot_bar: ColorRect
@@ -13,6 +14,8 @@ var skip_l: Label
 var on := false
 var _tw: Tween
 var _paused_by_me := false
+var _play_id:= 0
+var _active_boss_type:= ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -72,6 +75,7 @@ func _label(fs: int, col: Color) -> Label:
 	return l
 
 func play(type: String) -> void:
+	_active_boss_type = type
 	var c: Dictionary = Game.boss_cfg(type)
 	var col: Color = c.get("rgb", Color(1, 0.8, 0.5))
 	title_l.text = Game.boss_title(type)
@@ -107,7 +111,12 @@ func play(type: String) -> void:
 	_tw.tween_property(title_l, "modulate:a", 1.0, 0.6).set_delay(0.25)
 	_tw.tween_property(name_l, "modulate:a", 1.0, 0.6).set_delay(0.35)
 	_tw.tween_property(line, "custom_minimum_size:x", min(get_viewport_rect().size.x * 0.6, 420.0), 0.8).set_delay(0.4)
-	get_tree().create_timer(2.8, true, false, true).timeout.connect(finish)
+	_play_id += 1
+	var card_id:= _play_id
+	get_tree().create_timer(2.8, true, false, true).timeout.connect(func():
+		if card_id == _play_id:
+			finish()
+	)
 
 func finish() -> void:
 	if not on:
@@ -125,6 +134,7 @@ func finish() -> void:
 	if _paused_by_me:
 		_paused_by_me = false
 		get_tree().paused = false
+	acknowledged.emit(_active_boss_type)
 	done.emit()
 
 func _gui_input(ev: InputEvent) -> void:

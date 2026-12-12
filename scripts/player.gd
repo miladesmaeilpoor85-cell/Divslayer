@@ -888,11 +888,13 @@ func drink() -> void:
 		Game.state["potions"] = int(Game.state["potions"]) - 1
 	if not Game.rush.is_empty():
 		Game.rush["drank"] = int(Game.rush.get("drank", 0)) + 1      # (v0.21) "no potions" in the Boss Rush
-	# (v0.27, design: "from level 15 the Greater Potion heals less than a plain one, costs four times as much and is drunk
-	# first") it grows with the hero too
-	var heal: float = (50.0 + floorf(Game.max_hp() * 0.3) if big else 20.0 + floorf(Game.max_hp() * 0.2)) + Gear.sum("potionBonus")
-	Game.hp = min(Game.max_hp(), Game.hp + heal)
-	world.float_text(global_position + Vector2(0, -40), "+%d" % int(heal), Color(1, 0.45, 0.55))
+	var before:= Game.hp
+	Game.hp = min(Game.max_hp(), before + Game.health_potion_heal(big))
+	var restored:= Game.hp - before
+	var shown:= str(int(restored)) if is_equal_approx(restored, floorf(restored)) else Game.dec(restored)
+	if restored > 0.0 and restored < 0.05:
+		shown = "<" + Game.dec(0.1)
+	world.float_text(global_position + Vector2(0, -40), "+" + shown, Color(1, 0.45, 0.55))
 	Sfx.play("potion")
 	if world.fx:
 		world.fx.emit("shine", global_position + Vector2(0, -14), 14, Color(1, 0.55, 0.65), Vector2.UP, 50.0, 90.0)

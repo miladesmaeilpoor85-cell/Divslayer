@@ -45,6 +45,17 @@ func run(m: Node) -> void:
 	check("scout_live_starts_with_three_authored_guards_and_locked_eyrie",
 		initial.size() == 3 and not Game.Ch4.guards_cleared(main.world)
 		and not Game.Ch4.exit_block("alborz_eyrie").is_empty())
+	if Game.has_arg("--summon-probe"):
+		var stage_before:= Game.Ch4.step()
+		var fake: Node = main.world.spawn_enemy("serpentguard", p.global_position + Vector2(30, 0))
+		check("same_type_dynamically_spawned_guard_has_no_authored_id", not fake.has_meta("alborz_guard_id"))
+		fake.hurt(99999.0, false, Vector2.ZERO)
+		await frames(2)
+		check("dynamic_guard_does_not_change_authored_progress", Game.Ch4.step() == stage_before
+			and Game.Ch4.st().get("defeated_guards", {}).is_empty()
+			and guards().size() == 3 and not Game.Ch4.guards_cleared(main.world))
+		done()
+		return
 	if OS.has_environment("SCOUT_REJOIN_FROM_SHELTER"):
 		await verify_scout_shelter_rejoin(p, initial)
 		done()
@@ -68,7 +79,14 @@ func run(m: Node) -> void:
 	for i in 2350:
 		if Game.has_arg("--partial") and guards().size()==2:
 			p.joy=Vector2.ZERO
-			await stop_and_save("partial")
+			var defeated: Dictionary = Game.Ch4.st().get("defeated_guards", {})
+			check("partial_kill_records_one_authored_id", defeated.size() == 1
+				and int(Game.state.gold) == start_gold + 26)
+			if Game.has_arg("--legacy-partial"):
+				Game.Ch4.st().erase("defeated_guards")
+				await stop_and_save("legacy_partial")
+			else:
+				await stop_and_save("partial")
 			return
 		if i % 140 == 0:
 			path.append(p.global_position)
@@ -129,6 +147,7 @@ func run(m: Node) -> void:
 		# Safe compatibility arm: simulate a legacy document generated
 		# before the new flag, with real scout_rescued from dialogue intact.
 		Game.Ch4.st().erase("guards_cleared")
+		Game.Ch4.st().erase("defeated_guards")
 		await stop_and_save("rescued")
 	else:
 		await stop_and_save("cleared")
@@ -161,7 +180,7 @@ func stop_and_save(which:String)->void:
 	var saved:Dictionary=disk.state
 	check("real_save_and_quit_loads_title",quit_worked and main.menu != null and saved.map=="alborz",[which,saved.x,saved.y,saved.gold])
 	var witness:=FileAccess.open(REJOIN,FileAccess.WRITE)
-	witness.store_string(JSON.stringify({"kind":which,"feet":[saved.x,saved.y],"gold":int(saved.gold),"hp":float(disk.hp)}))
+	witness.store_string(JSON.stringify({ "kind": which, "feet": [saved.x, saved.y], "gold": int(saved.gold), "hp": float(disk.hp), "defeated": saved.c4.get("defeated_guards", {})}))
 	witness.close()
 	done()
 
@@ -183,7 +202,34 @@ func consume()->void:
 		return
 	await frames(9)
 	var present:=guards().size()
-	check("saved_pass_respawns_only_incomplete_squad",present==(3 if spec.kind=="partial" else 0),[spec.kind,present])
+	var expected: int = 3 if spec.kind == "legacy_partial" else(3 - spec.defeated.size() if spec.kind == "partial" else 0)
+	check("saved_pass_respawns_only_remaining_authored_guards", present == expected, [spec.kind, present, expected])
+	var ids: Array = guards().map(func(en): return en.get_meta("alborz_guard_id", ""))
+	check("saved_id_does_not_respawn_other_same_type_can", ids.all(func(id): return id != "" and not spec.defeated.has(id))
+		and ids.size() == ids.duplicate().filter(func(id): return ids.count(id) == 1).size(), [ids, spec.defeated])
+	if spec.kind == "partial" and Game.has_arg("--repeat"):
+		var purse:= int(Game.state.gold)
+		for _i in 850:
+			var pack:= guards()
+			if pack.size() < present or p.dead:
+				break
+			var target: Node = pack[0]
+			for en in pack:
+				if p.pc().distance_to(en.center()) < p.pc().distance_to(target.center()):
+					target = en
+			var to: Vector2 = target.center() - p.pc()
+			p.joy = to.normalized() if to.length() > 47.0 else Vector2.ZERO
+			p.facing = p._dir_name(to)
+			if to.length() < 63.0:
+				p.attack()
+			await frames(1)
+		p.joy = Vector2.ZERO
+		check("remaining_guard_kill_credits_reward_once", guards().size() == present - 1
+			and int(Game.state.gold) == purse + 26 and Game.Ch4.step() == "rescue",
+			[purse, int(Game.state.gold), guards().size(), Game.hp, int(Game.state.level)])
+		if guards().size() == present - 1:
+			await stop_and_save("partial")
+			return
 	check("eyrie_still_waits_for_zal",not Game.Ch4.eyrie_open())
 	if spec.kind=="cleared":
 		check("actual_post_continue_tap_recognizes_clear",await tap_sorush() and main.hud.dialogue.lines.has(Game.Ch4.line("s_free1")))

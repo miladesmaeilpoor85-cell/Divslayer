@@ -157,7 +157,7 @@ func build(p: Node) -> void:
 
 	boss_ui = BossUi.new()
 	root.add_child(boss_ui)
-	boss_ui.bar.visibility_changed.connect(_place_hero_status)
+	boss_ui.bar.visibility_changed.connect(_on_boss_bar_visibility_changed)
 	notify = Notify.new()
 	root.add_child(notify)
 	ach_card = AchCard.new()
@@ -223,6 +223,12 @@ func _layout_inset(inset: Rect2, s: float) -> void:
 	root.position = inset.position
 	root.scale = Vector2(s, s)
 	root.size = inset.size / s
+
+	if is_instance_valid(boss_ui):
+		var reserved:= HERO_STATUS_WIDTH * 0.72 + 6.0
+		var boss_width:= clampf(root.size.x - 2.0 * reserved, 128.0, BossUi.W)
+		boss_ui.bar.offset_left = - boss_width * 0.5
+		boss_ui.bar.offset_right = boss_width * 0.5
 	_place_hero_status()
 	# (v0.27, UX: "with the Large interface the Ultimate overlaps the minimap and the day label sits inside it") the pad's
 	# top ring stands 209 above the foot of the screen: the minimap and its day line end above it
@@ -520,7 +526,7 @@ func _process(_dt: float) -> void:
 		return
 	if is_instance_valid(player.world) and is_instance_valid(pad):
 		player.world.layout_quest_point_labels(pad)
-	notify.clear_boss_action(boss_ui.action_bottom())
+	notify.clear_boss_action(boss_ui.visible_bar_bottom())
 	if _pending_level >= 0 and not boss_ui.banner_showing():
 		_show_level_up()
 	_refresh_live_resources()
@@ -587,7 +593,22 @@ func _update_sky() -> void:
 	if wi.has(wt):
 		sky.add_child(UI.icon_rect(wi[wt][0], 14, wi[wt][1]))
 
+func _cancel_map_title() -> void:
+	if title_tw:
+		title_tw.kill()
+	title.modulate.a = 0.0
+
+func _on_boss_bar_visibility_changed() -> void:
+	_place_hero_status()
+	if boss_ui.showing():
+		_cancel_map_title()
+
 func show_title(text: String) -> void:
+
+	var tracked: Node = boss_ui.boss
+	if boss_ui.showing() and is_instance_valid(player) and is_instance_valid(tracked) \
+		and not tracked.dead and tracked.world == player.world:
+		return
 	title_l.text = text
 	title_l.add_theme_font_override("font", UI.display_font())
 	# top centre when it fits between the hero block and the minimap (wide phones); lower on narrow screens
@@ -617,9 +638,7 @@ func hint(text: String) -> void:
 
 ## boss banners ("Phase II", "VANQUISHED", "Again!") use the spot where the map title fades in: the banner wins
 func banner(a: String, b: String, col: Color, sec := 1.8) -> void:
-	if title_tw:
-		title_tw.kill()
-	title.modulate.a = 0.0
+	_cancel_map_title()
 	boss_ui.banner(a, b, col, sec)
 
 ## the level-up banner: the new level and what grew (as the HTML level formula: +8 health, +2 attack, +1 defence)

@@ -84,7 +84,11 @@ func run(main: Node) -> void:
 		var count_before := finished
 		check("real_story_enters_cinematic_" + tag, is_instance_valid(boss) and boss.engaged
 			and Game.fight.get("type", "") == "boss" and intro.on and intro.visible and get_tree().paused
-			and intro.name_l.text == Game.boss_name("boss") and Game.v18()["seen"].has("boss"))
+			and intro.name_l.text == Game.boss_name("boss") and not Game.v18()["seen"].has("boss"))
+		var open_save = Game.read_safe(Game.SAVE_PATH)
+		check("opening_leaves_disk_unseen_" + tag, open_save is Dictionary
+			and not open_save.get("state", {}).get("v18", {}).get("seen", {}).has("boss"))
+		var previous_backup:= FileAccess.get_file_as_string(Game.SAVE_PATH + ".bak")
 		if mode in ["up", "down", "right", "middle"]:
 			var kinds := {"up": MOUSE_BUTTON_WHEEL_UP, "down": MOUSE_BUTTON_WHEEL_DOWN,
 				"right": MOUSE_BUTTON_RIGHT, "middle": MOUSE_BUTTON_MIDDLE}
@@ -109,9 +113,27 @@ func run(main: Node) -> void:
 			await frames(80)
 		check("intentional_skip_or_timeout_unpauses_once_" + tag, not intro.on
 			and not get_tree().paused and finished == count_before + 1)
+		var ack_save = Game.read_safe(Game.SAVE_PATH)
+		check("finished_intro_saved_seen_" + tag, Game.v18()["seen"].has("boss") and ack_save is Dictionary
+			and ack_save.get("state", {}).get("v18", {}).get("seen", {}).has("boss"))
+		check("finished_intro_preserves_pre_ack_backup_" + tag,
+			FileAccess.get_file_as_string(Game.SAVE_PATH + ".bak") == previous_backup)
 		# Let any earlier ordinary timer expire before starting the next fresh encounter.
 		await frames(190)
 		check("card_remains_closed_and_fight_intact_" + tag, not intro.visible and not get_tree().paused
 			and finished == count_before + 1 and Game.fight.get("type", "") == "boss")
+
+
+	Game.v18()["seen"].clear()
+	var witness: Array[String] = []
+	intro.acknowledged.connect(func(boss_type: String): witness.append(boss_type))
+	intro.play("boss")
+	await frames(60)
+	intro.play("zahhak")
+	await frames(116)
+	check("replaced_intro_timer_cannot_end_active_card_" + locale, intro.on and witness.is_empty())
+	await frames(63)
+	check("only_active_intro_is_acknowledged_" + locale, not intro.on and witness == ["zahhak"]
+		and Game.v18()["seen"].has("zahhak") and not Game.v18()["seen"].has("boss"))
 	print("ARZHANG_INTRO_SKIP_FAILURES ", failures)
 	get_tree().quit(0 if failures == 0 else 1)

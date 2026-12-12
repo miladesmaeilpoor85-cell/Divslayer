@@ -816,6 +816,8 @@ func die() -> void:
 	if hero and hero.caster and not hero.caster.ult_active():
 		Game.add_ult(10.0 if boss else 5.0)
 	var up: bool = Game.add_xp(x)
+	if has_meta("alborz_guard_id"):
+		Game.Ch4.on_guard_defeat(world, str(get_meta("alborz_guard_id")))
 	world.float_text(global_position + Vector2(0, -box.y - 16), Game.t("+%d XP" % x, "+%s تجربه" % Game.num(x)), Color(0.6, 0.9, 1))
 	if up:
 		Sfx.play("levelup")
@@ -855,8 +857,6 @@ func die() -> void:
 		Sfx.play("quest", -4.0)
 	if not boss and Game.herb_drop(world.key):
 		world.float_text(global_position + Vector2(0, -34), Game.t("+1 Bogbloom", "+۱ گلِ مرداب"), Color(0.6, 0.95, 0.55))
-	if world.key == "alborz":
-		Game.Ch4.on_guard_defeat(world, type)
 	if type == "captain" or type == "anvilward":     # the mini bosses: Ashkbus (his men scatter) and Pulad of Ghandi
 		world.boss_down.emit(Game.boss_defeated(type))
 		if type == "captain":

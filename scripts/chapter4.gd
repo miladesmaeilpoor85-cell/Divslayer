@@ -174,7 +174,7 @@ static func guards_cleared(world: Node) -> bool:
 	for enemy in world.get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or enemy.dead or enemy.world != world:
 			continue
-		if str(enemy.type) in GUARDS:
+		if enemy.has_meta("alborz_guard_id"):
 			return false
 	return true
 
@@ -182,13 +182,23 @@ static func guards_cleared(world: Node) -> bool:
 static func guards_saved() -> bool:
 	return path_open() and (bool(st().get("guards_cleared", false)) or bool(st().get("scout_rescued", false)))
 
-static func on_guard_defeat(world: Node, type: String) -> void:
-	if not open() or step() != "rescue" or type not in GUARDS or not is_instance_valid(world) \
+static func guard_saved(id: String) -> bool:
+
+	var defeated: Variant = st().get("defeated_guards", {})
+	return guards_saved() or (path_open() and defeated is Dictionary and defeated.get(id) == true)
+
+static func on_guard_defeat(world: Node, guard_id: String) -> void:
+	if not open() or step() != "rescue" or guard_id.is_empty() or not is_instance_valid(world) \
 			or world.is_queued_for_deletion() or world.key != "alborz" or world.rush:
 		return
-	if not guards_saved() and guards_cleared(world):
-		# Keep the normal save boundary: Save & quit or travelling records
 		# the clear, without unexpectedly changing the current checkpoint.
+		# Keep the normal save boundary: Save & quit or travelling records
+	var defeated: Variant = st().get("defeated_guards", {})
+	if not defeated is Dictionary:
+		defeated = {}
+	defeated[guard_id] = true
+	st()["defeated_guards"] = defeated
+	if guards_cleared(world):
 		st()["guards_cleared"] = true
 
 static func scout_lines(world: Node) -> Array:

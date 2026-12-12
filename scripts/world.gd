@@ -210,7 +210,8 @@ func build(map_key: String) -> void:
 	if not rush:
 		_refresh_quest_points()
 	for s in _arr(data.get("enemySpawns")):
-		if key == "alborz" and not rush and str(s["type"]) in Game.Ch4.GUARDS and Game.Ch4.guards_saved():
+		var alborz_guard_id:= str(s.get("alborzGuardId", "")) if key == "alborz" and not rush else ""
+		if not alborz_guard_id.is_empty() and Game.Ch4.guard_saved(alborz_guard_id):
 			continue
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
 			continue
@@ -228,6 +229,8 @@ func build(map_key: String) -> void:
 		if not Game.BOSS_CFG.has(str(s["type"])):
 			feet = _clear_feet(feet, float(d.get("w", 24)) * 0.5)
 		var se: Node = spawn_enemy(str(s["type"]), feet)
+		if not alborz_guard_id.is_empty():
+			se.set_meta("alborz_guard_id", alborz_guard_id)
 		if not Game.testing and Game.lvl() >= 3 and not Game.BOSS_CFG.has(str(s["type"])) and key != "village" and randf() < Game.elite_chance():
 			var elite_pool: Array[String] = Game.elite_pool(key)
 			se.make_elite(elite_pool[randi() % elite_pool.size()])

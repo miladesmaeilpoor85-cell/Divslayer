@@ -6,6 +6,7 @@ extends Node2D
 ## Times are seconds, distances logical pixels; HTML "px per frame" speeds are multiplied by Game.PXS.
 
 const CIRCLE_CONTACT_PAD := 8.0
+const LANE_CONTACT_PAD:= 8.0
 
 var world: Node = null
 var tele: Array = []      # {kind, pos, r | b, w | a, half, t, total, rgb, fire, en, done}
@@ -84,7 +85,7 @@ func in_lane(t: Dictionary) -> bool:
 	var v: Vector2 = t["b"] - a
 	var l2: float = max(1.0, v.length_squared())
 	var k: float = clamp((p - a).dot(v) / l2, 0.0, 1.0)
-	return p.distance_to(a + v * k) < float(t["w"]) * 0.5 + 8.0
+	return p.distance_to(a + v * k) < float(t["w"]) * 0.5 + LANE_CONTACT_PAD
 
 func in_cone(t: Dictionary) -> bool:
 	var p := pc()
@@ -308,6 +309,10 @@ func _ring_dashed(c: Vector2, r: float, col: Color, width: float) -> void:
 func _circle_warning_radius(t: Dictionary) -> float:
 	return float(t["r"]) + (CIRCLE_CONTACT_PAD if t.get("show_contact_pad", false) else 0.0)
 
+
+func _lane_warning_width(t: Dictionary) -> float:
+	return float(t["w"]) + (2.0 * LANE_CONTACT_PAD if t.get("show_lane_contact_pad", false) else 0.0)
+
 func _draw() -> void:
 	for p in pools:
 		var k: float = clamp(float(p["life"]) / 0.6, 0.0, 1.0) * clamp((float(p["max"]) - float(p["life"])) / 0.4, 0.0, 1.0)
@@ -344,7 +349,7 @@ func _draw() -> void:
 			"lane":
 				var a: Vector2 = t["pos"]
 				var b: Vector2 = t["b"]
-				var w: float = t["w"]
+				var w:= _lane_warning_width(t)
 				var span := a.distance_to(b)
 				draw_set_transform(a, (b - a).angle())
 				var steps := 6

@@ -63,6 +63,8 @@ var armor := false
 var dazed := 0.0
 var heat := -1.0
 var vent := 0.0
+
+var eruption_core_exposed:= false
 var vent_t := 2.6
 var burn_bonus := 1.0
 var pillars: Array = []
@@ -105,13 +107,15 @@ func _after_setup() -> void:
 				child.queue_free()
 
 func targetable() -> bool:
-	return not dead and not cloaked
+	return not dead and not cloaked and (engaged or not _forge_sibling_owns_combat())
 
 func player() -> Node:
 	return get_tree().get_first_node_in_group("player")
 
 # ================================================================ framework
 func add_stagger(amt: float) -> void:
+	if not engaged and _forge_sibling_owns_combat():
+		return
 	if dead or staggered > 0.0 or inv > 0.0 or cloaked:
 		return
 	stag = min(STAG_MAX, stag + amt / res)
@@ -145,6 +149,8 @@ func _cc_ready(kind: String) -> bool:
 
 ## ice and stun never lock a boss: they feed the stagger meter (fire too, if the boss is weak to it)
 func apply_status(kind: String, sec: float, potency := 1.0) -> void:
+	if not engaged and _forge_sibling_owns_combat():
+		return
 	if dead:
 		return
 	var weak: Dictionary = cfg.get("weak", {})
@@ -161,6 +167,8 @@ func apply_status(kind: String, sec: float, potency := 1.0) -> void:
 		add_stagger(14.0 * float(weak["burn"]))
 
 func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
+	if not engaged and _forge_sibling_owns_combat():
+		return
 	if dead:
 		return
 	if parley and world and world.has_method("truce_broken"):
@@ -272,6 +280,18 @@ func _is_story_pulad() -> bool:
 func _is_story_puladvand() -> bool:
 	return type == "ignarok" and world.key == "emberforge" and not Game.rehearsal and Game.rush.is_empty()
 
+
+
+func _forge_sibling_owns_combat() -> bool:
+	if world == null or not is_inside_tree() or not (_is_story_pulad() or _is_story_puladvand()):
+		return false
+	var sibling:= "ignarok" if type == "anvilward" else "anvilward"
+	for other in get_tree().get_nodes_in_group("bosses"):
+		if other.world == world and other.type == sibling and not other.dead and other.engaged \
+			and not other.is_queued_for_deletion():
+			return true
+	return false
+
 func _is_story_wyrm() -> bool:
 	return type == "ancientwyrm" and world.key == "wyrmhollow" and not Game.rehearsal and Game.rush.is_empty()
 
@@ -284,8 +304,13 @@ func _is_story_zahhak() -> bool:
 func _is_story_gale_warden() -> bool:
 	return type == "alborzwarden" and world.key == "alborz_eyrie" and not Game.rehearsal and Game.rush.is_empty()
 
+func _is_story_king() -> bool:
+	return type == "boss2" and world.key == "peaks" and Game.q(2) == "active" and not Game.rehearsal and Game.rush.is_empty()
+
 func _wait_for_story_approach() -> bool:
 	match type:
+		"boss2":
+			return _is_story_king()
 		"arbiter":
 			return _is_story_arbiter()
 		"glaciertitan":
@@ -429,10 +454,10 @@ func _physics_process(dt: float) -> void:
 			and (not story_zahhak or p.global_position.y >= ZAHHAK_LAIR_NORTH_EDGE) \
 			and (not story_gale or p.global_position.x >= GALE_ARENA_WEST_EDGE)
 		var in_range: bool = (p.global_position + Vector2(0, -17)).distance_to(center()) < radius
-		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale or story_puladvand)
-		if in_lair and (in_range or took_hit):
+		var took_hit:= hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale or story_puladvand or _is_story_king())
+		if in_lair and (in_range or took_hit) and not _forge_sibling_owns_combat():
 			_engage()
-			if (story_arzhang or story_wyrm or story_zahhak or story_puladvand) and get_tree().paused:
+			if (story_arzhang or story_wyrm or story_zahhak or story_puladvand or _is_story_king()) and get_tree().paused:
 				# The intro owns this frame; do not wind up behind the card.
 				velocity = Vector2.ZERO
 				return
@@ -738,10 +763,12 @@ func _ai_colossus(dt: float, d: float, to: Vector2) -> void:
 		if randf() < 15.0 * dt:
 			world.burst(global_position + Vector2(randf_range(-box.x, box.x) * 0.5, -box.y + 6), Color(0.91, 0.91, 0.94), 1, 50.0)
 		if vent <= 0.0:
-			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("Armour reforms", "زره‌اش دوباره شکل گرفت"), Color(1, 0.6, 0.31))
+			world.float_text(global_position + Vector2(0, - box.y - 20), Game.t("Armour is reheating", "زره دوباره گرم می‌شود"), Color(1, 0.6, 0.31))
 	else:
 		heat = min(100.0, heat + 9.0 * dt)
 	armor = heat > 25.0
+	if armor:
+		eruption_core_exposed = false
 	if _brain(dt):
 		return
 	var c := center()
@@ -780,7 +807,7 @@ func _ai_colossus(dt: float, d: float, to: Vector2) -> void:
 		if d < 120.0 and _ready_move("stomp"):
 			_use("stomp", 3.4)
 			busy = 0.94
-			bfx.circle(c + Vector2(0, 14), 78.0, 0.56, col, _fire_stomp, self)
+			bfx.circle(c + Vector2(0, 14), 78.0, 0.56, col, _fire_stomp, self, "", true)
 			return
 		if ph >= 2 and d > 160.0 and d < 460.0 and _ready_move("charge"):
 			var a := to.angle()
@@ -810,6 +837,7 @@ func _fire_erupt(_t: Dictionary, c: Vector2, phase: int) -> void:
 	if phase >= 3:
 		bfx.later(self, 0.55, _second_wave.bind(c))
 	vent = 6.0
+	eruption_core_exposed = true
 	heat = 0.0
 	armor = false
 	world.tip("core", "Ice cools the King's magma armour.", "یخ زرهِ مذابِ شاه را خنک می‌کند.")
@@ -1483,7 +1511,8 @@ func _ai_generic(dt: float, d: float, to: Vector2) -> void:
 				var shift: Vector2 = side * float(offset)
 				var lane_a: Vector2 = target - axis * 210.0 + shift
 				var lane_b: Vector2 = target + axis * 210.0 + shift
-				bfx.lane(lane_a, lane_b, 48.0, 0.9, Color8(255, 145, 54), _fire_anvil_furrow.bind(vol), self)
+				var mark: Dictionary = bfx.lane(lane_a, lane_b, 48.0, 0.9, Color8(255, 145, 54), _fire_anvil_furrow.bind(vol), self)
+				mark["show_lane_contact_pad"] = true
 			# The live story HUD owns this cue without the extra floating text and toast.
 			if not _is_story_pulad():
 				world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("FORGE FURROWS!", "شیارهای آهنگری!"), Color(1.0, 0.62, 0.28), true)
@@ -1695,7 +1724,7 @@ func _draw_over() -> void:
 		for i in 2:
 			over.draw_arc(Vector2(-7 + i * 14, -box.y - 12), 4.0, PI, TAU, 8, Color(0.85, 1.0, 0.69), 2.0)
 	if type == "boss2" and heat >= 0.0:
-		if vent > 0.0:
+		if vent > 0.0 or eruption_core_exposed:
 			over.draw_circle(mid, 22.0, Color(1, 0.78, 0.35, 0.35))
 			over.draw_circle(mid, 13.0, Color(1, 0.9, 0.6, 0.7))
 			over.draw_circle(mid, 6.0, Color(1, 1, 0.86, 0.95))

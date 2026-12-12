@@ -184,7 +184,11 @@ func _card(it: Dictionary, flash: bool) -> Control:
 	n.add_theme_font_override("font", UI.font_bold)
 	v.add_child(n)
 	var d := str(it.get("desc", ""))
-	var stat := UI.label(Game.num(desc_fa(d)) if Game.lang == "fa" else d, 12, UI.MUTED)
+	var id:= str(it.get("id", ""))
+	var quote:= Game.num(desc_fa(d)) if Game.lang == "fa" else d
+	if id == "hp_potion" or id == "greater_potion":
+		quote = Game.health_potion_quote(id == "greater_potion")
+	var stat:= UI.label(quote, 12, UI.MUTED)
 	if it.has("tier") and st != "owned":
 		var gain := _gain(it)
 		if gain > 0:
