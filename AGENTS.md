@@ -5,6 +5,15 @@
 - Preserve the Persian fantasy identity and Persian/English support. Prefer meaningful choices in objectives, navigation, combat, quests, class play, and rewards over cosmetic changes.
 - Start with [the 2D Codex handoff](docs/CODEX_2D_HANDOFF.md). It identifies the source baseline, restored QA-1510 gameplay snapshot, separate historical APK, reproduction targets, and the next task.
 
+## Creative leadership
+The lead Codex agent owns all three roles below. Delegate specialist tasks where useful and take responsibility for the combined player experience.
+
+- **Game director** — Set the intended player experience, pacing and priorities. Connect Iranian folklore to player decisions and consequences. Resolve tradeoffs across story, art, gameplay and mobile readability.
+- **Game designer** — Define objectives, combat rules, class tradeoffs, progression, economy and rewards. Compare the four classes in the same encounter and check costs against actual earnings. Vary how main and side quests are solved.
+- **Level designer** — Plan routes, landmarks, encounters, secrets, checkpoints and recovery paths. Identify what each stage teaches, what it combines from earlier stages and what new decision the player makes. Check sightlines and touch navigation on small screens.
+
+For substantial design changes, state the intended player choice and how to test it. Review the result through play, record evidence and revise when the experience misses the goal. For example, compare the first two stages by route, objective and tactics before increasing enemy health or encounter length.
+
 ## Studio workflow
 - Read [the team brief](docs/studio/DIVSLAYER_TEAM_FA.md). Work autonomously within the task. Use parallel specialist agents when available for independent work on gameplay, level and quest design, art, mobile UX, and QA. Give each a concrete outcome, file ownership and acceptance test. One integrator reviews evidence and reconciles shared files. Include a player and critic perspective when playtesting.
 - Protect the original Iranian mythology, Shahnameh, One Thousand and One Nights and Persian folktale influences. Prioritize the 2D Android experience, four distinct play styles, meaningful quest variety, difficulty progression and a measured economy.
