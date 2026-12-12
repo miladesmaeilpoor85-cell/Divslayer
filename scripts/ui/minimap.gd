@@ -59,6 +59,11 @@ static func draw_region(ci: CanvasItem, w: Node, box: Rect2, hero: Node) -> void
 		elif h["type"] == "poison":
 			hc = Color(0.4, 0.85, 0.35, 0.8)
 		ci.draw_rect(Rect2(o + hr.position * k, hr.size * k), hc)
+	if w.key == "emberforge" and w.hazard_layer:
+		for vent in w.hazard_layer.vents:
+			if vent.get("cooled", false):
+				var r: Rect2 = vent["rect"]
+				ci.draw_rect(Rect2(o + r.position * k, r.size * k), Color8(78, 221, 213))
 	var cp: Dictionary = Game.compass_point(w.key, hero.global_position if is_instance_valid(hero) else Vector2.INF)
 	for a in w.get_tree().get_nodes_in_group("exits"):
 		if not a.is_inside_tree() or not w.is_ancestor_of(a):

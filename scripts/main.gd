@@ -569,6 +569,13 @@ func _on_interact(npc: Node) -> void:
 				hud.dialogue.open(who, gl, "brann")
 				hud.dialogue.finished.connect(_brann_gift, CONNECT_ONE_SHOT)
 				return
+			if Game.can_route_water():
+				var options := []
+				for id_water in ["north", "south", "later"]:
+					options.append({"label": Game.Story.line("water_" + id_water)})
+				hud.dialogue.choose(who, Game.Story.line("water_prompt"), options, "brann")
+				hud.dialogue.chosen.connect(_route_forge_water, CONNECT_ONE_SHOT)
+				return
 			if not bl.is_empty():
 				_open_jamshid_turn_in(who, bl)
 				return
@@ -632,6 +639,16 @@ func _on_sigil(i: int) -> void:
 			world.fx.ring(player.pc(), UI.GOLD_HI, 30.0, 0.6)
 			world.fx.emit("shine", player.global_position, 24, UI.GOLD_HI, Vector2.UP, 20.0, 200.0, 1.1)
 	hud.refresh()
+
+func _route_forge_water(index: int) -> void:
+	if index not in [0, 1]:
+		return
+	var channel: String = ["north", "south"][index]
+	if Game.route_water(channel):
+		hud.toast(Game.Story.line("flow_" + channel), "sparkles", UI.GOLD_HI)
+		Sfx.play("quest", -2.0)
+	else:
+		hud.toast(Game.t("Channel unchanged. Speak to Jamshid again.", "آبراه تغییر نکرد. دوباره با جمشید صحبت کن."))
 
 func _open_jamshid_turn_in(who: String, lines: Array) -> void:
 	hud.dialogue.open(who, lines, "brann")

@@ -581,7 +581,7 @@ func elite_chance() -> float:
 
 ## the story begins again: the hero keeps his level, gear, gold, skills, talents, sigils and forge; the quests, the
 ## bosses, the Toll, chapter 2 and the things lying about the maps come back. Achievements and looks are the profile's.
-const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "c4", "picked"]
+const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "forge_water", "toll", "c2", "c3", "c4", "picked"]
 
 func start_ng() -> void:
 	state["ng"] = ng() + 1
@@ -1453,6 +1453,23 @@ func brann_target() -> Dictionary:
 	return {}
 
 ## Jamshid's turn-in: what he says, and (done afterwards) what he gives. Returns the lines, or [] when he has nothing new
+func forge_water() -> String:
+	var channel := str(state.get("forge_water", ""))
+	return channel if channel in ["north", "south"] else ""
+
+func can_route_water() -> bool:
+	return brann_sync() == "anvil" and forge_water().is_empty() and not get("rehearsal") and rush.is_empty()
+
+func route_water(channel: String) -> bool:
+	if channel not in ["north", "south"] or not can_route_water():
+		return false
+	state["forge_water"] = channel
+	if not try_save_game():
+		state.erase("forge_water")
+		return false
+	stats_changed.emit()
+	return true
+
 func brann_lines() -> Array:
 	var ids := []
 	match brann_sync():
@@ -1460,10 +1477,15 @@ func brann_lines() -> Array:
 			ids = ["d_core1", "d_core2", "d_core3", "d_core4"]
 			if q(2) == "not_started":
 				ids.insert(3, "d_core_road")
+			ids.append("water_offer")
 		"anvil":
 			ids = ["d_anvil"]
+			if not forge_water().is_empty():
+				ids.append("flow_" + forge_water())
 		"anvil_done":
 			ids = ["d_ab1", "d_ab2", "d_ab3"]
+			if not forge_water().is_empty():
+				ids.insert(1, "return_" + forge_water())
 		"ignarok":
 			ids = ["d_ign"]
 		"ignarok_done":

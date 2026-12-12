@@ -26,6 +26,7 @@ func setup(w: Node, hazards: Array, ch_lava: Array) -> void:
 		for i in 6:
 			spots.append([r.get_center() + Vector2((rng.randf() - 0.5) * r.size.x * 0.6, (rng.randf() - 0.5) * r.size.y * 0.6), 4.0 + rng.randf() * 7.0])
 		shapes.append({"rect": r, "kind": h["type"], "poly": _blob(r.get_center(), r.size * 0.5, rng, 14, 0.12), "stones": stones, "spots": spots, "seed": rng.randf() * 10.0})
+	var channel := Game.forge_water() if w.key == "emberforge" and not w.rush and not Game.rehearsal else ""
 	for v in ch_lava:
 		var r := Rect2(float(v["x"]), float(v["y"]), float(v["w"]), float(v["h"]))
 		var rng := RandomNumberGenerator.new()
@@ -41,7 +42,7 @@ func setup(w: Node, hazards: Array, ch_lava: Array) -> void:
 				p = (p + Vector2(cos(a), sin(a)) * (6 + rng.randf() * 8)).clamp(r.position + Vector2(2, 2), r.end - Vector2(2, 2))
 				pts.append(p)
 			cracks.append(pts)
-		vents.append({"rect": r, "period": float(v.get("period", 3200)) / 1000.0, "offset": float(v.get("offset", 0)) / 1000.0,
+		vents.append({"cooled": not channel.is_empty() and v.get("channel", "") == channel, "rect": r, "period": float(v.get("period", 3200)) / 1000.0, "offset": float(v.get("offset", 0)) / 1000.0,
 			"hot": false, "warn": false, "tick": 0.0, "cracks": cracks})
 
 ## an irregular closed blob around c with radii rad (V15.blob)
@@ -67,6 +68,8 @@ func _physics_process(dt: float) -> void:
 	lava_t += dt
 	var p = get_tree().get_first_node_in_group("player")
 	for v in vents:
+		if v.get("cooled", false):
+			continue
 		var ph: float = fmod(lava_t + float(v["offset"]), float(v["period"])) / float(v["period"])
 		v["hot"] = ph > 0.72
 		v["warn"] = ph > 0.55 and ph <= 0.72
@@ -147,6 +150,14 @@ func _draw() -> void:
 	for v in vents:
 		var r: Rect2 = v["rect"]
 		draw_rect(r.grow(5), Color8(36, 20, 14))
+		if v.get("cooled", false):
+			draw_rect(r, Color8(23, 58, 65))
+			for crack in v["cracks"]:
+				draw_polyline(crack, Color(0.35, 0.83, 0.86, 0.65), 1.5, true)
+			for i in 3:
+				var c := r.get_center() + Vector2((i - 1) * 32, sin(clock * 2.0 + i) * 2)
+				draw_polyline(PackedVector2Array([c + Vector2(-9, -3), c + Vector2(0, 3), c + Vector2(9, -3)]), Color8(184, 251, 243), 2.0, true)
+			continue
 		if v["hot"]:
 			var p := 0.55 + 0.45 * sin(clock * 11.0)
 			draw_rect(r, Color(1, 0.43, 0.12, 0.55 + 0.3 * p))

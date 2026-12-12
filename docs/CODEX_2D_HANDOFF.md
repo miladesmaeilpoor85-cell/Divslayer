@@ -52,3 +52,9 @@ Check forest_deeds_test in both locales and forest_deed_save_test. These use sta
 After reading the inscription, the player can choose how to break the first shield pillar in each story attempt. Spend mana and break it directly to recover up to four MP, or lure Arzhang into it to extend the usual 3.2-second stagger to 4.2 seconds. Breaking it at full mana still consumes the choice. Later pillar waves, wall impacts and practice give no extra benefit. A fresh boss instance starts a new attempt.
 
 Test both orders with arzhang_first_pillar_test. The shield HUD tests check live danger priority and the remaining-pillar instruction. The crypt lesson resume test uses a shared disposable profile across two processes. On phone, check readability during charge and the visible window for counterplay.
+
+## Jamshid’s qanat
+
+After receiving the Kindling Key, speak to Jamshid again before defeating Pulad. Route the remaining water north to cool the two upper vents near Puladvand or south to cool the vent beneath Pulad. Defer to scout first. No choice is required for travel. The diversion is permanent for this cycle. Rehearsal and Boss Rush keep the original hazards.
+
+The cool cracks have turquoise chevrons and appear on the map. All unselected vents keep their original cycles. The return conversation reflects the choice. Test jamshid_water_test in both locales for choice input and forge_channels_test for hazard ticks, saved decisions, rewards and NG+ reset. Verify on Android that the cooled stone reads clearly under combat effects.
