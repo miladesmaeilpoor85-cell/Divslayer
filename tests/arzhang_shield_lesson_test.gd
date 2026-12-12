@@ -6,8 +6,8 @@ func _tap_talk() -> bool:
 	var tapped := await super._tap_talk()
 	var d: Control = main.hud.dialogue
 	var locale: String = Game.lang
-	var hint := Game.t("The pillars shield him. Break them, or draw his charge into one.",
-		"ستون‌ها سپرِ اویند. بشکنشان، یا یورشش را به یکی از آن‌ها بکشان.")
+	var hint := Game.t("The pillars shield him. Break the first for 4 mana, or lure his charge into it for an extra second of stagger.",
+		"ستون‌ها سپرِ اویند. اولی را بشکن تا ۴ مانا بگیری، یا یورشش را به آن بکشان تا یک ثانیه بیشتر گیج بماند.")
 	check("inscription_teaches_both_shield_counters_before_the_fight_" + locale,
 		tapped and d.lines.size() == 2 and d.lines[1] == hint and Game.fight.is_empty() and not main.hud.intro.on, d.lines)
 	if d.lines.size() < 2:

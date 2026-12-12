@@ -68,6 +68,8 @@ var eruption_core_exposed:= false
 var vent_t := 2.6
 var burn_bonus := 1.0
 var pillars: Array = []
+# The first break belongs to the encounter, even when a later wave replaces all pillars.
+var first_pillar_spent := false
 # Presentation only: the shield instruction should not cover the pillar impact.
 var pillar_impact_cue_until := 0.0
 var over: Node2D
@@ -592,10 +594,14 @@ func _motion_step(dt: float) -> bool:
 					break
 			var moved := global_position.distance_to(o)
 			if pillar != null or moved < v.length() * dt * 0.25:
+				var extended := false
 				if pillar != null:
+					# die() runs inside hurt(). Tag the cause before that callback.
+					pillar.set_meta("charge_break", true)
 					pillar.hurt(pillar.hp + 1.0, true, Vector2.ZERO)
 					if type == "boss":
 						pillar_impact_cue_until = fight_t + 0.45
+						extended = pillar.dead and claim_first_pillar(pillar)
 				world.shake(12.0)
 				if pillar != null and type == "boss" and world.fx:
 					world.fx.arzhang_pillar_impact(pillar.center())
@@ -605,7 +611,7 @@ func _motion_step(dt: float) -> bool:
 				if m["crash"] == "busy":
 					busy = 0.5
 				else:
-					stagger(0.0, Game.t("Smashed the pillar — STAGGERED!", "ستون را شکست — گیج شد!") if pillar != null else Game.t("Hit the wall — STAGGERED!", "به دیوار خورد — گیج شد!"))
+					stagger(4.2 if extended else 0.0, Game.t("Smashed the pillar — STAGGERED!", "ستون را شکست — گیج شد!") if pillar != null else Game.t("Hit the wall — STAGGERED!", "به دیوار خورد — گیج شد!"))
 				return true
 			if float(m["t"]) <= 0.0:
 				busy = 0.65
@@ -651,6 +657,27 @@ func _motion_step(dt: float) -> bool:
 	return true
 
 # ================================================================ 1) THE DUNGEON GUARDIAN
+func claim_first_pillar(pillar: Node) -> bool:
+	if first_pillar_spent or dead or not engaged or not _is_story_arzhang():
+		return false
+	var hero := player()
+	if not is_instance_valid(hero) or hero.dead or hero.world != world or Game.hp <= 0.0:
+		return false
+	if pillar.owner_boss != self or pillar.world != world or not pillars.has(pillar):
+		return false
+	first_pillar_spent = true
+	return true
+
+func pillar_broken_by_hero(pillar: Node) -> void:
+	if not claim_first_pillar(pillar):
+		return
+	var before := float(Game.mp)
+	Game.mp = minf(Game.max_mp(), before + 4.0)
+	Game.stats_changed.emit()
+	var gain := int(round(Game.mp - before))
+	if gain > 0:
+		world.notice.emit(Game.t("Pillar broken · +%d MP" % gain, "شکستن ستون، %s مانا" % Game.num(gain)), "sparkles")
+
 func _alive_pillars() -> int:
 	var n := 0
 	for pl in pillars:

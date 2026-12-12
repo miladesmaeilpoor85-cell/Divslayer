@@ -46,3 +46,9 @@ After sign one, try a class skill before inspecting sign two. The second sign op
 | Paladin | Block or parry a forest contact hit | Perfectly parry one |
 
 Check forest_deeds_test in both locales and forest_deed_save_test. These use staged targets and checkpoints. On Android check the second dialogue page, map text, live encounter availability, charge timing and touch parries with a fresh hero. Critical path remains two signs, north gate and inscription.
+
+## The first pillar in the Sunken Crypt
+
+After reading the inscription, the player can choose how to break the first shield pillar in each story attempt. Spend mana and break it directly to recover up to four MP, or lure Arzhang into it to extend the usual 3.2-second stagger to 4.2 seconds. Breaking it at full mana still consumes the choice. Later pillar waves, wall impacts and practice give no extra benefit. A fresh boss instance starts a new attempt.
+
+Test both orders with arzhang_first_pillar_test. The shield HUD tests check live danger priority and the remaining-pillar instruction. The crypt lesson resume test uses a shared disposable profile across two processes. On phone, check readability during charge and the visible window for counterplay.

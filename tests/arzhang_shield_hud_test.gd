@@ -14,7 +14,7 @@ func _route(spec: Array) -> void:
 		return
 	var ui: Control = main.hud.boss_ui
 	var p: Node = main.player
-	var hint := Game.t("Break pillars or lure a charge into one", "ستون‌ها را بشکن یا یورش را به یکی بکشان")
+	var hint := Game.t("Break for mana or lure a charge for +1s", "شکستن برای مانا یا یورش برای گیجی بیشتر")
 	check("shield_advice_only_when_needed_" + locale, b.shield == 0 and not ui.action_l.visible)
 	# Let the current boss choose its genuine phase-II pillar move.
 	b.hp = b.max_hp * (float(b.cfg.phases[0]) + float(b.cfg.phases[1])) * 0.5
@@ -63,6 +63,16 @@ func _route(spec: Array) -> void:
 	await frames(4)
 	check("shield_help_returns_after_impact_" + locale, ui.action_l.visible and ui.action_l.text == hint
 		and health_before.is_equal_approx(ui.hp.get_global_rect()))
+	b.pillars[0].hurt(9999.0, false, Vector2.ZERO)
+	b.shield = b._alive_pillars()
+	await frames(3)
+	check("spent_choice_not_advertised_" + locale, b.first_pillar_spent and b.shield == 2
+		and ui.action_l.text == Game.t("Break pillars or lure a charge into one", "ستون‌ها را بشکن یا یورش را به یکی بکشان"))
+	b.staggered = 1.0
+	await frames(3)
+	check("stagger_with_two_shields_targets_next_pillar_" + locale, ui.action_l.visible
+		and ui.action_l.text == Game.t("Staggered · Break the next pillar", "گیج است، ستون بعدی را بشکن")
+		and ui.action_l.get_line_count() == 1 and Game.num(2) in ui.name_l.text)
 	for pillar in b.pillars:
 		if is_instance_valid(pillar):
 			pillar.hurt(9999.0, false, Vector2.ZERO)

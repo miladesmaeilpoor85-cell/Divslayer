@@ -52,7 +52,7 @@ func run(main: Node) -> void:
 	Game.begin_quest_progress("q1", "boss_ready")
 	await bt.frames(3)
 	failures += check("story_shows_both_counters_and_shield_count", "shielded (2)" in ui.name_l.text
-		and ui.action_l.text == "Break pillars or lure a charge into one", ui.action_l.text)
+		and ui.action_l.text == "Break for mana or lure a charge for +1s", ui.action_l.text)
 	Game.rehearsal = true
 	b.shield = 2
 	b.last_move = "charge"

@@ -110,6 +110,8 @@ func die() -> void:
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0
+	if type == "gravepillar" and not get_meta("charge_break", false) and is_instance_valid(owner_boss):
+		owner_boss.pillar_broken_by_hero(self)
 	world.burst(center(), col, 12, 130.0)
 	Sfx.play("ice" if type == "arbiterclone" else "kill", -3.0)
 	if type == "arbiterclone" and owner_boss and is_instance_valid(owner_boss) and not owner_boss.dead:

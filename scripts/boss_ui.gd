@@ -229,7 +229,12 @@ func _process(_dt: float) -> void:
 			# Live danger takes priority. While Arzhang dashes or collides with a
 			# pillar, keep the shield count but leave room for the world feedback.
 			if action.is_empty() and not hold_shield_row:
-				action = Game.t("Break pillars or lure a charge into one", "ستون‌ها را بشکن یا یورش را به یکی بکشان")
+				if not boss.first_pillar_spent:
+					action = Game.t("Break for mana or lure a charge for +1s", "شکستن برای مانا یا یورش برای گیجی بیشتر")
+				elif full:
+					action = Game.t("Staggered · Break the next pillar", "گیج است، ستون بعدی را بشکن")
+				else:
+					action = Game.t("Break pillars or lure a charge into one", "ستون‌ها را بشکن یا یورش را به یکی بکشان")
 				cue_color = UI.GOLD_HI
 		else:
 			nm += Game.t("  · shielded: break the pillars (%d)" % pillars, "، سپر دارد: ستون‌ها را بشکن (%s)" % Game.num(pillars))

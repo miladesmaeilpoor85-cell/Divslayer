@@ -51,8 +51,8 @@ func run(m: Node) -> void:
 		main._on_start("", true)
 		await frames(9)
 		var ui: Control = main.hud.dialogue
-		var lesson := Game.t("The pillars shield him. Break them, or draw his charge into one.",
-			"ستون‌ها سپرِ اویند. بشکنشان، یا یورشش را به یکی از آن‌ها بکشان.")
+		var lesson := Game.t("The pillars shield him. Break the first for 4 mana, or lure his charge into it for an extra second of stagger.",
+			"ستون‌ها سپرِ اویند. اولی را بشکن تا ۴ مانا بگیری، یا یورشش را به آن بکشان تا یک ثانیه بیشتر گیج بماند.")
 		check("continue_stays_in_crypt_with_one_idle_boss", main.world.key == "dungeon"
 			and Game.quest_step("q1") == "boss_ready" and not main.hud.intro.on and Game.fight.is_empty()
 			and live_arzhang_count() == 1 and absf(main.player.global_position.x - 760.0) < 3.0
