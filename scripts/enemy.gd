@@ -24,6 +24,9 @@ var box := Vector2(24, 24)
 var home := Vector2.ZERO
 var dead := false
 var hit_cd := 0.0
+const FOREST_WINDUP := 0.42
+var contact_age := 0.0
+var contact_cue: Node2D
 var flash := 0.0
 var hit_pulse_t := 0.0
 var hit_pulse_life := 0.0
@@ -244,6 +247,7 @@ func _physics_process(dt: float) -> void:
 	_flash(dt)
 	_hover(dt)
 	if _estatus(dt):
+		_clear_contact()
 		# A hard interrupt cancels a committed movement attack cleanly.
 		leap_windup = 0.0
 		leap_time = 0.0
@@ -262,6 +266,7 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		return
 	if parley:
+		_clear_contact()
 		velocity = knock * 0.3
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
 		move_and_slide()
@@ -340,11 +345,21 @@ func _physics_process(dt: float) -> void:
 		elif not chasing:
 			v = _wander(dt)
 		# contact damage (+ the enemy's status: poison, freeze, burn …)
-		if hit_cd <= 0.0 and hit_rect().intersects(p.body_rect()):
+		if _forest_contact_enabled():
+			if hit_rect().intersects(p.body_rect()) and not special_move and not teleported:
+				# Plant the attacker at the edge instead of walking through the hero.
+				v = Vector2.ZERO
+				if hit_cd <= 0.0:
+					_wind_up_contact(p, dt)
+			else:
+				_clear_contact()
+		elif hit_cd <= 0.0 and hit_rect().intersects(p.body_rect()):
 			_contact(p)
 			hit_cd = 0.9
 		if anim and abs(to.x) > 2.0 and chasing:
 			anim.flip_h = to.x < 0
+	else:
+		_clear_contact()
 	if knock.length() > 1.0:
 		v += knock
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
@@ -603,9 +618,45 @@ func _flash(dt: float) -> void:
 		if anim:
 			anim.modulate = Color(3, 3, 3, anim.modulate.a) if flash > 0.0 else Color(1, 1, 1, anim.modulate.a)
 
+func _forest_contact_enabled() -> bool:
+	return region_key == "forest" and not boss and elite.is_empty() and type in ["slime", "wraith"]
+
+func _clear_contact() -> void:
+	contact_age = 0.0
+	if contact_cue:
+		contact_cue.hide()
+
+func _wind_up_contact(p: Node, dt: float) -> void:
+	if not contact_cue:
+		contact_cue = Node2D.new()
+		contact_cue.z_index = 4
+		contact_cue.position.y = bar_bg.position.y - 12.0
+		contact_cue.draw.connect(_draw_contact_cue)
+		add_child(contact_cue)
+	contact_age += dt
+	contact_cue.show()
+	contact_cue.queue_redraw()
+	if contact_age >= FOREST_WINDUP:
+		_clear_contact()
+		_contact(p)
+		hit_cd = 0.9 - FOREST_WINDUP
+
+func _draw_contact_cue() -> void:
+	var ink := Color(0.12, 0.035, 0.02, 0.95)
+	var gold := Color(1.0, 0.89, 0.51)
+	contact_cue.draw_circle(Vector2.ZERO, 9.0, ink)
+	contact_cue.draw_arc(Vector2.ZERO, 8.0, -PI / 2, -PI / 2 + TAU * contact_age / FOREST_WINDUP,
+		24, Color(1.0, 0.36, 0.16), 2.5, true)
+	contact_cue.draw_line(Vector2(0, -5), Vector2(0, 1), gold, 2.5)
+	contact_cue.draw_circle(Vector2(0, 4), 1.4, gold)
+
 func _contact(p: Node) -> void:
 	var h0: float = Game.hp
-	p.take_hit(dmg)
+	if _forest_contact_enabled():
+		var source := Game.t("Boar", "گراز") if type == "slime" else Game.t("Sorcerer", "جادوگر")
+		p.take_hit(dmg, false, source)
+	else:
+		p.take_hit(dmg)
 	if Game.hp < h0:
 		for k in applies:
 			p.apply_status(str(k), 2.6, float(applies[k]))
@@ -805,6 +856,7 @@ func dismiss_arena_summon() -> void:
 	tw.tween_callback(queue_free)
 
 func die() -> void:
+	_clear_contact()
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0

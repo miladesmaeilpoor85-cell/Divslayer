@@ -910,7 +910,7 @@ var hits_landed := 0
 func _process(dt: float) -> void:
 	_hurt_t = max(0.0, _hurt_t - dt)
 
-func take_hit(raw: float, from_status := false) -> void:
+func take_hit(raw: float, from_status := false, source := "") -> void:
 	if dead or (invuln > 0.0 and not from_status):
 		return
 	if ward_t > 0.0 and not from_status:
@@ -963,7 +963,10 @@ func take_hit(raw: float, from_status := false) -> void:
 	if from_status:
 		for k in statuses:
 			col = STATUS[k]["col"]
-	world.float_text(global_position + Vector2(0, -38), "-%d" % dmg, col)
+	var loss := "-%d" % dmg
+	if not source.is_empty():
+		loss = source + "  " + loss
+	world.float_text(global_position + Vector2(0, -38), loss, col)
 	if not from_status:
 		Sfx.play("hurt")
 		world.shake(4.0)
