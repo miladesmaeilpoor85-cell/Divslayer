@@ -408,7 +408,15 @@ func run(m: Node) -> void:
 	check("compass_to_anvil", Game.quest_target().get("map", "") == "emberforge" and Game.quest_target().get("kind", "") == "boss", Game.quest_target())
 	talk("brann")
 	await frames(2)
-	await finish_dialogue()
+	var water_prompt = main.hud.dialogue
+	check("jamshid_offers_water_before_pulad", water_prompt.visible and water_prompt.choosing()
+		and water_prompt._choice_box.get_child_count() == 3)
+	if water_prompt.choosing():
+		water_prompt._block_until = 0
+		water_prompt._pick(2)  # Later. The original forge route must remain playable.
+	await frames(2)
+	check("deferring_water_resumes_travel", not water_prompt.visible and not get_tree().paused
+		and Game.state.get("forge_water", "") == "" and Game.brann_key())
 	check("reminder_does_not_advance", Game.brann() == "anvil")
 
 	# ---- the tracked forge quest must lead through the actual door, not just name the boss.
