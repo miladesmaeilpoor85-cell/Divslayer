@@ -1,0 +1,30 @@
+diff --git a/scripts/shrine.gd b/scripts/shrine.gd
+index b202116..57fd1c4 100644
+--- a/scripts/shrine.gd
++++ b/scripts/shrine.gd
+@@ -72,6 +72,7 @@ var _ember_t := 0.0
+ var _zap_t := 0.0
+ var _alarm := 0.0
+ var _harmony_t := 0.0
++var _fuse_cold_t := 0.0
+ 
+ func setup(w: Node) -> void:
+ 	world = w
+@@ -471,6 +472,7 @@ func _process(dt: float) -> void:
+ 	_caught_t = max(0.0, _caught_t - dt)
+ 	_alarm = max(0.0, _alarm - dt * 1.5)
+ 	_harmony_t = max(0.0, _harmony_t - dt)
++	_fuse_cold_t = maxf(0.0, _fuse_cold_t - dt)
+ 	if hero:
+ 		_push(dt)
+ 		_runes()
+@@ -550,6 +552,9 @@ func strike(box: Rect2, _fv: Vector2, _heavy: bool) -> void:
+ 			"barrel":
+ 				if fire_t > 0.0:
+ 					ignite_barrel(o)
++				elif key == "shrine_fuse" and not door_open and not o.get("lit", false) and _fuse_cold_t <= 0.0:
++					_fuse_cold_t = 2.0
++					_say(o["rect"].get_center() + Vector2(0, -40), Game.t("Light the blade at the flame.", "تیغت را با شعله روشن کن."), Art.EMBER)
+ 			"icewall":
+ 				if fire_t > 0.0:
+ 					melt(o)

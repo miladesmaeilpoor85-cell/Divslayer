@@ -1,0 +1,55 @@
+diff --git a/scripts/shrine.gd b/scripts/shrine.gd
+index b202116..e70fa19 100644
+--- a/scripts/shrine.gd
++++ b/scripts/shrine.gd
+@@ -663,6 +663,9 @@ func reset_stones() -> void:
+ 	for o in objs:
+ 		if o["t"] == "lever":
+ 			o["flip"] = 1.0
++	if key == "shrine_weight":
++		_reset_weight_stones()
++		return
+ 	var moved := false
+ 	for o in objs:
+ 		if o.get("push", false) and o.get("on", true) and o["cell"] != o["home"]:
+@@ -677,6 +680,40 @@ func reset_stones() -> void:
+ 	if moved:
+ 		_say(hero.global_position + Vector2(0, -50) if hero else Vector2(340, 300), Game.t("The stones return to their places."), Color(0.9, 0.85, 0.7))
+ 
++# Resolve the whole batch before moving anything: one stone may occupy another's
++# home, even in a cycle. Keep any stone that cannot move safely as a real blocker.
++func _reset_weight_stones() -> void:
++	var pending: Array[Dictionary] = []
++	var displaced := 0
++	var enemies := get_tree().get_nodes_in_group("enemies")
++	for o in objs:
++		if o["t"] != "block" or not o.get("on", true) or o["cell"] == o["home"]:
++			continue
++		displaced += 1
++		var home := cell_rect(o["home"])
++		if o.get("moving", false) or (hero and hero.body_rect().intersects(home)):
++			continue
++		if enemies.any(func(e): return is_instance_valid(e) and not e.dead and e.world == world and e.hit_rect().intersects(home)):
++			continue
++		pending.append(o)
++	var changed := true
++	while changed:
++		changed = false
++		for i in range(pending.size() - 1, -1, -1):
++			var o := pending[i]
++			var other: Variant = solid_at(o["home"], o)
++			if other != null and not pending.has(other):
++				pending.remove_at(i)
++				changed = true
++	for o in pending:
++		_place(o, o["home"], false)
++	Sfx.play("latch")
++	var at: Vector2 = hero.global_position + Vector2(0, -50) if hero else Vector2(340, 300)
++	if pending.size() < displaced:
++		_say(at, Game.t("A stone is still blocked. Clear the way and strike again.", "راهِ برگشتِ یک سنگ بسته است. راه را باز کن و دوباره به اهرم ضربه بزن."), Color(0.9, 0.85, 0.7))
++	elif not pending.is_empty():
++		_say(at, Game.t("The stones return to their places."), Color(0.9, 0.85, 0.7))
++
+ func _say(p: Vector2, text: String, col: Color) -> void:
+ 	world.float_text(p, text, col)
+ 

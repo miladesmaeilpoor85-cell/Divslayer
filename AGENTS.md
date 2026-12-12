@@ -1,0 +1,21 @@
+# Divslayer repository instructions
+
+## Scope
+- The priority is the **2D Godot action-adventure RPG for Android**. Treat it as a playable demo, not a release candidate. Keep 3D secondary; do not expand 3D scope in a 2D task.
+- Preserve the Persian fantasy identity and Persian/English support. Prefer meaningful choices in objectives, navigation, combat, quests, class play, and rewards over cosmetic changes.
+- Start with [the 2D Codex handoff](docs/CODEX_2D_HANDOFF.md). It identifies the exact source base, the separate QA APK, reproduction targets, and the first task.
+
+## Change and test
+- Make small changes on a working branch. Do not merge, force-push, change signing material, alter distribution settings, or publish releases without explicit owner approval.
+- Read the scene, data, and tests involved before editing. Reproduce on the base, add a focused regression when practical, then rerun neighboring cases. Preserve existing saves, Android touch behavior, RTL layout, and reward/quest idempotence.
+- Use Godot 4.7.2 and a separate test profile. From the repository root:
+  ```sh
+  godot --version
+  godot --headless --editor --path . --quit
+  godot --headless --fixed-fps 60 --path . -- --test res://tests/shrinetest.gd
+  for n in 1 2 3 4; do bash tools/run_all_tests.sh "ci-shard-$n" || exit; done
+  git diff --check
+  ```
+- Check the focused Godot test report and logs; a successful process exit alone is not proof of passing assertions. Copy CI commands and version pins from the workflows if they change.
+- Report the exact commit, actions and outcomes, and what was not tested. Distinguish scripted fixtures, simulated input, emulator, physical Android, rendered visuals, and audio actually heard.
+- Do not add external assets or dependencies without inspecting maintenance, tests, licenses and compatibility. Use built-in Godot tools first where they fit. Never commit secrets, personal saves, signing keys, APKs, or build caches to source control.

@@ -1,0 +1,17 @@
+diff --git a/scripts/shrine.gd b/scripts/shrine.gd
+index b202116..719d905 100644
+--- a/scripts/shrine.gd
++++ b/scripts/shrine.gd
+@@ -995,11 +995,11 @@ func catch(how: String) -> void:
+ 	_alarm = 1.0
+ 	Sfx.play("error")
+ 	Sfx.play("roar", -14.0)
+-	_say(hero.global_position + Vector2(0, -52), Game.t("A Watcher saw you!") if how == "saw" else Game.t("A Watcher heard your steps!"), Color(1, 0.45, 0.35))
+ 	if world.fx:
+ 		world.fx.ring(hero.pc(), Color(1, 0.4, 0.3), 30.0, 0.4)
+ 	hero.global_position = world.start_feet()
+ 	_safe = hero.global_position
++	_say(hero.global_position + Vector2(0, -52), Game.t("A Watcher saw you!") if how == "saw" else Game.t("A Watcher heard your steps!"), Color(1, 0.45, 0.35))
+ 	world.shake(3.0)
+ 
+ # ---------------------------------------------------------------- the light

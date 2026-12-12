@@ -1,0 +1,40 @@
+diff --git a/scripts/shrine.gd b/scripts/shrine.gd
+index b202116..8c7b19a 100644
+--- a/scripts/shrine.gd
++++ b/scripts/shrine.gd
+@@ -72,6 +72,7 @@ var _ember_t := 0.0
+ var _zap_t := 0.0
+ var _alarm := 0.0
+ var _harmony_t := 0.0
++var _tides_plate_held := false
+ 
+ func setup(w: Node) -> void:
+ 	world = w
+@@ -453,6 +454,18 @@ func pressed(p: Dictionary) -> bool:
+ 		return true
+ 	return false
+ 
++## The far plate alone cannot open the Tides door. Explain why on contact.
++func _tides_plate_feedback() -> void:
++	var plate: Dictionary = by_id.get("p0", {})
++	var held := not plate.is_empty() and pressed(plate)
++	if held and not _tides_plate_held:
++		var left := alive_foes()
++		if left > 0 and hero:
++			_say(hero.global_position + Vector2(0, -50), Game.t(
++				"Toads left: %d. Defeat them to open the door." % left,
++				"وزغ‌های باقی‌مانده: %s. شکستشان بده تا در باز شود." % Game.num(left)), Color(0.85, 0.89, 1.0))
++	_tides_plate_held = held
++
+ func _on_heavy_plate(b: Dictionary) -> bool:
+ 	for o in objs:
+ 		if o["t"] == "plate" and o["cell"] == b.get("cell", Vector2i(-1, -1)):
+@@ -484,6 +497,8 @@ func _process(dt: float) -> void:
+ 	_oil(dt)
+ 	_lava_foes()
+ 	_beam()
++	if key == "shrine_tides" and not door_open:
++		_tides_plate_feedback()
+ 	if not door_open and door_k <= 0.0:
+ 		var nd := needs()
+ 		if not nd.is_empty() and nd.all(func(n): return need_met(n)):

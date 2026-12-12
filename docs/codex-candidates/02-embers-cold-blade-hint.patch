@@ -1,0 +1,23 @@
+diff --git a/scripts/shrine.gd b/scripts/shrine.gd
+index b202116..9bc2290 100644
+--- a/scripts/shrine.gd
++++ b/scripts/shrine.gd
+@@ -69,6 +69,7 @@ var _rune_on = null
+ var _wrong_t := 0.0
+ var _caught_t := 0.0
+ var _ember_t := 0.0
++var _cold_hint_at := 0.0
+ var _zap_t := 0.0
+ var _alarm := 0.0
+ var _harmony_t := 0.0
+@@ -544,6 +545,10 @@ func strike(box: Rect2, _fv: Vector2, _heavy: bool) -> void:
+ 			"brazier":
+ 				if fire_t > 0.0:
+ 					light(o)
++				elif key == "shrine_embers" and not door_open and not bool(o["lit"]) and clock >= _cold_hint_at:
++					_cold_hint_at = clock + 2.0
++					_say(o["rect"].get_center() + Vector2(0, -40),
++						Game.t("Strike the eternal flame first.", "اول به شعلهٔ جاودان ضربه بزن."), Art.EMBER)
+ 			"bramble":
+ 				if fire_t > 0.0:
+ 					burn(o)
