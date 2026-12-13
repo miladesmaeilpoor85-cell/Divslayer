@@ -17,6 +17,8 @@ var info_l: Label
 var gold_l: Label
 var grid: GridContainer
 var close_btn: Button
+var bundle: Button
+var _sold_here := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -83,6 +85,13 @@ func _ready() -> void:
 	rule.color = Color(UI.GOLD, 0.35)
 	rule.custom_minimum_size = Vector2(0, 1)
 	v.add_child(rule)
+	bundle = Button.new()
+	bundle.name = "StarterBundle"
+	bundle.custom_minimum_size.y = 46
+	bundle.focus_mode = Control.FOCUS_NONE
+	bundle.add_theme_font_size_override("font_size", 14)
+	bundle.pressed.connect(_buy_bundle)
+	v.add_child(bundle)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -95,6 +104,7 @@ func _ready() -> void:
 	scroll.add_child(grid)
 
 func open(v: String) -> void:
+	_sold_here = false
 	_armed = ""
 	set_meta("opened_at", Time.get_ticks_msec())
 	vendor = v
@@ -126,8 +136,56 @@ func _render(flash_id := "") -> void:
 	info_l.text = Game.t(str(shop.get("greet", "")), greets.get(vendor, ""))
 	gold_l.text = Game.num(int(Game.state.get("gold", 0)))
 	grid.columns = 3 if get_viewport_rect().size.x / max(1.0, get_viewport_rect().size.y) < 1.6 and size.x > 900 else 2
+	var total := _bundle_total()
+	# Retain the disabled row until close so a double tap cannot hit the potion underneath.
+	bundle.visible = total > 0 or _sold_here
+	if _sold_here:
+		bundle.disabled = true
+		bundle.text = Game.t("Starter pack purchased", "بستهٔ آغاز سفر را خریدی")
+	elif bundle.visible:
+		var price := roundi(total * 0.7)
+		bundle.disabled = int(Game.state.gold) < price
+		bundle.text = Game.t("Once • Health + Mana potions • %d instead of %d gold" % [price, total],
+			"فقط یک بار • معجون جان و مانا • %s سکه به‌جای %s" % [Game.num(price), Game.num(total)])
 	for it in Game.shop_catalog(vendor):
 		grid.add_child(_card(it, str(it.get("id", "")) == flash_id))
+
+## The opening pair costs 70% of the current single prices, including Sindokht's friends' rate.
+func _bundle_total() -> int:
+	if vendor != "merchant" or Game.state.get("starter_bundle", false) or Game.q(1) not in ["not_started", "active"]:
+		return 0
+	var prices := {}
+	for item in Game.shop_catalog(vendor):
+		if item.id in ["hp_potion", "mp_potion"]:
+			prices[item.id] = int(item.price)
+	return prices.hp_potion + prices.mp_potion if prices.size() == 2 else 0
+
+func _buy_bundle() -> void:
+	var total := _bundle_total()
+	var price := roundi(total * 0.7)
+	if not visible or price <= 0 or int(Game.state.gold) < price:
+		return
+	_armed = ""
+	var previous := Game.state.duplicate()
+	Game.state.gold -= price
+	for key in ["potions", "mana_potions"]:
+		Game.state[key] = int(Game.state.get(key, 0)) + 1
+	Game.state.starter_bundle = true
+	if not Game.try_save_game():
+		Game.state.merge(previous, true)
+		for key in ["potions", "mana_potions", "starter_bundle"]:
+			if not previous.has(key):
+				Game.state.erase(key)
+		info_l.text = Game.t("Could not save. No gold spent.", "ذخیره نشد. سکه‌ای کم نشد.")
+		info_l.add_theme_color_override("font_color", UI.BAD)
+		return
+	_sold_here = true
+	Game.stats_changed.emit()
+	Sfx.play("coin")
+	bought.emit()
+	_render()
+	info_l.text = Game.t("One health potion and one mana potion added.", "یک معجون جان و یک معجون مانا گرفتی.")
+	info_l.add_theme_color_override("font_color", UI.GOOD)
 
 func _card(it: Dictionary, flash: bool) -> Control:
 	var st := str(it.get("state", "buy"))
