@@ -705,7 +705,8 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 	if world.get("training"):
 		world.training.strike(box, fv, heavy)
 
-	var landed := false
+	var hit_count := 0
+	var elemental_hit := false
 	var any_crit := false
 	var stabbed := false
 	var forest_hits := 0
@@ -715,6 +716,9 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		if e.dead or not e.targetable():
 			continue
 		if box.intersects(e.hit_rect()):
+			# Check before damage and weapon procs so a hit cannot prime itself.
+			if Game.cls == "mage" and e.has_method("has_status") and (e.has_status("burn") or e.has_status("freeze")):
+				elemental_hit = true
 			var crit := randf() < Game.crit_chance()
 			var dmg: float = Game.atk() * multiplier * ((2.3 if Game.cls == "rogue" else 2.0) if crit else 1.0)
 			if sneak_attack and not e.is_in_group("bosses") and not bool(e.get("alert")):
@@ -734,17 +738,21 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 			if steal > 0.0:
 				Game.hp = min(Game.max_hp(), Game.hp + dmg * steal)
 			_procs(e)
-			landed = true
+			hit_count += 1
 			any_crit = any_crit or crit
 	swings += 1
 	if stabbed:
 		Game.add_ult(4.0)
-	if landed:
+		if Game.cls == "rogue":
+			dodge_cd = 0.0
+			stamina = min(Game.max_stamina(), stamina + 15.0)
+	if hit_count > 0:
 		hits_landed += 1
 		if world.fx:
 			world.fx.class_impact(impact_pos, fv, str(Game.cls), heavy)
-		Game.mp = min(Game.max_mp(), Game.mp + Game.Skills.MP_PER_HIT)
-		Game.add_ult(3.0 + (2.0 if heavy else 0.0) + (2.0 if any_crit else 0.0))
+		Game.mp = min(Game.max_mp(), Game.mp + Game.Skills.MP_PER_HIT + (1.0 if elemental_hit else 0.0))
+		var sweep_bonus := 4.0 if Game.cls == "warrior" and heavy and hit_count >= 2 else 0.0
+		Game.add_ult(3.0 + (2.0 if heavy else 0.0) + (2.0 if any_crit else 0.0) + sweep_bonus)
 		if forest_hits > 0:
 			if heavy:
 				Game.forest_deed(world, "warrior", forest_hits >= 2)
@@ -1070,6 +1078,8 @@ func _guard(raw: float) -> float:
 		world.shake(3.0)
 		Game.vibrate(24, 0.8)
 		Game.add_ult(8.0)
+		if Game.cls == "paladin":
+			Game.hp = min(Game.max_hp(), Game.hp + 1.0)
 		Game.mp = min(Game.max_mp(), Game.mp + 4.0)
 		stamina = min(Game.max_stamina(), stamina + 10.0)
 		world.float_text(c + Vector2(0, -34), Game.t("Parry!", "دفاعِ بی‌نقص!"), Color(1, 0.9, 0.5), true)

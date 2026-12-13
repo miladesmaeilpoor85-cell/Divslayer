@@ -17,10 +17,10 @@ const CLASS_CARD_ART := {
 }
 const CARDS := {
 	# (v0.24) the Ember-bearer's four callings, each the way of one of the Shahnameh's heroes (Game.HEROES)
-	"warrior": ["Pahlavan", "پهلوان", "The way of Rostam: the most health and the hardest blows.", "راهِ رستم: بیشترین جان و سنگین‌ترین ضربه‌ها.", "swords", Color(0.85, 0.36, 0.26)],
-	"mage": ["Sage", "فرزانه", "The way of Zal and the Simorgh: fragile; spells cost half and hit hardest.", "راهِ زال و دانشِ سیمرغ: تنی شکننده، جادوهایی ارزان و کاری.", "sparkles", Color(0.36, 0.55, 0.95)],
-	"rogue": ["Ayyar", "عیّار", "The way of Gordafarid: fast, the longest dodge, the most critical hits.", "راهِ گردآفرید: چابک، با بلندترین جاخالی و بیشترین ضربهٔ کاری.", "footprints", Color(0.3, 0.75, 0.55)],
-	"paladin": ["Oathbearer", "سوگندوَر", "The way of Siavash, who rode through fire unharmed: the strongest armour, steady and safe.", "راهِ سیاوش که بی‌گزند از آتش گذشت: قوی‌ترین زره، محکم و مطمئن.", "shield", Color(0.92, 0.75, 0.3)],
+	"warrior": ["Pahlavan", "پهلوان", "Rostam • Hit two foes with one heavy blow for +4 ultimate charge.", "رستم • ضربهٔ سنگین به دو دشمن، ۴ شارژ ویژه می‌دهد.", "swords", Color(0.85, 0.36, 0.26)],
+	"mage": ["Sage", "فرزانه", "Zal • Melee hits on burning or frozen foes restore 1 extra mana.", "زال • به دشمن سوزان یا یخ‌زده از نزدیک بزن و ۱ مانای بیشتر بگیر.", "sparkles", Color(0.36, 0.55, 0.95)],
+	"rogue": ["Ayyar", "عیّار", "Gordafarid • Backstab to dodge again and recover 15 stamina.", "گردآفرید • ضربه از پشت، جاخالی را آماده و ۱۵ توان را برمی‌گرداند.", "footprints", Color(0.3, 0.75, 0.55)],
+	"paladin": ["Oathbearer", "سوگندوَر", "Siavash • Heavy armour. A perfect parry restores 1 health.", "سیاوش • زره سنگین و بازیابی ۱ جان با دفاع بی‌نقص.", "shield", Color(0.92, 0.75, 0.3)],
 }
 
 var view := "title"

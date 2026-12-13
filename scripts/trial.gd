@@ -69,6 +69,26 @@ func _process(dt: float) -> void:
 				if foes.is_empty():
 					_clear_wave()
 
+# Use distinct floor slots so no two enemies occupy the same approach.
+# Reserve the south gate and enough space to react even when camping a flank.
+func _fronts(hero) -> Array:
+	var lanes := [[], [], []]
+	for y in range(110, int(world.size.y) - 140, 72):
+		for x in range(88, int(world.size.x) - 80, 72):
+			var pos := Vector2(x, y)
+			if hero != null and pos.distance_to(hero.global_position) <= 220.0:
+				continue
+			if world.free_spot(pos, Vector2(30, 30)):
+				var lane := 0 if y <= 260 else (1 if x < world.size.x / 2 else 2)
+				lanes[lane].append(pos)
+	for lane in lanes:
+		lane.shuffle()
+	if wave == 1:
+		return [lanes[0]]
+	if wave == 2:
+		return [lanes[1], lanes[2]]
+	return lanes
+
 func start_wave() -> void:
 	_unconfirmed_foe_ids.clear()
 	wave += 1
@@ -76,30 +96,35 @@ func start_wave() -> void:
 	foes = []
 	var names := pool(int(pl["tier"]))
 	var hero = get_tree().get_first_node_in_group("player")
-	for i in int(pl["count"]):
-		_spawn(names[randi() % names.size()], pl, hero, randf() < float(pl["elite"]))
-	if bool(pl["champion"]):
-		var cp := pool(2)
-		_spawn(cp[randi() % cp.size()], pl, hero, true, true)
+	var fronts := _fronts(hero)
+	for i in range(int(pl["count"]) + int(pl["champion"])):
+		var champion: bool = i == int(pl["count"])
+		var pool_names := pool(2) if champion else names
+		var type: String = pool_names.pick_random()
+		var shooter := wave == 4 and i == 0
+		if shooter:
+			type = "archer"
+		var lane: Array = fronts[i % fronts.size()]
+		_spawn(type, pl, lane.pop_back(), champion or (not shooter and randf() < float(pl["elite"])), champion)
+		if shooter:
+			# One slow, non-elemental shot. Only this encounter changes the base archer.
+			foes.back().shoots = {"range": 245.0, "keep": 120.0, "speed": 3.2, "every": 3.0, "col": "#ffca62"}
 	mode = "fighting"
 	timer = 1.0
 	wave_started.emit(wave)
 	if world:
 		var sub := Game.t("%d foes" % foes.size(), "%s دشمن" % Game.num(foes.size()))
+		match wave:
+			1: sub = Game.t("North • Hold the gap", "از شمال می‌آیند؛ گذرگاه را نگه دار")
+			2: sub = Game.t("Both flanks • Break through one side", "دو جناح؛ از یک سو راه باز کن")
+			3: sub = Game.t("Three fronts • Keep the south clear", "سه جبهه؛ راه جنوب را باز بگذار")
+			4: sub = Game.t("Archer to the north • Use cover", "کماندار در شمال؛ پشت ستون پناه بگیر")
 		if bool(pl["champion"]):
 			sub = Game.t("A champion of the foe comes!", "گُردی از سپاهِ دشمن می‌آید!")
 		world.banner.emit(Game.t("Wave ", "موج ") + Game.num(wave), sub, Color(1.0, 0.6, 0.25) if not bool(pl["champion"]) else Color(1.0, 0.35, 0.25), 1.8)
 		Sfx.play("quest", -6.0)
 
-func _spawn(type: String, pl: Dictionary, hero, elite: bool, champion := false) -> void:
-	if world == null:
-		return
-	var feet := Vector2(550, 360)
-	for tries in 30:
-		var f := Vector2(randf_range(80, world.size.x - 80), randf_range(100, world.size.y - 140))
-		if world.free_spot(f, Vector2(30, 30)) and (hero == null or f.distance_to(hero.global_position) > 220.0):
-			feet = f
-			break
+func _spawn(type: String, pl: Dictionary, feet: Vector2, elite: bool, champion := false) -> void:
 	var e = world.spawn_enemy(type, feet)
 	e.max_hp = e.max_hp * float(pl["hp"])
 	e.hp = e.max_hp

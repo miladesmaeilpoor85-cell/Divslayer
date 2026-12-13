@@ -58,3 +58,11 @@ Test both orders with arzhang_first_pillar_test. The shield HUD tests check live
 After receiving the Kindling Key, speak to Jamshid again before defeating Pulad. Route the remaining water north to cool the two upper vents near Puladvand or south to cool the vent beneath Pulad. Defer to scout first. No choice is required for travel. The diversion is permanent for this cycle. Rehearsal and Boss Rush keep the original hazards.
 
 The cool cracks have turquoise chevrons and appear on the map. All unselected vents keep their original cycles. The return conversation reflects the choice. Test jamshid_water_test in both locales for choice input and forge_channels_test for hazard ticks, saved decisions, rewards and NG+ reset. Verify on Android that the cooled stone reads clearly under combat effects.
+
+### 2026-12-13 — Class tactics, Peaks and the Trial of Embers
+
+Base 7c71426. Compare identical attacks with all four classes using class_rhythm_test. A heavy sweep through two foes earns the Pahlavan 4 extra ultimate points. The Sage recovers 1 extra mana on melee contact with burning or frozen foes. A successful stealth strike restores 15 stamina and readies the Ayyar's dodge. A perfect parry heals the Oathbearer for 1. Check the FA/EN cards on a narrow phone.
+
+At Sindokht before completing quest 1, compare buying both potions separately (14 gold) with the one-time pair (10). The 4 gold saved is 10% of the 40-gold starting purse and 6.7% of 60. With the earlier merchant discount, compare 11 versus 8. shop_economy_test simulates touch and a failed checkpoint. Check that the shorter catalogue remains comfortable to scroll on Android.
+
+In the Peaks, choose a slower isolated foe west or separate the faster eastern foe from its partner. peaks_encounter_test checks first aggro from staged positions, not a continuous walk. In the trial, use the central gap, then break one flank, then keep the southern escape corridor open. In wave four, use pillars against a northern archer. trial_fronts_test covers three hero positions and the first shot. Existing enemy counts, wave rewards and difficulty multipliers are unchanged. Test actual survival and time to clear by class before tuning further.
