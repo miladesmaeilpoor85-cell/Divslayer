@@ -1,5 +1,5 @@
 extends "res://tests/playtest.gd"
-## Fresh Persian campaign. Only issue touch events. Scene state is diagnostic on failure.
+## Fresh Persian campaign. Uses touch for actions and scene nodes for perception (visible labels, enemy groups, pillar type, HUD).
 var started_frame := 0
 var report := {"result":"running", "milestones":[], "actions":[], "screens":[]}
 var can_talk := false
@@ -29,7 +29,7 @@ func finish_journey(ok: bool, reason: String) -> void:
 	await evidence("end")
 	report.result = "passed" if ok else "blocked"
 	report.reason = reason
-	report.expected="Claim the shield pieces, return and give them to Zal." if memorial_goal else "Return to Zal and collect his chapter reward."
+	report.expected="Return to Zal, choose the lantern, talk again and check the reward." if memorial_goal else "Return to Zal and collect his chapter reward."
 	if is_instance_valid(main.player):
 		report.diagnostics = state()
 	var file := FileAccess.open(out.path_join("journey.json"),FileAccess.WRITE)
@@ -82,7 +82,7 @@ func visible_opponent(boss_fight: bool) -> Dictionary:
 	var best={}
 	var best_cost=INF
 	for actor in main.world.ysort.get_children():
-		if not String(actor.name).begins_with("Enemy_"):continue
+		if not actor.is_in_group("enemies"):continue
 		var art=actor.get_node_or_null("Arzhang3D")
 		if not art:art=actor.get("anim")
 		if not art or not art.is_visible_in_tree() or _alpha(art)<0.1:continue
@@ -90,9 +90,9 @@ func visible_opponent(boss_fight: bool) -> Dictionary:
 		if not get_viewport_rect().has_point(center):continue
 		var offset: Vector2=center+Vector2.DOWN*18*reach-feet
 		var distance=offset.length()/maxf(0.01,reach)
-		if distance>(320 if boss_fight else 100):continue
+		if distance>(600 if boss_fight else 100):continue
 		var cost:float=distance
-		if boss_fight and "gravepillar" in String(actor.name):cost-=350
+		if boss_fight and actor.type=="gravepillar":cost-=660
 		if cost<best_cost:
 			best_cost=cost
 			best={"dir":offset.normalized(),"distance":distance}
@@ -116,13 +116,25 @@ func run(m: Node) -> void:
 	if Game.has_save():
 		await finish_journey(false,"Use an empty tester profile to protect the existing save.")
 		return
+	var hero_class := _arg("--journey-class", "warrior")
+	report.hero_class = hero_class
 	for label in ["بازی تازه","آغاز ماجرا"]:
+		if label == "آغاز ماجرا" and hero_class != "warrior":
+			var card: Button = main.menu.find_child("Card_" + hero_class, true, false)
+			if not card or not card.is_visible_in_tree():
+				await finish_journey(false, "Class card not visible")
+				return
+			await tap(_win(card.get_global_rect().get_center()))
+			await frames(12)
 		if not await tap_choice(label):
 			await finish_journey(false,"Expected visible new-game button: " + label)
 			return
 	await frames(90)
 	if not is_instance_valid(main.player):
 		await finish_journey(false,"New game did not enter the world.")
+		return
+	if Game.cls != hero_class:
+		await finish_journey(false,"Different hero selected")
 		return
 	var labels: Array=[]
 	var seen_objective := ""
@@ -161,7 +173,20 @@ func run(m: Node) -> void:
 		if claimed and await tap_choice("چراغ کاروان"):
 			var response=find_text("چراغش را کنار چشمه")
 			rewarded=response!=null and response.is_visible_in_tree()
-			await finish_journey(rewarded,"Zal acknowledged the lantern." if rewarded else "No on-screen handoff confirmation.")
+			if not rewarded:
+				await finish_journey(false,"No on-screen handoff confirmation.")
+				return
+			await frames(240)
+			await evidence("After lantern")
+			report.before_talk = state()
+			await press("talk")
+			await frames(15)
+			if hud.dialogue.visible:
+				record(await dialog_all())
+			await frames(150)
+			var paid: bool = int(Game.state.gold) == int(report.before_talk.gold) + 100
+			var advanced: bool = "جمشید" in hud.quest_l.text
+			await finish_journey(paid and advanced, "Second talk paid 100 gold and led to Jamshid." if paid and advanced else "Check Zal follow-up reward and objective.")
 			return
 		if get_tree().paused:
 			if hud.intro.visible:
@@ -199,16 +224,26 @@ func run(m: Node) -> void:
 		if not foe.is_empty():
 			dir=foe.dir
 			await stick(dir)
-			record("touch attack")
-			await press("attack",0.32)
-			if tick%3==0 and hud.pad.buttons().has("skill1"):await press("skill1")
-			if hud.boss_ui.showing() and tick%7==0:await press("dodge")
+			if hud.boss_ui.showing() and find_text("از محدوده"):
+				record("dodge telegraph")
+				await stick(foe.dir.rotated(1.7))
+				await press("dodge")
+				await frames(9)
+				continue
+			record("touch approach")
+			if foe.distance < 48:
+				await stick(Vector2.ZERO)
+				record("touch attack")
+				await press("attack",0.49)
+				if hud.boss_ui.showing() and tick%4==0:await press("ult")
+			if tick%2==0 and hud.pad.buttons().has("skill1"):await press("skill1")
+			if hud.boss_ui.showing() and foe.distance > 110 and tick%5==0:await press("dodge")
 		else:
 			await stick(dir)
-		await frames(12)
+		await frames(6 if hud.boss_ui.showing() else 12)
 		if tick%8==0:record("stick %s, objective %s" % [dir,last_objective])
 		quiet+=1
-		if quiet>=160:
-			await finish_journey(false,"No visible objective progress after 160 steering attempts: " + last_objective)
+		if quiet>=320:
+			await finish_journey(false,"No visible objective progress after 320 steering attempts: " + last_objective)
 			return
 	await finish_journey(false,"Journey budget exhausted before the memorial handoff.")

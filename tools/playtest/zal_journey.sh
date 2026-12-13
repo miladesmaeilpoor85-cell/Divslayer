@@ -8,4 +8,4 @@ export XDG_DATA_HOME="$run/profile"
 mode=()
 if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then mode=(--headless); fi
 exec godot "${mode[@]}" --path "$project" --resolution 1600x720 --fixed-fps 60 --audio-driver Dummy \
-  -- --playtest --test res://tests/zal_journey.gd --journey-seed "${1:-705}" --out "$run"
+  -- --playtest --test res://tests/zal_journey.gd --journey-seed "${1:-705}" --journey-class "${2:-warrior}" --out "$run"

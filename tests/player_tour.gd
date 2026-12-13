@@ -2,7 +2,7 @@ extends "res://tests/playtest.gd"
 ## Staged map-entry survey. Use zal_journey.gd separately for fresh-save progression.
 const STOPS := {
 	"village":[420,490], "forest":[40,300], "camp":[87,38], "dungeon":[400,730],
-	"peaks":[560,856], "shadowfen":[1080,520], "emberforge":[75,500],
+	"peaks":[560,856], "shadowfen":[1080,520], "emberforge":[30,500],
 	"sanctum":[52,523], "frostvale":[30,506], "wyrmhollow":[637,50],
 	"damavand":[34,626], "zahhakcave":[600,60], "alborz":[1260,520],
 	"alborz_eyrie":[48,550], "trial":[550,640],
@@ -46,7 +46,11 @@ func run(m: Node) -> void:
 		preset(chapter,"warrior")
 		await frames(5)
 		var point: Array = STOPS[key]
-		main.goto_map(key, Vector2(point[0],point[1]))
+		# Map JSON stores sprite origins. World._exit converts them to feet.
+		var feet := Vector2(point[0],point[1])
+		if key not in ["village","trial"]:
+			feet += Vector2(13,34)
+		main.goto_map(key, feet)
 		await frames(55)
 		var origin: Vector2 = main.player.global_position
 		var hp0 := Game.hp
@@ -54,7 +58,10 @@ func run(m: Node) -> void:
 			await stick(main.world.size * 0.5 - origin)
 			await frames(18)
 			await stick(Vector2.ZERO)
+		await frames(24)
 		var hidden := []
+		if main.switching or main.hud.fade.modulate.a > 0.01:
+			hidden.append("transition")
 		for id in ["hp_bar","st_bar","mp_bar","gold_chip"]:
 			var c: Control = main.hud.get(id)
 			if not c.is_visible_in_tree() or not get_viewport().get_visible_rect().intersects(c.get_global_rect()):

@@ -2,7 +2,7 @@ name: Divslayer staged player tour
 on:
   push:
     branches: [codex/2d-player-audit]
-    paths: ['tests/player_tour.gd', '.github/workflows/player-tour.yml']
+    paths: ['tests/player_tour.gd', 'tests/player_audio.gd', '.github/workflows/player-tour.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,12 +32,16 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri python3-pil
           export XDG_DATA_HOME="$RUNNER_TEMP/player-profile"
           godot --headless --editor --path . --quit
           xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 --resolution 960x450 --fixed-fps 60 -- --playtest --test res://tests/player_tour.gd --out "$RUNNER_TEMP/tour"
-          python3 - "$RUNNER_TEMP/tour" <<'PYTEST'
+          export XDG_DATA_HOME="$RUNNER_TEMP/audio-profile"
+          timeout 60s godot --headless --path . -- --playtest --test res://tests/player_audio.gd
+          cp "$(find "$XDG_DATA_HOME" -name player-mix.wav -print -quit)" "$RUNNER_TEMP/tour/"
+          /usr/bin/python3 - "$RUNNER_TEMP/tour" <<'PYTEST'
           import json, sys
+          from PIL import Image, ImageStat
           from pathlib import Path
           root = Path(sys.argv[1])
           rows = json.loads((root / "tour.json").read_text())
@@ -45,6 +49,9 @@ jobs:
           for row in rows:
               assert row["actual"] == row["target"] and row["distance"] > 0 and not row["hidden"], row
           assert len(list((root / "shots").glob("*.png"))) == len(rows) + 2
+          for path in (root / "shots").glob("*.png"):
+              with Image.open(path) as frame:
+                  assert ImageStat.Stat(frame.convert("L")).stddev[0] > 4, path
           PYTEST
       - uses: actions/upload-artifact@v4
         if: always()
