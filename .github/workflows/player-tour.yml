@@ -1,0 +1,55 @@
+name: Divslayer staged player tour
+on:
+  push:
+    branches: [codex/2d-player-audit]
+    paths: ['tests/player_tour.gd', '.github/workflows/player-tour.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
+          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          ln -s "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Render fresh profile and staged map entrances
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          export XDG_DATA_HOME="$RUNNER_TEMP/player-profile"
+          godot --headless --editor --path . --quit
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 --resolution 960x450 --fixed-fps 60 -- --playtest --test res://tests/player_tour.gd --out "$RUNNER_TEMP/tour"
+          python3 - "$RUNNER_TEMP/tour" <<'PYTEST'
+          import json, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          rows = json.loads((root / "tour.json").read_text())
+          assert {r["actual"] for r in rows} == {p.stem for p in Path("data/Maps").glob("*.json")}
+          for row in rows:
+              assert row["actual"] == row["target"] and row["distance"] > 0 and not row["hidden"], row
+          assert len(list((root / "shots").glob("*.png"))) == len(rows) + 2
+          PYTEST
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Divslayer-Player-Tour
+          path: ${{ runner.temp }}/tour
+          if-no-files-found: error
+          retention-days: 14
