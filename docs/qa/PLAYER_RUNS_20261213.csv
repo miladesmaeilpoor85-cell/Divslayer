@@ -1,0 +1,19 @@
+profile,seed,result,reason,map,hp,gold,hp_potions,last_action_frame,objective,before_second_talk_gold,boss_at_stop
+warrior,705,passed,Second talk paid 100 gold and led to Jamshid.,village,64/64,414,0,10417,هستهٔ نگهبان را به جمشید برگردان.,314,
+warrior,706,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/48,63,0,9233,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 1% at 59 px
+warrior,707,passed,Second talk paid 100 gold and led to Jamshid.,village,64/64,265,0,10000,هستهٔ نگهبان را به جمشید برگردان.,165,
+rogue,705,passed,Second talk paid 100 gold and led to Jamshid.,village,54/54,305,0,9380,هستهٔ نگهبان را به جمشید برگردان.,205,
+rogue,706,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/38,98,0,8198,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 16% at 38 px
+rogue,707,passed,Second talk paid 100 gold and led to Jamshid.,village,54/54,311,0,9772,هستهٔ نگهبان را به جمشید برگردان.,211,
+paladin,705,passed,Second talk paid 100 gold and led to Jamshid.,village,60/60,290,0,10997,هستهٔ نگهبان را به جمشید برگردان.,190,
+paladin,706,passed,Second talk paid 100 gold and led to Jamshid.,village,60/60,283,0,11653,هستهٔ نگهبان را به جمشید برگردان.,183,
+paladin,707,passed,Second talk paid 100 gold and led to Jamshid.,village,60/60,298,0,10614,هستهٔ نگهبان را به جمشید برگردان.,198,
+mage,705,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/32,78,0,7252,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 49% at 38 px
+mage,706,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/32,66,0,7761,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 29% at 87 px
+mage,707,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/32,66,0,6723,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 54% at 107 px
+ranged,705,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/32,78,0,9269,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 18% at 75 px
+ranged,706,blocked,Ranged combat stalled.,dungeon,40/40,93,1,9736,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 41% at 78 px
+ranged,707,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/32,63,0,8027,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 41% at 154 px
+breach-final,705,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/32,78,0,8555,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 11% at 236 px
+breach-final,706,passed,Second talk paid 100 gold and led to Jamshid.,village,56/56,303,0,10534,هستهٔ نگهبان را به جمشید برگردان.,203,
+breach-final,707,blocked,Hero fell while following: پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,dungeon,0/32,63,0,7276,پژواک ارژنگ دیو را در سرداب فرورفته شکست بده,,boss (boss) hp 48% at 61 px

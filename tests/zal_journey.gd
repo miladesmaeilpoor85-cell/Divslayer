@@ -95,7 +95,7 @@ func visible_opponent(boss_fight: bool) -> Dictionary:
 		if boss_fight and actor.type=="gravepillar":cost-=660
 		if cost<best_cost:
 			best_cost=cost
-			best={"dir":offset.normalized(),"distance":distance}
+			best={"dir":offset.normalized(),"distance":distance,"pillar":actor.type=="gravepillar"}
 	return best
 
 func run(m: Node) -> void:
@@ -118,6 +118,10 @@ func run(m: Node) -> void:
 		return
 	var hero_class := _arg("--journey-class", "warrior")
 	report.hero_class = hero_class
+	var ranged := hero_class == "mage" and Game.has_arg("--ranged")
+	report.ranged = ranged
+	var breach := ranged and Game.has_arg("--breach")
+	report.breach = breach
 	for label in ["بازی تازه","آغاز ماجرا"]:
 		if label == "آغاز ماجرا" and hero_class != "warrior":
 			var card: Button = main.menu.find_child("Card_" + hero_class, true, false)
@@ -229,6 +233,32 @@ func run(m: Node) -> void:
 				await stick(foe.dir.rotated(1.7))
 				await press("dodge")
 				await frames(9)
+				continue
+			if ranged and hud.boss_ui.showing():
+				record("circle and cast")
+				if tick % 5 == 0:
+					await press("shove") # Simorgh's Feather
+				if breach and foe.pillar:
+					record("rush visible pillar")
+					if foe.distance < 48:
+						await stick(Vector2.ZERO)
+						await press("skill2")
+						await press("attack", 0.49)
+					elif foe.distance > 135 and tick % 4 == 0:
+						await press("dodge")
+				elif foe.distance < 75:
+					await press("skill2")
+					await stick(-foe.dir.rotated(0.45))
+				elif foe.distance < 175:
+					await stick(foe.dir.rotated(1.45))
+				if tick % 4 == 0:
+					await press("ult")
+				await press("skill1")
+				await frames(12)
+				quiet += 1
+				if quiet >= 320 and not find_text("برداشتن نشان") and hud.quest_l.text == last_objective:
+					await finish_journey(false, "Ranged combat stalled.")
+					return
 				continue
 			record("touch approach")
 			if foe.distance < 48:
