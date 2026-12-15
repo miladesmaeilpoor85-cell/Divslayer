@@ -245,7 +245,6 @@ func run(m: Node) -> void:
 	if banner_point:
 		main._on_interact(banner_point)
 		await finish_autotest_dialogue()
-	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_clue.is_empty(),
 		await finish_story_dialogue()
 	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_blocked,
 		"count": Game.quest_collection("q1", "forest_clues").size(), "next_step": Game.quest_step("q1")}
