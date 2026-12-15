@@ -652,6 +652,7 @@ func _clear_feet(feet: Vector2, hw: float, collision_h: float = 18.0) -> Vector2
 				return p
 	return feet
 
+
 func spawn_enemy(type: String, feet: Vector2) -> Node:
 	var e: Node = Boss.new() if Game.BOSS_CFG.has(type) else Enemy.new()
 	e.setup(type, key, feet, self)
