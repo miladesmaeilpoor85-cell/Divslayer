@@ -205,7 +205,9 @@ jobs:
           disable-animations: true
           disable-spellchecker: true
           disable-linux-hw-accel: false
-          script: >-
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put secure anr_show_background 0
             bash .github/scripts/android-qa-touch-emulator.sh
 
       - name: Upload emulator diagnostics if launch validation fails

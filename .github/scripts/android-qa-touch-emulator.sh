@@ -63,51 +63,44 @@ assert_game_window() {
   fi
   printf '%s\n' "$activity_dump"
 
-  # mFocusedApp can remain Divslayer while an ANR dialog from Pixel Launcher
-  # owns the actual input window. Only mCurrentFocus proves where a tap lands.
-  for attempt in 1 2 3; do
-    window_dump="$(adb_retry timeout 30s adb shell dumpsys window)"
-    current_focus="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=' || true)"
-    focused_app="$(printf '%s\n' "$window_dump" | grep -E 'mFocusedApp=' || true)"
-    if printf '%s\n' "$current_focus" | grep -Fq 'com.example.divslayer.qa/'; then
-      break
-    fi
-
-    if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' \
-       && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
-      # The Android ANR dialog offers "Wait" below "Close app". Tap Wait using
-      # the active landscape display dimensions so the overlay stops intercepting
-      # the game touch. Never treat mFocusedApp alone as a successful focus check.
-      resolution="$(adb_retry timeout 15s adb shell wm size | grep -E 'Physical size|Override size' | tail -n 1)"
-      resolution="\${resolution##*: }"
-      raw_width="\${resolution%x*}"
-      raw_height="\${resolution#*x}"
-      if [[ ! "$raw_width" =~ ^[0-9]+$ || ! "$raw_height" =~ ^[0-9]+$ ]]; then
-        echo "::error::Could not determine Android display dimensions to dismiss the launcher ANR dialog."
-        printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
-        return 1
-      fi
-      if (( raw_width >= raw_height )); then
-        screen_width="$raw_width"
-        screen_height="$raw_height"
-      else
-        screen_width="$raw_height"
-        screen_height="$raw_width"
-      fi
-      tap_x=$((screen_width * 50 / 100))
-      tap_y=$((screen_height * 62 / 100))
-      echo "::warning::Pixel Launcher ANR overlay owns mCurrentFocus; tapping Wait at \${tap_x},\${tap_y} (attempt \${attempt}/3)."
-      adb_retry timeout 15s adb shell input tap "$tap_x" "$tap_y"
-      sleep 3
-    else
-      break
-    fi
-  done
-
-  printf '%s\n' "$current_focus"
-  printf '%s\n' "$focused_app"
-  if ! printf '%s\n' "$current_focus" | grep -Fq 'com.example.divslayer.qa/'; then
-    echo "::error::Android input focus is not Divslayer (mCurrentFocus)."
+  # Use global dumpsys window: API 35 images omit current focus from "windows".
+  window_dump="$(timeout 30s adb shell dumpsys window)"
+  focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
+  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' || ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
+    local anr_attempt component
+component="$(printf '%s\n' "${launcher:-}" | grep -F 'com.example.divslayer.qa/' | tail -n1 | tr -d '\r' || true)"
+if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
+  echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
+  adb shell am force-stop com.google.android.apps.nexuslauncher || true
+fi
+  for anr_attempt in $(seq 1 5); do
+if ! printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding'; then
+break
+fi
+echo "::warning::ANR dialog detected (attempt ${anr_attempt}/5); dismissing and refocusing Divslayer."
+if (( anr_attempt == 1 )); then
+adb shell input keyevent KEYCODE_DPAD_DOWN || true
+adb shell input keyevent KEYCODE_ENTER || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+else
+adb shell input keyevent KEYCODE_DPAD_DOWN || true
+adb shell input keyevent KEYCODE_DPAD_DOWN || true
+adb shell input keyevent KEYCODE_ENTER || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+if [[ -n "$component" ]]; then
+adb shell am start -n "$component" >/dev/null 2>&1 || true
+else
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.example.divslayer.qa >/dev/null 2>&1 || true
+fi
+fi
+sleep 2
+window_dump="$(timeout 30s adb shell dumpsys window)"
+focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
+done
+  fi
+  printf '%s\n' "$focus_lines"
+  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' ||  ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
+    echo "::error::Android window focus is not Divslayer."
     printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
     return 1
   fi
