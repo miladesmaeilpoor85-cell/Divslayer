@@ -1,0 +1,15 @@
+LICENSE
+assets/art/Maps/peaks-basalt-scree.LICENSE.txt
+assets/art/UI/hom-journal-marks.LICENSE.txt
+assets/art/UI/rostam-keyboard-k.LICENSE.txt
+assets/art/VFX/arzhang-pillar-spark.LICENSE.txt
+assets/art/VFX/peaks-soft-steam.LICENSE.txt
+assets/audio/field/crypt_cave.LICENSE.md
+assets/audio/licenses/kenney_impactsounds_License.txt
+assets/audio/licenses/kenney_interfacesounds_License.txt
+assets/audio/licenses/kenney_musicjingles_License.txt
+assets/audio/licenses/kenney_rpgaudio_License.txt
+assets/audio/licenses/kenney_uiaudio_License.txt
+assets/fonts/Cinzel-OFL.txt
+assets/fonts/Vazirmatn-OFL.txt
+data/icons-LICENSE-lucide.txt

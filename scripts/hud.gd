@@ -18,11 +18,13 @@ const Portrait = preload("res://scripts/ui/portrait.gd")
 const Notify = preload("res://scripts/ui/notify.gd")
 const Minimap = preload("res://scripts/ui/minimap.gd")
 const AchCard = preload("res://scripts/ui/ach_card.gd")
+const HERO_STATUS_WIDTH := 208.0
 
 signal quit_to_title
 
 var player: Node = null
 var root: Control
+var hero_status: Control
 var portrait: Control
 var badge: Control
 var name_l: Label
@@ -35,7 +37,11 @@ var gold_chip: HBoxContainer
 var pot_chip: HBoxContainer
 var status_row: HBoxContainer
 var quest: PanelContainer
+var _hide_tides_external_tracker := false
 var quest_l: Label
+var _roll_key_hint: HBoxContainer
+var _roll_key_text: Label
+var _keyboard_was_used := false
 var objective_l: Label          # kept for older callers: the quest text
 var menu_btn: Button
 var minimap: Control
@@ -151,6 +157,7 @@ func build(p: Node) -> void:
 
 	boss_ui = BossUi.new()
 	root.add_child(boss_ui)
+	boss_ui.bar.visibility_changed.connect(_place_hero_status)
 	notify = Notify.new()
 	root.add_child(notify)
 	ach_card = AchCard.new()
@@ -158,6 +165,7 @@ func build(p: Node) -> void:
 	root.add_child(ach_card)
 	pad = TouchPad.new()
 	pad.player = p
+	pad.minimap = minimap
 	root.add_child(pad)
 	dialogue = Dialogue.new()
 	root.add_child(dialogue)
@@ -209,9 +217,13 @@ func apply_layout() -> void:
 			var k := vp / ws
 			inset = Rect2(Vector2(sa.position) * k, Vector2(sa.size) * k)
 			inset = inset.intersection(Rect2(Vector2.ZERO, vp))
+	_layout_inset(inset, s)
+
+func _layout_inset(inset: Rect2, s: float) -> void:
 	root.position = inset.position
 	root.scale = Vector2(s, s)
 	root.size = inset.size / s
+	_place_hero_status()
 	# (v0.27, UX: "with the Large interface the Ultimate overlaps the minimap and the day label sits inside it") the pad's
 	# top ring stands 209 above the foot of the screen: the minimap and its day line end above it
 	if minimap and sky:
@@ -221,64 +233,85 @@ func apply_layout() -> void:
 		sky.offset_top = foot + 2.0
 		sky.offset_bottom = foot + 20.0
 
-# ---------------------------------------------------------------- the hero block (top left)
+func _place_hero_status() -> void:
+	if not is_instance_valid(hero_status):
+		return
+	var factor := 1.0
+	if is_instance_valid(boss_ui) and boss_ui.showing():
+		# A safe inset or Large UI can leave less width next to the boss.
+		var room := (root.size.x - BossUi.W) * 0.5 - 6.0
+		factor = clampf(room / HERO_STATUS_WIDTH, 0.72, 1.0)
+	hero_status.scale = Vector2(factor, factor)
+	hero_status.position = Vector2(maxf(0.0, root.size.x - HERO_STATUS_WIDTH * factor) if root.is_layout_rtl() else 0.0, 0.0)
+
+# ---------------------------------------------------------------- the hero block (opposite the minimap)
 func _build_status_block() -> void:
+	hero_status = Control.new()
+	hero_status.name = "HeroStatus"
+	# The physical positions below must not mirror twice on Persian devices.
+	# Its side is chosen explicitly; the minimap and touch pad keep their layout.
+	hero_status.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	hero_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hero_status)
+	hero_status.size = Vector2(HERO_STATUS_WIDTH, 108.0)
 	var back := Panel.new()
-	back.add_theme_stylebox_override("panel", UI.box(Color(0.04, 0.03, 0.02, 0.42), Color(0, 0, 0, 0), 0, 16, 0))
-	back.position = Vector2(4, 4)
-	back.size = Vector2(262, 78)
+	back.add_theme_stylebox_override("panel", UI.box(Color(0.04, 0.03, 0.02, 0.72), Color(0, 0, 0, 0), 0, 16, 0))
+	back.size = Vector2(HERO_STATUS_WIDTH - 8, 100)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(back)
+	hero_status.add_child(back)
+	back.position = Vector2(4, 4)
 	portrait = Portrait.new()
-	portrait.position = Vector2(10, 10)
 	portrait.size = Vector2(54, 54)
-	root.add_child(portrait)
+	hero_status.add_child(portrait)
+	portrait.position = Vector2(10, 10)
 	badge = Control.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.size = Vector2(22, 22)
-	badge.position = Vector2(46, 46)
 	badge.draw.connect(_draw_badge)
-	root.add_child(badge)
+	hero_status.add_child(badge)
+	badge.position = Vector2(46, 46)
 	name_l = UI.label("", 13, UI.GOLD_HI, 4)
 	name_l.add_theme_font_override("font", UI.font_bold)
+	name_l.size = Vector2(128, 16)
+	hero_status.add_child(name_l)
 	name_l.position = Vector2(72, 7)
-	name_l.size = Vector2(190, 16)
-	root.add_child(name_l)
 	hp_bar = Bar.new()
-	hp_bar.position = Vector2(72, 25)
-	hp_bar.size = Vector2(180, 15)
+	hp_bar.size = Vector2(128, 15)
 	hp_bar.radius = 5.0
 	hp_bar.text_size = 12
-	root.add_child(hp_bar)
+	hero_status.add_child(hp_bar)
+	hp_bar.position = Vector2(72, 25)
 	mp_bar = Bar.new()
-	mp_bar.position = Vector2(72, 43)
-	mp_bar.size = Vector2(180, 8)
+	mp_bar.size = Vector2(128, 15)
+	mp_bar.text_size = 12
 	mp_bar.fill = MANA
 	mp_bar.fill_hi = Color(0.62, 0.78, 1)
 	mp_bar.trail = false
 	mp_bar.radius = 3.0
-	root.add_child(mp_bar)
+	hero_status.add_child(mp_bar)
+	mp_bar.position = Vector2(72, 43)
 	st_bar = Bar.new()
-	st_bar.position = Vector2(72, 54)
-	st_bar.size = Vector2(180, 5)
+	st_bar.size = Vector2(128, 15)
+	st_bar.text_size = 12
 	st_bar.fill = UI.STAM
 	st_bar.fill_hi = Color(0.7, 1, 0.75)
 	st_bar.trail = false
 	st_bar.radius = 2.5
-	root.add_child(st_bar)
+	hero_status.add_child(st_bar)
+	st_bar.position = Vector2(72, 61)
 	xp_bar = Bar.new()
-	xp_bar.position = Vector2(72, 61)
-	xp_bar.size = Vector2(180, 3)
+	xp_bar.size = Vector2(128, 3)
 	xp_bar.fill = UI.XP
 	xp_bar.fill_hi = Color(0.75, 0.92, 1)
 	xp_bar.trail = false
 	xp_bar.radius = 2.0
-	root.add_child(xp_bar)
+	hero_status.add_child(xp_bar)
+	xp_bar.position = Vector2(72, 78)
 	var chips := HBoxContainer.new()
-	chips.position = Vector2(72, 65)
 	chips.add_theme_constant_override("separation", 12)
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(chips)
+	hero_status.add_child(chips)
+	chips.position = Vector2(72, 83)
 	gold_chip = UI.chip("coins", UI.GOLD_HI)
 	chips.add_child(gold_chip)
 	pot_chip = UI.chip("flask-conical", Color(1, 0.45, 0.55))
@@ -301,13 +334,37 @@ func _draw_badge() -> void:
 func _build_quest() -> void:
 	quest = PanelContainer.new()
 	quest.add_theme_stylebox_override("panel", UI.box(Color(UI.INK, 0.7), Color(UI.GOLD, 0.35), 1, 8, 8))
-	quest.position = Vector2(10, 88)
+	quest.position = Vector2(10, 110)
 	quest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(quest)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quest.add_child(h)
+	set_process_input(OS.has_feature("pc"))
+	if OS.has_feature("pc"):
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 4)
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		quest.add_child(column)
+		column.add_child(h)
+		_roll_key_hint = HBoxContainer.new()
+		_roll_key_hint.name = "RostamRollKeyboardHint"
+		_roll_key_hint.add_theme_constant_override("separation", 6)
+		_roll_key_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll_key_hint.hide()
+		column.add_child(_roll_key_hint)
+		var keycap := TextureRect.new()
+		keycap.texture = preload("res://assets/art/UI/rostam-keyboard-k.png")
+		keycap.custom_minimum_size = Vector2(26, 26)
+		keycap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		keycap.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		keycap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll_key_hint.add_child(keycap)
+		_roll_key_text = UI.label("", 12, UI.CREAM)
+		_roll_key_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_roll_key_hint.add_child(_roll_key_text)
+	else:
+		quest.add_child(h)
 	h.add_child(UI.icon_rect("scroll-text", 14, UI.GOLD))
 	quest_l = UI.label("", 12, UI.CREAM)
 	quest_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -315,6 +372,29 @@ func _build_quest() -> void:
 	quest_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Game.lang == "fa" else HORIZONTAL_ALIGNMENT_LEFT
 	h.add_child(quest_l)
 	objective_l = quest_l
+
+## Mode switching changes only the optional desktop copy, never event handling.
+func _input(event: InputEvent) -> void:
+	if _roll_key_hint == null:
+		return
+	var keyboard := _keyboard_was_used
+	if event is InputEventKey and event.pressed and not event.echo:
+		keyboard = true
+	elif (event is InputEventScreenTouch or event is InputEventMouseButton
+			or event is InputEventJoypadButton) and event.is_pressed():
+		keyboard = false
+	if keyboard != _keyboard_was_used:
+		_keyboard_was_used = keyboard
+		_refresh_roll_key_hint()
+		quest.reset_size()
+
+func _refresh_roll_key_hint() -> void:
+	if _roll_key_hint == null:
+		return
+	_roll_key_hint.layout_direction = Control.LAYOUT_DIRECTION_RTL if Game.lang == "fa" else Control.LAYOUT_DIRECTION_LTR
+	_roll_key_text.text_direction = Control.TEXT_DIRECTION_RTL if Game.lang == "fa" else Control.TEXT_DIRECTION_LTR
+	_roll_key_text.text = Game.t("Roll (keyboard)", "غلت با صفحه‌کلید")
+	_roll_key_hint.visible = _keyboard_was_used and Game.Tut.teaches() == "dodge"
 
 func _build_title() -> void:
 	title = Control.new()
@@ -389,7 +469,9 @@ func refresh() -> void:
 		return
 	var mx: float = Game.max_hp()
 	hp_bar.set_value(Game.hp / mx)
-	hp_bar.text = Game.num("%d / %d" % [int(ceil(max(Game.hp, 0.0))), int(mx)])
+	hp_bar.text = _resource_text(Game.t("HP", "جان"), Game.hp, mx)
+	if player:
+		_refresh_live_resources()
 	hp_bar.queue_redraw()
 	var xn: float = max(1.0, float(Game.state.get("xp_next", 40)))
 	xp_bar.set_value(float(Game.state.get("xp", 0)) / xn)
@@ -401,7 +483,13 @@ func refresh() -> void:
 	gold_chip.get_node("Value").text = Game.num(int(Game.state.get("gold", 0)))
 	pot_chip.get_node("Value").text = Game.num(int(Game.state.get("potions", 0)))
 	quest_l.text = Game.objective()
+	# Only the active Shadowfen boss tracker is unrelated to the Tides crossing.
+	_hide_tides_external_tracker = false
+	if is_instance_valid(player) and is_instance_valid(player.world) and player.world.key == "shrine_tides" and Game.q(3) == "active":
+		var target := Game.quest_target()
+		_hide_tides_external_tracker = target.get("map", "") == "shadowfen" and target.get("kind", "") == "boss"
 	quest_l.text_direction = Control.TEXT_DIRECTION_RTL if Game.lang == "fa" else Control.TEXT_DIRECTION_LTR
+	_refresh_roll_key_hint()
 	quest.reset_size()
 	if player and player.sheet != _sheet:
 		_sheet = player.sheet
@@ -413,15 +501,29 @@ func refresh() -> void:
 	if pad:
 		pad.queue_redraw()
 
+func _resource_text(label: String, amount: float, capacity: float) -> String:
+	var value := Game.num("%d / %d" % [int(ceil(maxf(amount, 0.0))), int(capacity)])
+	return label + "  " + ("\u2066" + value + "\u2069" if Game.lang == "fa" else value)
+
+func _refresh_live_resources() -> void:
+	var stamina_max: float = maxf(1.0, Game.max_stamina())
+	var mana_max: float = maxf(1.0, Game.max_mp())
+	st_bar.set_value(player.stamina / stamina_max)
+	mp_bar.set_value(Game.mp / mana_max)
+	st_bar.text = _resource_text(Game.t("Stamina", "استقامت"), player.stamina, stamina_max)
+	mp_bar.text = _resource_text(Game.t("Mana", "مانا"), Game.mp, mana_max)
+
 var _status_key := ""
 
 func _process(_dt: float) -> void:
 	if player == null or st_bar == null:
 		return
+	if is_instance_valid(player.world) and is_instance_valid(pad):
+		player.world.layout_quest_point_labels(pad)
+	notify.clear_boss_action(boss_ui.action_bottom())
 	if _pending_level >= 0 and not boss_ui.banner_showing():
 		_show_level_up()
-	st_bar.set_value(player.stamina / Game.max_stamina())
-	mp_bar.set_value(Game.mp / max(1.0, Game.max_mp()))
+	_refresh_live_resources()
 	if menu_dot.visible:
 		menu_dot.queue_redraw()
 	st_bar.back = Color(0.25, 0.06, 0.04, 0.9) if player.stamina < 30.0 else Color(0.06, 0.04, 0.03, 0.9)
@@ -458,7 +560,7 @@ func _process(_dt: float) -> void:
 	else:
 		_heart_t = 0.0
 	hp_bar.glow = 1.0 if f < 0.3 else 0.0
-	quest.visible = not boss_ui.showing() and quest_l.text != ""
+	quest.visible = not boss_ui.showing() and quest_l.text != "" and not _hide_tides_external_tracker
 	_update_sky()
 
 ## time of day (sun, sunset, moon) and the weather under the minimap

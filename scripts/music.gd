@@ -12,6 +12,8 @@ const RATE := 22050
 const BASE := 220.0
 const TRACK_DIR := "res://assets/audio/music/%s.ogg"
 const AMB_DIR := "res://assets/audio/amb/%s.ogg"
+# Keep the original CC0 recording outside the legacy generated ambience bank.
+const CRYPT_CAVE_PATH := "res://assets/audio/field/crypt_cave.ogg"
 const XFADE := 2.4            # seconds: a region change crossfades this long
 const XFADE_BOSS := 0.9       # a boss fight cuts in faster
 const TAIL := 4.5             # a track starts over this many seconds before its end
@@ -25,9 +27,9 @@ const TRACK_DB := {"boss": 0.5, "dungeon": 0.0, "shrine": 0.0}
 const TRACK_ALIAS := {
 	# (v0.31) the second take of the battle theme for the bosses of chapters 2 and 3 (the first take stays with chapter 1)
 	"boss_arbiter": "boss_b", "boss_glaciertitan": "boss_b", "boss_ignarok": "boss_b", "boss_anvilward": "boss_b", "boss_kondrow": "boss_b", "alborz": "peaks", "alborz_eyrie": "peaks"}
-const AMB_KEYS := ["rain", "wind", "crickets", "birds", "fire", "cave", "water"]
+const AMB_KEYS := ["rain", "wind", "crickets", "birds", "fire", "cave", "crypt_cave", "water"]
 ## each loop's level: the recorded loops, and the synthesised ones (rain; wind and crickets when their files are missing)
-const AMB_DB_FILE := {"wind": -3.0, "crickets": -4.0, "birds": -2.0, "fire": -2.0, "cave": 0.0, "water": -3.0}
+const AMB_DB_FILE := {"wind": -3.0, "crickets": -4.0, "birds": -2.0, "fire": -2.0, "cave": 0.0, "crypt_cave": 0.0, "water": -3.0}
 const AMB_DB_SYNTH := {"rain": -6.0, "wind": -6.0, "crickets": -12.0}
 const PATTERNS := {
 	"title": {"scale": [262, 294, 330, 392, 440], "bass": [131, 98, 110, 131], "tempo": 0.62, "wave": "tri"},
@@ -92,8 +94,9 @@ func _ready() -> void:
 		add_child(a)
 		amb[k] = a
 		_amb_want[k] = false
-		if k != "rain" and ResourceLoader.exists(AMB_DIR % k):
-			var s = load(AMB_DIR % k)
+		var path: String = CRYPT_CAVE_PATH if k == "crypt_cave" else AMB_DIR % k
+		if k != "rain" and ResourceLoader.exists(path):
+			var s = load(path)
 			if s is AudioStreamOggVorbis:
 				s.loop = true
 				a.stream = s

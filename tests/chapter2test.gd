@@ -2,7 +2,7 @@ extends Node
 ## v0.19 checks: chapter 2, "The Sleeper Beneath". The new maps build (the Hoarfrost Vale, the Wyrm's Hollow) with their
 ## art, foes, villager and sounds; the whole story runs through the real talk paths: the Elder's tremor, the Memory
 ## Keeper, the gates (rimeglass east, the Wyrm's door), the three shards (the White Div, Akvan the Div, the vault broken
-## by heavy blows), Hom's two quests (eight wolves, three journal pages) and his shop, Jamshid's frost-steel, the Wyrm Key,
+## by heavy blows), Hom's two quests (track reading and journal reconstruction) and his shop, Jamshid's frost-steel, the Wyrm Key,
 ## the descent, the two new boss fights (their moves, phases, minions), the Wyrm's own music, the end of the chapter
 ## (the epilogue and the ending card), the quest log, saving, the shooters' frost bolts.
 ##   godot --headless --fixed-fps 60 --path . -- --test res://tests/chapter2test.gd
@@ -220,12 +220,13 @@ func run(m: Node) -> void:
 		await frames(4)
 	check("rime_wraith_shoots", w.bossfx.shots.size() > shots0, [shots0, w.bossfx.shots.size()])
 	main.player.global_position = Vector2(300, 760)
-	# eight wolves
-	var wolves := foes("frostwolf")
-	for i in min(8, wolves.size()):
-		wolves[i].die()
-	await frames(3)
-	check("eight_wolves_counted", C.hesk()["wolves_st"] == "ready" and int(C.hesk()["wolves"]) == 8 and C.has_news("hesk"), C.hesk())
+	# The new optional job reads the bank, rather than counting kills.
+	var old_track := Game.quest_point_interact("frostvale", "hom_tracks_old")
+	var new_track := Game.quest_point_interact("frostvale", "hom_tracks_fresh")
+	var cairn := Game.quest_point_interact("frostvale", "hom_bank_cairn")
+	check("safe_bank_report_ready", not old_track.get("advanced", true)
+		and new_track.get("advanced", false) and cairn.get("advanced", false)
+		and C.hesk()["wolves_st"] == "ready" and int(C.hesk()["wolves"]) == 0 and C.has_news("hesk"), C.hesk())
 	# the three pages: walk onto each
 	var page_nodes := []
 	for n in get_tree().get_nodes_in_group("pickups"):
@@ -241,7 +242,23 @@ func run(m: Node) -> void:
 	check("three_pages_found_and_read", page_nodes.size() == 3 and lore_open == 3 and C.hesk()["pages_st"] == "ready", [page_nodes.size(), lore_open, C.hesk()])
 	var gold1: int = int(Game.state["gold"])
 	main.player.global_position = Vector2(300, 830)
-	await talk("hesk")
+	main._on_interact(npc("hesk"))
+	var review: Control = main.hud.dialogue
+	for i in 45:
+		if review.choosing() or not review.visible:
+			break
+		review._block_until = 0
+		review.advance()
+		await frames(1)
+	check("hesk_pays_wolves_but_holds_pages_for_review", review.choosing() and C.hesk()["wolves_st"] == "done"
+		and C.hesk()["pages_st"] == "ready" and int(Game.state["gold"]) == gold1 + int(round(250 * Game.gold_mul())))
+	if review.choosing():
+		review._block_until = 0
+		review._pick(1)
+		await frames(2)
+		await close_dialogue()
+	if main.hud.shop.visible:
+		main.hud.shop.close()
 	check("hesk_pays_both", C.hesk()["wolves_st"] == "done" and C.hesk()["pages_st"] == "done" and int(Game.state["gold"]) >= gold1 + 500, [int(Game.state["gold"]) - gold1])
 
 	# ---- Akvan the Div: its kit, its second phase, its minions; it drops the Shard of Frost and the frost-heart

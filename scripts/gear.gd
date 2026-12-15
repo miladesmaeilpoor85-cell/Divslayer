@@ -161,18 +161,19 @@ static func sell(i: int) -> int:
 	return g
 
 ## found an item: announce it (a toast through Game.item_found)
-static func grant(it: Dictionary) -> String:
+static func grant(it: Dictionary, save_now := true) -> String:
 	var where := add(it)
 	var col: Color = rarity_col(it)
 	var txt := Game.t("Found: ", "پیدا شد: ") + item_name(it) + " (" + stat_label(it) + ")"
 	if where == "worn":
 		txt += Game.t(" — equipped", " — پوشیده شد")
 	Game.item_found.emit(txt, col)
-	Game.save_game()
+	if save_now:
+		Game.save_game()
 	return where
 
 ## a foe falls: now and then it leaves an accessory behind (the chief of a camp always does)
-static func drop_from(type: String, boss: bool) -> void:
+static func drop_from(type: String, boss: bool, save_now := true) -> void:
 	if boss:
 		return
 	var chance := 0.035
@@ -181,4 +182,4 @@ static func drop_from(type: String, boss: bool) -> void:
 		chance = 1.0
 		floor_r = "rare"
 	if randf() < chance:
-		grant(roll(floor_r))
+		grant(roll(floor_r), save_now)

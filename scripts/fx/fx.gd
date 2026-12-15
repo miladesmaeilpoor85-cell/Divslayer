@@ -8,6 +8,8 @@ extends Node2D
 ## Damage numbers also go on the overlay so they are always readable.
 
 const Tex = preload("res://scripts/fx/tex.gd")
+const ARZHANG_PILLAR_FRAMES = preload("res://assets/art/VFX/arzhang-pillar-spark.tres")
+const ARZHANG_PILLAR_SPEED := 16.0 / 15.0 # Eight source frames in the old debris burst's 0.5 s.
 
 ## kind: texture, additive, pool size, lifetime, gravity (px/s²), damping, scale range, grow, align to velocity
 const KIND := {
@@ -41,6 +43,7 @@ var windups: Array = []        # short, class-specific pre-contact cues: {who, d
 var lights: Array = []         # timed light flashes read by the lighting pass: {pos, r, i, c, t, life}
 var quality := 1               # 0 low (fewer particles) / 1 high
 var _drew := false
+var _arzhang_spark: AnimatedSprite2D
 
 func setup(w: Node) -> void:
 	world = w
@@ -135,6 +138,21 @@ func burst(pos: Vector2, col: Color, n := 10, speed := 120.0) -> void:
 		emit("shine", pos, n, col, Vector2.ZERO, 180.0, speed)
 	else:
 		emit("debris", pos, n, col, Vector2.ZERO, 180.0, speed)
+
+## Replace only Arzhang's body-centered crash burst with a flash on the broken pillar.
+## Keep one renderer per world and reuse it across the encounter.
+func arzhang_pillar_impact(where: Vector2) -> void:
+	if not is_instance_valid(_arzhang_spark):
+		_arzhang_spark = AnimatedSprite2D.new()
+		_arzhang_spark.name = "ArzhangPillarSpark"
+		_arzhang_spark.sprite_frames = ARZHANG_PILLAR_FRAMES
+		_arzhang_spark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(_arzhang_spark)
+		_arzhang_spark.animation_finished.connect(_arzhang_spark.hide)
+	_arzhang_spark.stop()
+	_arzhang_spark.global_position = where
+	_arzhang_spark.show()
+	_arzhang_spark.play("default", ARZHANG_PILLAR_SPEED)
 
 ## hit sparks: streaks flying away from the blow (dir), brighter and more for crits
 func sparks(pos: Vector2, n: int, col: Color, dir := Vector2.ZERO) -> void:

@@ -128,7 +128,14 @@ func finish() -> void:
 	done.emit()
 
 func _gui_input(ev: InputEvent) -> void:
-	if on and ((ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed)):
+	if not on:
+		return
+	if ev is InputEventMouseButton and ev.pressed:
+		# Capture wheel and secondary presses on the modal, but do not skip.
+		if ev.button_index == MOUSE_BUTTON_LEFT:
+			finish()
+		accept_event()
+	elif ev is InputEventScreenTouch and ev.pressed:
 		finish()
 		accept_event()
 

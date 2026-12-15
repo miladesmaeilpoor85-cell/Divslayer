@@ -9,18 +9,18 @@ static var _elder_told := ""
 
 const L := {
 	"title": ["The Silent Wind", "بادِ خاموش"],
-	"intro1": ["Zal — the chains beneath Damavand hold, but the Alborz pass has fallen strangely silent.", "زال — زنجیرهای زیر دماوند پابرجا هستند، اما گذرگاه البرز به شکلی غریب خاموش شده است."],
-	"intro2": ["A scout went ahead to find the missing wind. He has not returned. The old cloth markers still point east; follow them, read the gusts, and bring him back alive.", "دیده‌بانی برای یافتن بادِ گمشده پیش‌تر رفت و بازنگشته است. نشانه‌های پارچه‌ای هنوز به شرق اشاره می‌کنند؛ تندبادها را بخوان و او را زنده بازگردان."],
-	"intro3": ["Do not fight the mountain. Watch the warning, let the gust pass, and use the stone shelters.", "با کوه نجنگ. هشدار را ببین، بگذار تندباد بگذرد و از پناهگاه‌های سنگی استفاده کن."],
+	"intro1": ["The chains beneath Damavand hold, but the Alborz pass has fallen strangely silent.", "زنجیرهای زیر دماوند پابرجا هستند، اما گذرگاه البرز به شکلی غریب خاموش شده است."],
+	"intro2": ["A scout went ahead to find the missing wind. He has not returned. Take the north-eastern pass beyond the Ashen Peaks and bring him back alive.", "دیده‌بانی برای یافتن بادِ گمشده پیش‌تر رفت و بازنگشته است. از گذرگاه شمال‌شرقیِ قله‌های خاکستر برو و او را زنده بازگردان."],
+	"intro3": ["Do not fight the mountain. When the cloth snaps taut, wait in a stone shelter and let the gust pass.", "با کوه نجنگ. وقتی پارچه‌ها کشیده شدند، در پناهگاهی سنگی صبر کن تا تندباد بگذرد."],
 	"o_start": ["Speak with Zal", "با زال صحبت کن"],
 	"o_pass": ["Reach the Alborz pass beyond the Ashen Peaks", "از قله‌های خاکستر به گذرگاه البرز برس"],
 	"o_scout": ["Clear the serpent guards and speak with the trapped scout", "پاسداران مارنشان را شکست بده و با دیده‌بان گرفتار صحبت کن"],
 	"o_return": ["Return to Zal with the scout's report", "با گزارش دیده‌بان نزد زال برگرد"],
 	"o_warden": ["Optional: challenge the Gale Warden in the High Eyrie", "اختیاری: دیوِ تندباد را در آشیانهٔ بلند به مبارزه بطلب"],
 	"g_locked": ["The Alborz pass is not ready to be crossed. Zal may know why.", "گذرگاه البرز هنوز برای عبور آماده نیست. شاید زال دلیلش را بداند."],
-	"g_speak": ["Zal asked you to read the wind before entering the pass.", "زال خواسته پیش از ورود به گذرگاه، باد را بخوانی."],
+	"g_speak": ["Speak with Zal before trying to cross the pass.", "پیش از عبور از گذرگاه، با زال صحبت کن."],
 	"g_eyrie_locked": ["The high eyrie is sealed until the scout is brought safely back to Zal.", "آشیانهٔ بلند تا بازگرداندن امنِ دیده‌بان نزد زال مهر شده است."],
-	"e_pass": ["The old markers still point east. Keep to the stone shelters when the cloth snaps taut.", "نشانه‌های کهن هنوز به شرق اشاره می‌کنند. وقتی پارچه‌ها کشیده شدند، به پناهگاه‌های سنگی پناه ببر."],
+	"e_pass": ["The pass is north-east of the Ashen Peaks. Keep to the stone shelters when the cloth snaps taut.", "گذرگاه در شمال‌شرقیِ قله‌های خاکستر است. وقتی پارچه‌ها کشیده شدند، به پناهگاه‌های سنگی پناه ببر."],
 	"e_rescue": ["The scout is still trapped in the pass. The serpent guards have not been driven off.", "دیده‌بان هنوز در گذرگاه گرفتار است. پاسداران مارنشان عقب رانده نشده‌اند."],
 	"e_return1": ["You found him. The scout says the wind was knotted around the narrowest stone throat, not stopped at its source.", "پیدایش کردی. دیده‌بان می‌گوید باد در تنگ‌ترین گلوی سنگی گره خورده بود، نه آن‌که از سرچشمه‌اش بند آمده باشد."],
 	"e_return2": ["That is enough for now. We have opened a safe road into the Alborz. The deeper silence will need another journey.", "برای اکنون همین بس است. راهی امن به البرز گشوده‌ایم. خاموشیِ ژرف‌تر به سفری دیگر نیاز دارد."],
@@ -66,6 +66,9 @@ static func open() -> bool:
 
 static func path_open() -> bool:
 	return open() and step() in ["pass", "rescue", "return", "done"]
+
+static func eyrie_open() -> bool:
+	return open() and step() == "done"
 
 static func set_step(value: String) -> void:
 	st()["step"] = value
@@ -124,9 +127,7 @@ static func has_news(id: String) -> bool:
 
 static func exit_block(to: String) -> String:
 	if to == "alborz_eyrie":
-		if step() not in ["return", "done"]:
-			return line("g_eyrie_locked")
-		return ""
+		return "" if eyrie_open() else line("g_eyrie_locked")
 	if to != "alborz":
 		return ""
 	if not open():
@@ -160,10 +161,10 @@ static func elder_done() -> String:
 		set_step("pass")
 		return line("t_open")
 	if spoken == "return":
-		set_step("done")
 		var gold := 180
 		Game.state["gold"] = int(Game.state.get("gold", 0)) + gold
-		Game.save_game()
+		# Save the reward and completion together, before refreshing the HUD.
+		set_step("done")
 		return fmt("t_gold", [gold]) + "\n" + line("t_done")
 	return ""
 
@@ -176,6 +177,19 @@ static func guards_cleared(world: Node) -> bool:
 		if str(enemy.type) in GUARDS:
 			return false
 	return true
+
+## This authored squad is a quest encounter, not general map population.
+static func guards_saved() -> bool:
+	return path_open() and (bool(st().get("guards_cleared", false)) or bool(st().get("scout_rescued", false)))
+
+static func on_guard_defeat(world: Node, type: String) -> void:
+	if not open() or step() != "rescue" or type not in GUARDS or not is_instance_valid(world) \
+			or world.is_queued_for_deletion() or world.key != "alborz" or world.rush:
+		return
+	if not guards_saved() and guards_cleared(world):
+		# Keep the normal save boundary: Save & quit or travelling records
+		# the clear, without unexpectedly changing the current checkpoint.
+		st()["guards_cleared"] = true
 
 static func scout_lines(world: Node) -> Array:
 	if step() != "rescue":

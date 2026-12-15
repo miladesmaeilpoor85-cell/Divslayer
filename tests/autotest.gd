@@ -21,6 +21,13 @@ func finish_autotest_dialogue() -> void:
 		guard += 1
 		await frames(1)
 	await frames(2)
+func finish_story_dialogue() -> int:
+	var pages := 0
+	while dialogue.visible and not dialogue.choosing() and pages < 24:
+		dialogue.skip_typing()
+		pages += 1
+		await get_tree().process_frame
+	return pages
 
 func map_keys() -> Array:
 	var out := []
@@ -173,6 +180,7 @@ func run(m: Node) -> void:
 	main.player.attack(false)
 	# Multi-frame attacks resolve damage on their configured impact frame.
 	# Wait for that frame before measuring the light-attack result.
+	# Multi-frame attacks apply damage on the impact frame, not at input time.
 	await frames(40)
 	var light: float = h0 - dummy.hp
 	dummy.global_position = main.player.global_position + Vector2(36, 0)
@@ -213,6 +221,8 @@ func run(m: Node) -> void:
 	var opened: bool = main.hud.dialogue.visible and get_tree().paused
 	await finish_autotest_dialogue()
 	report["elder_talk"] = {"opened": opened, "q1": Game.q(1), "unpaused": not get_tree().paused}
+	var pages := await finish_story_dialogue()
+	report["elder_talk"] = {"opened": opened, "pages": pages, "q1": Game.q(1), "unpaused": not get_tree().paused}
 	report["quest_clue_stage_started"] = Game.quest_step("q1") == "forest_clues" and Game.quest_collection("q1", "forest_clues").is_empty()
 	main.goto_map("forest", Vector2(560, 470))
 	await frames(4)
@@ -224,7 +234,10 @@ func run(m: Node) -> void:
 	if wagon_point:
 		main._on_interact(wagon_point)
 		await finish_autotest_dialogue()
+		await finish_story_dialogue()
+	var first_clue_count := Game.quest_collection("q1", "forest_clues").size()
 	var duplicate_clue: Dictionary = Game.quest_point_interact("forest", "forest_wagon")
+	var duplicate_blocked := first_clue_count == 1 and duplicate_clue.is_empty()
 	var banner_point = null
 	for n in get_tree().get_nodes_in_group("quest_points"):
 		if str(n.get_meta("point_id", "")) == "forest_banner":
@@ -233,6 +246,8 @@ func run(m: Node) -> void:
 		main._on_interact(banner_point)
 		await finish_autotest_dialogue()
 	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_clue.is_empty(),
+		await finish_story_dialogue()
+	report["quest_clues"] = {"wagon_spawned": wagon_visible, "duplicate_blocked": duplicate_blocked,
 		"count": Game.quest_collection("q1", "forest_clues").size(), "next_step": Game.quest_step("q1")}
 	var forest_target := Game.quest_target()
 	report["crypt_exit_target"] = forest_target.get("map", "") == "forest" and forest_target.get("kind", "") == "exit"
@@ -375,3 +390,9 @@ func run(m: Node) -> void:
 		printerr("FAIL " + failure)
 	print("AUTOTEST_JSON " + JSON.stringify(report))
 	get_tree().quit(1 if not autotest_failures.is_empty() else 0)
+	var damage_ok := light > 0.0 and heavy > light
+	var clues_ok: bool = (report["elder_talk"]["unpaused"] and duplicate_blocked and report["quest_clues"]["count"] == 2
+		and report["quest_clues"]["next_step"] == "crypt_entry")
+	print(("%s " % ("PASS" if damage_ok else "FAIL")) + "autotest_heavy_damage_exceeds_light " + str([light, heavy]))
+	print(("%s " % ("PASS" if clues_ok else "FAIL")) + "autotest_distinct_clues_unlock_crypt " + str(report["quest_clues"]))
+	get_tree().quit(0 if damage_ok and clues_ok else 1)

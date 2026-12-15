@@ -5,13 +5,15 @@ extends Node2D
 ## Ground marks draw under everything; rocks in flight and bolts draw above.
 ## Times are seconds, distances logical pixels; HTML "px per frame" speeds are multiplied by Game.PXS.
 
+const CIRCLE_CONTACT_PAD := 8.0
+
 var world: Node = null
 var tele: Array = []      # {kind, pos, r | b, w | a, half, t, total, rgb, fire, en, done}
 var waves: Array = []     # {pos, r, max, speed, en, mult, rgb, hit, bot}
 var lobs: Array = []      # {from, to, t, total, r, en, mult, rgb, img, vol, done}
 var shots: Array = []     # {pos, v, life, dmg, col, applies}
 var pools: Array = []     # {rect, life, max, type}
-var laters: Array = []    # {t, en, fn}
+var laters: Array = []    # {t, en, fn, src}
 var air: Node2D
 var clock := 0.0
 var _pd_until := 0.0
@@ -40,8 +42,12 @@ func busy() -> bool:
 	return not (tele.is_empty() and waves.is_empty() and lobs.is_empty() and shots.is_empty())
 
 # ---------------------------------------------------------------- shapes
-func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: Node = null) -> Dictionary:
-	var t := {"kind": "circle", "pos": pos, "r": r, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en, "done": false, "src": _src(en)}
+## Independent timers can name their effect instead of borrowing the owner's last move.
+func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: Node = null, source := "", show_contact_pad := false) -> Dictionary:
+	var t := {"kind": "circle", "pos": pos, "r": r, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en,
+		"done": false, "src": source if source != "" else _src(en)}
+	if show_contact_pad:
+		t["show_contact_pad"] = true
 	tele.append(t)
 	counts["tele"] += 1
 	return t
@@ -69,7 +75,7 @@ func _book(amount: float) -> void:
 		var k := cur_src if cur_src != "" else "?"
 		dmg_by[k] = float(dmg_by.get(k, 0.0)) + amount
 
-func in_circle(t: Dictionary, pad := 8.0) -> bool:
+func in_circle(t: Dictionary, pad := CIRCLE_CONTACT_PAD) -> bool:
 	return pc().distance_to(t["pos"]) < float(t["r"]) + pad
 
 func in_lane(t: Dictionary) -> bool:
@@ -146,8 +152,17 @@ func knock(v: Vector2) -> void:
 func wave(pos: Vector2, max_r: float, speed: float, en: Node, mult: float, rgb := Color8(255, 140, 60)) -> void:
 	waves.append({"pos": pos, "r": 8.0, "max": max_r, "speed": speed * Game.PXS, "en": en, "mult": mult, "rgb": rgb, "hit": false, "src": _src(en)})
 
-func lob(from: Vector2, to: Vector2, sec: float, r: float, en: Node, mult: float, rgb: Color, img := "", v: Dictionary = {}) -> void:
-	lobs.append({"from": from, "to": to, "t": sec, "total": sec, "r": r, "en": en, "mult": mult, "rgb": rgb, "img": img, "vol": v, "done": false, "src": _src(en)})
+func lob(from: Vector2, to: Vector2, sec: float, r: float, en: Node, mult: float, rgb: Color, img := "", v: Dictionary = {},
+		mark_full_hit := false) -> void:
+	lobs.append({"from": from, "to": to, "t": sec, "total": sec, "r": r, "en": en, "mult": mult, "rgb": rgb,
+		"img": img, "vol": v, "done": false, "src": _src(en), "mark_full_hit": mark_full_hit})
+
+func _lob_impact_radius(rock: Dictionary) -> float:
+	return float(rock["r"]) + 8.0
+
+## Keep the visible warning tied to the same radius used for damage when opted in.
+func _lob_warning_radius(rock: Dictionary) -> float:
+	return _lob_impact_radius(rock) if rock.get("mark_full_hit", false) else float(rock["r"])
 
 func shoot(en: Node, n: int, speed: float, mult: float, col: Color, applies := "", off := 0.0, at = null) -> void:
 	var c: Vector2 = at if at != null else en.center()
@@ -169,7 +184,20 @@ func pool_at(feet: Vector2) -> String:
 
 ## game-time delay that dies with its boss and waits while the game is paused (V18.later)
 func later(en: Node, sec: float, fn: Callable) -> void:
-	laters.append({"t": sec, "en": en, "fn": fn})
+	laters.append({"t": sec, "en": en, "fn": fn, "src": _src(en)})
+
+## What the player should react to now, using live effects rather than a second timer.
+func move_cue(en: Node, source: String) -> String:
+	for effect in tele:
+		if effect["en"] == en and effect["src"] == source and not effect["done"]:
+			return "windup"
+	for effect in waves:
+		if effect["en"] == en and effect["src"] == source:
+			return "waves"
+	for effect in laters:
+		if effect["en"] == en and effect["src"] == source:
+			return "waves"
+	return ""
 
 ## remove every transient effect owned by this boss encounter.
 ## Phase changes and boss death must not leave bolts or damaging pools behind.
@@ -230,7 +258,7 @@ func _physics_process(dt: float) -> void:
 				world.burst(b["to"], b["rgb"], 14, 140.0)
 				world.shake(4.0)
 				Sfx.play("trap", -4.0)
-				if pc().distance_to(b["to"]) < float(b["r"]) + 8.0 and _alive(b["en"]):
+				if pc().distance_to(b["to"]) < _lob_impact_radius(b) and _alive(b["en"]):
 					cur_src = b["src"]
 					hit_v(b["vol"], b["en"], float(b["mult"]))
 					cur_src = ""
@@ -276,18 +304,28 @@ func _ring_dashed(c: Vector2, r: float, col: Color, width: float) -> void:
 		var a0 := off + TAU * i / n
 		draw_arc(c, r, a0, a0 + TAU / n * 0.6, 6, col, width, true)
 
+## Opt-in only: some circle impacts use the default body/contact margin.
+func _circle_warning_radius(t: Dictionary) -> float:
+	return float(t["r"]) + (CIRCLE_CONTACT_PAD if t.get("show_contact_pad", false) else 0.0)
+
 func _draw() -> void:
 	for p in pools:
 		var k: float = clamp(float(p["life"]) / 0.6, 0.0, 1.0) * clamp((float(p["max"]) - float(p["life"])) / 0.4, 0.0, 1.0)
 		var r: Rect2 = p["rect"]
 		var c := r.get_center()
+		var marked: bool = world != null and world.key == "shadowfen" and p["type"] == "poison"
 		draw_set_transform(c, 0.0, Vector2(1.0, 0.62))
-		draw_circle(Vector2.ZERO, r.size.x * 0.55, Color(0.35, 0.7, 0.25, 0.32 * k))
+		draw_circle(Vector2.ZERO, r.size.x * (0.48 if marked else 0.55), Color(0.35, 0.7, 0.25, 0.32 * k))
 		draw_circle(Vector2.ZERO, r.size.x * 0.4, Color(0.45, 0.85, 0.3, 0.3 * k))
 		for i in 3:
 			var bx := Vector2(cos(clock * 1.3 + i * 2.1), sin(clock * 1.7 + i * 1.3)) * r.size.x * 0.28
 			draw_circle(bx, 3.0 + 1.5 * sin(clock * 5.0 + i), Color(0.75, 1.0, 0.55, 0.55 * k))
 		draw_set_transform(Vector2.ZERO)
+		if marked:
+			# The decorative liquid can fade, but the live hazard stays legible
+			# through its last frame. Unlike static pools, it has no L brackets.
+			draw_rect(r, Color8(20, 29, 21), false, 5.0)
+			draw_rect(r, Color8(204, 229, 194), false, 2.5)
 	_draw_boss_ground()
 	for t in tele:
 		var k: float = clamp(1.0 - float(t["t"]) / max(0.001, float(t["total"])), 0.0, 1.0)
@@ -295,7 +333,7 @@ func _draw() -> void:
 		match str(t["kind"]):
 			"circle":
 				var p: Vector2 = t["pos"]
-				var r: float = t["r"]
+				var r := _circle_warning_radius(t)
 				draw_circle(p, r, Color(c, 0.13))
 				var rk: float = max(1.0, r * k)
 				draw_circle(p, rk, Color(c, 0.12))
@@ -339,7 +377,7 @@ func _draw() -> void:
 	for b in lobs:
 		var k: float = 1.0 - float(b["t"]) / float(b["total"])
 		var c: Color = b["rgb"]
-		var r: float = b["r"]
+		var r := _lob_warning_radius(b)
 		draw_circle(b["to"], r, Color(c, 0.13))
 		draw_circle(b["to"], max(1.0, r * k), Color(c, 0.28))
 		_ring_dashed(b["to"], r, Color(c, 0.55 + 0.4 * k), 2.0)
