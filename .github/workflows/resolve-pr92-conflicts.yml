@@ -1,0 +1,72 @@
+name: Resolve PR #92 Conflicts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-conflicts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR #92 branch
+        uses: actions/checkout@v4
+        with:
+          ref: agent/offline-player-baseline
+          fetch-depth: 0
+
+      - name: Configure git user
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge origin/main without commit
+        run: |
+          git fetch origin main
+          git merge origin/main --no-commit --no-ff || true
+
+      - name: Keep main version of android QA emulator scripts
+        run: |
+          git checkout --theirs .github/scripts/android-qa-emulator.sh || git checkout origin/main -- .github/scripts/android-qa-emulator.sh
+          git checkout --theirs .github/scripts/android-qa-touch-emulator.sh || git checkout origin/main -- .github/scripts/android-qa-touch-emulator.sh
+
+      - name: Resolve conflicts in tools/run_all_tests.sh
+        run: |
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+
+          p = Path("tools/run_all_tests.sh")
+          text = p.read_text()
+
+          pattern = re.compile(r"<<<<<<< .*?\n(.*?)=======\n(.*?)>>>>>>> .*?\n", re.DOTALL)
+
+          def resolve_block(match):
+              ours = match.group(1)
+              theirs = match.group(2)
+              ours_m = re.search(r"for t in (.*?); do", ours, re.DOTALL)
+              theirs_m = re.search(r"for t in (.*?); do", theirs, re.DOTALL)
+              if ours_m and theirs_m:
+                  tests = list(dict.fromkeys(theirs_m.group(1).split() + ours_m.group(1).split()))
+                  return f"for t in {' '.join(tests)}; do\n"
+              combined = []
+              seen = set()
+              for line in (theirs + ours).splitlines(keepends=True):
+                  if line not in seen:
+                      seen.add(line)
+                      combined.append(line)
+              return "".join(combined)
+
+          resolved = pattern.sub(resolve_block, text)
+          assert "<<<<<<<" not in resolved and "=======" not in resolved and ">>>>>>>" not in resolved, "Conflict markers remain!"
+          p.write_text(resolved)
+          EOF
+          bash -n tools/run_all_tests.sh
+          ! grep -nE '^(<<<<<<<|=======|>>>>>>>)' tools/run_all_tests.sh
+
+      - name: Commit and push resolved merge
+        run: |
+          git add .github/scripts/android-qa-emulator.sh .github/scripts/android-qa-touch-emulator.sh tools/run_all_tests.sh
+          git commit -m "chore: merge main into PR #92 and resolve conflicts"
+          git push origin agent/offline-player-baseline

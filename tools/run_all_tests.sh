@@ -33,7 +33,7 @@ run_godot() {
 }
 
 test_index=0
-for t in windgusttest quittest achtest offlineagenttest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest mapintegritytest texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest skilltest animationtest warriorreviewtest; do
+for t in windgusttest spawntest spawncleartest quittest achtest rushtest audiotest shrinetest chapter2test chapter3test chapter4test tutorialtest questpointtest texttest v24fixtest sigtest v26fixtest v27fixtest v28portraittest trialtest contracttest elitetest anvilwardtest ashkbustest difftest storytest forgetest alchemytest geartest tolltest stealthtest blocktest uitest fxtest bossfxcleartest bosstest skilltest animationtest warriorreviewtest contactwinduptest offlineagenttest mapintegritytest; do
   current_index=$test_index
   test_index=$((test_index + 1))
   if (( current_index % shard_count != shard_index )); then
@@ -46,6 +46,11 @@ for t in windgusttest quittest achtest offlineagenttest rushtest audiotest shrin
   crashes=$(printf '%s\n' "$r" | grep -c 'signal 11' || true)
   errors=$(printf '%s\n' "$r" | grep -Ec 'SCRIPT ERROR|Parse Error|Invalid polygon data' || true)
   printf '== %s exit=%s pass=%s fail=%s crash=%s errors=%s\n' "$t" "$status" "$passes" "$fails" "$crashes" "$errors" >> "$out"
+  # Stream focused enemy-spawn regression evidence into CI logs.
+  printf 'TEST_RESULT %s exit=%s pass=%s fail=%s crash=%s errors=%s\n' "$t" "$status" "$passes" "$fails" "$crashes" "$errors"
+  if [[ "$t" == "spawntest" || "$t" == "spawncleartest" ]]; then
+    printf '%s\n' "$r" | grep -E 'SPAWNTEST_JSON|SPAWNCLEARTEST_JSON' || true
+  fi
   printf '%s\n' "$r" | grep -E '^FAIL|SCRIPT ERROR|Parse Error|Invalid polygon data|signal 11' | head -10 >> "$out" || true
   if [[ $status -ne 0 || $fails -gt 0 || $crashes -gt 0 || $errors -gt 0 ]]; then
     failed=1
@@ -75,6 +80,9 @@ if (( shard_index == 0 )); then
 else
   echo "AUTOTEST_ASSIGNED_TO_SHARD_0" | tee -a "$out"
 fi
+
+echo "=== Godot test summary: $out ==="
+cat "$out"
 
 if [[ $failed -ne 0 ]]; then
   echo "TESTS_FAILED shard=$shard_index/$shard_count" | tee -a "$out"
