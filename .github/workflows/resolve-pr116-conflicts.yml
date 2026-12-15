@@ -10,21 +10,20 @@ jobs:
   resolve:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout PR #116 branch
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: fix/zal-jamshid-handoff
+          ref: main
           fetch-depth: 0
 
-      - name: Merge origin/main without commit
+      - name: Create clean branch from origin/main and squash-merge PR #116
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git merge origin/main --no-commit --no-ff || true
-
-      - name: Keep origin/main for android-qa files
-        run: |
-          git checkout --theirs -- .github/scripts/android-qa-touch-emulator.sh .github/workflows/android-qa-apk.yml
+          git checkout -B fix/zal-jamshid-handoff-clean origin/main
+          git merge --squash origin/fix/zal-jamshid-handoff || true
+          git checkout HEAD -- .github/workflows/ .github/scripts/android-qa-touch-emulator.sh
+          git clean -fd .github/workflows/
 
       - name: Resolve CSV, JSON, and text conflicts
         run: |
@@ -33,7 +32,6 @@ jobs:
           import pathlib
           import re
           import subprocess
-          import sys
 
           def git_show(stage_path):
               p = subprocess.run(["git", "show", stage_path], capture_output=True, text=True)
@@ -109,7 +107,7 @@ jobs:
                   return theirs
               if theirs == base:
                   return ours
-              return ours
+              return theirs
 
           def resolve_json_file(path):
               ours_s = git_show(f":2:{path}")
@@ -201,6 +199,10 @@ jobs:
             exit 1
           fi
           git add -A
-          rm -f .github/workflows/resolve-pr116-conflicts.yml && git rm -f --ignore-unmatch .github/workflows/resolve-pr116-conflicts.yml
-          git commit -m "chore: merge main into fix/zal-jamshid-handoff and resolve conflicts for PR #116"
-          git push origin HEAD:fix/zal-jamshid-handoff
+          if [ -n "$(git status --porcelain -- .github/workflows/)" ]; then
+            echo "Error: .github/workflows/ has changes!"
+            git status --porcelain -- .github/workflows/
+            exit 1
+          fi
+          git commit -m "feat: polish Chapter I route, Arzhang encounter and rematch (rebased PR #116)"
+          git push -f origin fix/zal-jamshid-handoff-clean
