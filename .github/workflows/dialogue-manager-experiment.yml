@@ -1,0 +1,195 @@
+name: Dialogue Manager isolated experiment
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/dialogue-manager/**"
+      - ".github/workflows/dialogue-manager-experiment.yml"
+  push:
+    branches:
+      - "experiment/dialogue-manager-toll-20261129"
+    paths:
+      - "experiments/dialogue-manager/**"
+      - ".github/workflows/dialogue-manager-experiment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dialogue-manager-experiment-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dialogue-manager-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_SHA256: "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+      UPSTREAM_DIALOGUE_MANAGER_COMMIT: "bbf9d2a5f6a9eaa276310eea8b1379a936239d2e"
+    steps:
+      - name: Check out Divslayer
+        uses: actions/checkout@v4
+
+      - name: Download and verify Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl --fail --location --silent --show-error \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip" \
+            --output "$RUNNER_TEMP/godot/godot.zip"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot/godot.zip" | sha256sum --check -
+          unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          ln -sf "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Download pinned MIT Dialogue Manager source
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/dialogue-manager.zip"
+          curl --fail --location --silent --show-error \
+            "https://github.com/nathanhoad/godot_dialogue_manager/archive/$UPSTREAM_DIALOGUE_MANAGER_COMMIT.zip" \
+            --output "$archive"
+          unzip -q "$archive" -d "$RUNNER_TEMP/dialogue-manager"
+          source_dir="$RUNNER_TEMP/dialogue-manager/godot_dialogue_manager-$UPSTREAM_DIALOGUE_MANAGER_COMMIT/addons/dialogue_manager"
+          test -s "$source_dir/dialogue_manager.gd"
+          test -s "$source_dir/LICENSE"
+          mkdir -p experiments/dialogue-manager/sandbox/addons
+          cp -R "$source_dir" experiments/dialogue-manager/sandbox/addons/dialogue_manager
+          cmp "$source_dir/LICENSE" experiments/dialogue-manager/sandbox/addons/dialogue_manager/LICENSE
+
+      - name: Import the isolated Godot sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd experiments/dialogue-manager/sandbox
+          godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/dialogue-manager-import.log"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$RUNNER_TEMP/dialogue-manager-import.log"; then
+            echo "::error::Godot reported a script or autoload error during sandbox import."
+            exit 1
+          fi
+
+      - name: Run Dialogue Manager sandbox smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd experiments/dialogue-manager/sandbox
+          set +e
+          godot --headless --path . --quit-after 1800 2>&1 | tee "$RUNNER_TEMP/dialogue-manager-smoke.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload|FAIL " "$RUNNER_TEMP/dialogue-manager-smoke.log"; then
+            echo "::error::Dialogue Manager sandbox smoke checks reported a failure."
+            exit 1
+          fi
+          grep -F 'DIALOGUE_MANAGER_EXPERIMENT_JSON' "$RUNNER_TEMP/dialogue-manager-smoke.log"
+          exit "$status"
+
+      - name: Stage add-on and autoload only for disposable full-game integration test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp project.godot "$RUNNER_TEMP/project.godot.original"
+          mkdir -p addons
+          cp -R experiments/dialogue-manager/sandbox/addons/dialogue_manager addons/dialogue_manager
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project.godot")
+          content = path.read_text(encoding="utf-8")
+          section = "[autoload]"
+          setting = 'DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"'
+          if section not in content:
+              raise SystemExit("project.godot has no [autoload] section")
+          before, after = content.split(section, 1)
+          if "DialogueManager=" not in after.split("\n[", 1)[0]:
+              content = before + section + "\n" + setting + after
+          # Godot 4.7.2 has a documented race in parallel CSV translation imports.
+          # Divslayer's asset-rights CSV is reimported during a clean full-project scan.
+          # Disable parallel import only in this disposable CI copy; never change production project settings.
+          editor_section = "[editor]"
+          setting = "import/use_multiple_threads=false"
+          if editor_section in content:
+              before, after = content.split(editor_section, 1)
+              if setting not in after.split("\n[", 1)[0]:
+                  content = before + editor_section + "\n" + setting + "\n" + after
+          else:
+              content += "\n" + editor_section + "\n" + setting + "\n"
+          path.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Import full game with temporary Dialogue Manager runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/full-game-dialogue-import.log"
+          set +e
+          godot --headless --editor --path . --quit 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log"; then
+            echo "::error::The disposable full-game import reported a script or autoload error."
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Test adapter against actual Game and dialogue.gd
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/full-game-dialogue-ui.log"
+          set +e
+          godot --headless --path . -- --test res://experiments/dialogue-manager/full_game_ui_test.gd 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|FAIL " "$log"; then
+            echo "::error::Full-game UI integration checks failed."
+            exit 1
+          fi
+          grep -F 'DIALOGUE_MANAGER_FULL_GAME_UI_JSON' "$log"
+          exit "$status"
+
+      - name: Test every Ashkbus parley branch through Dialogue Manager and the live game resolver
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/dialogue-manager-parley-routes.log"
+          set +e
+          godot --headless --path . -- --test res://experiments/dialogue-manager/parley_route_test.gd 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|FAIL " "$log"; then
+            echo "::error::Dialogue Manager parley route integration checks failed."
+            exit 1
+          fi
+          grep -F 'DIALOGUE_MANAGER_PARLEY_ROUTES_JSON' "$log"
+          exit "$status"
+
+      - name: Run existing Thornwood Toll end-to-end route regression with temporary runtime present
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/full-game-thornwood-toll-regression.log"
+          set +e
+          godot --headless --path . -- --test res://tests/tolltest.gd 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|FAIL " "$log"; then
+            echo "::error::Existing Thornwood Toll route regression reported a failure."
+            exit 1
+          fi
+          grep -F 'TOLLTEST_JSON' "$log"
+          exit "$status"
+
+      - name: Restore project settings and remove staged add-on
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -s "$RUNNER_TEMP/project.godot.original"; then
+            cp "$RUNNER_TEMP/project.godot.original" project.godot
+          fi
+          rm -rf addons/dialogue_manager

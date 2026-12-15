@@ -134,9 +134,13 @@ func run(m: Node) -> void:
 	check("entry_and_return_are_on_opposite_edges",
 		Vector2(float(data.get("playerStart", {}).get("x", 0)), float(data.get("playerStart", {}).get("y", 0))).y > 900.0
 		and return_exit_found)
-	check("map_uses_existing_ground_placeholder",
-		str(map_data.get("groundFile", "")) == "frostvale_ground.jpg"
-		and ResourceLoader.exists("res://assets/art/Maps/frostvale_ground.jpg"))
+	var alborz_ground_path := "res://assets/art/Maps/alborz_ground.svg"
+	var alborz_ground_texture: Texture2D = load(alborz_ground_path) as Texture2D
+	var alborz_ground_image: Image = alborz_ground_texture.get_image() if alborz_ground_texture != null else null
+	check("alborz_uses_dedicated_high_altitude_ground",
+		str(map_data.get("groundFile", "")) == "alborz_ground.svg"
+		and alborz_ground_image != null and not alborz_ground_image.is_empty()
+		and alborz_ground_image.get_width() >= 1400 and alborz_ground_image.get_height() >= 1100)
 	check("map_title_is_localized",
 		Game.map_title("alborz") == "گذرگاهِ البرز")
 
@@ -157,6 +161,26 @@ func run(m: Node) -> void:
 	check("scout_and_three_guard_types_spawn", npc("alborz_scout") != null
 		and w.stats["enemies"] == 3
 		and w.wall_rects.size() >= 10, [w.stats, w.wall_rects.size()])
+	var scout_look := ""
+	for npc_data in data.get("npcs", []):
+		if str(npc_data.get("id", "")) == "alborz_scout":
+			scout_look = str(npc_data.get("look", ""))
+	var scout_node := npc("alborz_scout")
+	var scout_sprite: AnimatedSprite2D = scout_node.get_node_or_null("CharacterSprite") as AnimatedSprite2D if scout_node != null else null
+	var scout_frames: SpriteFrames = scout_sprite.sprite_frames if scout_sprite != null else null
+	check("alborz_scout_uses_dedicated_three_direction_sprite",
+		scout_look == "alborz_scout" and scout_frames != null
+		and scout_frames.has_animation("walk_down") and scout_frames.get_frame_count("walk_down") == 4
+		and ResourceLoader.exists("res://assets/art/Npcs/alborz_scout.svg"),
+		{"look": scout_look, "sprite": scout_sprite != null,
+		"walk_frames": scout_frames.get_frame_count("walk_down") if scout_frames != null and scout_frames.has_animation("walk_down") else 0})
+	var alborz_prop_ids := {}
+	for object_data in map_data.get("objects", []):
+		alborz_prop_ids[str(object_data.get("sprite", ""))] = true
+	check("alborz_uses_dedicated_props",
+		alborz_prop_ids.has("alborz_shelter_wall") and alborz_prop_ids.has("alborz_cairn")
+		and alborz_prop_ids.has("alborz_scree_boulder") and alborz_prop_ids.has("alborz_streamer_pole"),
+		alborz_prop_ids.keys())
 
 	# Wind phase and cover are checked in logical map coordinates. The contribution never accumulates.
 	var controller = w.wind_zones[0]["controller"]
@@ -225,6 +249,18 @@ func run(m: Node) -> void:
 	await frames(10)
 	main.player.invuln = 99999.0
 	var eyrie_world = main.world
+	var eyrie_data := Game.map_data("alborz_eyrie")
+	var eyrie_ground_path := "res://assets/art/Maps/alborz_eyrie_ground.svg"
+	var eyrie_ground_texture: Texture2D = load(eyrie_ground_path) as Texture2D
+	var eyrie_ground_image: Image = eyrie_ground_texture.get_image() if eyrie_ground_texture != null else null
+	check("high_eyrie_uses_dedicated_summit_ground",
+		str(eyrie_data.get("groundFile", "")) == "alborz_eyrie_ground.svg"
+		and eyrie_ground_image != null and not eyrie_ground_image.is_empty()
+		and eyrie_ground_image.get_width() >= 1000 and eyrie_ground_image.get_height() >= 820)
+	var eyrie_ground_node: Sprite2D = eyrie_world.get_node_or_null("Ground") as Sprite2D
+	check("high_eyrie_ground_is_visible_in_runtime",
+		eyrie_ground_node != null and eyrie_ground_node.visible and eyrie_ground_node.texture != null
+		and eyrie_world.get_node_or_null("Terrain") == null)
 	var gale_warden: Node = null
 	for enemy in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(enemy) and enemy.world == eyrie_world and enemy.type == "alborzwarden":
@@ -239,9 +275,43 @@ func run(m: Node) -> void:
 		check("gale_warden_uses_three_separate_telegraphed_lanes",
 			gale_warden.moves.has("crosswind") and eyrie_world.bossfx.tele.size() == 3,
 			{"moves": gale_warden.moves, "telegraphs": eyrie_world.bossfx.tele.size()})
-		check("gale_warden_has_three_health_phases_and_procedural_silhouette",
-			Game.boss_cfg("alborzwarden").get("phases", []) == [0.66, 0.33]
-			and gale_warden.over != null and (gale_warden.anim == null or not gale_warden.anim.visible))
+		var warden_meta: Dictionary = Game.manifest.get("enemies", {}).get("alborzwarden", {})
+		var warden_texture: Texture2D = preload("res://scripts/sheets.gd").load_base64_webp_parts("Enemies", warden_meta.get("base64Parts", []))
+		var warden_image: Image = warden_texture.get_image() if warden_texture != null else null
+		check("gale_warden_four_frame_webp_atlas_is_loaded",
+			warden_image != null and not warden_image.is_empty()
+			and warden_image.get_width() == 592 and warden_image.get_height() == 156
+			and warden_image.detect_alpha() != Image.ALPHA_NONE
+			and int(warden_meta.get("frames", 0)) == 4
+			and int(warden_meta.get("cellW", 0)) == 148
+			and int(warden_meta.get("cellH", 0)) == 156)
+		var warden_frames: SpriteFrames = gale_warden.anim.sprite_frames if gale_warden.anim != null else null
+		var warden_phases: Array = Game.boss_cfg("alborzwarden").get("phases", [])
+		check("gale_warden_has_three_health_phases",
+			warden_phases.size() == 2 and is_equal_approx(float(warden_phases[0]), 0.66)
+			and is_equal_approx(float(warden_phases[1]), 0.33), warden_phases)
+		check("gale_warden_dedicated_sprite_visible_at_two_x_density",
+			gale_warden.over != null and gale_warden.anim != null and gale_warden.anim.visible
+			and warden_frames != null and warden_frames.has_animation("v0")
+			and warden_frames.get_frame_count("v0") == 4
+			and is_equal_approx(gale_warden.anim_base_scale.x, 0.5)
+			and absf(gale_warden.anim.scale.x - 0.5) < 0.08,
+			{"visible": gale_warden.anim.visible if gale_warden.anim != null else false,
+			"frames": warden_frames.get_frame_count("v0") if warden_frames != null else 0,
+			"scale": gale_warden.anim.scale if gale_warden.anim != null else Vector2.ZERO})
+		gale_warden.call("_warden_pose_start", 0.74)
+		check("gale_warden_attack_starts_with_anticipation",
+			gale_warden.anim.frame == 1 and gale_warden.warden_pose_step == 0)
+		gale_warden.call("_warden_pose_tick", 0.75)
+		check("gale_warden_attack_plays_downstroke",
+			gale_warden.anim.frame == 2 and gale_warden.warden_pose_step == 1)
+		gale_warden.call("_warden_pose_tick", 0.19)
+		check("gale_warden_attack_plays_recovery",
+			gale_warden.anim.frame == 3 and gale_warden.warden_pose_step == 2)
+		gale_warden.call("_warden_pose_tick", 0.55)
+		check("gale_warden_returns_to_idle_wing_cycle",
+			gale_warden.warden_pose_step == -1 and gale_warden.anim.is_playing()
+			and gale_warden.anim.animation == "v0")
 	main.goto_map("alborz", Vector2(1290, 520))
 	await frames(5)
 

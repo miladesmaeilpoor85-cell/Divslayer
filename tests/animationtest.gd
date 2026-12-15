@@ -17,6 +17,10 @@ func check(label: String, ok: bool, info = null) -> void:
 		fails.append(label)
 	printerr(("PASS " if ok else "FAIL ") + label + ("" if info == null else "  " + str(info)))
 
+func frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
 func make_test_sheet(columns: int) -> Texture2D:
 	var cell_w := 16
 	var cell_h := 12
@@ -68,6 +72,25 @@ func run(_main: Node) -> void:
 		check("hero_folio_%s_finishes_the_frame_blend" % calling,
 			showcase.texture == next_texture and overlay != null and overlay.texture == null)
 		showcase.free()
+
+	# Mage Starter's casting visual is a separate front-only one-shot; it must not
+	# alter the three-direction walk/idle/attack sheet.
+	var mage_cast_front := Sheets.mage_starter_cast_front_frames()
+	check("mage_starter_cast_front_atlas_loaded", mage_cast_front != null)
+	if mage_cast_front != null:
+		check("mage_starter_cast_front_has_twelve_frames",
+			mage_cast_front.has_animation("cast_front")
+			and mage_cast_front.get_frame_count("cast_front") == 12)
+		check("mage_starter_cast_front_uses_eight_fps_one_shot",
+			is_equal_approx(mage_cast_front.get_animation_speed("cast_front"), 8.0)
+			and not mage_cast_front.get_animation_loop("cast_front"))
+		var mage_cast_first := mage_cast_front.get_frame_texture("cast_front", 0) as AtlasTexture
+		var mage_cast_last := mage_cast_front.get_frame_texture("cast_front", 11) as AtlasTexture
+		check("mage_starter_cast_front_cells_are_160x285",
+			mage_cast_first != null and mage_cast_first.get_size() == Vector2(160, 285)
+			and mage_cast_last != null and mage_cast_last.get_size() == Vector2(160, 285))
+	check("mage_starter_cast_front_feet_pivot_is_centered",
+		Sheets.mage_starter_cast_front_offset() == Vector2(-80, -270))
 
 	var hero_manifest: Dictionary = Game.manifest.get("heroes", {})
 	var hero_names: Array = hero_manifest.keys()
@@ -201,6 +224,54 @@ func run(_main: Node) -> void:
 	check("negative_reach_is_clamped_to_zero",
 		PlayerCombat.swing_box_for(combat_body, "down", -12.0) == combat_body.grow(4.0))
 
+	# Short attack inputs survive the end of a cooldown or delayed contact, but never
+	# auto-fire after death, blocking or an ultimate has taken control.
+	check("attack_buffer_accepts_input_during_pending_contact",
+		PlayerCombat.should_buffer_attack_input(false, false, false, 0.10, true))
+	check("attack_buffer_accepts_input_during_remaining_cooldown",
+		PlayerCombat.should_buffer_attack_input(false, false, false, 0.12, false))
+	check("attack_buffer_does_not_queue_when_attack_is_ready",
+		not PlayerCombat.should_buffer_attack_input(false, false, false, 0.0, false))
+	check("attack_buffer_does_not_queue_after_death",
+		not PlayerCombat.should_buffer_attack_input(true, false, false, 0.12, true))
+	check("attack_buffer_does_not_queue_while_blocking",
+		not PlayerCombat.should_buffer_attack_input(false, true, false, 0.12, true))
+	check("attack_buffer_does_not_queue_during_ultimate",
+		not PlayerCombat.should_buffer_attack_input(false, false, true, 0.12, true))
+	check("attack_buffer_rejects_zero_or_negative_window",
+		not PlayerCombat.should_buffer_attack_input(false, false, false, 0.12, false, 0.0))
+	check("attack_buffer_keeps_heavy_hold_until_release",
+		PlayerCombat.buffer_time_after_release(0.001, true) == PlayerCombat.ATTACK_BUFFER_WINDOW)
+	check("attack_buffer_does_not_extend_light_tap_on_release",
+		is_equal_approx(PlayerCombat.buffer_time_after_release(0.12, false), 0.12))
+	check("attack_buffer_does_not_create_new_buffer_after_expiry",
+		is_equal_approx(PlayerCombat.buffer_time_after_release(0.0, true), 0.0))
+	check("attack_buffer_covers_standard_light_cooldown",
+		is_equal_approx(PlayerCombat.ATTACK_BUFFER_WINDOW, 0.30))
+
+	check("attack_buffer_flushes_after_cooldown_and_contact_clear",
+		PlayerCombat.can_release_buffered_attack(0.01, 0.0, false, false, false, false))
+	check("attack_buffer_waits_for_cooldown",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.01, false, false, false, false))
+	check("attack_buffer_waits_for_delayed_contact",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, true, false, false, false))
+	check("attack_buffer_expires_without_auto_fire",
+		not PlayerCombat.can_release_buffered_attack(0.0, 0.0, false, false, false, false))
+	check("attack_buffer_is_cleared_on_death",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, true, false, false))
+	check("attack_buffer_is_cleared_on_block",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, false, true, false))
+	check("attack_buffer_is_cleared_on_ultimate",
+		not PlayerCombat.can_release_buffered_attack(0.10, 0.0, false, false, false, true))
+	check("attack_charge_cancels_when_scene_tree_pauses",
+		PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_PAUSED))
+	check("attack_charge_cancels_when_android_app_pauses",
+		PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_APPLICATION_PAUSED))
+	check("attack_charge_cancels_when_application_loses_focus",
+		PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_APPLICATION_FOCUS_OUT))
+	check("attack_charge_is_not_cancelled_when_application_regains_focus",
+		not PlayerCombat.should_cancel_attack_charge_on_notification(NOTIFICATION_APPLICATION_FOCUS_IN))
+
 
 	# Direction changes must preserve normalized gait phase instead of snapping
 	# the next facing's walk clip back to its first contact pose.
@@ -278,6 +349,106 @@ func run(_main: Node) -> void:
 	check("all_enemy_sprite_sheets_checked", checked_enemy_sheets == expected_enemy_sheets,
 		{"checked": checked_enemy_sheets, "expected": expected_enemy_sheets})
 	Sheets.forget_enemies()
+
+	# Exercise the mobile multi-touch interruption path with each real Player class.
+	# Holding Attack during cooldown queues a heavy-capable input; Dodge must cancel
+	# it before the later finger-up event can dispatch attack_release().
+	Game.testing = true
+	for calling in ["warrior", "mage", "rogue", "paladin"]:
+		Game.new_game(calling)
+		if _main.player == null:
+			_main.start_world()
+			await frames(5)
+		_main.goto_map("trial", Vector2(450.0, 520.0))
+		await frames(5)
+
+		var buffer_hero: Node = _main.player
+		buffer_hero.dead = false
+		buffer_hero.stamina = 100.0
+		buffer_hero.dodge_cd = 0.0
+		buffer_hero.blocking = false
+		buffer_hero.caster.cds.clear()
+		buffer_hero.caster.roar_t = 0.0
+		buffer_hero.caster.spin_t = 0.0
+		buffer_hero.caster.dance = {}
+		buffer_hero.cancel_attack_charge()
+		buffer_hero._cancel_pending_attack()
+		buffer_hero.atk_cd = 0.20
+		var swings_before_dodge: int = buffer_hero.swings
+		buffer_hero.hold_attack = true
+		buffer_hero.attack_press()
+		buffer_hero.charge = buffer_hero.HEAVY_AT
+		var attack_was_queued: bool = buffer_hero.charging and buffer_hero._attack_buffer_time > 0.0
+		var cooldown_before_dodge: float = buffer_hero.atk_cd
+		buffer_hero.dodge()
+		buffer_hero.hold_attack = false
+		buffer_hero.attack_release()
+		check("runtime_%s_attack_input_queues_during_cooldown" % calling, attack_was_queued)
+		check("runtime_%s_dodge_cancels_held_and_buffered_attack" % calling,
+			not buffer_hero.charging and not buffer_hero.hold_attack
+			and is_zero_approx(buffer_hero.charge)
+			and is_zero_approx(buffer_hero._attack_buffer_time)
+			and is_equal_approx(buffer_hero.atk_cd, cooldown_before_dodge)
+			and buffer_hero.swings == swings_before_dodge,
+			{"charging": buffer_hero.charging, "hold_attack": buffer_hero.hold_attack,
+			"charge": buffer_hero.charge, "buffer": buffer_hero._attack_buffer_time,
+			"cooldown_before": cooldown_before_dodge, "cooldown_after": buffer_hero.atk_cd,
+			"swings_before": swings_before_dodge, "swings_after": buffer_hero.swings})
+		check("runtime_%s_dodge_still_executes_after_cancelling_attack" % calling, buffer_hero.dodge_cd > 0.0)
+		buffer_hero.cancel_attack_charge()
+		buffer_hero._cancel_pending_attack()
+
+		# Verify the queued tap actually dispatches and damages a real enemy after the
+		# cooldown clears. The previous assertions only proved that the buffer was
+		# accepted and that Dodge cancels it; this covers the successful gameplay path.
+		for old_enemy in get_tree().get_nodes_in_group("enemies"):
+			old_enemy.remove_from_group("enemies")
+			old_enemy.queue_free()
+		await frames(2)
+		buffer_hero.dead = false
+		buffer_hero.blocking = false
+		buffer_hero.facing = "right"
+		buffer_hero.atk_cd = 0.18
+		buffer_hero.attacking = 0.0
+		buffer_hero.combo_t = 0.0
+		buffer_hero.cancel_attack_charge()
+		buffer_hero._cancel_pending_attack()
+		var buffer_target: Node = _main.world.spawn_enemy(
+			"skeleton", buffer_hero.global_position + Vector2(30.0, 0.0)
+		)
+		buffer_target.spd = 0.0
+		buffer_target.dmg = 0.0
+		buffer_target.hit_cd = 9999.0
+		buffer_target.calm = 99.0
+		var target_hp_before: float = buffer_target.hp
+		var swings_before_flush: int = buffer_hero.swings
+		buffer_hero.attack_press()
+		var light_tap_queued: bool = (
+			buffer_hero.charging and buffer_hero._attack_buffer_time > 0.0
+		)
+		buffer_hero.attack_release()
+		check("runtime_%s_light_tap_queues_during_cooldown" % calling,
+			light_tap_queued and not buffer_hero.charging)
+		await frames(24)
+		check("runtime_%s_buffered_light_tap_dispatches_and_hits" % calling,
+			buffer_hero._attack_buffer_time == 0.0
+			and buffer_hero.swings == swings_before_flush + 1
+			and buffer_target.hp < target_hp_before,
+			{
+				"buffer_remaining": buffer_hero._attack_buffer_time,
+				"swings_before": swings_before_flush,
+				"swings_after": buffer_hero.swings,
+				"target_hp_before": target_hp_before,
+				"target_hp_after": buffer_target.hp
+			}
+		)
+		buffer_hero.cancel_attack_charge()
+		buffer_hero._cancel_pending_attack()
+		for old_enemy in get_tree().get_nodes_in_group("enemies"):
+			old_enemy.remove_from_group("enemies")
+			old_enemy.queue_free()
+		await frames(1)
+	Game.testing = false
 
 	print("ANIMATIONTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit(1 if not fails.is_empty() else 0)
