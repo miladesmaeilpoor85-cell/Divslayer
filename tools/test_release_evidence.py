@@ -35,6 +35,22 @@ class ReleaseEvidenceAuditTests(unittest.TestCase):
                 "proof_reference_private_location": proof,
             })
 
+    def write_typed_register(self, root: Path, rows: list[dict[str, str]]) -> None:
+        with (root / "docs" / "ASSET_RIGHTS_REGISTER.csv").open(
+            "w", encoding="utf-8", newline=""
+        ) as stream:
+            writer = csv.DictWriter(
+                stream,
+                fieldnames=[
+                    "asset_path",
+                    "category_hint",
+                    "commercial_use_status",
+                    "proof_reference_private_location",
+                ],
+            )
+            writer.writeheader()
+            writer.writerows(rows)
+
     def write_credits(self, root: Path, status: str, proof: str) -> None:
         payload = {
             "music": [{
@@ -55,6 +71,31 @@ class ReleaseEvidenceAuditTests(unittest.TestCase):
         self.assertFalse(report["release_ready"])
         self.assertEqual(report["artwork_evidence_blockers"], 1)
         self.assertEqual(report["music_evidence_blockers"], 1)
+
+    def test_audio_and_font_rows_are_reported_as_their_own_asset_types(self) -> None:
+        root = self.make_root()
+        self.write_typed_register(root, [
+            {
+                "asset_path": "assets/audio/music/title.ogg",
+                "category_hint": "audio/music",
+                "commercial_use_status": "UNVERIFIED",
+                "proof_reference_private_location": "",
+            },
+            {
+                "asset_path": "assets/fonts/vazir.woff2",
+                "category_hint": "font",
+                "commercial_use_status": "UNVERIFIED",
+                "proof_reference_private_location": "",
+            },
+        ])
+        self.write_credits(root, "UNVERIFIED", "")
+        report = audit_release_evidence(root)
+        self.assertEqual(report["artwork_records"], 0)
+        self.assertEqual(report["audio_asset_records"], 1)
+        self.assertEqual(report["font_records"], 1)
+        self.assertEqual(report["audio_asset_evidence_blockers"], 1)
+        self.assertEqual(report["font_evidence_blockers"], 1)
+        self.assertFalse(report["release_ready"])
 
     def test_verified_entries_need_a_private_proof_reference(self) -> None:
         root = self.make_root()

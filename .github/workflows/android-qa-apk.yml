@@ -8,6 +8,7 @@ on:
       - "feat/animation-pipeline-warrior-attack"
     paths:
       - ".github/workflows/android-qa-apk.yml"
+      - ".github/scripts/android-qa-touch-emulator.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -21,6 +22,7 @@ on:
       - "main"
     paths:
       - ".github/workflows/android-qa-apk.yml"
+      - ".github/scripts/android-qa-touch-emulator.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -203,8 +205,10 @@ jobs:
           disable-animations: true
           disable-spellchecker: true
           disable-linux-hw-accel: false
-          script: >-
-            bash .github/scripts/android-qa-emulator.sh
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put secure anr_show_background 0
+            bash .github/scripts/android-qa-touch-emulator.sh
 
       - name: Upload emulator diagnostics if launch validation fails
         if: failure()
@@ -215,10 +219,15 @@ jobs:
             build/android/Divslayer-QA.apk
             build/android/emulator-logcat.txt
             build/android/emulator-activity.txt
+            build/android/emulator-window.txt
+            build/android/emulator-title-menu.png
+            build/android/emulator-launch.png
+            build/android/screenshot-sha256.txt
           if-no-files-found: warn
           retention-days: 7
 
       - name: Upload installable QA APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Divslayer-Android-QA-APK
@@ -227,6 +236,10 @@ jobs:
             build/android/Divslayer-QA.apk.sha256
             build/android/apk-badging.txt
             build/android/emulator-logcat.txt
+            build/android/emulator-title-menu.png
             build/android/emulator-launch.png
-          if-no-files-found: warn
+            build/android/emulator-window.txt
+            build/android/screenshot-sha256.txt
+          if-no-files-found: error
           retention-days: 14
+

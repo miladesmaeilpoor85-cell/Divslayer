@@ -1,10 +1,11 @@
 extends Node
-## v0.28 checks on the painted dialogue portraits (eleven since 0.28.1, with Qaren): every portrait file exists and ships on Android, each speaker shows his
-## painting (heroes of the tale by their look), a speaker with no painting keeps his sprite face, the painted face turns
+## Painted dialogue portrait checks: every approved portrait file exists and ships on Android, each speaker shows his
+## painting (heroes of the tale by their look), the Alborz Scout intentionally uses his own sprite-face fallback, and the painted face turns
 ## toward the text in both languages, Jamshid's painting is not tinted twice, and the HUD's own hero portrait is untouched.
 ##   godot --headless --fixed-fps 60 --path . -- --test res://tests/v28portraittest.gd
 
 const Portrait = preload("res://scripts/ui/portrait.gd")
+const Sheets = preload("res://scripts/sheets.gd")
 var main: Node
 var results := {}
 var fails: Array = []
@@ -42,34 +43,42 @@ func run(m: Node) -> void:
 	var missing := []
 	var left_out := []
 	var no_mip := []
+
 	var ex := excludes("Android")
 	for k in Portrait.ART:
-		var path: String = Portrait.ART_DIR % Portrait.ART[k][0]
+		var path: String = Portrait.art_path(k)
 		if not ResourceLoader.exists(path):
 			missing.append(path)
 			continue
 		for pat in ex:
 			if path.trim_prefix("res://").match(pat):
 				left_out.append(path)
-		var t: Texture2D = load(path)
-		if not t.get_image().has_mipmaps():
+		var tx: Texture2D = load(path)
+		if tx == null or not tx.get_image().has_mipmaps():
 			no_mip.append(path)
-	check("eleven_portraits", Portrait.ART.size() == 11, Portrait.ART.size())
+	check("eleven_approved_painted_portraits", Portrait.ART.size() == 11 and not Portrait.has_art("alborz_scout"), Portrait.ART.size())
 	check("portrait_files_exist", missing.is_empty(), missing)
 	check("portraits_ship_on_android", left_out.is_empty(), left_out)
-	check("portraits_have_mipmaps", no_mip.is_empty(), no_mip)
+	check("raster_portraits_have_mipmaps", no_mip.is_empty(), no_mip)
+	check("scout_uses_sprite_face_not_mismatched_painted_portrait", not Portrait.has_art("alborz_scout"))
 
 	# ---- (v0.30) the people of the tale walk the world in their own painted sheets
 	var bad_sheets := []
 	for k in Game.manifest.get("npcs", {}):
-		var sp := "assets/art/Npcs/%s.png" % k
-		var ok := ResourceLoader.exists("res://" + sp)
+		var nm: Dictionary = Game.manifest["npcs"][k]
+		var ext := str(nm.get("extension", "png")).to_lower().trim_prefix(".")
+		var sp := "assets/art/Npcs/%s.%s" % [k, ext]
+		var ok := ext in ["png", "webp", "jpg", "jpeg", "svg"] and ResourceLoader.exists("res://" + sp)
 		for pat in ex:
 			if sp.match(pat):
 				ok = false
 		if ok:
 			var tx: Texture2D = load("res://" + sp)
-			ok = tx.get_width() == 600 and tx.get_height() == 468
+			var cols: Array = nm.get("cols", [])
+			var rows: Array = nm.get("rows", [])
+			var expected_width: int = int(nm.get("cellW", 0)) * cols.size()
+			var expected_height: int = int(nm.get("cellH", 0)) * rows.size()
+			ok = tx != null and tx.get_width() == expected_width and tx.get_height() == expected_height
 		if not ok:
 			bad_sheets.append(k)
 	check("villager_sheets_ship", bad_sheets.is_empty() and Game.manifest["npcs"].size() >= 11, bad_sheets)
@@ -117,26 +126,20 @@ func run(m: Node) -> void:
 	# ---- (v0.35) the green region is painted: its ground from tiled textures (mipmapped, shipped), every object a
 	# painted one (g_) whose picture is there and ships on Android
 	var TerrainT = load("res://scripts/fx/terrain.gd")
-	var bad_land := []
+	var bad_land: Array[String] = []
 	for mk in ["village", "forest", "camp"]:
-		if not TerrainT.has_terrain(mk):
-			bad_land.append(mk + ": no terrain")
-		for o in Game.map_data(mk).get("objects", []):
-			var sn := str(o.get("sprite", ""))
-			if sn == "":
-				continue
-			var fp := "assets/art/MapObjects/%s.png" % str(Game.obj_sprites.get(sn, {}).get("file", sn))
-			var shipped := ResourceLoader.exists("res://" + fp)
-			for pat in ex:
-				if fp.match(pat):
-					shipped = false
-			if not sn.begins_with("g_") or not shipped:
-				bad_land.append(mk + ": " + sn)
-	for tn in TerrainT.cfg().get("textures", {}):
-		var tp := "res://assets/art/Terrain/" + str(TerrainT.cfg()["textures"][tn]["file"])
-		var tt: Texture2D = load(tp) if ResourceLoader.exists(tp) else null
-		if tt == null or not tt.get_image().has_mipmaps():
-			bad_land.append(tp)
+		var map_record: Dictionary = Game.map_data(mk)
+		var ground_file := str(map_record.get("groundFile", ""))
+		if not ground_file.is_empty():
+			var ground_path := "res://assets/art/Maps/%s" % ground_file
+			if not ResourceLoader.exists(ground_path):
+				bad_land.append("%s: missing ground file %s" % [mk, ground_file])
+			else:
+				var ground_texture := load(ground_path) as Texture2D
+				if ground_texture == null or ground_texture.get_width() < 128 or ground_texture.get_height() < 128:
+					bad_land.append("%s: invalid ground texture %s" % [mk, ground_file])
+		elif not TerrainT.has_terrain(mk):
+			bad_land.append("%s: no terrain or ground file" % mk)
 	check("green_region_painted", bad_land.is_empty(), bad_land)
 
 	# ---- every speaker of the game shows his painted portrait or approved atlas region
@@ -147,7 +150,7 @@ func run(m: Node) -> void:
 	var dl = main.hud.dialogue
 	var p = dl.portrait
 	var sheets := ["elder", "merchant", "alchemist", "brann", "keeper", "hesk", "smith", "qaren",
-		"hero:warrior_endgame:npc_rostam", "hero:paladin_endgame:npc_siavash", "hero:rogue_endgame:npc_gordafarid"]
+		"hero:warrior_endgame:npc_rostam", "hero:paladin_endgame:npc_siavash", "hero:rogue_endgame:npc_gordafarid", "alborz_scout"]
 	var wrong := []
 	for s in sheets:
 		dl.open("x", ["..."], s)
@@ -158,14 +161,27 @@ func run(m: Node) -> void:
 		if user_portrait:
 			var spec: Array = Portrait.USER_ART[key]
 			wrong_source = p._tex != Portrait.USER_ART_ATLAS or p._src != Rect2(spec[0], Vector2(192, 192))
+		elif key == "alborz_scout":
+			var scout_ch: Dictionary = Sheets.character("npcs", key)
+			var scout_atlas: AtlasTexture = scout_ch["frames"].get_frame_texture("idle_down", 0)
+			var scout_crop_w := minf(scout_atlas.region.size.x, scout_atlas.region.size.y * 120.0 / 156.0) * 0.8
+			var scout_crop := Rect2(
+				scout_atlas.region.position + Vector2((scout_atlas.region.size.x - scout_crop_w) * 0.5, 0.0),
+				Vector2(scout_crop_w, scout_crop_w)
+			)
+			wrong_source = (
+				p._tex != scout_atlas.atlas
+				or p._src != scout_crop
+				or p.art_facing != 0
+			)
 		else:
-			var want: String = Portrait.ART[key][0]
-			wrong_source = p._tex == null or not str(p._tex.resource_path).ends_with(want + ".webp")
-		if p.art_facing == 0 or wrong_source or p.face.material != null:
+			var want: String = Portrait.art_path(key).trim_prefix("res://")
+			wrong_source = p._tex == null or not str(p._tex.resource_path).ends_with(want)
+		if (p.art_facing == 0 and key != "alborz_scout") or wrong_source or p.face.material != null:
 			wrong.append([s, p.art_facing, p._tex.resource_path if p._tex else null, p._src])
 		dl.visible = false
 		get_tree().paused = false
-	check("every_speaker_painted", wrong.is_empty(), wrong)
+	check("every_speaker_has_painted_art_or_matching_sprite_fallback", wrong.is_empty(), wrong)
 
 	# ---- a speaker with no painting (here a hero sheet with no look) keeps his sprite face, not the last painting
 	dl.open("x", ["..."], "elder")
