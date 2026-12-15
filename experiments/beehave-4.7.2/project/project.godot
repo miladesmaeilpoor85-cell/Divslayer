@@ -1,0 +1,23 @@
+; Standalone Beehave compatibility project. Never opened as the production game.
+config_version=5
+
+[application]
+
+config/name="Divslayer Beehave 4.7.2 POC"
+run/main_scene="res://probe.tscn"
+config/features=PackedStringArray("4.7")
+
+[autoload]
+
+BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"
+BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/beehave/plugin.cfg")
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
