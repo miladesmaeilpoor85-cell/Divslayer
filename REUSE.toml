@@ -70,3 +70,27 @@ path = [
 precedence = "override"
 SPDX-FileCopyrightText = "Third-party addon and asset authors"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["addons/phantom_camera/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party addon authors (phantom_camera)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["addons/godot_state_charts/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party addon authors (godot_state_charts)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["addons/gloot/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party addon authors (gloot)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["addons/sound_manager/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party addon authors (sound_manager)"
+SPDX-License-Identifier = "MIT"
