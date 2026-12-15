@@ -31,6 +31,7 @@ jobs:
           python3 - <<'EOF'
           import json
           import pathlib
+          import re
           import subprocess
           import sys
 
@@ -127,6 +128,7 @@ jobs:
               print(f"Resolved and validated JSON {path}")
 
           STRUCTURAL_TOKENS = {"done", "fi", "esac", "}", ")", "]", "else", "else:", "pass", "return", "break", "continue"}
+          FOR_RE = re.compile(r'^(\s*for\s+\w+\s+in\s+)(.+?)(;\s*do\s*)$')
 
           def resolve_text_file(path):
               p = pathlib.Path(path)
@@ -139,7 +141,6 @@ jobs:
               while i < len(lines):
                   if lines[i].startswith("<<<<<<<"):
                       conflicts += 1
-                      start_line = i + 1
                       i += 1
                       ours_b, theirs_b = [], []
                       in_theirs = False
@@ -156,10 +157,14 @@ jobs:
                               else:
                                   ours_b.append(lines[i])
                           i += 1
-                      if path == "tools/run_all_tests.sh":
-                          print(f"--- run_all_tests.sh conflict at line {start_line} ---")
-                          print("OURS:", ours_b)
-                          print("THEIRS:", theirs_b)
+                      if len(ours_b) == 1 and len(theirs_b) == 1:
+                          m1 = FOR_RE.match(ours_b[0])
+                          m2 = FOR_RE.match(theirs_b[0])
+                          if m1 and m2 and m1.group(1) == m2.group(1):
+                              items = list(dict.fromkeys(m1.group(2).split() + m2.group(2).split()))
+                              out.append(f"{m1.group(1)}{' '.join(items)}{m1.group(3)}")
+                              i += 1
+                              continue
                       ours_set = {l for l in ours_b if l.strip() and l.strip() not in STRUCTURAL_TOKENS}
                       out.extend(ours_b)
                       for l in theirs_b:
@@ -187,7 +192,7 @@ jobs:
           ]:
               resolve_text_file(tf)
           EOF
-          bash -n tools/run_all_tests.sh || { nl -ba tools/run_all_tests.sh | sed -n '40,120p'; exit 1; }
+          bash -n tools/run_all_tests.sh
 
       - name: Verify no conflict markers and commit/push
         run: |
