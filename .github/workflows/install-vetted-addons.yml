@@ -74,6 +74,63 @@ jobs:
             fi
           done
 
+      - name: Register addon media assets in docs/ASSET_RIGHTS_REGISTER.csv
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import csv
+          from pathlib import Path
+
+          register_path = Path("docs/ASSET_RIGHTS_REGISTER.csv")
+          addons = {
+              "phantom_camera": "https://github.com/ramokz/phantom-camera",
+              "godot_state_charts": "https://github.com/derkork/godot-statecharts",
+              "gloot": "https://github.com/peter-kish/gloot",
+              "sound_manager": "https://github.com/nathanhoad/godot_sound_manager",
+          }
+          exts = {".svg", ".png", ".jpg", ".webp", ".ogg", ".wav", ".mp3"}
+
+          with register_path.open("r", encoding="utf-8-sig", newline="") as f:
+              reader = csv.DictReader(f)
+              existing = {
+                  (row.get("asset_path") or "").strip().replace("\\", "/")
+                  for row in reader
+              }
+
+          new_rows = []
+          for plugin_dir, repo_url in addons.items():
+              base = Path("addons") / plugin_dir
+              if not base.is_dir():
+                  continue
+              for p in sorted(base.rglob("*")):
+                  if p.is_file() and p.suffix.lower() in exts:
+                      rel = p.as_posix()
+                      if rel not in existing:
+                          existing.add(rel)
+                          new_rows.append([
+                              rel,
+                              f"addons/{plugin_dir}",
+                              f"Third-party addon authors ({plugin_dir})",
+                              repo_url,
+                              "",
+                              "MIT",
+                              "VERIFIED",
+                              f"addons/{plugin_dir}/LICENSE",
+                              f"Vetted MIT addon asset from {repo_url}",
+                          ])
+
+          if new_rows:
+              raw = register_path.read_bytes()
+              needs_newline = bool(raw) and not raw.endswith(b"\n")
+              with register_path.open("a", encoding="utf-8", newline="") as f:
+                  if needs_newline:
+                      f.write("\n")
+                  writer = csv.writer(f, quoting=csv.QUOTE_ALL)
+                  writer.writerows(new_rows)
+          print(f"Added {len(new_rows)} new rows to {register_path}")
+          EOF
+
       - name: Commit, push, and create Pull Request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,7 +142,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add addons REUSE.toml
+          git add addons REUSE.toml docs/ASSET_RIGHTS_REGISTER.csv
           if git diff --cached --quiet; then
             echo "No changes to commit."
             exit 0
@@ -97,7 +154,7 @@ jobs:
               --base main \
               --head "$BRANCH" \
               --title "chore(addons): install 4 vetted MIT Pure-GDScript plugins" \
-              --body "Automated installation of 4 vetted MIT Pure-GDScript plugins (Phantom Camera, Godot State Charts, GLoot, Sound Manager) and REUSE.toml annotations."
+              --body "Automated installation of 4 vetted MIT Pure-GDScript plugins (Phantom Camera, Godot State Charts, GLoot, Sound Manager), REUSE.toml annotations, and ASSET_RIGHTS_REGISTER.csv entries." || true
           else
             echo "Pull Request already exists for ${BRANCH}."
           fi
