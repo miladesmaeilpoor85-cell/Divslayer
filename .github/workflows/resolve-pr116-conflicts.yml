@@ -139,6 +139,7 @@ jobs:
               while i < len(lines):
                   if lines[i].startswith("<<<<<<<"):
                       conflicts += 1
+                      start_line = i + 1
                       i += 1
                       ours_b, theirs_b = [], []
                       in_theirs = False
@@ -155,6 +156,10 @@ jobs:
                               else:
                                   ours_b.append(lines[i])
                           i += 1
+                      if path == "tools/run_all_tests.sh":
+                          print(f"--- run_all_tests.sh conflict at line {start_line} ---")
+                          print("OURS:", ours_b)
+                          print("THEIRS:", theirs_b)
                       ours_set = {l for l in ours_b if l.strip() and l.strip() not in STRUCTURAL_TOKENS}
                       out.extend(ours_b)
                       for l in theirs_b:
@@ -182,7 +187,7 @@ jobs:
           ]:
               resolve_text_file(tf)
           EOF
-          bash -n tools/run_all_tests.sh
+          bash -n tools/run_all_tests.sh || { nl -ba tools/run_all_tests.sh | sed -n '40,120p'; exit 1; }
 
       - name: Verify no conflict markers and commit/push
         run: |
