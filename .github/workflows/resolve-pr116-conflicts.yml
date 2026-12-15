@@ -196,10 +196,11 @@ jobs:
 
       - name: Verify no conflict markers and commit/push
         run: |
-          if grep -rn "<<<<<<<" . --exclude-dir=.git; then
+          if grep -rnI "^<<<<<<<" . --exclude-dir=.git --exclude="resolve-pr116-conflicts.yml"; then
             echo "Conflict markers still remain!"
             exit 1
           fi
           git add -A
+          rm -f .github/workflows/resolve-pr116-conflicts.yml && git rm -f --ignore-unmatch .github/workflows/resolve-pr116-conflicts.yml
           git commit -m "chore: merge main into fix/zal-jamshid-handoff and resolve conflicts for PR #116"
           git push origin HEAD:fix/zal-jamshid-handoff
