@@ -18,6 +18,9 @@ On 18 November 2026, the `main` branch history was rewritten to remove an old sa
 
 ## Development documents / اسناد توسعه
 
+- [Combat Feel and RPG progression standard](docs/COMBAT_AND_RPG_DESIGN_STANDARD.md) — action readability, game feel, enemy roles, boss phases, progression, balance and quest structure.
+- [Level Design Standard](docs/LEVEL_DESIGN_STANDARD.md) — stage structure, spatial guidance, dungeon topology, pacing, environmental storytelling and mobile UX.
+
 - [Release readiness](docs/RELEASE_READINESS.md) — current Android, rights, legal, and security blockers.
 - [Development status — 30 November 2026](docs/DEVELOPMENT_STATUS_2026-11-30.md) — verified map/class coverage, natural-player journeys, Dialogue Manager routes, and remaining acceptance gates.
 - [Asset-rights evidence requirements](docs/ASSET_RIGHTS_EVIDENCE_REQUEST.md) — per-file proof needed for all image, music, CC0 audio, font, and icon records.
