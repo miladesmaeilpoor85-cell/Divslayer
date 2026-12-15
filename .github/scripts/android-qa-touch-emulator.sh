@@ -46,16 +46,37 @@ assert_game_window() {
   # Use global dumpsys window: API 35 images omit current focus from "windows".
   window_dump="$(timeout 30s adb shell dumpsys window)"
   focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' ||  ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
-    if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' \
-       && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
-      echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
-      adb shell input keyevent KEYCODE_BACK || true
-      adb shell am force-stop com.google.android.apps.nexuslauncher || true
-      sleep 3
-      window_dump="$(timeout 30s adb shell dumpsys window)"
-      focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-    fi
+  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' || ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
+    local anr_attempt component
+component="$(printf '%s\n' "${launcher:-}" | grep -F 'com.example.divslayer.qa/' | tail -n1 | tr -d '\r' || true)"
+if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
+  echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
+  adb shell am force-stop com.google.android.apps.nexuslauncher || true
+fi
+  for anr_attempt in $(seq 1 5); do
+if ! printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding'; then
+break
+fi
+echo "::warning::ANR dialog detected (attempt ${anr_attempt}/5); dismissing and refocusing Divslayer."
+if (( anr_attempt == 1 )); then
+adb shell input keyevent KEYCODE_DPAD_DOWN || true
+adb shell input keyevent KEYCODE_ENTER || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+else
+adb shell input keyevent KEYCODE_DPAD_DOWN || true
+adb shell input keyevent KEYCODE_DPAD_DOWN || true
+adb shell input keyevent KEYCODE_ENTER || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+if [[ -n "$component" ]]; then
+adb shell am start -n "$component" >/dev/null 2>&1 || true
+else
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.example.divslayer.qa >/dev/null 2>&1 || true
+fi
+fi
+sleep 2
+window_dump="$(timeout 30s adb shell dumpsys window)"
+focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
+done
   fi
   printf '%s\n' "$focus_lines"
   if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' ||  ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
