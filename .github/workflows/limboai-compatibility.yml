@@ -269,7 +269,7 @@ jobs:
           # Android Emulator 37 refuses -accel off unless software TCG is explicitly enabled.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
+          api-level: 30
           target: default
           arch: x86_64
           profile: pixel_2
@@ -290,7 +290,7 @@ jobs:
             timeout 240s adb install -r build/limboai/limboai.apk
             adb logcat -c
             timeout 60s adb shell am start -W -n org.divslayer.limboai.probe/com.godot.game.GodotAppLauncher
-            python3 tools/verify_limboai_android.py
+            python3 tools/verify_limboai_android.py || { grep -iE "godot|limboai|divslayer|ANR|ActivityManager|AndroidRuntime" artifacts/limboai/android-logcat.txt | tail -n 80 || true; exit 1; }
             timeout 30s adb shell dumpsys activity activities > artifacts/limboai/android-activity.txt || true
             timeout 30s adb shell screencap -p /sdcard/limboai-probe.png || true
             timeout 60s adb pull /sdcard/limboai-probe.png artifacts/limboai/android-probe.png || true
