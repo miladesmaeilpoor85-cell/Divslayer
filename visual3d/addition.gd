@@ -18,6 +18,8 @@ func _added(n):
   call_deferred("_relic", weakref(n))
  if script.resource_path == "res://scripts/player.gd":
   call_deferred("_dress", weakref(n))
+  if get_node("/root/Game").has_arg("--offline-agent"):
+   call_deferred("_attach_offline_agent",weakref(n))
  elif script.resource_path == "res://scripts/fx/fountain.gd":
   call_deferred("_fountain", weakref(n))
 
@@ -28,6 +30,14 @@ func _dress(ref):
  view.name = "Pahlavan3D"
  view.figure = HERO.instantiate()
  p.add_child(view)
+
+func _attach_offline_agent(ref):
+ var p=ref.get_ref()
+ if not is_instance_valid(p) or p.is_queued_for_deletion() or p.has_node("OfflinePlayerAgent"):return
+ var agent=preload("res://experiments/offline-agent/godot/offline_agent.gd").new()
+ agent.name="OfflinePlayerAgent"
+ p.add_child(agent)
+ agent.start(p,35.0)
 
 func _fountain(ref):
  var f = ref.get_ref()

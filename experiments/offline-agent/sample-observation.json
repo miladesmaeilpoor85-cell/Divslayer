@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "player": {
+    "x": 100.0,
+    "y": 100.0,
+    "hp": 72.0,
+    "max_hp": 100.0,
+    "dead": false,
+    "potions": 2,
+    "attack_ready": true,
+    "dodge_ready": true,
+    "block_ready": true
+  },
+  "enemies": [
+    {
+      "id": "sample_boss",
+      "x": 160.0,
+      "y": 100.0,
+      "targetable": true,
+      "dead": false,
+      "telegraph": {
+        "active": true,
+        "x": 100.0,
+        "y": 100.0,
+        "radius": 52.0,
+        "escape_x": 0.0,
+        "escape_y": -1.0,
+        "remaining": 0.15
+      }
+    }
+  ],
+  "interactables": [],
+  "pickups": [
+    {
+      "id": "sample_herb_node",
+      "kind": "herb",
+      "key": "forest:0",
+      "x": 180.0,
+      "y": 100.0,
+      "distance": 80.0
+    }
+  ],
+  "objective": {
+    "kind": "quest_point",
+    "x": 220.0,
+    "y": 320.0,
+    "map_key": "forest"
+  },
+  "quest": {
+    "q1": "active",
+    "q1_step": "forest_clues",
+    "q2": "not_started",
+    "q3": "not_started"
+  }
+}
