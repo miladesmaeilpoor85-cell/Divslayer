@@ -1,1 +1,25 @@
 
+name: Resolve PR #100 Conflicts
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/alborz-warden-scout-20261202
+          fetch-depth: 0
+      - name: Resolve conflicts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge origin/main --no-commit --no-ff || true
+          python3 -c 'from pathlib import Path; p=Path("docs/ASSET_RIGHTS_REGISTER.csv"); seen=set(); out=[]; [out.append(l) for l in p.read_text("utf-8").splitlines(True) if not l.startswith(("<<<<<<<","=======",">>>>>>>")) and not ((k:=l.rstrip("\r\n")) and (k in seen or seen.add(k)))]; p.write_text("".join(out),"utf-8"); s=Path("tools/run_all_tests.sh"); s.write_text("".join(l for l in s.read_text("utf-8").splitlines(True) if not l.startswith(("<<<<<<<","=======",">>>>>>>"))),"utf-8")'
+          bash -n tools/run_all_tests.sh
+          ! grep -rnE '^(<<<<<<<|=======|>>>>>>>)' docs/ASSET_RIGHTS_REGISTER.csv tools/run_all_tests.sh
+          git add docs/ASSET_RIGHTS_REGISTER.csv tools/run_all_tests.sh
+          git commit -m "Merge main and resolve conflicts for PR #100"
+          git push origin integration/alborz-warden-scout-20261202
