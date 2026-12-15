@@ -1,0 +1,72 @@
+version = 1
+SPDX-PackageName = "Divslayer"
+SPDX-PackageSupplier = "miladesmaeilpoor85-cell"
+SPDX-PackageDownloadLocation = "https://github.com/miladesmaeilpoor85-cell/Divslayer"
+
+# Source code, tests, tooling, CI workflows, and project configuration files (MIT)
+[[annotations]]
+path = [
+  "scripts/**",
+  "tests/**",
+  "tools/**",
+  ".github/**",
+  "ci/**",
+  "scenes/**",
+  "docs/**",
+  "project.godot",
+  "gdlintrc",
+  ".gitignore",
+  "CONTRIBUTING.md",
+  "REUSE.toml",
+  "README.md",
+  "CHANGELOG.md",
+  "ROADMAP.md",
+  "DEV_NOTES.md",
+  "CODE_OF_CONDUCT.md",
+  "SECURITY.md",
+  "CLA.md",
+  "PARTS.txt",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Divslayer Contributors"
+SPDX-License-Identifier = "MIT"
+
+# Proprietary Divslayer game assets (All Rights Reserved)
+[[annotations]]
+path = [
+  "assets/**",
+  "creative/**",
+  "visual3d/**",
+  "data/**",
+  "icon.png",
+  "icon.png.import",
+  "*.png",
+  "*.webp",
+  "*.mp4",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Divslayer"
+SPDX-License-Identifier = "LicenseRef-Divslayer-Assets"
+
+# Verified third-party CC0-1.0 audio SFX and ambience packs
+[[annotations]]
+path = [
+  "assets/audio/sfx/**",
+  "assets/audio/ambience/**",
+  "assets/audio/licenses/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party CC0 contributors (see assets/audio/CREDITS.md and data/audio_credits.json)"
+SPDX-License-Identifier = "CC0-1.0"
+
+# Third-party addons and MIT-licensed assets
+[[annotations]]
+path = [
+  "addons/**",
+  "assets/addons/**",
+  "assets/third_party/**",
+  "assets/icons/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party addon and asset authors"
+SPDX-License-Identifier = "MIT"
