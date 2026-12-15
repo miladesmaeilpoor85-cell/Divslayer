@@ -100,7 +100,4 @@ jobs:
               --body "Automated installation of 4 vetted MIT Pure-GDScript plugins (Phantom Camera, Godot State Charts, GLoot, Sound Manager) and REUSE.toml annotations."
           else
             echo "Pull Request already exists for ${BRANCH}."
-          fi name"
-        required: false
-        default: "chore/install-vetted-addons"
-        type: string
+          fi
