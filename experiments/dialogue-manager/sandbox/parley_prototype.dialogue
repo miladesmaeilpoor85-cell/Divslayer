@@ -1,0 +1,11 @@
+~ parley
+
+Ashkbus: The way out is simple: two hundred gold, and the box walks out with you. [ID:TOLL_PARLEY_PROMPT]
+
+- Pay the toll (200 gold). [if hero.gold >= 200 /] [ID:TOLL_PARLEY_PAY] => END
+- Tell him about the Crypt. [if hero.boss_defeated /] [ID:TOLL_PARLEY_FAME] => END
+- Offer mercy, sworn on the Ember. [if hero.hero_class == "paladin" /] [ID:TOLL_PARLEY_OATH] => END
+- Show the Ashen Hand's mark. [if hero.hero_class == "rogue" /] [ID:TOLL_PARLEY_HAND] => END
+- Conjure a dragon of flame (6 mana). [if hero.hero_class == "mage" and hero.mp >= 6 /] [ID:TOLL_PARLEY_DRAGON] => END
+- Offer Ashkbus his own ledger. [if quest.ledger /] [ID:TOLL_PARLEY_LEDGER] => END
+- Fight the bandits. [ID:TOLL_PARLEY_FIGHT] => END
