@@ -46,18 +46,19 @@ assert_game_window() {
   # Use global dumpsys window: API 35 images omit current focus from "windows".
   window_dump="$(timeout 30s adb shell dumpsys window)"
   focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-  if ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
+  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' ||  ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
     if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' \
        && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
       echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
       adb shell input keyevent KEYCODE_BACK || true
+      adb shell am force-stop com.google.android.apps.nexuslauncher || true
       sleep 3
       window_dump="$(timeout 30s adb shell dumpsys window)"
       focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
     fi
   fi
   printf '%s\n' "$focus_lines"
-  if ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
+  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' ||  ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
     echo "::error::Android window focus is not Divslayer."
     printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
     return 1
