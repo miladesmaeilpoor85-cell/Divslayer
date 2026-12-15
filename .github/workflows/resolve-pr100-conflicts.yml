@@ -1,0 +1,77 @@
+name: "Resolve PR #100 Conflicts"
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/alborz-warden-scout-20261202
+          fetch-depth: 0
+      - name: Resolve conflicts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge origin/main --no-commit --no-ff || true
+          python3 - <<'PYEOF'
+          import re
+          from pathlib import Path
+
+          p = Path("docs/ASSET_RIGHTS_REGISTER.csv")
+          seen = set()
+          out = []
+          for l in p.read_text("utf-8").splitlines(True):
+              if l.startswith(("<<<<<<<", "=======", ">>>>>>>")):
+                  continue
+              k = l.rstrip("\r\n")
+              if k and k in seen:
+                  continue
+              if k:
+                  seen.add(k)
+              out.append(l)
+          p.write_text("".join(out), "utf-8")
+
+          s = Path("tools/run_all_tests.sh")
+          lines = s.read_text("utf-8").splitlines(True)
+          res = []
+          i = 0
+          while i < len(lines):
+              if lines[i].startswith("<<<<<<<"):
+                  ours, theirs = [], []
+                  i += 1
+                  while i < len(lines) and not lines[i].startswith("======="):
+                      ours.append(lines[i])
+                      i += 1
+                  i += 1
+                  while i < len(lines) and not lines[i].startswith(">>>>>>>"):
+                      theirs.append(lines[i])
+                      i += 1
+                  i += 1
+                  o_str = "".join(ours).strip()
+                  t_str = "".join(theirs).strip()
+                  mo = re.match(r"^for\s+(\w+)\s+in\s+(.*?);\s*do$", o_str, re.S)
+                  mt = re.match(r"^for\s+(\w+)\s+in\s+(.*?);\s*do$", t_str, re.S)
+                  if mo and mt and mo.group(1) == mt.group(1):
+                      tokens, seen_t = [], set()
+                      for tok in mo.group(2).split() + mt.group(2).split():
+                          if tok not in seen_t:
+                              seen_t.add(tok)
+                              tokens.append(tok)
+                      indent = re.match(r"^(\s*)", ours[0]).group(1) if ours else ""
+                      res.append(f"{indent}for {mo.group(1)} in {' '.join(tokens)}; do\n")
+                  else:
+                      res.extend(ours)
+                      res.extend(theirs)
+              else:
+                  res.append(lines[i])
+                  i += 1
+          s.write_text("".join(res), "utf-8")
+          PYEOF
+          bash -n tools/run_all_tests.sh
+          ! grep -rnE '^(<<<<<<<|=======|>>>>>>>)' docs/ASSET_RIGHTS_REGISTER.csv tools/run_all_tests.sh
+          git add docs/ASSET_RIGHTS_REGISTER.csv tools/run_all_tests.sh
+          git commit -m "Merge main and resolve conflicts for PR #100"
+          git push origin integration/alborz-warden-scout-20261202

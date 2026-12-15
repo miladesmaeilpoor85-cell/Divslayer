@@ -1,26 +1,57 @@
-# Contributing | راهنمای مشارکت
+# Contributing to Divslayer | راهنمای مشارکت در دیوکش
 
-Thank you for your interest in Divslayer.
+Thank you for your interest in contributing to **Divslayer**. By submitting a Pull Request or contribution to this repository, you agree to the terms below (resolves #1).
 
-از علاقه شما به بازی دیوکش سپاسگزاریم.
+---
 
-## Current status / وضعیت فعلی
-You may use GitHub Issues to report bugs, suggest features, and discuss the project. **Please do not submit pull requests containing code, art, audio, translations, or other contributions for inclusion at this time.** The project license is proprietary and the contributor agreement is still an unapproved draft. A clear contribution and acceptance process has not yet been established.
+## 1. Developer Certificate of Origin (DCO)
 
-می‌توانید از بخش Issues برای گزارش باگ، پیشنهاد قابلیت و گفت‌وگو درباره پروژه استفاده کنید. **لطفاً در حال حاضر درخواست ادغام شامل کد، تصویر، صدا، ترجمه یا مشارکت دیگری برای اضافه‌شدن به بازی ارسال نکنید.** مجوز پروژه اختصاصی است و توافق‌نامه مشارکت‌کنندگان هنوز پیش‌نویس تأییدنشده است. روند روشن مشارکت و پذیرش هنوز ایجاد نشده است.
+All commits **must** include a `Signed-off-by` trailer certifying the Developer Certificate of Origin (DCO 1.1), confirming that you have the right to submit your work under the project's licensing terms:
 
-## Before any future contribution / پیش از هرگونه مشارکت در آینده
-1. Read [LICENSE](LICENSE), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [CLA.md](CLA.md).
-2. Wait until the project publishes a reviewed contribution process and explicit acceptance terms.
-3. Do not submit third-party assets unless their source and compatible permissions are documented.
-4. Never include signing keys, credentials, private data, or unlicensed media.
+```text
+Signed-off-by: Your Name <your.email@example.com>
+```
 
-1. فایل‌های مجوز، منشور رفتار و توافق‌نامه مشارکت را بخوانید.
-2. تا زمان انتشار روند مشارکت بررسی‌شده و شرایط پذیرش روشن صبر کنید.
-3. دارایی اشخاص ثالث را بدون ثبت منبع و مجوز سازگار ارسال نکنید.
-4. هرگز کلید امضا، اطلاعات ورود، داده خصوصی یا محتوای بدون مجوز را ارسال نکنید.
+You can add this automatically when committing with Git:
 
-## Future workflow / روند احتمالی آینده
-If contributions are opened later, the project will publish the required workflow, testing expectations, and acceptance process here. Submitting a pull request will not guarantee acceptance.
+```bash
+git commit -s -m "your commit message"
+```
 
-اگر در آینده مشارکت‌ها فعال شوند، روند لازم، شیوه تست و فرایند پذیرش در همین فایل اعلام خواهد شد. ارسال درخواست ادغام به‌معنای تضمین پذیرش نیست.
+Pull Requests with unsigned commits will not be accepted.
+
+---
+
+## 2. Dual-Licensing Terms
+
+Divslayer uses a dual-licensing model as documented in `REUSE.toml`:
+
+- **Source Code & Tooling (`MIT`):** Game scripts (`scripts/**`), tests (`tests/**`), build/QA tools (`tools/**`), CI workflows (`.github/**`), and project configuration files are licensed under the **MIT License**. Contributions to code and tooling are submitted under the MIT License.
+- **Proprietary Game Assets (`All Rights Reserved` / `LicenseRef-Divslayer-Assets`):** Original Divslayer art, audio, narrative, and proprietary game assets remain **All Rights Reserved** and may not be redistributed, sublicensed, or used commercially outside Divslayer without explicit written permission.
+- **Third-Party Assets & Addons (`CC0-1.0` / `MIT`):** Approved third-party assets and addons retain their respective documented SPDX licenses (such as `CC0-1.0` or `MIT`) as recorded in `REUSE.toml`.
+
+### Asset & Quarantine Policy
+
+- Do **not** commit third-party, copyleft (`CC-BY-SA`, `GPL`), non-commercial, redistribution-restricted, unverified, or generative-AI assets without prior maintainer approval and verified SPDX provenance.
+- Never include signing keys, keystores, credentials, private receipts, or personal data in any commit or Pull Request.
+
+---
+
+## 3. Continuous Integration (CI) Requirements
+
+All Pull Requests must pass **every required CI check** before review and merge, including:
+
+1. Linting and static analysis (`gdlint`, formatting, and project checks).
+2. Automated unit, integration, and headless gameplay tests.
+3. REUSE / license compliance checks (`REUSE.toml`).
+4. Android build and QA smoke checks where applicable.
+
+---
+
+## 4. Pull Request Workflow
+
+1. Fork the repository and create a topic branch from `main`.
+2. Ensure all commits are signed off (`git commit -s`).
+3. Verify tests and linters pass locally and in GitHub Actions CI.
+4. Reference the relevant Issue(s) in your PR description (e.g., `Refs #1`).
+5. Read `CODE_OF_CONDUCT.md` and `SECURITY.md` before participating.
