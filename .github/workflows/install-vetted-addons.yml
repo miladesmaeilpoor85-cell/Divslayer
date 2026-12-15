@@ -1,1 +1,106 @@
+name: Install Vetted MIT Addons
 
+on:
+  workflow_dispatch:
+    inputs:
+      branch_name:
+        description: "Target branch name for the addons PR"
+        required: false
+        default: "chore/install-vetted-addons"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  install-addons:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and install vetted MIT addons
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p addons
+          TMP_ROOT=$(mktemp -d)
+          trap 'rm -rf "$TMP_ROOT"' EXIT
+
+          install_addon() {
+            local repo="$1"
+            local tag="$2"
+            local plugin_dir="$3"
+            local work_dir="${TMP_ROOT}/${plugin_dir}"
+            mkdir -p "$work_dir"
+            curl -fsSL "https://github.com/${repo}/archive/refs/tags/${tag}.tar.gz" | tar -xz -C "$work_dir"
+            local extracted_root
+            extracted_root=$(find "$work_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+            if [ ! -d "${extracted_root}/addons/${plugin_dir}" ]; then
+              echo "Missing addons/${plugin_dir} in ${repo}@${tag}" >&2
+              exit 1
+            fi
+            rm -rf "addons/${plugin_dir}"
+            cp -R "${extracted_root}/addons/${plugin_dir}" "addons/${plugin_dir}"
+            find "addons/${plugin_dir}" -type d \( -iname "examples" -o -iname "example" -o -iname "demos" -o -iname "demo" -o -iname "tests" -o -iname "test" \) -prune -exec rm -rf {} +
+            local copied_license=0
+            for lic in "${extracted_root}"/LICENSE*; do
+              if [ -f "$lic" ]; then
+                cp "$lic" "addons/${plugin_dir}/"
+                copied_license=1
+              fi
+            done
+            if [ "$copied_license" -eq 0 ]; then
+              echo "Warning: No LICENSE file found in ${repo}@${tag}" >&2
+            fi
+          }
+
+          install_addon "ramokz/phantom-camera" "v0.12.1.1" "phantom_camera"
+          install_addon "derkork/godot-statecharts" "v0.22.5" "godot_state_charts"
+          install_addon "peter-kish/gloot" "v3.0.2" "gloot"
+          install_addon "nathanhoad/godot_sound_manager" "v2.6.2" "sound_manager"
+
+      - name: Update REUSE.toml idempotently
+        shell: bash
+        run: |
+          set -euo pipefail
+          for plugin_dir in phantom_camera godot_state_charts gloot sound_manager; do
+            target_path="addons/${plugin_dir}/**"
+            if ! grep -qF "\"${target_path}\"" REUSE.toml; then
+              printf '\n[[annotations]]\npath = ["%s"]\nprecedence = "override"\nSPDX-FileCopyrightText = "Third-party addon authors (%s)"\nSPDX-License-Identifier = "MIT"\n' "$target_path" "$plugin_dir" >> REUSE.toml
+            fi
+          done
+
+      - name: Commit, push, and create Pull Request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BRANCH: ${{ inputs.branch_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="${INPUT_BRANCH:-chore/install-vetted-addons}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add addons REUSE.toml
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(addons): install 4 vetted MIT Pure-GDScript plugins"
+          git push -f -u origin "$BRANCH"
+          if ! gh pr view "$BRANCH" --json url >/dev/null 2>&1; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(addons): install 4 vetted MIT Pure-GDScript plugins" \
+              --body "Automated installation of 4 vetted MIT Pure-GDScript plugins (Phantom Camera, Godot State Charts, GLoot, Sound Manager) and REUSE.toml annotations."
+          else
+            echo "Pull Request already exists for ${BRANCH}."
+          fi name"
+        required: false
+        default: "chore/install-vetted-addons"
+        type: string
