@@ -18,6 +18,7 @@ On 18 November 2026, the `main` branch history was rewritten to remove an old sa
 
 ## Development documents / اسناد توسعه
 
+- [AAA implementation roadmap — 2 December 2026](docs/AAA_IMPLEMENTATION_ROADMAP_2026-12-02.md) — phased implementation tasks, current repository evidence, acceptance criteria, reusable-tool decisions and release blockers.
 - [Combat Feel and RPG progression standard](docs/COMBAT_AND_RPG_DESIGN_STANDARD.md) — action readability, game feel, enemy roles, boss phases, progression, balance and quest structure.
 - [Level Design Standard](docs/LEVEL_DESIGN_STANDARD.md) — stage structure, spatial guidance, dungeon topology, pacing, environmental storytelling and mobile UX.
 
