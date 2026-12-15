@@ -1,4 +1,4 @@
-name: Resolve PR #116 Conflicts
+name: "Resolve PR #116 Conflicts"
 
 on:
   workflow_dispatch:
@@ -126,6 +126,8 @@ jobs:
               pathlib.Path(path).write_text(out_text, encoding="utf-8")
               print(f"Resolved and validated JSON {path}")
 
+          STRUCTURAL_TOKENS = {"done", "fi", "esac", "}", ")", "]", "else", "else:", "pass", "return", "break", "continue"}
+
           def resolve_text_file(path):
               p = pathlib.Path(path)
               if not p.exists():
@@ -153,11 +155,12 @@ jobs:
                               else:
                                   ours_b.append(lines[i])
                           i += 1
-                      seen = set()
-                      for l in ours_b + theirs_b:
-                          if l not in seen:
-                              seen.add(l)
-                              out.append(l)
+                      ours_set = {l for l in ours_b if l.strip() and l.strip() not in STRUCTURAL_TOKENS}
+                      out.extend(ours_b)
+                      for l in theirs_b:
+                          if l.strip() and l.strip() not in STRUCTURAL_TOKENS and l in ours_set:
+                              continue
+                          out.append(l)
                       i += 1
                   else:
                       out.append(lines[i])
