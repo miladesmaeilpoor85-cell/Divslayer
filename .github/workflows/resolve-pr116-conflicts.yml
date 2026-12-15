@@ -1,0 +1,192 @@
+name: Resolve PR #116 Conflicts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR #116 branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/zal-jamshid-handoff
+          fetch-depth: 0
+
+      - name: Merge origin/main without commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge origin/main --no-commit --no-ff || true
+
+      - name: Keep origin/main for android-qa files
+        run: |
+          git checkout --theirs -- .github/scripts/android-qa-touch-emulator.sh .github/workflows/android-qa-apk.yml
+
+      - name: Resolve CSV, JSON, and text conflicts
+        run: |
+          python3 - <<'EOF'
+          import json
+          import pathlib
+          import subprocess
+          import sys
+
+          def git_show(stage_path):
+              p = subprocess.run(["git", "show", stage_path], capture_output=True, text=True)
+              return p.stdout if p.returncode == 0 else None
+
+          def resolve_csv(path):
+              ours = git_show(f":2:{path}")
+              theirs = git_show(f":3:{path}")
+              if ours is None or theirs is None:
+                  print(f"Skipping CSV {path}: not in merge conflict")
+                  return
+              ours_lines = [l for l in ours.splitlines() if l.strip()]
+              theirs_lines = [l for l in theirs.splitlines() if l.strip()]
+              header = ours_lines[0] if ours_lines else (theirs_lines[0] if theirs_lines else "")
+              seen = set()
+              rows = []
+              for line in ours_lines[1:] + theirs_lines[1:]:
+                  if line not in seen:
+                      seen.add(line)
+                      rows.append(line)
+              pathlib.Path(path).write_text("\n".join([header] + rows) + "\n", encoding="utf-8")
+              print(f"Resolved CSV {path}: {len(rows)} rows")
+
+          def merge_json(base, ours, theirs):
+              if isinstance(ours, dict) and isinstance(theirs, dict):
+                  base_d = base if isinstance(base, dict) else {}
+                  res = {}
+                  keys = list(dict.fromkeys(list(ours.keys()) + list(theirs.keys())))
+                  for k in keys:
+                      if k in ours and k in theirs:
+                          res[k] = merge_json(base_d.get(k), ours[k], theirs[k])
+                      elif k in ours:
+                          res[k] = ours[k]
+                      else:
+                          res[k] = theirs[k]
+                  return res
+              if isinstance(ours, list) and isinstance(theirs, list):
+                  base_l = base if isinstance(base, list) else []
+                  all_dicts_with_id = (
+                      all(isinstance(x, dict) and "id" in x for x in ours + theirs + base_l)
+                      and len({x["id"] for x in ours}) == len(ours)
+                      and len({x["id"] for x in theirs}) == len(theirs)
+                      and len({x["id"] for x in base_l}) == len(base_l)
+                  )
+                  if all_dicts_with_id and (ours or theirs):
+                      base_map = {x["id"]: x for x in base_l}
+                      ours_map = {x["id"]: x for x in ours}
+                      theirs_map = {x["id"]: x for x in theirs}
+                      res = []
+                      for item in ours:
+                          iid = item["id"]
+                          if iid in theirs_map:
+                              res.append(merge_json(base_map.get(iid), ours_map[iid], theirs_map[iid]))
+                          else:
+                              res.append(item)
+                      for item in theirs:
+                          iid = item["id"]
+                          if iid not in ours_map and iid not in base_map:
+                              res.append(item)
+                      return res
+                  base_set = {json.dumps(x, sort_keys=True) for x in base_l}
+                  ours_set = {json.dumps(x, sort_keys=True) for x in ours}
+                  res = list(ours)
+                  for item in theirs:
+                      key = json.dumps(item, sort_keys=True)
+                      if key not in ours_set and key not in base_set:
+                          res.append(item)
+                          ours_set.add(key)
+                  return res
+              if ours == theirs:
+                  return ours
+              if ours == base:
+                  return theirs
+              if theirs == base:
+                  return ours
+              return ours
+
+          def resolve_json_file(path):
+              ours_s = git_show(f":2:{path}")
+              theirs_s = git_show(f":3:{path}")
+              if ours_s is None or theirs_s is None:
+                  print(f"Skipping JSON {path}: not in merge conflict")
+                  return
+              base_s = git_show(f":1:{path}")
+              base_obj = json.loads(base_s) if base_s else None
+              ours_obj = json.loads(ours_s)
+              theirs_obj = json.loads(theirs_s)
+              merged = merge_json(base_obj, ours_obj, theirs_obj)
+              out_text = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
+              json.loads(out_text)
+              pathlib.Path(path).write_text(out_text, encoding="utf-8")
+              print(f"Resolved and validated JSON {path}")
+
+          def resolve_text_file(path):
+              p = pathlib.Path(path)
+              if not p.exists():
+                  return
+              lines = p.read_text(encoding="utf-8").splitlines()
+              out = []
+              i = 0
+              conflicts = 0
+              while i < len(lines):
+                  if lines[i].startswith("<<<<<<<"):
+                      conflicts += 1
+                      i += 1
+                      ours_b, theirs_b = [], []
+                      in_theirs = False
+                      in_base = False
+                      while i < len(lines) and not lines[i].startswith(">>>>>>>"):
+                          if lines[i].startswith("|||||||"):
+                              in_base = True
+                          elif lines[i].startswith("======="):
+                              in_base = False
+                              in_theirs = True
+                          elif not in_base:
+                              if in_theirs:
+                                  theirs_b.append(lines[i])
+                              else:
+                                  ours_b.append(lines[i])
+                          i += 1
+                      seen = set()
+                      for l in ours_b + theirs_b:
+                          if l not in seen:
+                              seen.add(l)
+                              out.append(l)
+                      i += 1
+                  else:
+                      out.append(lines[i])
+                      i += 1
+              p.write_text("\n".join(out) + "\n", encoding="utf-8")
+              print(f"Resolved text {path}: {conflicts} conflict blocks")
+
+          resolve_csv("docs/ASSET_RIGHTS_REGISTER.csv")
+          for jf in [
+              "data/Maps/village.json",
+              "data/map_object_sprites.json",
+              "data/world_graph.json",
+          ]:
+              resolve_json_file(jf)
+          for tf in [
+              "tools/run_all_tests.sh",
+              "scripts/boss.gd",
+              "tests/autotest.gd",
+          ]:
+              resolve_text_file(tf)
+          EOF
+          bash -n tools/run_all_tests.sh
+
+      - name: Verify no conflict markers and commit/push
+        run: |
+          if grep -rn "<<<<<<<" . --exclude-dir=.git; then
+            echo "Conflict markers still remain!"
+            exit 1
+          fi
+          git add -A
+          git commit -m "chore: merge main into fix/zal-jamshid-handoff and resolve conflicts for PR #116"
+          git push origin HEAD:fix/zal-jamshid-handoff
