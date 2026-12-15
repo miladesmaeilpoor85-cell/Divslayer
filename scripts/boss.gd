@@ -1572,11 +1572,7 @@ func _ai_alborz(dt: float, d: float, to: Vector2) -> void:
 		if d < 175.0 and _ready_move("vortex"):
 			_use("vortex", 6.8)
 			_warden_pose_start(0.70)
-			busy = 1.0
-			bfx.circle(c, 148.0, 0.88, Color8(128, 205, 241), _fire_gale_vortex, self)
 			world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("EYE OF THE GALE!", "چشمِ تندباد!"), Color8(188, 232, 255), true)
-			world.tip("gale_vortex", "The wind coils around the Warden. Leave the expanding circle before it breaks.",
-				"باد دور دیو حلقه می‌زند. پیش از شکستن حلقه، از دایره بیرون برو.")
 			# Preserve the post-impact recovery when stretching the walking window.
 			busy = GALE_VORTEX_WARNING_SECONDS + 0.12
 			bfx.circle(c, 148.0, GALE_VORTEX_WARNING_SECONDS, Color8(128, 205, 241), _fire_gale_vortex, self, "", true)
