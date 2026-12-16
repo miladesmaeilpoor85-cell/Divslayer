@@ -33,6 +33,7 @@ BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"
 BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"
 QuestSystem="*res://addons/quest_system/quest_manager.gd"
 QuestBridge="*res://scripts/systems/divslayer_quest_bridge.gd"
+SfxBank="*res://scripts/audio/divslayer_sfx_bank.gd"
 
 [display]
 
