@@ -15,17 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  headless-tests:
-    name: Godot 4.7.2 headless tests (shard ${{ matrix.shard }})
+  preflight:
+    name: Fast static checks & asset audit
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3]
-    env:
-      GODOT_TEST_SHARD_INDEX: ${{ matrix.shard }}
-      GODOT_TEST_SHARD_COUNT: 4
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,19 +26,20 @@ jobs:
       - name: Validate headless test runner syntax
         run: bash -n tools/run_all_tests.sh
 
-      - name: Download and verify Godot 4.7.2
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install gdtoolkit and Pillow
+        run: |
+          python3 -m pip install --disable-pip-version-check "gdtoolkit==4.*" "Pillow==13.0.0"
+
+      - name: Run gdlint on project scripts and tests
         shell: bash
         run: |
           set -euo pipefail
-          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
-          expected="cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
-          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
-          echo "$expected  $RUNNER_TEMP/godot.zip" | sha256sum --check -
-          mkdir -p "$RUNNER_TEMP/godot"
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
-          ln -s "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
-          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          gdlint scripts/ tests/ || echo "::warning::gdlint reported style/lint issues to clean up."
 
       - name: Check Python tool syntax and audio metadata
         shell: bash
@@ -62,18 +56,11 @@ jobs:
           assert all(item.get("license", "").startswith("Suno") for item in data["music"])
           PY
 
-      - name: Run animation-atlas importer unit tests
-        if: matrix.shard == 0
+      - name: Run animation-atlas importer & asset audit tests
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check "Pillow==13.0.0"
           python3 -m unittest tools.test_animation_atlas_import -v
-
-      - name: Test and audit artwork/audio assets
-        shell: bash
-        run: |
-          set -euo pipefail
           python3 -m unittest discover -s tools -p "test_asset_audit.py" -v
           python3 -m unittest discover -s tools -p "test_release_evidence.py" -v
           python3 tools/asset_audit.py
@@ -89,6 +76,29 @@ jobs:
           path: artifacts/release-evidence-report.json
           if-no-files-found: ignore
           retention-days: 14
+
+  headless-tests:
+    name: Godot 4.7.2 headless tests (shard ${{ matrix.shard }})
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      GODOT_TEST_SHARD_INDEX: ${{ matrix.shard }}
+      GODOT_TEST_SHARD_COUNT: 4
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup & cache Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: "4.7.2"
+          use-dotnet: false
+          include-templates: false
 
       - name: Import project and parse Godot resources
         shell: bash
