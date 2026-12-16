@@ -186,14 +186,24 @@ func _read(loc: String) -> void:
 	var witness: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(WITNESS))
 	main.show_menu()
 	await frames(10)
+	# The real Continue handler loads the save synchronously before attaching the new
+	# player. Grab the restored values at attachment, before equipped regen can tick.
+	var restored_vitals: Array[float] = []
+	var capture_on_attach := func(node: Node) -> void:
+		if node == main.player and main.menu == null and restored_vitals.is_empty():
+			restored_vitals.assign([Game.hp, Game.mp])
+	get_tree().node_added.connect(capture_on_attach)
 	var clicked := await _ui_touch(main.menu.find_child("Continue", true, false))
+	get_tree().node_added.disconnect(capture_on_attach)
 	await frames(8)
 	check("fresh_launch_uses_title_continue_" + loc, clicked and main.menu == null and is_instance_valid(main.world))
 	if not is_instance_valid(main.world):
 		return
 	check("fresh_continue_preserves_run_checkpoint_" + loc,
 		int(Game.trial().runs) == int(witness.runs) and main.world.key == "trial" and not main.player.dead, _snapshot())
-	check("fresh_continue_keeps_exact_vitals_" + loc, Game.hp == float(witness.hp) and Game.mp >= float(witness.mp) - .0001 and Game.mp <= float(witness.mp) + .25, [Game.hp, Game.mp])
+	check("fresh_continue_keeps_exact_vitals_" + loc,
+		restored_vitals.size() == 2 and restored_vitals[0] == float(witness.hp) and restored_vitals[1] == float(witness.mp),
+		{"restored": restored_vitals, "saved": [witness.hp, witness.mp], "after_ticks": [Game.hp, Game.mp]})
 	check("fresh_continue_has_exact_gear_" + loc, _gear_count(Game.state) == int(witness.gear))
 	check("fresh_continue_has_earned_wave_" + loc, int(Game.state.gold) == int(witness.gold) and int(Game.state.xp) == int(witness.xp)
 		and Game.lvl() == int(witness.level) and int(Game.trial().best) == int(witness.best), {"gold": [Game.state.gold, witness.gold], "xp": [Game.state.xp, witness.xp], "best": [Game.trial().best, witness.best]})

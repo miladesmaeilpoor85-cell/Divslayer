@@ -7,6 +7,7 @@ const Player = preload("res://scripts/player.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Menu = preload("res://scripts/menu.gd")
 const QuestLogHudScript = preload("res://scripts/ui/quest_log_hud.gd")
+const ShaderWarmupScript = preload("res://scripts/fx/shader_warmup.gd")
 var world: Node2D = null
 var player: CharacterBody2D = null
 var hud: CanvasLayer = null
@@ -37,6 +38,7 @@ func _ready() -> void:
 		add_child(t)
 		t.run(self)
 		return
+	ShaderWarmupScript.run(self)
 	show_menu()
 	var i := Game.args.find("--menushot") if dbg else -1
 	if i >= 0 and i + 1 < Game.args.size():
