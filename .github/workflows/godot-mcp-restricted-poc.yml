@@ -25,7 +25,6 @@ jobs:
     timeout-minutes: 35
     env:
       GODOT_VERSION: "4.7.2"
-      GODOT_SHA256: "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
       MCP_UPSTREAM_SHA: "632530638448ea3e79394fbf74e9a5c92c4b67e5"
       MCP_TOOLSETS: "process,project,interactive,analysis,screenshot"
       MCP_EXCLUDE_TOOLS: "launch_editor,run_project,call_method,evaluate_expression,execute_script,set_property,reset_scene,pause_game,subscribe_signals,get_signal_events,capture_screenshot,run_and_capture"
@@ -56,19 +55,22 @@ jobs:
           node --version
           pnpm --version
 
-      - name: Download and verify Godot 4.7.2
+      - name: Set up cached Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: "4.7.2"
+          use-dotnet: false
+          include-templates: false
+          cache: true
+
+      - name: Export and verify Godot 4.7.2 path
         shell: bash
         run: |
           set -euo pipefail
-          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          curl --fail --location --silent --show-error "$url" --output "$RUNNER_TEMP/godot.zip"
-          echo "${GODOT_SHA256}  $RUNNER_TEMP/godot.zip" | sha256sum --check -
-          mkdir -p "$RUNNER_TEMP/godot"
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-          chmod +x "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
-          echo "GODOT_PATH=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" --version
+          godot_bin="${GODOT:-$(command -v godot)}"
+          test -x "$godot_bin"
+          echo "GODOT_PATH=$godot_bin" >> "$GITHUB_ENV"
+          "$godot_bin" --version
 
       - name: Install and build the pinned upstream server
         working-directory: ${{ runner.temp }}/godot-mcp
@@ -78,6 +80,7 @@ jobs:
           pnpm run build
 
       - name: Run upstream MCP server tests
+        id: mcp_tests
         working-directory: ${{ runner.temp }}/godot-mcp
         shell: bash
         run: |
@@ -107,14 +110,8 @@ jobs:
           test -s "$copy/project.godot"
           echo "DIVSLAYER_MCP_COPY=$copy" >> "$GITHUB_ENV"
 
-      - name: Import disposable project resources before interactive launch
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$GODOT_PATH" --headless --editor --path "$DIVSLAYER_MCP_COPY" --quit
-          test -d "$DIVSLAYER_MCP_COPY/.godot/imported"
-
       - name: Verify MCP tool registry through the official Inspector CLI
+        id: registry_gate
         shell: bash
         run: |
           set -euo pipefail
@@ -133,6 +130,7 @@ jobs:
             | tee "$RUNNER_TEMP/mcp-restricted-registry.json"
 
       - name: Call only harmless inspection tools
+        id: harmless_tools
         shell: bash
         run: |
           set -euo pipefail
@@ -149,7 +147,8 @@ jobs:
           cat "$RUNNER_TEMP/mcp-godot-version.json"
           cat "$RUNNER_TEMP/mcp-project-info.json"
 
-      - name: Import assets in disposable project before interactive launch
+      - name: Import disposable project assets before interactive launch
+        id: import_project
         shell: bash
         run: |
           set -euo pipefail
@@ -162,9 +161,13 @@ jobs:
             echo "::error::Godot reported script parse/load errors while importing the disposable project."
             exit 1
           fi
-          exit "$status"
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          test -d "$DIVSLAYER_MCP_COPY/.godot/imported"
 
       - name: Run bounded input and screenshot session on disposable project
+        id: visual_session
         shell: bash
         run: |
           set -euo pipefail
@@ -176,12 +179,148 @@ jobs:
             | tee "$RUNNER_TEMP/mcp-bounded-visual-session.json"
 
       - name: Verify original checkout stayed unchanged
+        id: checkout_clean
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           git status --short
           test -z "$(git status --porcelain --untracked-files=no)"
+
+      - name: Write mobile-friendly CI summary and optional contact sheet
+        if: always()
+        shell: bash
+        env:
+          OUTCOME_TESTS: ${{ steps.mcp_tests.outcome }}
+          OUTCOME_REGISTRY: ${{ steps.registry_gate.outcome }}
+          OUTCOME_INSPECT: ${{ steps.harmless_tools.outcome }}
+          OUTCOME_IMPORT: ${{ steps.import_project.outcome }}
+          OUTCOME_VISUAL: ${{ steps.visual_session.outcome }}
+          OUTCOME_CLEAN: ${{ steps.checkout_clean.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PYEOF'
+          import glob
+          import json
+          import math
+          import os
+          from pathlib import Path
+
+          temp_dir = Path(os.environ["RUNNER_TEMP"])
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+
+          def badge(outcome: str) -> str:
+              return {
+                  "success": "PASS",
+                  "failure": "FAIL",
+                  "cancelled": "CANCEL",
+                  "skipped": "SKIP",
+              }.get((outcome or "").lower(), outcome or "N/A")
+
+          steps = [
+              ("Upstream MCP tests", os.environ.get("OUTCOME_TESTS", "")),
+              ("Restricted registry gate", os.environ.get("OUTCOME_REGISTRY", "")),
+              ("Harmless tool calls", os.environ.get("OUTCOME_INSPECT", "")),
+              ("Disposable import (1x)", os.environ.get("OUTCOME_IMPORT", "")),
+              ("Bounded visual session", os.environ.get("OUTCOME_VISUAL", "")),
+              ("Clean checkout verify", os.environ.get("OUTCOME_CLEAN", "")),
+          ]
+
+          all_ok = all(v.lower() == "success" for _, v in steps)
+          overall = "PASS" if all_ok else "FAIL"
+
+          screenshots = sorted(
+              p for p in glob.glob(str(temp_dir / "divslayer-mcp-gameplay*.png"))
+              if os.path.getsize(p) > 0
+          )
+
+          contact_sheet_status = "Skipped (no screenshots)"
+          contact_sheet_path = temp_dir / "divslayer-mcp-contact-sheet.png"
+          shot_lines = []
+
+          try:
+              from PIL import Image, ImageDraw  # type: ignore
+              has_pillow = True
+          except ImportError:
+              has_pillow = False
+
+          loaded_images = []
+          for sp in screenshots:
+              name = os.path.basename(sp)
+              kb = os.path.getsize(sp) / 1024.0
+              if has_pillow:
+                  try:
+                      with Image.open(sp) as im:
+                          w, h = im.size
+                          shot_lines.append(f"- `{name}` ({w}x{h}, {kb:.1f} KB)")
+                          loaded_images.append((name, im.convert("RGB")))
+                  except Exception:
+                      shot_lines.append(f"- `{name}` ({kb:.1f} KB)")
+              else:
+                  shot_lines.append(f"- `{name}` ({kb:.1f} KB)")
+
+          if loaded_images:
+              cols = 2
+              rows = math.ceil(len(loaded_images) / cols)
+              tile_w, tile_h, pad, label_h = 420, 236, 12, 22
+              sheet_w = cols * tile_w + (cols + 1) * pad
+              sheet_h = rows * (tile_h + label_h) + (rows + 1) * pad
+              sheet = Image.new("RGB", (sheet_w, sheet_h), (24, 24, 28))
+              draw = ImageDraw.Draw(sheet)
+              for idx, (name, im) in enumerate(loaded_images):
+                  r, c = divmod(idx, cols)
+                  thumb = im.copy()
+                  thumb.thumbnail((tile_w, tile_h))
+                  x = pad + c * (tile_w + pad)
+                  y = pad + r * (tile_h + label_h + pad)
+                  draw.text((x, y + 2), name.replace("divslayer-mcp-", ""), fill=(230, 230, 235))
+                  sheet.paste(thumb, (x, y + label_h))
+              sheet.save(contact_sheet_path, format="PNG", optimize=True)
+              sheet_kb = contact_sheet_path.stat().st_size / 1024.0
+              contact_sheet_status = f"Generated `divslayer-mcp-contact-sheet.png` ({len(loaded_images)} frames, {sheet_kb:.1f} KB)"
+          elif screenshots and not has_pillow:
+              contact_sheet_status = "Skipped (Pillow not installed on runner)"
+
+          evidence_files = [
+              "mcp-restricted-registry.json",
+              "mcp-dependency-audit.json",
+              "mcp-tools-list.json",
+              "mcp-godot-version.json",
+              "mcp-project-info.json",
+              "mcp-project-import.log",
+              "mcp-bounded-visual-session.json",
+          ]
+          present_evidence = sum(1 for fn in evidence_files if (temp_dir / fn).is_file() and (temp_dir / fn).stat().st_size > 0)
+
+          lines = [
+              f"## Godot MCP Restricted POC — {overall}",
+              "",
+              "| Gate | Status |",
+              "| --- | --- |",
+          ]
+          for label, out in steps:
+              lines.append(f"| {label} | **{badge(out)}** |")
+
+          lines.extend([
+              "",
+              "### Optimizations & Savings",
+              "- Cached `chickensoft-games/setup-godot@v2` (`4.7.2`, no templates, no .NET) replaces manual `curl`/`unzip`.",
+              "- Removed duplicate headless disposable-project import (single validated import retained).",
+              "",
+              "### Evidence & Screenshots",
+              f"- JSON/log evidence files present: **{present_evidence}/{len(evidence_files)}**",
+              f"- Captured screenshots: **{len(screenshots)}**",
+              f"- Contact sheet: {contact_sheet_status}",
+          ])
+          if shot_lines:
+              lines.extend(shot_lines)
+
+          summary_md = "\n".join(lines) + "\n"
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write(summary_md)
+          print(summary_md)
+          PYEOF
 
       - name: Upload restricted MCP POC evidence
         if: always()
@@ -202,5 +341,6 @@ jobs:
             ${{ runner.temp }}/divslayer-mcp-gameplay-combat-entry.png
             ${{ runner.temp }}/divslayer-mcp-gameplay-combat-observe.png
             ${{ runner.temp }}/divslayer-mcp-gameplay-combat-inputs.png
+            ${{ runner.temp }}/divslayer-mcp-contact-sheet.png
           if-no-files-found: warn
           retention-days: 14
