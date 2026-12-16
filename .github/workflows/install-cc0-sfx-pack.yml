@@ -1,0 +1,277 @@
+name: Install CC0 SFX Pack (Kenney)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Verify download, conversion, FFmpeg, asset_audit & Godot import without pushing branch"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: install-cc0-sfx-pack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install-cc0-sfx:
+    name: Install & verify 9 CC0-1.0 Kenney SFX cues
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TARGET_DIR: assets/third_party/cc0/sfx
+      TARGET_BRANCH: assets/install-cc0-sfx-pack
+      USER_AGENT: "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ensure ffmpeg is installed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Download Kenney CC0-1.0 packs & convert all 9 cues
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          mkdir -p "$TARGET_DIR" "$WORK_DIR/zips" "$WORK_DIR/extracted"
+
+          download_kenney_pack() {
+            local slug="$1"
+            local hex_id="$2"
+            local out_zip="$WORK_DIR/zips/${slug}.zip"
+            local referer="https://kenney.nl/assets/${slug}"
+            local signed_url
+
+            signed_url="$(
+              curl -fsSL -A "$USER_AGENT" -H "Referer: ${referer}" \
+                "https://kenney.nl/download-link/${hex_id}" \
+              | python3 -c "import sys, json; print(json.load(sys.stdin)['url'])"
+            )"
+            curl -fsSL -A "$USER_AGENT" -H "Referer: ${referer}" "$signed_url" -o "$out_zip"
+            mkdir -p "$WORK_DIR/extracted/${slug}"
+            python3 -m zipfile -e "$out_zip" "$WORK_DIR/extracted/${slug}"
+          }
+
+          # 1) Kenney RPG Audio (with Godot Asset Library #1840 GitHub archive fallback)
+          if ! download_kenney_pack "rpg-audio" "6173736574732f7270672d617564696f"; then
+            echo "::warning::Kenney RPG Audio direct endpoint failed; falling back to Godot Asset Library #1840 mirror."
+            curl -fsSL -A "$USER_AGENT" \
+              "https://github.com/Loppansson/kenney-rpg-audio-for-godot/archive/22eb79bb843bbcadcaa6ed119353a33265ffad11.zip" \
+              -o "$WORK_DIR/zips/rpg-audio-mirror.zip"
+            mkdir -p "$WORK_DIR/extracted/rpg-audio"
+            python3 -m zipfile -e "$WORK_DIR/zips/rpg-audio-mirror.zip" "$WORK_DIR/extracted/rpg-audio"
+          fi
+
+          # 2) Kenney Impact Sounds
+          download_kenney_pack "impact-sounds" "6173736574732f696d706163742d736f756e6473"
+
+          # 3) Kenney Sci-Fi Sounds (for fire_breath)
+          download_kenney_pack "sci-fi-sounds" "6173736574732f7363692d66692d736f756e6473"
+
+          # 4) Kenney Interface Sounds (for potion_drink, quest_start, quest_complete)
+          download_kenney_pack "interface-sounds" "6173736574732f696e746572666163652d736f756e6473"
+
+          find_audio() {
+            local pack="$1"
+            local filename="$2"
+            local found
+            found="$(find "$WORK_DIR/extracted/${pack}" -type f -name "$filename" | head -n 1)"
+            if [ -z "$found" ]; then
+              echo "::error::Missing expected audio file '${filename}' in pack '${pack}'" >&2
+              exit 1
+            fi
+            printf '%s\n' "$found"
+          }
+
+          encode_ogg() {
+            local src="$1"
+            local dst="$2"
+            shift 2
+            ffmpeg -y -v error -i "$src" "$@" -ar 44100 -c:a libvorbis -q:a 4 "$dst"
+          }
+
+          encode_ogg "$(find_audio rpg-audio drawKnife1.ogg)" \
+            "${TARGET_DIR}/kenney_rpg_drawKnife1.ogg"
+
+          encode_ogg "$(find_audio impact-sounds impactPlate_heavy_000.ogg)" \
+            "${TARGET_DIR}/kenney_impact_impactPlate_heavy_000.ogg"
+
+          # Trim 5s thrusterFire_000.ogg into a punchy 1.4s fire-breath burst with smooth fade-out
+          encode_ogg "$(find_audio sci-fi-sounds thrusterFire_000.ogg)" \
+            "${TARGET_DIR}/spritepilot_fire_breath.ogg" \
+            -t 1.4 -af "afade=t=out:st=1.05:d=0.35"
+
+          encode_ogg "$(find_audio impact-sounds impactMetal_heavy_000.ogg)" \
+            "${TARGET_DIR}/kenney_impact_impactMetal_heavy_000.ogg"
+
+          encode_ogg "$(find_audio impact-sounds impactMetal_medium_001.ogg)" \
+            "${TARGET_DIR}/kenney_impact_impactMetal_medium_001.ogg"
+
+          encode_ogg "$(find_audio interface-sounds glass_001.ogg)" \
+            "${TARGET_DIR}/spritepilot_potion_drink.ogg"
+
+          encode_ogg "$(find_audio interface-sounds confirmation_001.ogg)" \
+            "${TARGET_DIR}/spritepilot_quest_start.ogg"
+
+          encode_ogg "$(find_audio interface-sounds confirmation_002.ogg)" \
+            "${TARGET_DIR}/spritepilot_quest_complete.ogg"
+
+          encode_ogg "$(find_audio rpg-audio metalClick.ogg)" \
+            "${TARGET_DIR}/kenney_rpg_metalClick.ogg"
+
+          ls -lh "${TARGET_DIR}"/*.ogg
+
+      - name: Write CC0-1.0 LICENSE.txt with attribution and source URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "${TARGET_DIR}/LICENSE.txt" <<'EOF'
+          Divslayer CC0-1.0 Third-Party SFX Pack
+          ======================================
+
+          License: Creative Commons Zero v1.0 Universal (CC0-1.0)
+          https://creativecommons.org/publicdomain/zero/1.0/
+
+          Author / Creator: Kenney Vleugels (https://kenney.nl)
+          Credit is not legally required under CC0-1.0, and is provided here for
+          transparent provenance and commercial release auditing.
+
+          Verified Source Packs:
+          - Kenney RPG Audio: https://kenney.nl/assets/rpg-audio
+            (Godot Asset Library #1840 mirror: https://github.com/Loppansson/kenney-rpg-audio-for-godot)
+          - Kenney Impact Sounds: https://kenney.nl/assets/impact-sounds
+          - Kenney Sci-Fi Sounds: https://kenney.nl/assets/sci-fi-sounds
+          - Kenney Interface Sounds: https://kenney.nl/assets/interface-sounds
+
+          Cue Mapping (all normalized to 44.1 kHz Ogg Vorbis -q:a 4):
+          - kenney_rpg_drawKnife1.ogg                <- RPG Audio / Audio/drawKnife1.ogg
+          - kenney_impact_impactPlate_heavy_000.ogg  <- Impact Sounds / Audio/impactPlate_heavy_000.ogg
+          - spritepilot_fire_breath.ogg              <- Sci-Fi Sounds / Audio/thrusterFire_000.ogg (trimmed 1.4s + fade-out)
+          - kenney_impact_impactMetal_heavy_000.ogg  <- Impact Sounds / Audio/impactMetal_heavy_000.ogg
+          - kenney_impact_impactMetal_medium_001.ogg <- Impact Sounds / Audio/impactMetal_medium_001.ogg
+          - spritepilot_potion_drink.ogg             <- Interface Sounds / Audio/glass_001.ogg
+          - spritepilot_quest_start.ogg              <- Interface Sounds / Audio/confirmation_001.ogg
+          - spritepilot_quest_complete.ogg           <- Interface Sounds / Audio/confirmation_002.ogg
+          - kenney_rpg_metalClick.ogg                <- RPG Audio / Audio/metalClick.ogg
+          EOF
+
+      - name: Verify all 9 cues against divslayer_sfx_bank.gd, OggS headers & FFmpeg decode
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          bank_text = Path("scripts/audio/divslayer_sfx_bank.gd").read_text(encoding="utf-8")
+          expected = re.findall(r'CC0_SFX_DIR\s*\+\s*"([^"]+\.ogg)"', bank_text)
+          assert len(expected) == 9, f"Expected 9 cues in divslayer_sfx_bank.gd, found {len(expected)}: {expected}"
+
+          sfx_dir = Path("assets/third_party/cc0/sfx")
+          for filename in expected:
+              path = sfx_dir / filename
+              assert path.is_file() and path.stat().st_size > 0, f"Missing or empty SFX file: {path}"
+              head = path.read_bytes()[:32]
+              assert len(head) >= 27 and head[:4] == b"OggS" and head[4] == 0, f"Invalid OggS header: {path}"
+              res = subprocess.run(
+                  ["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"],
+                  capture_output=True,
+                  text=True,
+              )
+              assert res.returncode == 0 and not res.stderr.strip(), f"FFmpeg decode failed for {path}: {res.stderr}"
+              print(f"OK: {path.as_posix()} ({path.stat().st_size} bytes)")
+
+          print("ALL_9_CC0_SFX_VERIFIED")
+          PY
+
+      - name: Run repository asset_audit.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/asset_audit.py
+
+      - name: Setup & cache Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: "4.7.2"
+          use-dotnet: false
+          include-templates: false
+
+      - name: Verify Godot 4.7.2 headless import
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="$RUNNER_TEMP/godot-sfx-import.log"
+          set +e
+          godot --headless --import --quit 2>&1 | tee "$log_file"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log_file"; then
+            echo "::error::Godot reported parse/load errors during headless import."
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Commit & push branch (unless dry_run)
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMPARE_URL="https://github.com/${GITHUB_REPOSITORY}/compare/main...${TARGET_BRANCH}?expand=1"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            {
+              echo "### CC0 SFX Pack Dry Run Passed"
+              echo "- All 9 Ogg Vorbis cues verified (OggS header + FFmpeg decode + \`tools/asset_audit.py\` + Godot 4.7.2 headless import)."
+              echo "- \`dry_run=true\`: no branch was pushed."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$TARGET_BRANCH"
+          git add "${TARGET_DIR}"/*.ogg "${TARGET_DIR}/LICENSE.txt"
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            {
+              echo "### CC0 SFX Pack Already Up to Date"
+              echo "- Branch \`${TARGET_BRANCH}\` already matches the generated 9 CC0-1.0 SFX files."
+              echo "- [Open PR Compare](${COMPARE_URL})"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git commit -m "assets(audio): install 9 verified CC0-1.0 Kenney SFX cues"
+          git push -f -u origin "$TARGET_BRANCH"
+
+          {
+            echo "### CC0-1.0 SFX Pack Ready"
+            echo "- Installed & verified all 9 cues in \`${TARGET_DIR}/\` + \`LICENSE.txt\`."
+            echo "- Passed \`ffmpeg\` decode check, \`python3 tools/asset_audit.py\`, and Godot 4.7.2 \`--headless --import --quit\`."
+            echo ""
+            echo "**One-tap PR link:** [Create Pull Request (\`${TARGET_BRANCH}\` -> \`main\`)](${COMPARE_URL})"
+          } >> "$GITHUB_STEP_SUMMARY"
