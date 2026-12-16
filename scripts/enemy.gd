@@ -9,6 +9,7 @@ const Gear = preload("res://scripts/gear.gd")
 
 const Sheets = preload("res://scripts/sheets.gd")
 const Fx = preload("res://scripts/fx/fx.gd")
+const COMBAT_SPRITE_SHADER := preload("res://shaders/divslayer_combat_sprite.gdshader")
 const Loot = preload("res://scripts/fx/loot.gd")
 
 var type := ""
@@ -26,6 +27,10 @@ var home := Vector2.ZERO
 var dead := false
 var hit_cd := 0.0
 var flash := 0.0
+var _flash_duration := 0.11
+var _combat_mat: ShaderMaterial
+var _combat_base_material: Material
+var _combat_rage_active := false
 var hit_pulse_t := 0.0
 var hit_pulse_life := 0.0
 var hit_pulse_strength := 0.0
@@ -494,7 +499,7 @@ func _venom_attack_step(p: Node, d: float) -> bool:
 		world.fx.ring(center(), col, 20.0, 0.28)
 	world.burst(center(), col, 4, 70.0)
 	Sfx.play("poison", -6.0, 0.12)
-	flash = 0.08
+	_trigger_flash(0.08)
 	elite_attack_trap_next = true
 	elite_attack_cooldown = randf_range(4.2, 5.0)
 	return true
@@ -623,7 +628,7 @@ func _blink_effect(old_pos: Vector2, new_pos: Vector2) -> void:
 		world.fx.ring(old_pos + Vector2(0, -box.y * 0.45), col, 28.0, 0.34)
 		world.fx.ring(new_pos + Vector2(0, -box.y * 0.45), col.lightened(0.18), 34.0, 0.4)
 		world.fx.flash_light(new_pos + Vector2(0, -box.y * 0.45), 74.0, 0.55, col, 0.25)
-	flash = 0.08
+	_trigger_flash(0.08)
 	Sfx.play("dash", -5.0, 0.12)
 
 
@@ -653,7 +658,7 @@ func _estatus(dt: float) -> bool:
 			s["tick"] = 0.4 if k == "burn" else 0.6
 			var dd: float = (2.0 if k == "burn" else 1.0) * float(s["p"])
 			hp -= dd
-			flash = 0.08
+			_trigger_flash(0.08)
 			world.float_text(global_position + Vector2(0, -box.y), "-%d" % int(dd), Color(1, 0.5, 0.25) if k == "burn" else Color(0.45, 0.85, 0.4))
 			if hp <= 0.0:
 				est.clear()
@@ -668,11 +673,50 @@ func _estatus(dt: float) -> bool:
 		anim.modulate = Color(0.65, 0.9, 1.0, a) if est.has("freeze") else (Color(1.0, 0.75, 0.6, a) if est.has("burn") else Color(1, 1, 1, a))
 	return stop
 
+func _combat_shader_material() -> ShaderMaterial:
+	if not is_instance_valid(anim):
+		return null
+	if _combat_mat == null:
+		_combat_base_material = anim.material
+		_combat_mat = ShaderMaterial.new()
+		_combat_mat.shader = COMBAT_SPRITE_SHADER
+		_combat_mat.set_shader_parameter("flash_amount", 0.0)
+		_combat_mat.set_shader_parameter("rage_amount", 0.0)
+	if anim.material != _combat_mat:
+		anim.material = _combat_mat
+	return _combat_mat
+
+
+func _trigger_flash(duration: float) -> void:
+	_flash_duration = maxf(0.01, duration)
+	flash = _flash_duration
+	var feedback_mat := _combat_shader_material()
+	if feedback_mat != null:
+		feedback_mat.set_shader_parameter("flash_amount", 1.0)
+
+
+func set_combat_rage(amount: float, tint: Color) -> void:
+	var feedback_mat := _combat_shader_material()
+	if feedback_mat == null:
+		return
+	var strength := clampf(amount, 0.0, 1.0)
+	_combat_rage_active = strength > 0.0
+	feedback_mat.set_shader_parameter("rage_color", tint)
+	feedback_mat.set_shader_parameter("rage_amount", strength)
+	if not _combat_rage_active and flash <= 0.0:
+		anim.material = _combat_base_material
+
+
 func _flash(dt: float) -> void:
-	if flash > 0.0:
-		flash -= dt
-		if anim:
-			anim.modulate = Color(3, 3, 3, anim.modulate.a) if flash > 0.0 else Color(1, 1, 1, anim.modulate.a)
+	if flash <= 0.0:
+		return
+	flash = maxf(0.0, flash - dt)
+	if _combat_mat == null or not is_instance_valid(anim):
+		return
+	_combat_mat.set_shader_parameter("flash_amount", flash / _flash_duration)
+	if flash == 0.0 and not _combat_rage_active:
+		# Idle ordinary sprites retain their original material and draw path.
+		anim.material = _combat_base_material
 
 func _contact(p: Node) -> void:
 	var h0: float = Game.hp
@@ -788,7 +832,7 @@ func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
 	if parley and world and world.has_method("truce_broken"):
 		world.truce_broken()
 	hp -= amount
-	flash = 0.11
+	_trigger_flash(0.11)
 	hit_pulse_life = 0.18 if heavy else (0.15 if crit else 0.11)
 	hit_pulse_t = hit_pulse_life
 	hit_pulse_strength = 0.13 if heavy else (0.09 if crit else 0.045)
@@ -838,7 +882,7 @@ func _shooter(dt: float, to: Vector2, d: float, p: Node) -> Vector2:
 			world.bossfx.shots.append({"pos": c, "v": Vector2.from_angle(a + off) * float(shoots.get("speed", 3.0)) * Game.PXS,
 				"life": 1.6, "dmg": dmg, "col": col, "applies": str(shoots.get("applies", "")), "sec": 1.2, "src": type + ":bolt"})
 		Sfx.play("ice", -10.0, 0.15)
-		flash = 0.08
+		_trigger_flash(0.08)
 	return v
 
 ## (v0.17) creatures with a voice: a growl, a chitter or a gurgle when they notice the hero and when they fall
@@ -943,9 +987,8 @@ func die() -> void:
 		world.shake(10.0)
 		Game.vibrate(120, 1.0)
 		world.boss_down.emit(Game.boss_defeated(type))
-	# a white pop, then gone
-	if anim:
-		anim.modulate = Color(3, 3, 3, anim.modulate.a)
+	# a white pop, then gone; the corpse will not tick the flash timer.
+	_trigger_flash(0.11)
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(self, "scale", Vector2(1.18, 0.86), 0.08)

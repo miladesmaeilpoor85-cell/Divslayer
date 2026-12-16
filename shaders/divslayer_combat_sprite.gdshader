@@ -14,8 +14,8 @@ uniform float rage_pulse_speed : hint_range(0.1, 20.0) = 6.0;
 
 void fragment() {
 	vec4 base_tex = texture(TEXTURE, UV);
-	vec4 tex_color = base_tex * COLOR;
-	vec4 result = tex_color;
+	// Fragment COLOR already includes the default sprite texture and tint.
+	vec4 result = COLOR;
 
 	if (outline_enabled && outline_width > 0.0) {
 		vec2 px = TEXTURE_PIXEL_SIZE * outline_width;
