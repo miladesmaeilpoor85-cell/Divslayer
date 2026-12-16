@@ -85,7 +85,9 @@ func appraise(map_key: String, kind: String, locale: String) -> void:
 		var inside := Rect2(Vector2.ZERO, wm.size).encloses(tile_rect)
 		var clipper := pause.body.get_parent() as ScrollContainer
 		check("alborz_tile_fits_player_map_" + prefix, inside and clipper.get_global_rect().has_point(wm.get_global_transform() * wm._pos(ALBORZ)), tile_rect)
-		check("tile_uses_existing_region_ground_" + prefix, wm._ground(ALBORZ) == load(Game.ART + "Maps/frostvale_ground.jpg"))
+		check("tile_uses_existing_region_ground_" + prefix, wm._ground(ALBORZ) == load(Game.ART + "Maps/alborz_ground.svg"))
+		if map_key == EYRIE:
+			check("eyrie_uses_existing_ground_" + prefix, wm._ground(EYRIE) == load(Game.ART + "Maps/alborz_eyrie_ground.svg"))
 		var p: Vector2 = wm.get_global_transform() * wm._pos(ALBORZ)
 		await tap_at(p)
 		check("actual_touch_selects_alborz_" + prefix, wm.picked == ALBORZ)
