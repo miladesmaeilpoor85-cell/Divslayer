@@ -1,0 +1,74 @@
+name: Split PR 73 Wave B (Forge Boss Guard & HUD Names)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  split-wave-b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply surgical Wave B patch onto clean branch
+        run: |
+          set -euo pipefail
+          git checkout -B fix/pr73-forge-boss-and-hud-names origin/main
+          python3 - << 'EOF'
+          from pathlib import Path
+
+          # 1. Surgical update to scripts/world.gd (preserve main PR #121 fixes + add forge boss guard)
+          wp = Path("scripts/world.gd")
+          w = wp.read_text(encoding="utf-8")
+          assert "should_spawn_forge_boss" not in w
+          w = w.replace(
+              "func build(map_key: String) -> void:",
+              "## The two forge bosses are sequential story encounters, not simultaneous arena hazards.\n"
+              "static func should_spawn_forge_boss(enemy_type: String, brann_state: String) -> bool:\n"
+              "\tmatch enemy_type:\n"
+              "\t\t\"anvilward\": return brann_state == \"anvil\"\n"
+              "\t\t\"ignarok\": return brann_state == \"ignarok\"\n"
+              "\t\t_: return true\n\n"
+              "func build(map_key: String) -> void:",
+              1,
+          )
+          w = w.replace(
+              '\tdata = md.get("data", {})',
+              '\tdata = md.get("data", {}).duplicate()',
+              1,
+          )
+          w = w.replace(
+              "\t\t# Story Arzhang has a single spawn path, after the inscription.",
+              "\t\tvar spawn_type := str(s[\"type\"])\n"
+              "\t\tif not rush and spawn_type in [\"anvilward\", \"ignarok\"] and not should_spawn_forge_boss(spawn_type, Game.brann_sync()):\n"
+              "\t\t\tcontinue\n"
+              "\t\t# Story Arzhang has a single spawn path, after the inscription.",
+              1,
+          )
+          wp.write_text(w, encoding="utf-8")
+
+          # 2. Surgical update to scripts/hud.gd (preserve mobile RTL layout + add QA node names)
+          hp = Path("scripts/hud.gd")
+          h = hp.read_text(encoding="utf-8")
+          h = h.replace("\thp_bar = Bar.new()", '\thp_bar = Bar.new()\n\thp_bar.name = "HealthMeter"', 1)
+          h = h.replace("\tmp_bar = Bar.new()", '\tmp_bar = Bar.new()\n\tmp_bar.name = "ManaMeter"', 1)
+          h = h.replace("\tst_bar = Bar.new()", '\tst_bar = Bar.new()\n\tst_bar.name = "StaminaMeter"', 1)
+          h = h.replace(
+              '\tpot_chip = UI.chip("flask-conical", Color(1, 0.45, 0.55))',
+              '\tpot_chip = UI.chip("flask-conical", Color(1, 0.45, 0.55))\n\tpot_chip.name = "PotionChip"',
+              1,
+          )
+          hp.write_text(h, encoding="utf-8")
+          EOF
+
+          git diff --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/world.gd scripts/hud.gd
+          git commit -m "fix(gameplay): add forge boss spawn guard and semantic HUD names (PR #73 Wave B)"
+          git push -f origin fix/pr73-forge-boss-and-hud-names
+
+          git checkout main
+          git rm -f .github/workflows/split-pr73-wave-b.yml
+          git commit -m "chore(ci): remove temporary split-pr73-wave-b workflow"
+          git push origin HEAD:main
