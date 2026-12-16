@@ -1,0 +1,135 @@
+name: Branch Hygiene (Safe Pruner)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run only (true = report only, false = delete matching branches)"
+        type: boolean
+        required: true
+        default: true
+      delete_merged:
+        description: "Delete branches whose PRs are already MERGED into main"
+        type: boolean
+        required: true
+        default: true
+      delete_closed_unmerged:
+        description: "Delete branches whose PRs were CLOSED without merging"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  branch-hygiene:
+    name: Audit and prune stale branches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Classify and optionally prune branches
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const dryRun = ${{ inputs.dry_run }};
+            const deleteMerged = ${{ inputs.delete_merged }};
+            const deleteClosedUnmerged = ${{ inputs.delete_closed_unmerged }};
+
+            const repoInfo = await github.rest.repos.get({ owner, repo });
+            const defaultBranch = repoInfo.data.default_branch || 'main';
+
+            const branches = await github.paginate(github.rest.repos.listBranches, {
+              owner,
+              repo,
+              per_page: 100
+            });
+
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: 'all',
+              per_page: 100
+            });
+
+            const prByBranch = new Map();
+            for (const pr of pulls) {
+              if (pr.head?.repo?.full_name !== `${owner}/${repo}`) continue;
+              const name = pr.head.ref;
+              const prev = prByBranch.get(name);
+              if (!prev || pr.number > prev.number) {
+                prByBranch.set(name, pr);
+              }
+            }
+
+            const mergedToDelete = [];
+            const closedToDelete = [];
+            const openProtected = [];
+            const noPrBranches = [];
+
+            for (const b of branches) {
+              if (b.name === defaultBranch || b.protected) continue;
+              const pr = prByBranch.get(b.name);
+              if (!pr) {
+                noPrBranches.push(b.name);
+              } else if (pr.state === 'open') {
+                openProtected.push(`${b.name} (PR #${pr.number})`);
+              } else if (pr.merged_at) {
+                mergedToDelete.push({ name: b.name, pr: pr.number });
+              } else {
+                closedToDelete.push({ name: b.name, pr: pr.number });
+              }
+            }
+
+            const deleted = [];
+            const failed = [];
+
+            async function tryDelete(branchName) {
+              try {
+                await github.rest.git.deleteRef({
+                  owner,
+                  repo,
+                  ref: `heads/${branchName}`
+                });
+                deleted.push(branchName);
+              } catch (err) {
+                failed.push(`${branchName}: ${err.message}`);
+              }
+            }
+
+            if (!dryRun) {
+              if (deleteMerged) {
+                for (const item of mergedToDelete) {
+                  await tryDelete(item.name);
+                }
+              }
+              if (deleteClosedUnmerged) {
+                for (const item of closedToDelete) {
+                  await tryDelete(item.name);
+                }
+              }
+            }
+
+            await core.summary
+              .addHeading(`Divslayer Branch Hygiene (${dryRun ? 'DRY RUN' : 'APPLIED'})`)
+              .addTable([
+                [
+                  { data: 'Category', header: true },
+                  { data: 'Count', header: true },
+                  { data: 'Action', header: true }
+                ],
+                ['Merged PR branches', String(mergedToDelete.length), deleteMerged ? (dryRun ? 'Would delete' : 'Deleted') : 'Skipped'],
+                ['Closed (unmerged) PR branches', String(closedToDelete.length), deleteClosedUnmerged ? (dryRun ? 'Would delete' : 'Deleted') : 'Skipped'],
+                ['Open PR branches (protected)', String(openProtected.length), 'Never touched'],
+                ['Branches with no PR (manual review)', String(noPrBranches.length), 'Reported below']
+              ])
+              .addHeading('Open PR Branches (Kept)', 3)
+              .addList(openProtected.length ? openProtected : ['None'])
+              .addHeading('Branches With No PR (Review List)', 3)
+              .addList(noPrBranches.length ? noPrBranches : ['None'])
+              .addHeading('Deleted This Run', 3)
+              .addList(deleted.length ? deleted : ['None'])
+              .addHeading('Errors', 3)
+              .addList(failed.length ? failed : ['None'])
+              .write();
