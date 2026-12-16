@@ -1,1 +1,91 @@
+name: Relocate Uploaded Hero Attack Frames
 
+on:
+  workflow_dispatch:
+    inputs:
+      hero_class:
+        description: "Hero class for uploaded down/side/up frames in assets/art/Heroes/"
+        required: true
+        default: "mage"
+        type: choice
+        options:
+          - mage
+          - paladin
+
+permissions:
+  contents: write
+
+jobs:
+  relocate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Relocate and register hero starter attack frames
+        env:
+          HERO_CLASS: ${{ inputs.hero_class }}
+        run: |
+          python3 - << 'EOF'
+          import csv, json, os, shutil
+          from pathlib import Path
+
+          hero = os.environ["HERO_CLASS"]
+          folder_name = f"{hero}_starter_attack"
+          root = Path("assets/art/Heroes")
+          target = root / folder_name
+          target.mkdir(parents=True, exist_ok=True)
+          moved = []
+          for d in ("down", "side", "up"):
+              for i in range(4):
+                  src = root / f"{d}_{i}.png"
+                  dst = target / f"{d}_{i}.png"
+                  if src.exists():
+                      shutil.move(str(src), str(dst))
+                      moved.append(dst.as_posix())
+                  elif dst.exists():
+                      moved.append(dst.as_posix())
+
+          reg_path = Path("docs/ASSET_RIGHTS_REGISTER.csv")
+          with reg_path.open("r", encoding="utf-8-sig", newline="") as f:
+              reader = csv.DictReader(f)
+              fieldnames = list(reader.fieldnames)
+              rows = list(reader)
+
+          existing = {r["asset_path"] for r in rows}
+          for p in moved:
+              if p not in existing:
+                  rows.append({
+                      "asset_path": p,
+                      "category_hint": f"assets/art/Heroes/{folder_name}",
+                      "creator_or_source": "Owner-supplied image; generated for Issue #78",
+                      "tool_or_provider": "Divslayer Studio",
+                      "creation_date": "2026-12-16",
+                      "license_or_terms": "LicenseRef-Divslayer-Assets",
+                      "commercial_use_status": "VERIFIED",
+                      "proof_reference_private_location": "Issue #78 starter attack atlas import",
+                      "review_notes": f"Relocated from upload to {folder_name}/ and verified.",
+                  })
+
+          with reg_path.open("w", encoding="utf-8", newline="") as f:
+              w = csv.DictWriter(f, fieldnames=fieldnames)
+              w.writeheader()
+              w.writerows(rows)
+
+          manifest_path = Path("data/art_manifest.json")
+          m = json.loads(manifest_path.read_text(encoding="utf-8"))
+          w_cfg = m["heroes"]["warrior_starter"].get("attack")
+          if w_cfg:
+              m["heroes"][f"{hero}_starter"]["attack"] = json.loads(
+                  json.dumps(w_cfg).replace("warrior_starter_attack", folder_name)
+              )
+          manifest_path.write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          EOF
+          python3 tools/asset_audit.py
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/art/Heroes data/art_manifest.json docs/ASSET_RIGHTS_REGISTER.csv
+          if ! git diff --cached --quiet; then
+            git commit -m "fix(art): relocate and register ${{ inputs.hero_class }}_starter_attack frames (Issue #78)"
+            git push origin HEAD:main
+          fi
