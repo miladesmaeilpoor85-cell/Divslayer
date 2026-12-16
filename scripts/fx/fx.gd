@@ -8,6 +8,7 @@ extends Node2D
 ## Damage numbers also go on the overlay so they are always readable.
 
 const Tex = preload("res://scripts/fx/tex.gd")
+const FloatTextPool = preload("res://scripts/fx/float_text_pool.gd")
 const ARZHANG_PILLAR_FRAMES = preload("res://assets/art/VFX/arzhang-pillar-spark.tres")
 const ARZHANG_PILLAR_SPEED := 16.0 / 15.0 # Eight source frames in the old debris burst's 0.5 s.
 
