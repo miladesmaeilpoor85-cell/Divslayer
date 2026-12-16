@@ -1,0 +1,422 @@
+name: Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Release version name (e.g. 1.0.0)"
+        required: true
+        type: string
+      version_code:
+        description: "Monotonically increasing Android versionCode (positive integer)"
+        required: true
+        type: string
+      build_format:
+        description: "Output package format"
+        required: true
+        default: "aab"
+        type: choice
+        options:
+          - aab
+          - apk
+          - both
+      create_draft_release:
+        description: "Create a Draft GitHub Release with signed artifacts and SHA-256 checksums"
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: android-release-prod
+  cancel-in-progress: false
+
+jobs:
+  build-android-release:
+    name: Build & Verify Android Release (Godot 4.7.2)
+    runs-on: ubuntu-latest
+    environment: android-release-prod
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GODOT_VERSION: "4.7.2"
+      ANDROID_BUILD_TOOLS: "35.0.1"
+      ANDROID_MIN_SDK: "24"
+      ANDROID_TARGET_SDK: "36"
+      BUNDLETOOL_VERSION: "1.18.3"
+      VERSION_NAME: ${{ inputs.version_name }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      BUILD_FORMAT: ${{ inputs.build_format }}
+      CREATE_DRAFT_RELEASE: ${{ inputs.create_draft_release }}
+
+    steps:
+      - name: Validate release inputs and required secrets
+        shell: bash
+        env:
+          ANDROID_PROD_PACKAGE_ID: ${{ secrets.ANDROID_PROD_PACKAGE_ID }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid version_name format. Expected semver like 1.0.0."
+            exit 1
+          fi
+
+          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid version_code. Must be a positive integer."
+            exit 1
+          fi
+
+          if [[ -z "$ANDROID_PROD_PACKAGE_ID" ]]; then
+            echo "::error::Missing required environment secret: ANDROID_PROD_PACKAGE_ID"
+            exit 1
+          fi
+
+          if [[ ! "$ANDROID_PROD_PACKAGE_ID" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ ]]; then
+            echo "::error::ANDROID_PROD_PACKAGE_ID is not a valid Android application ID."
+            exit 1
+          fi
+
+          if [[ "$ANDROID_PROD_PACKAGE_ID" == "com.example.divslayer.qa" || "$ANDROID_PROD_PACKAGE_ID" == com.example.* ]]; then
+            echo "::error::Refusing to build production release with a QA or com.example.* package ID."
+            exit 1
+          fi
+
+          for secret_name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_ALIAS ANDROID_KEYSTORE_PASSWORD; do
+            if [[ -z "${!secret_name}" ]]; then
+              echo "::error::Missing required environment secret: ${secret_name}"
+              exit 1
+            fi
+          done
+
+          echo "Inputs and required secrets validated."
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "platforms;android-${ANDROID_TARGET_SDK}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "cmake;3.10.2.4988404" \
+            "ndk;28.1.13356709"
+
+      - name: Set up Godot 4.7.2 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          include-templates: true
+
+      - name: Verify Godot installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --version
+          find "$HOME/.local/share/godot/export_templates" -name 'android_release.apk' -print -quit | grep -q .
+
+      - name: Decode production keystore to ephemeral temp storage
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+          keystore_path="$RUNNER_TEMP/release.keystore"
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keystore_path"
+          chmod 600 "$keystore_path"
+          test -s "$keystore_path"
+          keytool -list \
+            -keystore "$keystore_path" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEYSTORE_ALIAS" >/dev/null
+          echo "Production keystore decoded and verified in ephemeral runner storage."
+
+      - name: Prepare Android release export preset
+        shell: bash
+        env:
+          ANDROID_PROD_PACKAGE_ID: ${{ secrets.ANDROID_PROD_PACKAGE_ID }}
+        run: |
+          set +x
+          set -euo pipefail
+          mkdir -p build/android
+          cp ci/android-release-export-presets.cfg export_presets.cfg
+
+          python3 - << 'PY'
+          import os
+          from pathlib import Path
+
+          preset_path = Path("export_presets.cfg")
+          content = preset_path.read_text(encoding="utf-8")
+
+          package_id = os.environ["ANDROID_PROD_PACKAGE_ID"]
+          version_name = os.environ["VERSION_NAME"]
+          version_code = os.environ["VERSION_CODE"]
+
+          content = content.replace(
+              'package/unique_name="__ANDROID_PROD_PACKAGE_ID__"',
+              f'package/unique_name="{package_id}"',
+          )
+          content = content.replace(
+              'version/name="0.0.0"',
+              f'version/name="{version_name}"',
+          )
+          content = content.replace(
+              'version/code=1',
+              f'version/code={version_code}',
+          )
+
+          assert "__ANDROID_PROD_PACKAGE_ID__" not in content, "Package ID placeholder not replaced"
+          assert 'keystore/release=""' in content, "Keystore path must remain empty in export_presets.cfg"
+          assert 'keystore/release_user=""' in content, "Keystore user must remain empty in export_presets.cfg"
+          assert 'keystore/release_password=""' in content, "Keystore password must remain empty in export_presets.cfg"
+
+          preset_path.write_text(content, encoding="utf-8")
+          PY
+
+          test ! -e signing
+          test -s export_presets.cfg
+
+      - name: Install Godot Android Gradle build template (for AAB)
+        if: inputs.build_format == 'aab' || inputs.build_format == 'both'
+        shell: bash
+        run: |
+          set -euo pipefail
+          template_zip="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip"
+          if [[ ! -f "$template_zip" ]]; then
+            template_zip="$(find "$HOME/.local/share/godot/export_templates" -name 'android_source.zip' -print -quit)"
+          fi
+          test -s "$template_zip"
+          rm -rf android/build
+          mkdir -p android/build
+          unzip -q "$template_zip" -d android/build
+          touch android/.gdignore
+          printf '%s\n' "${GODOT_VERSION}.stable" > android/build/.build_version
+          chmod +x android/build/gradlew
+
+      - name: Import project and export signed Android release artifacts
+        shell: bash
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+          export ANDROID_HOME="$ANDROID_HOME"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export JAVA_HOME="$JAVA_HOME"
+
+          run_godot_checked() {
+            local label="$1"
+            shift
+            local logfile="$RUNNER_TEMP/${label}.log"
+            set +e
+            "$@" 2>&1 | tee "$logfile"
+            local status=${PIPESTATUS[0]}
+            set -e
+            if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$logfile"; then
+              echo "::error::Godot reported a script parse/load error during ${label}."
+              return 1
+            fi
+            return "$status"
+          }
+
+          run_godot_checked import godot --headless --editor --path . --quit
+
+          if [[ "$BUILD_FORMAT" == "aab" || "$BUILD_FORMAT" == "both" ]]; then
+            aab_out="build/android/Divslayer-${VERSION_NAME}-${VERSION_CODE}.aab"
+            run_godot_checked export-aab godot --headless --path . --export-release "Android Release AAB" "$aab_out"
+            test -s "$aab_out"
+          fi
+
+          if [[ "$BUILD_FORMAT" == "apk" || "$BUILD_FORMAT" == "both" ]]; then
+            apk_out="build/android/Divslayer-${VERSION_NAME}-${VERSION_CODE}.apk"
+            run_godot_checked export-apk godot --headless --path . --export-release "Android Release APK" "$apk_out"
+            test -s "$apk_out"
+          fi
+
+      - name: Verify APK signature, manifest, ABIs, and checksum
+        if: inputs.build_format == 'apk' || inputs.build_format == 'both'
+        shell: bash
+        env:
+          ANDROID_PROD_PACKAGE_ID: ${{ secrets.ANDROID_PROD_PACKAGE_ID }}
+        run: |
+          set +x
+          set -euo pipefail
+          apk_out="build/android/Divslayer-${VERSION_NAME}-${VERSION_CODE}.apk"
+          apksigner="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner"
+          aapt="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt"
+
+          "$apksigner" verify --verbose --print-certs "$apk_out" | tee "$RUNNER_TEMP/apk-signature.txt"
+          "$aapt" dump badging "$apk_out" > "$RUNNER_TEMP/apk-badging.txt"
+          "$aapt" dump xmltree "$apk_out" AndroidManifest.xml > "$RUNNER_TEMP/apk-manifest-xmltree.txt"
+
+          grep -F "package: name='${ANDROID_PROD_PACKAGE_ID}'" "$RUNNER_TEMP/apk-badging.txt" >/dev/null
+          grep -F "versionCode='${VERSION_CODE}'" "$RUNNER_TEMP/apk-badging.txt" >/dev/null
+          grep -F "versionName='${VERSION_NAME}'" "$RUNNER_TEMP/apk-badging.txt" >/dev/null
+          grep -F "sdkVersion:'${ANDROID_MIN_SDK}'" "$RUNNER_TEMP/apk-badging.txt" >/dev/null
+          grep -F "targetSdkVersion:'${ANDROID_TARGET_SDK}'" "$RUNNER_TEMP/apk-badging.txt" >/dev/null
+          grep -F "arm64-v8a" "$RUNNER_TEMP/apk-badging.txt" >/dev/null
+          grep -F "armeabi-v7a" "$RUNNER_TEMP/apk-badging.txt" >/dev/null
+          if grep -E "x86_64|'x86'" "$RUNNER_TEMP/apk-badging.txt" >/dev/null; then
+            echo "::error::Unexpected x86/x86_64 ABI found in production APK."
+            exit 1
+          fi
+
+          grep -F 'com.godot.game.GodotAppLauncher' "$RUNNER_TEMP/apk-manifest-xmltree.txt" >/dev/null
+          grep -F 'android.intent.action.MAIN' "$RUNNER_TEMP/apk-manifest-xmltree.txt" >/dev/null
+          grep -F 'android.intent.category.LAUNCHER' "$RUNNER_TEMP/apk-manifest-xmltree.txt" >/dev/null
+          grep -F 'android:exported(0x01010010)=(type 0x12)0xffffffff' "$RUNNER_TEMP/apk-manifest-xmltree.txt" >/dev/null
+
+          (cd build/android && sha256sum "$(basename "$apk_out")" > "$(basename "$apk_out").sha256")
+          echo "APK verification passed."
+
+      - name: Verify AAB structure, signature, manifest, ABIs, and checksum
+        if: inputs.build_format == 'aab' || inputs.build_format == 'both'
+        shell: bash
+        env:
+          ANDROID_PROD_PACKAGE_ID: ${{ secrets.ANDROID_PROD_PACKAGE_ID }}
+        run: |
+          set +x
+          set -euo pipefail
+          aab_out="build/android/Divslayer-${VERSION_NAME}-${VERSION_CODE}.aab"
+          bundletool_jar="$RUNNER_TEMP/bundletool.jar"
+
+          curl --fail --location --silent --show-error \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
+            --output "$bundletool_jar"
+
+          java -jar "$bundletool_jar" validate --bundle="$aab_out" | tee "$RUNNER_TEMP/aab-validate.txt"
+          java -jar "$bundletool_jar" dump manifest --bundle="$aab_out" > "$RUNNER_TEMP/aab-manifest.xml"
+
+          jarsigner -verify -verbose -certs "$aab_out" >/dev/null
+
+          grep -F "package=\"${ANDROID_PROD_PACKAGE_ID}\"" "$RUNNER_TEMP/aab-manifest.xml" >/dev/null
+          grep -F "android:versionCode=\"${VERSION_CODE}\"" "$RUNNER_TEMP/aab-manifest.xml" >/dev/null
+          grep -F "android:versionName=\"${VERSION_NAME}\"" "$RUNNER_TEMP/aab-manifest.xml" >/dev/null
+          grep -F "android:minSdkVersion=\"${ANDROID_MIN_SDK}\"" "$RUNNER_TEMP/aab-manifest.xml" >/dev/null
+          grep -F "android:targetSdkVersion=\"${ANDROID_TARGET_SDK}\"" "$RUNNER_TEMP/aab-manifest.xml" >/dev/null
+
+          unzip -l "$aab_out" > "$RUNNER_TEMP/aab-contents.txt"
+          grep -F "base/lib/arm64-v8a/" "$RUNNER_TEMP/aab-contents.txt" >/dev/null
+          grep -F "base/lib/armeabi-v7a/" "$RUNNER_TEMP/aab-contents.txt" >/dev/null
+          if grep -E "base/lib/(x86_64|x86)/" "$RUNNER_TEMP/aab-contents.txt" >/dev/null; then
+            echo "::error::Unexpected x86/x86_64 ABI found in production AAB."
+            exit 1
+          fi
+
+          (cd build/android && sha256sum "$(basename "$aab_out")" > "$(basename "$aab_out").sha256")
+          echo "AAB verification passed."
+
+      - name: Write mobile-friendly release summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "## Divslayer Android Release Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Version Name | \`${VERSION_NAME}\` |"
+            echo "| Version Code | \`${VERSION_CODE}\` |"
+            echo "| Build Format | \`${BUILD_FORMAT}\` |"
+            echo "| Godot Version | \`${GODOT_VERSION}\` |"
+            echo "| Package ID | Verified against \`ANDROID_PROD_PACKAGE_ID\` secret |"
+            echo "| SDK Levels | minSdk \`${ANDROID_MIN_SDK}\` / targetSdk \`${ANDROID_TARGET_SDK}\` |"
+            echo "| ABIs | \`arm64-v8a\`, \`armeabi-v7a\` (\`x86_64\` disabled) |"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo ""
+            echo "### Artifacts & SHA-256 Checksums"
+            echo ""
+            if [[ "$BUILD_FORMAT" == "aab" || "$BUILD_FORMAT" == "both" ]]; then
+              aab_name="Divslayer-${VERSION_NAME}-${VERSION_CODE}.aab"
+              aab_sha="$(awk '{print $1}' "build/android/${aab_name}.sha256")"
+              aab_size="$(du -h "build/android/${aab_name}" | awk '{print $1}')"
+              echo "- **AAB**: \`${aab_name}\` (${aab_size}) — \`bundletool validate\` & \`jarsigner\` **PASS**"
+              echo "  - SHA-256: \`${aab_sha}\`"
+            fi
+            if [[ "$BUILD_FORMAT" == "apk" || "$BUILD_FORMAT" == "both" ]]; then
+              apk_name="Divslayer-${VERSION_NAME}-${VERSION_CODE}.apk"
+              apk_sha="$(awk '{print $1}' "build/android/${apk_name}.sha256")"
+              apk_size="$(du -h "build/android/${apk_name}" | awk '{print $1}')"
+              echo "- **APK**: \`${apk_name}\` (${apk_size}) — \`apksigner verify\` & \`aapt dump badging\` **PASS**"
+              echo "  - SHA-256: \`${apk_sha}\`"
+            fi
+          } | tee "$notes_file" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload signed release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divslayer-Android-Release-${{ inputs.version_name }}-${{ inputs.version_code }}
+          path: |
+            build/android/*.aab
+            build/android/*.apk
+            build/android/*.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create Draft GitHub Release
+        if: inputs.create_draft_release == true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION_NAME}-b${VERSION_CODE}"
+          files=()
+          shopt -s nullglob
+          for f in build/android/*.aab build/android/*.apk build/android/*.sha256; do
+            files+=("$f")
+          done
+          shopt -u nullglob
+
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No release files found to attach."
+            exit 1
+          fi
+
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "Divslayer v${VERSION_NAME} (Build ${VERSION_CODE})" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            "${files[@]}"
+
+      - name: Shred ephemeral keystore and clean temporary release files
+        if: always()
+        shell: bash
+        run: |
+          set +x
+          shred -u "$RUNNER_TEMP/release.keystore" 2>/dev/null || rm -f "$RUNNER_TEMP/release.keystore"
+          rm -f export_presets.cfg
+          rm -rf android/build
+          rm -f "$RUNNER_TEMP/apk-badging.txt" "$RUNNER_TEMP/apk-manifest-xmltree.txt" "$RUNNER_TEMP/aab-manifest.xml"
