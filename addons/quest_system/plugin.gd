@@ -26,7 +26,7 @@ func _enter_tree() -> void:
 		translation_plugin = QuestPropertyTranslationPlugin.new()
 		add_translation_parser_plugin(translation_plugin)
 		# Check for new version
-		if QuestSystemSettings.get_config_setting("check_for_updates_on_startup", true):
+		if DisplayServer.get_name() != "headless" and QuestSystemSettings.get_config_setting("check_for_updates_on_startup", true):
 			var http_request := HTTPRequest.new()
 			http_request.request_completed.connect(_http_request_completed)
 			EditorInterface.get_base_control().add_child(http_request)
@@ -96,12 +96,20 @@ func _register_autoload() -> void:
 	ProjectSettings.save()
 
 
-func _http_request_completed(result: int, _response_code: int, _headers: PackedStringArray, body: PackedByteArray):
-	if result != HTTPRequest.RESULT_SUCCESS:
+func _http_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
 		return
 
-	var data: Array[Dictionary]
-	data.assign(JSON.parse_string(body.get_string_from_utf8()))
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if not (parsed is Array):
+		return
+
+	var data: Array[Dictionary] = []
+	for item in parsed:
+		if item is Dictionary and item.get("tag_name") is String:
+			data.append(item)
+	if data.is_empty():
+		return
 
 
 	var current_project_version: String = ProjectSettings.get_setting("application/config/features")[0]
