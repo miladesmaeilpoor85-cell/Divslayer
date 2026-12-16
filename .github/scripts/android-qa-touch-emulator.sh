@@ -54,57 +54,33 @@ adb_retry() {
 }
 
 assert_game_window() {
-  local activity_dump window_dump current_focus focused_app resolution raw_width raw_height screen_width screen_height tap_x tap_y attempt
-  adb_retry timeout 30s adb shell dumpsys activity activities > build/android/emulator-activity.txt
-  activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
-  if [[ -z "$activity_dump" ]]; then
-    echo "::error::Divslayer is not the resumed Android activity."
-    return 1
-  fi
-  printf '%s\n' "$activity_dump"
-
-  # Use global dumpsys window: API 35 images omit current focus from "windows".
-  window_dump="$(timeout 30s adb shell dumpsys window)"
-  focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' || ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
-    local anr_attempt component
-component="$(printf '%s\n' "${launcher:-}" | grep -F 'com.example.divslayer.qa/' | tail -n1 | tr -d '\r' || true)"
-if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
-  echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
-  adb shell am force-stop com.google.android.apps.nexuslauncher || true
-fi
-  for anr_attempt in $(seq 1 5); do
-if ! printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding'; then
-break
-fi
-echo "::warning::ANR dialog detected (attempt ${anr_attempt}/5); dismissing and refocusing Divslayer."
-if (( anr_attempt == 1 )); then
-adb shell input keyevent KEYCODE_DPAD_DOWN || true
-adb shell input keyevent KEYCODE_ENTER || true
-adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-else
-adb shell input keyevent KEYCODE_DPAD_DOWN || true
-adb shell input keyevent KEYCODE_DPAD_DOWN || true
-adb shell input keyevent KEYCODE_ENTER || true
-adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-if [[ -n "$component" ]]; then
-adb shell am start -n "$component" >/dev/null 2>&1 || true
-else
-adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.example.divslayer.qa >/dev/null 2>&1 || true
-fi
-fi
-sleep 2
-window_dump="$(timeout 30s adb shell dumpsys window)"
-focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-done
-  fi
-  printf '%s\n' "$focus_lines"
-  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' ||  ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
-    echo "::error::Android window focus is not Divslayer."
-    printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
-    return 1
-  fi
-  printf '%s\n' "$window_dump" > build/android/emulator-window.txt
+  local allow_recovery="${1:-no}" recovered=no attempt activity_dump window_dump focus
+  for attempt in 1 2 3 4 5 6; do
+    # mFocusedApp can already say Divslayer while an ANR dialog owns the input.
+    # Require the actual focused window, not the nominal focused app.
+    window_dump="$(timeout 10s adb shell dumpsys window 2>/dev/null || true)"
+    focus="$(awk '/^[[:space:]]*mCurrentFocus=/{print; exit}' <<< "$window_dump" | tr -d '\r')"
+    printf '%s\n' "$window_dump" > build/android/emulator-window.txt
+    if [[ "$focus" == *'mCurrentFocus=Window{'* && "$focus" == *' com.example.divslayer.qa/'* \
+          && "$focus" != *'Application Not Responding'* ]]; then
+      timeout 10s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true
+      activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
+      if [[ -n "$activity_dump" ]]; then
+        printf '%s\n' "$activity_dump" "$focus"
+        return 0
+      fi
+    elif [[ "$allow_recovery" == yes && "$recovered" == no \
+           && "$focus" == *'Application Not Responding: com.google.android.apps.nexuslauncher}' ]]; then
+      recovered=yes
+      echo "::warning::Pixel Launcher ANR owns the test emulator window; restarting the QA activity once."
+      timeout 15s adb shell am force-stop com.google.android.apps.nexuslauncher || true
+      timeout 25s adb shell monkey -p com.example.divslayer.qa 1 || true
+    fi
+    if (( attempt < 6 )); then sleep 2; fi
+  done
+  echo "::error::Divslayer does not own the active Android window; input will not be sent."
+  printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
+  return 1
 }
 
 echo "ANDROID_QA_STAGE=install"
