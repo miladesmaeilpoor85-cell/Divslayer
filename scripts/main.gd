@@ -6,10 +6,11 @@ const World = preload("res://scripts/world.gd")
 const Player = preload("res://scripts/player.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Menu = preload("res://scripts/menu.gd")
-
+const QuestLogHudScript = preload("res://scripts/ui/quest_log_hud.gd")
 var world: Node2D = null
 var player: CharacterBody2D = null
 var hud: CanvasLayer = null
+var quest_log_hud: CanvasLayer = null
 var menu: Control = null
 var switching := false
 var quiet_until := -1.0     # after a rematch the boss is met again without a card or banner
@@ -115,6 +116,14 @@ func start_world() -> void:
 	hud.death.rematch.connect(_rematch)
 	hud.death.respawn.connect(_respawn)
 	hud.quit_to_title.connect(_quit_to_title)
+	if quest_log_hud and is_instance_valid(quest_log_hud):
+		quest_log_hud.queue_free()
+		quest_log_hud = null
+	if QuestLogHudScript != null:
+		quest_log_hud = QuestLogHudScript.new()
+		quest_log_hud.name = "QuestLogHud"
+		quest_log_hud.hide_tracker_when_empty = true
+		add_child(quest_log_hud)
 	# (v0.20) what an older save already did counts toward the achievements (quietly, then one line about it)
 	var came: int = Game.Ach.sync()
 	goto_map(str(Game.state.get("map", "village")), Vector2(float(Game.state.get("x", 433)), float(Game.state.get("y", 524))))
@@ -168,6 +177,8 @@ func goto_map(key: String, feet: Vector2) -> void:
 	hud.clear_msgs()
 	hud.show_title(Game.map_title(key))
 	hud.refresh()
+	if quest_log_hud and is_instance_valid(quest_log_hud):
+		quest_log_hud.refresh()
 	Music.set_boss(false)
 	Music.play_region(key)
 	Music.ambience("wind", key == "alborz" or key == "alborz_eyrie")
@@ -226,6 +237,10 @@ func _quit_to_title() -> void:
 	if hud:
 		hud.queue_free()
 		hud = null
+	if quest_log_hud:
+		if is_instance_valid(quest_log_hud):
+			quest_log_hud.queue_free()
+		quest_log_hud = null
 	player = null
 	get_tree().paused = false
 	show_menu()
@@ -438,6 +453,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if hud and is_instance_valid(hud):
 			# (v0.27, UX: "panels close only by the corner X") Back closes the panel on top first
+			if quest_log_hud and is_instance_valid(quest_log_hud) and quest_log_hud.is_log_open():
+				quest_log_hud.close_log()
+				return
 			for pnl in [hud.shop, hud.forge, hud.craft]:
 				if pnl and pnl.visible:
 					pnl.close()
