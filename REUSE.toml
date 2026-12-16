@@ -94,3 +94,33 @@ path = ["addons/sound_manager/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Third-party addon authors (sound_manager)"
 SPDX-License-Identifier = "MIT"
+[[annotations]]
+path = ["addons/beehave/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "bitbrain (beehave)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["addons/dialogue_manager/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Nathan Hoad (dialogue_manager)"
+SPDX-License-Identifier = "MIT"
+
+# Third-party licensed assets by license tier (overrides assets/third_party/** MIT default)
+[[annotations]]
+path = ["assets/third_party/cc0/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party CC0-1.0 asset authors (see respective asset attribution/CREDITS)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["assets/third_party/cc_by_4/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party CC-BY-4.0 asset authors (see respective asset attribution/CREDITS)"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["assets/third_party/cc_by_3/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Third-party CC-BY-3.0 asset authors (see respective asset attribution/CREDITS)"
+SPDX-License-Identifier = "CC-BY-3.0"
