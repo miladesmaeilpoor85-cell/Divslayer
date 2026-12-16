@@ -31,6 +31,7 @@ VisualPlaytest="*res://visual3d/addition.gd"
 DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
 BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"
 BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"
+QuestSystem="*res://addons/quest_system/quest_manager.gd"
 
 [display]
 
@@ -42,9 +43,7 @@ window/handheld/orientation=4
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/dialogue_manager/plugin.cfg")
-
-[input_devices]
+enabled=PackedStringArray("res://addons/dialogue_manager/plugin.cfg", "res://addons/quest_system/plugin.cfg")[input_devices]
 
 pointing/emulate_touch_from_mouse=true
 
