@@ -82,13 +82,20 @@ var stats := {"walls": 0, "objects": 0, "exits": 0, "npcs": 0, "enemies": 0, "ha
 var enemy_tactics_clock := 0.0
 var enemy_volley_ready_at := 0.0
 
+## The two forge bosses are sequential story encounters, not simultaneous arena hazards.
+static func should_spawn_forge_boss(enemy_type: String, brann_state: String) -> bool:
+	match enemy_type:
+		"anvilward": return brann_state == "anvil"
+		"ignarok": return brann_state == "ignarok"
+		_: return true
+
 func build(map_key: String) -> void:
 	key = map_key
 	Game.on_map_entered(map_key)
 	name = "World_" + map_key
 	rush = not Game.rush.is_empty() and str(Game.rush.get("map", "")) == map_key
 	var md: Dictionary = Game.map_data(map_key)
-	data = md.get("data", {})
+	data = md.get("data", {}).duplicate()
 	size = Vector2(float(data.get("w", 1000)), float(data.get("h", 800)))
 	configure_wind_zones(data.get("windGusts", []))
 	if not wind_zones.is_empty():
@@ -213,6 +220,9 @@ func build(map_key: String) -> void:
 		if key == "alborz" and not rush and str(s["type"]) in Game.Ch4.GUARDS and Game.Ch4.guards_saved():
 			continue
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
+			continue
+		var spawn_type := str(s["type"])
+		if not rush and spawn_type in ["anvilward", "ignarok"] and not should_spawn_forge_boss(spawn_type, Game.brann_sync()):
 			continue
 		# Story Arzhang has a single spawn path, after the inscription.
 		# Practice and Boss Rush still use the authored encounter directly.
