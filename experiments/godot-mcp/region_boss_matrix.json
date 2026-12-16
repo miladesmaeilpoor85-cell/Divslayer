@@ -1,0 +1,80 @@
+{
+  "maps": [
+    "village",
+    "forest",
+    "dungeon",
+    "camp",
+    "peaks",
+    "shadowfen",
+    "sanctum",
+    "shrine_shadows",
+    "shrine_embers",
+    "shrine_weight",
+    "shrine_fuse",
+    "shrine_tides",
+    "shrine_light",
+    "shrine_echoes",
+    "trial",
+    "damavand",
+    "zahhakcave",
+    "emberforge",
+    "frostvale",
+    "wyrmhollow",
+    "alborz",
+    "alborz_eyrie"
+  ],
+  "bosses": [
+    {
+      "map": "camp",
+      "type": "captain"
+    },
+    {
+      "map": "damavand",
+      "type": "kondrow"
+    },
+    {
+      "map": "dungeon",
+      "type": "boss"
+    },
+    {
+      "map": "emberforge",
+      "type": "anvilward"
+    },
+    {
+      "map": "emberforge",
+      "type": "ignarok"
+    },
+    {
+      "map": "frostvale",
+      "type": "glaciertitan"
+    },
+    {
+      "map": "peaks",
+      "type": "boss2"
+    },
+    {
+      "map": "sanctum",
+      "type": "arbiter"
+    },
+    {
+      "map": "shadowfen",
+      "type": "toadking"
+    },
+    {
+      "map": "shadowfen",
+      "type": "matriarch"
+    },
+    {
+      "map": "wyrmhollow",
+      "type": "ancientwyrm"
+    },
+    {
+      "map": "zahhakcave",
+      "type": "zahhak"
+    },
+    {
+      "map": "alborz_eyrie",
+      "type": "alborzwarden"
+    }
+  ]
+}
