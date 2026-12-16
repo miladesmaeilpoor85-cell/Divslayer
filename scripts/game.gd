@@ -1858,6 +1858,9 @@ func save_trial_defeat() -> void:
 
 func _store_hero_checkpoint(saved_state: Dictionary, saved_hp: float, saved_mp: float) -> bool:
 	var checkpoint := {"v": 2, "cls": cls, "state": saved_state, "hp": saved_hp, "mp": saved_mp}
+	var quest_bridge := get_node_or_null("/root/QuestBridge")
+	if quest_bridge != null and quest_bridge.has_method("write_to_game_state"):
+			quest_bridge.write_to_game_state(saved_state)
 	var written := write_safe(SAVE_PATH, JSON.stringify(checkpoint),
 		_is_usable_hero_save, not _new_hero_pending_save)
 	# Keep both old files intact until the first new primary is in place.
@@ -1960,6 +1963,9 @@ func load_game() -> bool:
 	_new_hero_pending_save = false
 	cls = d.get("cls", "warrior")
 	state = d["state"]
+	var quest_bridge := get_node_or_null("/root/QuestBridge")
+	if quest_bridge != null and quest_bridge.has_method("read_from_game_state"):
+		quest_bridge.read_from_game_state(state)
 	_recover_toll_truce()
 	# (v0.23) JSON gives every number back as a float: the counts and tiers are whole numbers again (a weapon tier read as
 	# "1.0" found no row in WEAPON_TIERS, so after a reload the hero lost his weapon's attack and his armour's defence)
