@@ -22,7 +22,8 @@ func finish_autotest_dialogue() -> void:
 		await frames(1)
 	await frames(2)
 func finish_story_dialogue() -> int:
-	var pages := 0
+	var dialogue = main.hud.dialogue
+var pages := 0
 	while dialogue.visible and not dialogue.choosing() and pages < 24:
 		dialogue.skip_typing()
 		pages += 1
