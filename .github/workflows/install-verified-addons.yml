@@ -11,7 +11,7 @@ on:
         options:
           - beehave
           - dialogue_manager
-
+          - quest_system
 permissions:
   contents: write
   pull-requests: write
@@ -53,7 +53,15 @@ jobs:
               echo "plugin_cfg=res://addons/dialogue_manager/plugin.cfg" >> "$GITHUB_OUTPUT"
               echo "branch=addons/install-dialogue-manager-v4.2.0" >> "$GITHUB_OUTPUT"
               ;;
-            *)
+              quest_system)
+               echo "repo=shomykohai/quest-system" >> "$GITHUB_OUTPUT"
+               echo "version=v2.0.3" >> "$GITHUB_OUTPUT"
+              echo "addon_dir=quest_system" >> "$GITHUB_OUTPUT"
+              echo "tarball_url=https://github.com/shomykohai/quest-system/archive/refs/tags/2.0.3.4_4.tar.gz" >> "$GITHUB_OUTPUT"
+              echo "plugin_cfg=res://addons/quest_system/plugin.cfg" >> "$GITHUB_OUTPUT"
+              echo "branch=addons/install-quest-system-v2.0.3" >> "$GITHUB_OUTPUT"
+              ;;
+              *)
               echo "::error::Unsupported addon input: ${{ inputs.addon }}"
               exit 1
               ;;
@@ -115,7 +123,10 @@ jobs:
               "dialogue_manager": [
                   ("DialogueManager", "*res://addons/dialogue_manager/dialogue_manager.gd"),
               ],
-          }
+               "quest_system": [
+                  ("QuestSystem", "*res://addons/quest_system/quest_manager.gd"),
+              ],
+              }
 
           def ensure_autoloads(content: str, entries: list[tuple[str, str]]) -> str:
               section_re = re.compile(r"(?m)^\[autoload\]\s*$")
