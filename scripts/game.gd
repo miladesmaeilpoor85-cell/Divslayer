@@ -1962,7 +1962,7 @@ func load_game() -> bool:
 		return false
 	_new_hero_pending_save = false
 	cls = d.get("cls", "warrior")
-	state = d["state"]
+	state = SaveSchemaMigrator.migrate(d["state"])
 	var quest_bridge := get_node_or_null("/root/QuestBridge")
 	if quest_bridge != null and quest_bridge.has_method("read_from_game_state"):
 		quest_bridge.read_from_game_state(state)
@@ -1990,18 +1990,29 @@ func load_game() -> bool:
 	return true
 
 func _load_settings() -> void:
-	if FileAccess.file_exists(SETTINGS_PATH) or FileAccess.file_exists(SETTINGS_PATH + ".bak"):
-		var d = read_safe(SETTINGS_PATH)
-		if typeof(d) == TYPE_DICTIONARY:
-			lang = d.get("lang", "fa")
-			for k in settings:
-				if d.has(k):
-					settings[k] = d[k]
+	var defaults := settings.duplicate()
+	defaults["lang"] = lang
+	var loaded := DivslayerSettingsStore.load_settings(defaults)
+	if ConfigFile.new().load(DivslayerSettingsStore.CFG_PATH) != OK and FileAccess.file_exists(SETTINGS_PATH + ".bak"):
+		var bak = read_safe(SETTINGS_PATH)
+		if typeof(bak) == TYPE_DICTIONARY:
+			for k in defaults:
+				if bak.has(k):
+					var value: Variant = bak[k]
+					if typeof(defaults[k]) == TYPE_INT and typeof(value) == TYPE_FLOAT:
+						value = int(round(value))
+					loaded[k] = value
+			DivslayerSettingsStore.save_settings(loaded)
+	lang = str(loaded.get("lang", "fa"))
+	for k in settings:
+		if loaded.has(k):
+			settings[k] = loaded[k]
 	_apply_settings()
 
 func _save_settings() -> void:
 	var d := settings.duplicate()
 	d["lang"] = lang
+	DivslayerSettingsStore.save_settings(d)
 	write_safe(SETTINGS_PATH, JSON.stringify(d))
 
 func set_setting(k: String, v) -> void:
