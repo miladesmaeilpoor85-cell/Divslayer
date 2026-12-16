@@ -560,13 +560,18 @@ static func decide(observation: Variant, heal_threshold := DEFAULT_HEAL_THRESHOL
 			if tutorial_step == "roll":
 				if not bool(navigation.get("training_live", false)):
 					return {"type": "none", "reason": "wait_for_training_roll_mark"}
-				var away_post := _unit(px - post.x, py - post.y)
+				var away := _unit(px - post.x, py - post.y)
 				if Vector2(px - post.x, py - post.y).length() < 0.5:
-					away_post = Vector2.RIGHT
+					away = Vector2.RIGHT
+				var lateral := Vector2(-away.y, away.x).normalized()
 				if p.dodge_ready:
-					return {"type": "dodge", "x": away_post.x, "y": away_post.y, "reason": "complete_training_roll"}
-				return {"type": "move", "x": away_post.x, "y": away_post.y, "reason": "leave_training_roll_mark"}
+					return {"type": "dodge", "x": lateral.x, "y": lateral.y,
+						"reason": "complete_training_roll"}
+					
+					
+				return {"type": "move", "x": lateral.x, "y": lateral.y, "reason": "leave_training_roll_mark"}
 			if tutorial_step == "block":
+					
 				return {"type": "block", "reason": "complete_training_block"} if bool(navigation.get("training_live", false)) and p.block_ready else {"type": "none", "reason": "wait_for_training_block_mark"}
 			if tutorial_step == "spell":
 				var training_slots: Array = p.get("spell_slots", [])
