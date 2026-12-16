@@ -109,6 +109,7 @@ done
 
 echo "ANDROID_QA_STAGE=install"
 echo "Installing Divslayer QA APK"
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 wait_for_adb
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb logcat -c
@@ -277,3 +278,4 @@ sha256sum build/android/emulator-title-menu.png build/android/emulator-launch.pn
 echo "ANDROID_QA_STAGE=complete"
 echo "DIVSLAYER_ANDROID_TOUCH_INPUT_SENT"
 echo 'Divslayer launched, accepted an Android ADB touch event, and remained the focused Android app.'
+fi
