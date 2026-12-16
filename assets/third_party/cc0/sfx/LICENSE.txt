@@ -1,0 +1,27 @@
+Divslayer CC0-1.0 Third-Party SFX Pack
+======================================
+
+License: Creative Commons Zero v1.0 Universal (CC0-1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Author / Creator: Kenney Vleugels (https://kenney.nl)
+Credit is not legally required under CC0-1.0, and is provided here for
+transparent provenance and commercial release auditing.
+
+Verified Source Packs:
+- Kenney RPG Audio: https://kenney.nl/assets/rpg-audio
+  (Godot Asset Library #1840 mirror: https://github.com/Loppansson/kenney-rpg-audio-for-godot)
+- Kenney Impact Sounds: https://kenney.nl/assets/impact-sounds
+- Kenney Sci-Fi Sounds: https://kenney.nl/assets/sci-fi-sounds
+- Kenney Interface Sounds: https://kenney.nl/assets/interface-sounds
+
+Cue Mapping (all normalized to 44.1 kHz Ogg Vorbis -q:a 4):
+- kenney_rpg_drawKnife1.ogg                <- RPG Audio / Audio/drawKnife1.ogg
+- kenney_impact_impactPlate_heavy_000.ogg  <- Impact Sounds / Audio/impactPlate_heavy_000.ogg
+- spritepilot_fire_breath.ogg              <- Sci-Fi Sounds / Audio/thrusterFire_000.ogg (trimmed 1.4s + fade-out)
+- kenney_impact_impactMetal_heavy_000.ogg  <- Impact Sounds / Audio/impactMetal_heavy_000.ogg
+- kenney_impact_impactMetal_medium_001.ogg <- Impact Sounds / Audio/impactMetal_medium_001.ogg
+- spritepilot_potion_drink.ogg             <- Interface Sounds / Audio/glass_001.ogg
+- spritepilot_quest_start.ogg              <- Interface Sounds / Audio/confirmation_001.ogg
+- spritepilot_quest_complete.ogg           <- Interface Sounds / Audio/confirmation_002.ogg
+- kenney_rpg_metalClick.ogg                <- RPG Audio / Audio/metalClick.ogg
