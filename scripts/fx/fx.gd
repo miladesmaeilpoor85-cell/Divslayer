@@ -33,7 +33,7 @@ var world: Node = null
 var overlay: CanvasLayer
 var glow_root: Node2D
 var arcs: Node2D
-var texts: Node2D
+var texts: FloatTextPool
 var pools := {}
 var _next := {}
 var rings: Array = []          # {pos, col, r, t, life}
@@ -62,8 +62,9 @@ func setup(w: Node) -> void:
 	arcs.name = "Arcs"
 	arcs.draw.connect(_draw_arcs)
 	overlay.add_child(arcs)
-	texts = Node2D.new()
+	texts = FloatTextPool.new()
 	texts.name = "Texts"
+	texts.set_font(UI.font_bold if UI.font_bold else ThemeDB.fallback_font)
 	overlay.add_child(texts)
 	for k in KIND:
 		var d: Dictionary = KIND[k]
