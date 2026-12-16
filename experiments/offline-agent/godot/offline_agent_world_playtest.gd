@@ -124,6 +124,7 @@ func run(main: Node) -> void:
 	await _clear_world_pickups(main)
 
 	var agent: Node = Agent.new()
+	agent.navigation_enabled = true
 	agent.name = "OfflineAgentWorldProbe"
 	main.player.add_child(agent)
 	agent.player = main.player
