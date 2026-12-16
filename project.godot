@@ -21,10 +21,6 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.08, 0.06, 0.05, 1)
 config/icon="res://icon.png"
 
-[audio]
-
-buses/default_bus_layout="res://default_bus_layout.tres"
-
 [autoload]
 
 Game="*res://visual3d/session.gd"
@@ -33,6 +29,8 @@ UI="*res://scripts/ui.gd"
 Music="*res://scripts/music.gd"
 VisualPlaytest="*res://visual3d/addition.gd"
 DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
+BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"
+BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"
 QuestSystem="*res://addons/quest_system/quest_manager.gd"
 QuestBridge="*res://scripts/systems/divslayer_quest_bridge.gd"
 SfxBank="*res://scripts/audio/divslayer_sfx_bank.gd"
@@ -47,7 +45,7 @@ window/handheld/orientation=4
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/dialogue_manager/plugin.cfg", "res://addons/quest_system/plugin.cfg")
+enabled=PackedStringArray("res://addons/dialogue_manager/plugin.cfg", "res://addons/quest_system/plugin.cfg", "res://addons/beehave/plugin.cfg")
 
 [input_devices]
 
@@ -55,7 +53,7 @@ pointing/emulate_touch_from_mouse=true
 
 [internationalization]
 
-locale/translations_pot_files=PackedStringArray()
+locale/translations_pot_files=PackedStringArray("res://data/dialogues/alborz_scout_intro.dialogue", "res://experiments/dialogue-manager/sandbox/parley_prototype.dialogue", "res://experiments/dialogue-manager/sandbox/toll_prototype.dialogue")
 
 [rendering]
 

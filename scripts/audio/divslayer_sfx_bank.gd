@@ -1,11 +1,16 @@
 class_name DivslayerSfxBank
 extends Node
 ## CC0-1.0 SFX bank for Divslayer combat, UI, and quest cues.
+## Uses native Godot 4 AudioStreamRandomizer + pooled AudioStreamPlayer nodes
+## (zero third-party SoundManager dependency, mobile GL Compatibility safe).
 
 const CC0_SFX_DIR: String = "res://assets/third_party/cc0/sfx/"
 const SFX_BUS: String = "SFX"
+const FALLBACK_BUS: String = "Master"
 const PITCH_MIN: float = 0.94
 const PITCH_MAX: float = 1.06
+const RANDOM_PITCH_RATIO: float = 1.06
+const POOL_SIZE: int = 8
 
 const CUE_TO_CC0_PATH: Dictionary = {
 	"sword_swing": CC0_SFX_DIR + "kenney_rpg_drawKnife1.ogg",
@@ -37,11 +42,13 @@ const CUE_TO_SYNTH_FALLBACK: Dictionary = {
 
 var _exists_cache: Dictionary = {}
 var _stream_cache: Dictionary = {}
-var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _randomizer_cache: Dictionary = {}
+var _player_pool: Array[AudioStreamPlayer] = []
+var _next_pool_index: int = 0
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_ensure_player_pool()
 
 
 func has_cc0_cue(cue: String) -> bool:
@@ -56,13 +63,13 @@ func has_cc0_cue(cue: String) -> bool:
 func clear_cache() -> void:
 	_exists_cache.clear()
 	_stream_cache.clear()
+	_randomizer_cache.clear()
 
 
 func play_cue(cue: String, vol_db: float = 0.0) -> bool:
-	var stream: AudioStream = _get_cached_stream(cue)
-	if stream != null:
-		var pitch: float = _rng.randf_range(PITCH_MIN, PITCH_MAX)
-		if _play_via_sound_manager(stream, pitch, vol_db):
+	var randomizer: AudioStreamRandomizer = _get_cached_randomizer(cue)
+	if randomizer != null:
+		if _play_via_native_pool(randomizer, vol_db):
 			return true
 	return _play_via_sfx_fallback(cue, vol_db)
 
@@ -84,24 +91,58 @@ func _get_cached_stream(cue: String) -> AudioStream:
 	return null
 
 
-func _play_via_sound_manager(stream: AudioStream, pitch: float, vol_db: float) -> bool:
-	var sound_manager: Node = _get_autoload("/root/SoundManager")
-	if sound_manager == null:
+func _get_cached_randomizer(cue: String) -> AudioStreamRandomizer:
+	if _randomizer_cache.has(cue):
+		return _randomizer_cache[cue] as AudioStreamRandomizer
+	var stream: AudioStream = _get_cached_stream(cue)
+	if stream == null:
+		return null
+	var randomizer: AudioStreamRandomizer = AudioStreamRandomizer.new()
+	randomizer.random_pitch = RANDOM_PITCH_RATIO
+	randomizer.random_volume_offset_db = 0.0
+	randomizer.add_stream(0, stream, 1.0)
+	_randomizer_cache[cue] = randomizer
+	return randomizer
+
+
+func _ensure_player_pool() -> void:
+	if not _player_pool.is_empty():
+		return
+	for i: int in range(POOL_SIZE):
+		var player: AudioStreamPlayer = AudioStreamPlayer.new()
+		player.name = "SfxPoolPlayer_%d" % i
+		add_child(player)
+		_player_pool.append(player)
+
+
+func _resolve_bus_name() -> String:
+	if AudioServer.get_bus_index(SFX_BUS) != -1:
+		return SFX_BUS
+	return FALLBACK_BUS
+
+
+func _acquire_player() -> AudioStreamPlayer:
+	_ensure_player_pool()
+	for player: AudioStreamPlayer in _player_pool:
+		if is_instance_valid(player) and not player.playing:
+			return player
+	var stolen: AudioStreamPlayer = _player_pool[_next_pool_index]
+	_next_pool_index = (_next_pool_index + 1) % _player_pool.size()
+	return stolen
+
+
+func _play_via_native_pool(stream: AudioStream, vol_db: float) -> bool:
+	if not is_inside_tree():
 		return false
-	if sound_manager.has_method("play_sound_with_pitch"):
-		var pitched_player: Variant = sound_manager.call("play_sound_with_pitch", stream, pitch, SFX_BUS)
-		if pitched_player is AudioStreamPlayer and not is_zero_approx(vol_db):
-			(pitched_player as AudioStreamPlayer).volume_db += vol_db
-		return true
-	if sound_manager.has_method("play_sound"):
-		var player: Variant = sound_manager.call("play_sound", stream, SFX_BUS)
-		if player is AudioStreamPlayer:
-			var audio_player: AudioStreamPlayer = player as AudioStreamPlayer
-			audio_player.pitch_scale = pitch
-			if not is_zero_approx(vol_db):
-				audio_player.volume_db += vol_db
-		return true
-	return false
+	var player: AudioStreamPlayer = _acquire_player()
+	if player == null:
+		return false
+	player.stop()
+	player.bus = _resolve_bus_name()
+	player.stream = stream
+	player.volume_db = vol_db
+	player.play()
+	return true
 
 
 func _play_via_sfx_fallback(cue: String, vol_db: float) -> bool:

@@ -73,7 +73,7 @@ func run(m: Node) -> void:
 			guard += 1
 			await balloon.next(balloon.dialogue_line.next_id)
 			await get_tree().process_frame
-			if is_instance_valid(balloon.dialogue_line):
+			if is_instance_valid(balloon) and is_instance_valid(balloon.dialogue_line):
 				balloon._finish_typing()
 
 		if balloon._responses_box.get_child_count() > 0:
@@ -91,7 +91,7 @@ func run(m: Node) -> void:
 			await get_tree().process_frame
 
 		guard = 0
-		while is_instance_valid(balloon.dialogue_line) and guard < 25:
+		while is_instance_valid(balloon) and is_instance_valid(balloon.dialogue_line) and guard < 25:
 			guard += 1
 			if balloon._responses_box.get_child_count() > 0:
 				var btn: Button = balloon._responses_box.get_child(0) as Button
@@ -99,7 +99,7 @@ func run(m: Node) -> void:
 			else:
 				await balloon.next(balloon.dialogue_line.next_id)
 			await get_tree().process_frame
-			if is_instance_valid(balloon.dialogue_line):
+			if is_instance_valid(balloon) and is_instance_valid(balloon.dialogue_line):
 				balloon._finish_typing()
 
 		_check(
