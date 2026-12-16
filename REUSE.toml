@@ -99,7 +99,10 @@ path = ["addons/beehave/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "bitbrain (beehave)"
 SPDX-License-Identifier = "MIT"
-
+[[annotations]]
+path = "addons/quest_system/**"
+SPDX-FileCopyrightText = "shomykohai and quest-system contributors"
+SPDX-License-Identifier = "MIT"
 [[annotations]]
 path = ["addons/dialogue_manager/**"]
 precedence = "override"
