@@ -15,6 +15,7 @@ const Catalog = preload("res://data/quests/shahnameh_quest_catalog.gd")
 const SAVE_STATE_KEY: String = "quest_bridge"
 const SAVE_SCHEMA_VERSION: int = 1
 const QUEST_SYSTEM_NODE_PATH: NodePath = NodePath("/root/QuestSystem")
+const SFX_BANK_NODE_PATH: NodePath = NodePath("/root/SfxBank")
 const QUEST_RESOURCE_SCRIPT_PATH: String = "res://addons/quest_system/quest_resource.gd"
 
 const STATUS_AVAILABLE: String = "available"
@@ -53,6 +54,7 @@ func start_quest(quest_key: String, args: Dictionary = {}) -> bool:
 		if not bool(quest_system.call("is_quest_available", quest_res)):
 			quest_system.call("mark_quest_as_available", quest_res)
 		quest_system.call("start_quest", quest_res, args)
+	_play_sfx_cue("quest_start")
 	quest_started.emit(quest_key)
 	return true
 
@@ -118,6 +120,7 @@ func complete_quest(quest_key: String, args: Dictionary = {}) -> bool:
 	if not bool(_claimed_rewards.get(quest_key, false)):
 		rewards = Catalog.get_rewards(quest_key)
 		_claimed_rewards[quest_key] = true
+	_play_sfx_cue("quest_complete")
 	quest_completed.emit(quest_key, rewards)
 	return true
 
@@ -290,6 +293,17 @@ func _get_quest_system() -> Node:
 	if root_node == null:
 		return null
 	return root_node.get_node_or_null(QUEST_SYSTEM_NODE_PATH)
+
+
+func _play_sfx_cue(cue: String) -> void:
+	if not is_inside_tree():
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.root == null:
+		return
+	var sfx_bank: Node = tree.root.get_node_or_null(SFX_BANK_NODE_PATH)
+	if sfx_bank != null and sfx_bank.has_method("play_cue"):
+		sfx_bank.call("play_cue", cue)
 
 
 func _build_empty_objective_map(quest_key: String) -> Dictionary:
