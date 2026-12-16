@@ -216,10 +216,10 @@ func build(map_key: String) -> void:
 			continue
 		# Story Arzhang has a single spawn path, after the inscription.
 		# Practice and Boss Rush still use the authored encounter directly.
-		if not rush and not Game.rehearsal and str(s["type"]) == "boss" and key == "dungeon" and Game.q(1) == "active" and Game.quest_step("q1") != "boss_ready":
+		if not rush and not Game.rehearsal and str(s["type"]) == "boss" and key == "dungeon":
 			continue
 		# The bog is a free detour, but its main echo belongs to Zal's assigned hunt.
-		if false and not rush and key == "shadowfen" and str(s["type"]) == "matriarch" and Game.q(3) != "active":
+		if not rush and key == "shadowfen" and str(s["type"]) == "matriarch" and Game.q(3) != "active":
 			continue
 		if not rush and Game.is_boss_type(str(s["type"])) and Game.is_defeated(str(s["type"])):
 			continue
