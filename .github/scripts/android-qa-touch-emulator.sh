@@ -109,6 +109,55 @@ done
 
 echo "ANDROID_QA_STAGE=install"
 echo "Installing Divslayer QA APK"
+# Read an already-recorded frame, not a new screenshot. Transfer trouble
+# must never replay the Dodge tap or change the original sampling times.
+pull_dodge_frame() {
+  local validator="$1" remote="$2" out="$3" width="$4" height="$5"
+  local partial="$out.partial" attempt
+  rm -f -- "$out" "$partial"
+  for attempt in 1 2 3; do
+    if timeout 20s adb pull "$remote" "$partial" && [[ -s "$partial" ]] \
+        && python3 "$validator" validate-frame "$partial" "$width" "$height"; then
+      mv -- "$partial" "$out"
+      return 0
+    fi
+    echo "Dodge frame ${remote##*/} transfer $attempt/3 was missing or invalid; not replaying input." >&2
+    rm -f -- "$partial"
+    if (( attempt < 3 )); then sleep 1; fi
+  done
+  return 1
+}
+
+capture_dodge_sequence() {
+  local validator="$1" x="$2" y="$3" width="$4" height="$5"
+  local scratch remote steps='' n=0 delay out status i
+  for i in 1 2 3 4 5 6 7; do
+    out="build/android/emulator-matriarch-dodge-$i.png"
+    rm -f -- "$out" "$out.partial" || return 1
+  done
+  scratch="$(mktemp -d /tmp/divslayer-dodge.XXXXXXXX)" || return 1
+  remote="/data/local/tmp/${scratch##*/}"
+  rmdir -- "$scratch" || return 1
+  # The host-created name is safe to interpolate into a remote shell and
+  # mkdir (not mkdir -p) ensures no files from a previous touch can be read.
+  [[ "$remote" =~ ^/data/local/tmp/divslayer-dodge\.[A-Za-z0-9]+$ ]] || return 1
+  timeout 15s adb shell -T "mkdir $remote" || return 1
+  for delay in 0.12 0.20 0.35 0.60 1.10 2.40 3.00; do
+    n=$((n + 1))
+    steps+=" && sleep $delay && screencap -p $remote/frame-$n.png && test -s $remote/frame-$n.png"
+  done
+  if timeout 45s adb shell -T "input tap $x $y$steps"; then
+    :
+  else
+    status=$?
+    echo "Dodge sequence did not finish writing seven frames on the emulator (exit $status)." >&2
+    return "$status"
+  fi
+  for n in 1 2 3 4 5 6 7; do
+    out="build/android/emulator-matriarch-dodge-$n.png"
+    pull_dodge_frame "$validator" "$remote/frame-$n.png" "$out" "$width" "$height" || return 1
+  done
+}
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 wait_for_adb
 adb shell settings put secure immersive_mode_confirmations confirmed || true
