@@ -33,12 +33,14 @@ const L := {
 	"o_kaveh": ["Speak with Kavian the Smith — his forge-fire burns black", "با کاویانِ آهنگر صحبت کن — آتشِ کوره‌اش سیاه شده"],
 	"o_jewels": ["Find the banner's three jewels on Damavand (%d/3)", "سه گوهرِ درفش را در دماوند پیدا کن (%d/۳)"],
 	"o_kondrow": [": Kondrow, on the north-west terrace", ": کُندرو، در ایوانِ شمال‌غرب"],
-	"o_temple": [": the fire temple's three altars (south-east)", ": سه آتشدانِ آتشکده (جنوب‌شرق)"],
+	"o_temple": [": light all three south-east altars together", ": سه آتشدانِ جنوب‌شرق را هم‌زمان روشن کن"],
+	"o_temple_chest": [": open the fire temple chest", ": صندوقِ آتشکده را باز کن"],
 	"o_qaren_meet": [": speak with Qaren at the camp", ": با قارن در اردوگاه صحبت کن"],
 	"o_qaren": [": Qaren's task — serpent guards %d/%d", ": کارِ قارن — روزبانانِ ضحاک %d/%d"],
 	"o_qaren_back": [": return to Qaren", ": نزدِ قارن برگرد"],
 	"o_forge": ["Bring the three jewels to Kavian in Zabol", "سه گوهر را نزدِ کاویان در زابل ببر"],
 	"o_descend": ["Raise the banner at the Gate of Damavand and go down to Zahhak", "درفش را پیشِ دروازهٔ دماوند برافراز و به سراغِ ضحاک پایین برو"],
+	"o_bind_zahhak": ["Bind Zahhak again in the Cave of Chains", "ضحاک را در غارِ زنجیرها دوباره به بند بکش"],
 	"o_bound": ["Zahhak is bound — return to Zal", "ضحاک دوباره در بند است — نزدِ زال برگرد"],
 	# ---- toasts
 	"t_road": ["The road east of the Ashen Peaks is open — to Damavand.", "راهِ شرقِ قله‌های خاکستر باز شد — به سوی دماوند."],
@@ -78,6 +80,7 @@ const L := {
 	"q4": ["The third lies in the old fire temple to the south-east. Its three altars have been cold for a thousand years — light them together, and the temple may give it up.", "سومی در آتشکدهٔ کهنِ جنوب‌شرق است. سه آتشدانش هزار سال است سردند — هر سه را با هم روشن کن، شاید آتشکده آن را پس بدهد."],
 	"qp": ["Serpent guards: %d of %d. Keep at it.", "روزبانانِ ضحاک: %d از %d. ادامه بده."],
 	"qdone": ["Ten! The slopes will sleep tonight. Here — the jewel, as I promised.", "ده‌تا! امشب دامنه آرام می‌خوابد. بگیر — گوهر، همان‌طور که قول دادم."],
+	"q_early_done": ["You have already brought down ten of Zahhak's guards. Take this jewel of the banner: I found it in the ash.", "ده تن از روزبانانِ ضحاک را پیش از رسیدن به من از پا درآورده‌ای. این گوهرِ درفش را بگیر؛ آن را در خاکستر یافتم."],
 	"q_after": ["The Gate of Damavand opens only for the banner. Make it whole.", "دروازهٔ دماوند فقط برای درفش باز می‌شود. کاملش کن."],
 	"q_bound": ["The mountain is quiet at last. My father Kaveh would have made songs of you.", "کوه سرانجام آرام شد. پدرم کاوه اگر بود برایت سرود می‌ساخت."],
 	# ---- Sorush, when Zahhak falls
@@ -189,7 +192,7 @@ static func objective() -> String:
 				"kondrow":
 					return o + line("o_kondrow")
 				"temple":
-					return o + line("o_temple")
+					return o + line("o_temple_chest" if bool(st()["altars_lit"]) else "o_temple")
 				"qaren":
 					var q := qaren()
 					if not bool(q["met"]):
@@ -201,7 +204,7 @@ static func objective() -> String:
 		"forge":
 			return line("o_forge")
 		"descend":
-			return line("o_descend")
+			return line("o_bind_zahhak" if str(Game.state.get("map", "")) == "zahhakcave" else "o_descend")
 		"bound":
 			return line("o_bound")
 	return ""
@@ -305,7 +308,13 @@ static func take_jewel(k: String) -> String:
 static func qaren_lines() -> Array:
 	var q := qaren()
 	if not bool(q["met"]):
-		return [line("q1"), line("q1b"), line("q2"), line("q3"), line("q4")]
+		var pages := [line("q1"), line("q1b")]
+		pages.append(line("q_early_done" if int(q["kills"]) >= GUARDS_NEED else "q2"))
+		if not bool(st()["jewels"]["kondrow"]):
+			pages.append(line("q3"))
+		if not bool(st()["jewels"]["temple"]):
+			pages.append(line("q4"))
+		return pages
 	if q["st"] == "ready":
 		return [line("qdone")]
 	if at_least("bound"):
@@ -321,7 +330,7 @@ static func qaren_done() -> Array:
 		q["met"] = true
 		if q["st"] == "none":
 			q["st"] = "active" if int(q["kills"]) < GUARDS_NEED else "ready"
-	elif q["st"] == "ready":
+	if q["st"] == "ready":
 		q["st"] = "done"
 		var g := int(round(200.0 * Game.gold_mul()))
 		Game.state["gold"] = int(Game.state.get("gold", 0)) + g
@@ -370,7 +379,7 @@ static func temple_open() -> Array:
 	if bool(s["altars_done"]):
 		return []
 	s["altars_done"] = true
-	var out := [line("t_temple")]
+	var out := []
 	var g := int(round(180.0 * Game.gold_mul()))
 	Game.state["gold"] = int(Game.state.get("gold", 0)) + g
 	Game.Gear.grant(Game.Gear.roll("epic"))

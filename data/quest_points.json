@@ -15,8 +15,8 @@
       "title_fa": "کاروان شکسته",
       "text_en": "The wheel broke from within, not against a stone. Something rose from beneath the road and struck the caravan.",
       "text_fa": "چرخ از درون شکسته، نه در برخورد با سنگ. چیزی از زیرِ راه برخاسته و به کاروان تاخته است.",
-      "completion_en": "The trail of ash points deeper into the forest.",
-      "completion_fa": "ردّ خاکستر به ژرفای جنگل اشاره می‌کند."
+      "completion_en": "Two signs agree. The hidden passage to the Sunken Crypt lies north.",
+      "completion_fa": "دو نشانه با هم سازگارند. گذرگاه پنهان سرداب فرورفته در شمال است."
     },
     {
       "id": "forest_banner",
@@ -68,8 +68,45 @@
       "title_fa": "سنگ‌نوشتهٔ مهرگاه",
       "text_en": "This is not Arzhang's grave; it is where the echo of his name was bound. What Rostam defeated has returned — not in flesh, but in memory and wrath. Your ember can send that memory back to dust.",
       "text_fa": "این‌جا گورِ ارژنگ نیست؛ جای دربندکردن پژواکِ نام اوست. آنچه رستم شکست بازگشته است؛ نه با تن، که با خاطره و خشم. اخگر تو می‌تواند این خاطره را دوباره به خاکستر بازگرداند.",
-      "completion_en": "The seal answers the ember. Something stirs in the far hall.",
-      "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالار دوردست به جنبش درآمد."
+      "completion_en": "The seal answers the ember. Something stirs in the hall to the southeast.",
+      "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالارِ جنوب‌شرقی به جنبش درآمد.",
+      "followup_en": "The pillars shield him. Break them, or draw his charge into one.",
+      "followup_fa": "ستون‌ها سپرِ اویند. بشکنشان، یا یورشش را به یکی از آن‌ها بکشان."
+    }
+  ],
+  "frostvale": [
+    {
+      "id": "hom_tracks_old",
+      "kind": "hom_wolf_trail",
+      "step": "tracks",
+      "x": 332,
+      "y": 698,
+      "title_en": "Tracks toward the ice",
+      "title_fa": "ردپا به‌سوی یخ",
+      "text_en": "Wind has rounded these prints. They are old and lead onto the lake ice. The snow by the rocks south of the lake is still grained; try that bank.",
+      "text_fa": "باد لبهٔ ردها را گرد کرده. ردها کهنه‌اند و به یخ دریاچه می‌رسند. برف کنار سنگ‌های جنوب دریاچه هنوز دانه‌دانه است؛ آن کناره را ببین."
+    },
+    {
+      "id": "hom_tracks_fresh",
+      "kind": "hom_wolf_trail",
+      "step": "tracks",
+      "x": 455,
+      "y": 861,
+      "title_en": "Tracks by the rocks",
+      "title_fa": "ردپا کنار سنگ‌ها",
+      "text_en": "Sharp claws cut through the crust. The fresh trail curls southwest behind the tents, off the lake. Sneak around the rocks to the cairn instead of following the pack east.",
+      "text_fa": "چنگال‌ها پوستهٔ برف را تیز بریده‌اند. رد تازه پشت چادرها به جنوب‌غرب می‌پیچد، دور از دریاچه. به‌جای رفتن دنبال گله در شرق، پشت سنگ‌ها تا سنگ‌چین پنهان‌روی کن."
+    },
+    {
+      "id": "hom_bank_cairn",
+      "kind": "hom_wolf_trail",
+      "step": "bank",
+      "x": 359,
+      "y": 923,
+      "title_en": "Shelter Cairn",
+      "title_fa": "سنگ‌چینِ پناهگاه",
+      "text_en": "Firm stone beneath the snow: the back of the camp skirts both the ice and the den. Return to Hom and tell him where the route bends.",
+      "text_fa": "زیر برف سنگ سفت است؛ راه پشت اردوگاه هم از یخ دور می‌ماند هم از لانه. نزد هوم برگرد و بگو راه از کجا می‌پیچد."
     }
   ]
 }

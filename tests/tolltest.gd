@@ -231,6 +231,38 @@ func run(m: Node) -> void:
 	check("truce_breaks_on_attack", not main.world.truce and main.world.camp_foes().all(func(e): return not e.parley))
 	check("truce_break_clears_how", Game.toll()["how"] == "")
 
+	# A lawful strongbox pickup must not end the agreement on Continue/camp return.
+	# Breaking that deal after pickup must not erase the already chosen reward route.
+	await camp_ready("warrior", "active")
+	Game.state["gold"] = 500
+	main._parley_resolve("pay")
+	await finish_dialogue()
+	talk("strongbox")
+	await frames(2)
+	check("paid_box_keeps_deal_in_session", Game.toll_st() == "box"
+		and Game.toll().get("truce") and main.world.truce and int(Game.state["gold"]) == 300)
+	var box_loaded := Game.load_game()
+	main.goto_map("village", Vector2(300, 260))
+	await frames(4)
+	main.goto_map("camp", Vector2(120, 60))
+	await frames(6)
+	check("paid_box_keeps_deal_on_camp_return", box_loaded and main.world.truce
+		and main.world.camp_foes().size() == 8
+		and main.world.camp_foes().all(func(e): return e.parley and not e.alert),
+		[main.world.truce, main.world.camp_foes().filter(func(e): return e.parley).size()])
+	check("paid_box_return_no_replay", npc_named("strongbox") == null and Game.toll_st() == "box"
+		and Game.toll().get("how") == "pay" and int(Game.state["gold"]) == 300)
+	main.world.camp_foes()[0].hurt(1.0, false, Vector2.RIGHT)
+	var post_box_break := Game.load_game()
+	main.goto_map("camp", Vector2(120, 60))
+	await frames(6)
+	check("paid_box_breach_persists_without_erasing_method", post_box_break and Game.toll_st() == "box"
+		and Game.toll().get("how") == "pay" and not Game.toll().get("truce")
+		and Game.toll().get("fight_started", false) and not main.world.truce
+		and main.world.camp_foes().size() == 8
+		and main.world.camp_foes().all(func(e): return e.alert and e.rally and not e.parley),
+		Game.toll())
+
 	# ---- class options
 	for pair in [["paladin", "oath"], ["rogue", "hand"], ["mage", "dragon"]]:
 		await camp_ready(pair[0], "active")
@@ -349,6 +381,49 @@ func run(m: Node) -> void:
 	check("save_keeps_toll", Game.toll_st() == "box" and Game.toll()["how"] == "pay" and Game.toll()["ledger"], Game.toll())
 	Game.state.erase("toll")
 	check("old_save_default", Game.toll_st() == "none")
+
+	# An accepted peaceful branch from the old pre-truce write order restores
+	# only the camp flag, without replaying the gold, potion, or charm award.
+	var before_migration: Dictionary = Game.state.duplicate(true)
+	var save_before := FileAccess.get_file_as_bytes(Game.SAVE_PATH)
+	var backup_before := FileAccess.get_file_as_bytes(Game.SAVE_PATH + ".bak")
+	var saved_gold := int(Game.state.get("gold", 0))
+	var saved_potions := int(Game.state.get("potions", 0))
+	Game.state["defeated"] = {}
+	Game.state["toll"] = {"st":"active", "how":"oath", "truce":false, "fight_started":false, "charm":true}
+	Game.save_game()
+	check("truce_restored_from_stale_accepted_oath", Game.load_game() and Game.toll().get("truce") == true)
+	check("truce_migration_does_not_replay_rewards", int(Game.state["gold"]) == saved_gold
+		and int(Game.state["potions"]) == saved_potions and bool(Game.toll().get("charm", false)))
+
+	Game.toll().erase("fight_started")
+	Game.toll()["truce"] = false
+	Game.save_game()
+	for pass_no in [1, 2]:
+		var loaded := Game.load_game()
+		var old_record: Dictionary = Game.toll()
+		check("ambiguous_legacy_truce_not_inferred_%d" % pass_no, loaded and not old_record.get("truce", false)
+			and not old_record.has("fight_started"))
+		Game.save_game()
+
+	Game.toll()["fight_started"] = true
+	Game.save_game()
+	check("committed_combat_wins_over_peaceful_method", Game.load_game() and not Game.toll().get("truce", false)
+		and Game.toll().get("fight_started", false))
+	Game.toll()["fight_started"] = false
+	Game.state["defeated"]["captain"] = true
+	Game.save_game()
+	check("defeated_captain_never_rejoins_truce", Game.load_game() and not Game.toll().get("truce", false))
+
+	Game.state = before_migration
+	for pair in [[Game.SAVE_PATH, save_before], [Game.SAVE_PATH + ".bak", backup_before]]:
+		if pair[1].is_empty():
+			if FileAccess.file_exists(pair[0]):
+				DirAccess.remove_absolute(pair[0])
+		else:
+			var saved := FileAccess.open(pair[0], FileAccess.WRITE)
+			saved.store_buffer(pair[1])
+			saved.close()
 
 	print("TOLLTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit()

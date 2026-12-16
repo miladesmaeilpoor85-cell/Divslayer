@@ -87,6 +87,15 @@ func run(m: Node) -> void:
 		wagon != null and banner != null and stone != null
 		and wagon.visible and banner.visible and stone.visible)
 
+	# The contextual phone button and in-world cue refer to the same clue.
+	if wagon != null:
+		Game.lang = "fa"
+		check("phone_talk_label_uses_persian_quest_point_title",
+			main.hud.pad._talk_target_label(wagon) == "کاروان شکسته")
+		Game.lang = "en"
+		check("phone_talk_label_keeps_english_quest_point_title",
+			main.hud.pad._talk_target_label(wagon) == "Broken Caravan")
+
 	# Collect the first clue through the same interaction path used by the game.
 	if wagon != null:
 		main.player.global_position = wagon.global_position + Vector2(0, 24)
@@ -146,17 +155,29 @@ func run(m: Node) -> void:
 		Game.quest_step("q1") == "boss_ready" and live_arzhang_count() == 1,
 		{"step": Game.quest_step("q1"), "bosses": live_arzhang_count()})
 
-	# Defeating the existing boss completes q1 and points back to Zal.
+	# Enter the arena through normal movement and close the intro before the
+	# simulated final hit. Quest completion is durable after the boss frees.
+	main.player.joy = Vector2.DOWN
+	for i in 45:
+		if main.hud.intro.on or not Game.fight.is_empty():
+			break
+		await frames(1)
+	main.player.joy = Vector2.ZERO
+	if main.hud.intro.on:
+		main.hud.intro.finish()
+	await frames(2)
+	check("approaching_arzhang_enables_the_fight", Game.fight.get("type") == "boss")
 	var arzhang: Node = null
 	for enemy in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(enemy) and enemy.world == main.world and enemy.type == "boss" and not enemy.dead:
 			arzhang = enemy
 			break
-	if arzhang != null:
+	var had_boss := is_instance_valid(arzhang)
+	if had_boss:
 		arzhang.hurt(1e9, false, Vector2.RIGHT)
 	await frames(35)
 	check("arzhang_defeat_completes_q1",
-		arzhang != null and Game.is_defeated("boss")
+		had_boss and Game.is_defeated("boss")
 		and Game.q(1) == "complete" and Game.quest_step("q1") == "complete",
 		{"defeated": Game.is_defeated("boss"), "q1": Game.q(1), "step": Game.quest_step("q1")})
 	check("completed_quest_points_back_to_zal",

@@ -27,6 +27,17 @@ func touch(i: int, pos: Vector2, down: bool) -> void:
 	ev.pressed = down
 	get_viewport().push_input(ev, true)
 
+func tap_key(key: Key) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = key
+		ev.keycode = key
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+		await frames(8)
+
 func click(c: Control) -> void:
 	var p := c.get_global_rect().get_center()
 	for down in [true, false]:
@@ -296,11 +307,19 @@ func run(m: Node) -> void:
 	await frames(3)
 	touch(9, pos, false)
 	check("touch_casts_scroll", Game.scroll_count("haste") == 1 and p.haste_t > 0.0)
+	# Real physical keys, not direct action injection: V used to activate both commands.
 	p.haste_t = 0.0
-	Input.action_press("scroll")
-	await frames(3)
-	Input.action_release("scroll")
-	check("key_casts_scroll", Game.scroll_count("haste") == 0)
+	for key in [KEY_V, KEY_K]:
+		p.dodge_cd = 0.0
+		p.stamina = 100.0
+		var rolls_before: int = p.rolls_n
+		await tap_key(key)
+		check("dodge_key_does_not_consume_scroll_" + OS.get_keycode_string(key),
+			p.rolls_n == rolls_before + 1 and Game.scroll_count("haste") == 1 and p.haste_t == 0.0)
+	var rolls_before_scroll: int = p.rolls_n
+	await tap_key(KEY_B)
+	check("key_casts_scroll", Game.scroll_count("haste") == 0 and p.haste_t > 0.0
+		and p.rolls_n == rolls_before_scroll)
 
 	# ---- the Gear tab: materials, scrolls, choosing
 	Game.state["scrolls"] = {"fire": 2, "frost": 1}

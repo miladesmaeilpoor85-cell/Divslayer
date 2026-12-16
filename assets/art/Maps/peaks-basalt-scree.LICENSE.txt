@@ -1,0 +1,6 @@
+Divslayer — Ashen Peaks basalt scree (design C), 2026-12-04.
+Original AI-assisted vector paths authored for this project and rasterized
+in Godot at 325 × 153. No source photo pixels, traced outlines, or texture
+maps are included. Governed by the Divslayer project license.
+Visual reference (shape and grouping only): Dry Ground Rocks, Rob Tuytel,
+Poly Haven, CC0 1.0; https://polyhaven.com/a/dry_ground_rocks.

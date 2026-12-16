@@ -61,7 +61,11 @@ func _draw():
  var progress=clampf(age/WARNING_TIME,0,1) if phase==Phase.WARNING else 1.
  draw_set_transform(Vector2.ZERO,0,Vector2(1,1))
  draw_circle(Vector2.ZERO,RADIUS,Color(.21,.11,.07,.28*fade))
- draw_arc(Vector2.ZERO,RADIUS,-PI/2,-PI/2+TAU*maxf(.03,progress),48,Color(.98,.67,.25,.88*fade),1.6,true)
+ if phase==Phase.WARNING:
+  # The entire damage boundary is visible from frame one; the brighter arc is only a timer.
+  draw_arc(Vector2.ZERO,RADIUS,-PI/2,3*PI/2,64,Color(.13,.07,.04,.96),4.8,true)
+  draw_arc(Vector2.ZERO,RADIUS,-PI/2,3*PI/2,64,Color(.85,.59,.33,.96),2.2,true)
+ draw_arc(Vector2.ZERO,RADIUS,-PI/2,-PI/2+TAU*maxf(.03,progress),48,Color(.99,.79,.42,.96*fade),2.0,true)
  for points in branches:
   var path=PackedVector2Array()
   for v in points:path.append(v*(.42+.58*progress))

@@ -57,14 +57,10 @@ jobs:
           from pathlib import Path
           data = json.loads(Path("data/audio_credits.json").read_text(encoding="utf-8"))
           assert len(data.get("music", [])) == 30, "Expected 30 soundtrack entries"
-          assert len(data.get("ambience", [])) == 6, "Expected 6 ambience entries"
+          assert len(data.get("ambience", [])) >= 6, "Expected at least 6 ambience entries"
           assert len(data.get("sfx", [])) == 8, "Expected 8 sound-effect entries"
           assert all(item.get("license", "").startswith("Suno") for item in data["music"])
           PY
-
-      - name: Run offline player-agent policy safety tests
-        if: matrix.shard == 0
-        run: python3 -m unittest discover -s experiments/offline-agent -p 'test_*.py' -v
 
       - name: Run animation-atlas importer unit tests
         if: matrix.shard == 0

@@ -3403,5 +3403,15 @@
     ],
     "file": "eyrie_spire_rock",
     "extension": "svg"
+  },
+  "g_jar_zabol_3d": {
+    "w": 72,
+    "h": 84,
+    "logicalW": 24.0,
+    "logicalH": 28.0,
+    "pivot": [
+      0.5,
+      0.0714285714285714
+    ]
   }
 }

@@ -54,61 +54,87 @@ adb_retry() {
 }
 
 assert_game_window() {
-  local activity_dump window_dump current_focus focused_app resolution raw_width raw_height screen_width screen_height tap_x tap_y attempt
-  adb_retry timeout 30s adb shell dumpsys activity activities > build/android/emulator-activity.txt
-  activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
-  if [[ -z "$activity_dump" ]]; then
-    echo "::error::Divslayer is not the resumed Android activity."
-    return 1
-  fi
-  printf '%s\n' "$activity_dump"
-
-  # Use global dumpsys window: API 35 images omit current focus from "windows".
-  window_dump="$(timeout 30s adb shell dumpsys window)"
-  focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' || ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
-    local anr_attempt component
-component="$(printf '%s\n' "${launcher:-}" | grep -F 'com.example.divslayer.qa/' | tail -n1 | tr -d '\r' || true)"
-if printf '%s\n' "$window_dump" | grep -Fq 'Application Not Responding' && printf '%s\n' "$window_dump" | grep -Fq 'com.google.android.apps.nexuslauncher'; then
-  echo "::warning::Dismissing Pixel Launcher ANR overlay before checking game window focus."
-  adb shell am force-stop com.google.android.apps.nexuslauncher || true
-fi
-  for anr_attempt in $(seq 1 5); do
-if ! printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding'; then
-break
-fi
-echo "::warning::ANR dialog detected (attempt ${anr_attempt}/5); dismissing and refocusing Divslayer."
-if (( anr_attempt == 1 )); then
-adb shell input keyevent KEYCODE_DPAD_DOWN || true
-adb shell input keyevent KEYCODE_ENTER || true
-adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-else
-adb shell input keyevent KEYCODE_DPAD_DOWN || true
-adb shell input keyevent KEYCODE_DPAD_DOWN || true
-adb shell input keyevent KEYCODE_ENTER || true
-adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-if [[ -n "$component" ]]; then
-adb shell am start -n "$component" >/dev/null 2>&1 || true
-else
-adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.example.divslayer.qa >/dev/null 2>&1 || true
-fi
-fi
-sleep 2
-window_dump="$(timeout 30s adb shell dumpsys window)"
-focus_lines="$(printf '%s\n' "$window_dump" | grep -E 'mCurrentFocus=|mFocusedApp=' || true)"
-done
-  fi
-  printf '%s\n' "$focus_lines"
-  if printf '%s\n' "$focus_lines" | grep -Fq 'Application Not Responding' ||  ! printf '%s\n' "$focus_lines" | grep -Fq 'com.example.divslayer.qa/'; then
-    echo "::error::Android window focus is not Divslayer."
-    printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
-    return 1
-  fi
-  printf '%s\n' "$window_dump" > build/android/emulator-window.txt
+  local allow_recovery="${1:-no}" recovered=no attempt activity_dump window_dump focus
+  for attempt in 1 2 3 4 5 6; do
+    # mFocusedApp can already say Divslayer while an ANR dialog owns the input.
+    # Require the actual focused window, not the nominal focused app.
+    window_dump="$(timeout 10s adb shell dumpsys window 2>/dev/null || true)"
+    focus="$(awk '/^[[:space:]]*mCurrentFocus=/{print; exit}' <<< "$window_dump" | tr -d '\r')"
+    printf '%s\n' "$window_dump" > build/android/emulator-window.txt
+    if [[ "$focus" == *'mCurrentFocus=Window{'* && "$focus" == *' com.example.divslayer.qa/'* \
+          && "$focus" != *'Application Not Responding'* ]]; then
+      timeout 10s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true
+      activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
+      if [[ -n "$activity_dump" ]]; then
+        printf '%s\n' "$activity_dump" "$focus"
+        return 0
+      fi
+    elif [[ "$allow_recovery" == yes && "$recovered" == no \
+           && "$focus" == *'Application Not Responding: com.google.android.apps.nexuslauncher}' ]]; then
+      recovered=yes
+      echo "::warning::Pixel Launcher ANR owns the test emulator window; restarting the QA activity once."
+      timeout 15s adb shell am force-stop com.google.android.apps.nexuslauncher || true
+      timeout 25s adb shell monkey -p com.example.divslayer.qa 1 || true
+    fi
+    if (( attempt < 6 )); then sleep 2; fi
+  done
+  echo "::error::Divslayer does not own the active Android window; input will not be sent."
+  printf '%s\n' "$window_dump" | grep -Ei 'mCurrentFocus|mFocusedApp|Application Not Responding|ANR' || true
+  return 1
 }
 
 echo "ANDROID_QA_STAGE=install"
 echo "Installing Divslayer QA APK"
+# Read an already-recorded frame, not a new screenshot. Transfer trouble
+# must never replay the Dodge tap or change the original sampling times.
+pull_dodge_frame() {
+  local validator="$1" remote="$2" out="$3" width="$4" height="$5"
+  local partial="$out.partial" attempt
+  rm -f -- "$out" "$partial"
+  for attempt in 1 2 3; do
+    if timeout 20s adb pull "$remote" "$partial" && [[ -s "$partial" ]] \
+        && python3 "$validator" validate-frame "$partial" "$width" "$height"; then
+      mv -- "$partial" "$out"
+      return 0
+    fi
+    echo "Dodge frame ${remote##*/} transfer $attempt/3 was missing or invalid; not replaying input." >&2
+    rm -f -- "$partial"
+    if (( attempt < 3 )); then sleep 1; fi
+  done
+  return 1
+}
+
+capture_dodge_sequence() {
+  local validator="$1" x="$2" y="$3" width="$4" height="$5"
+  local scratch remote steps='' n=0 delay out status i
+  for i in 1 2 3 4 5 6 7; do
+    out="build/android/emulator-matriarch-dodge-$i.png"
+    rm -f -- "$out" "$out.partial" || return 1
+  done
+  scratch="$(mktemp -d /tmp/divslayer-dodge.XXXXXXXX)" || return 1
+  remote="/data/local/tmp/${scratch##*/}"
+  rmdir -- "$scratch" || return 1
+  # The host-created name is safe to interpolate into a remote shell and
+  # mkdir (not mkdir -p) ensures no files from a previous touch can be read.
+  [[ "$remote" =~ ^/data/local/tmp/divslayer-dodge\.[A-Za-z0-9]+$ ]] || return 1
+  timeout 15s adb shell -T "mkdir $remote" || return 1
+  for delay in 0.12 0.20 0.35 0.60 1.10 2.40 3.00; do
+    n=$((n + 1))
+    steps+=" && sleep $delay && screencap -p $remote/frame-$n.png && test -s $remote/frame-$n.png"
+  done
+  if timeout 45s adb shell -T "input tap $x $y$steps"; then
+    :
+  else
+    status=$?
+    echo "Dodge sequence did not finish writing seven frames on the emulator (exit $status)." >&2
+    return "$status"
+  fi
+  for n in 1 2 3 4 5 6 7; do
+    out="build/android/emulator-matriarch-dodge-$n.png"
+    pull_dodge_frame "$validator" "$remote/frame-$n.png" "$out" "$width" "$height" || return 1
+  done
+}
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 wait_for_adb
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb logcat -c
@@ -277,3 +303,4 @@ sha256sum build/android/emulator-title-menu.png build/android/emulator-launch.pn
 echo "ANDROID_QA_STAGE=complete"
 echo "DIVSLAYER_ANDROID_TOUCH_INPUT_SENT"
 echo 'Divslayer launched, accepted an Android ADB touch event, and remained the focused Android app.'
+fi
