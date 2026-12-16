@@ -86,14 +86,6 @@ jobs:
           rm -rf "addons/${ADDON_DIR}"
           cp -R "$src_addon_dir" "addons/${ADDON_DIR}"
 
-          if [[ "$ADDON_DIR" == "dialogue_manager" ]]; then
-            rm -f \
-              "addons/dialogue_manager/DialogueManager.cs" \
-              "addons/dialogue_manager/DialogueManager.cs.uid" \
-              "addons/dialogue_manager/test_scene.gd" \
-              "addons/dialogue_manager/test_scene.gd.uid" \
-              "addons/dialogue_manager/test_scene.tscn"
-          fi
 
           test -f "addons/${ADDON_DIR}/plugin.cfg"
           echo "Installed addons/${ADDON_DIR} cleanly."
@@ -247,5 +239,5 @@ jobs:
               --base "${{ github.ref_name }}" \
               --head "$BRANCH" \
               --title "$pr_title" \
-              --body "$pr_body"
+              --body "$pr_body" || echo "Branch pushed; open PR manually or enable Actions PR permission."
           fi
