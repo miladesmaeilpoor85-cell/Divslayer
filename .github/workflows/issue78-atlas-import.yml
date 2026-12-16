@@ -1,0 +1,224 @@
+name: Issue #78 — Hero Starter Attack Atlas Import
+
+on:
+  workflow_dispatch:
+    inputs:
+      hero_class:
+        description: "Starter hero class to import (4x3 grid, 160x156, 24 FPS, contact frame 2)"
+        type: choice
+        required: true
+        default: mage
+        options:
+          - mage
+          - paladin
+      source_sheet_path:
+        description: "Repository-relative path to the incoming 4x3 chroma-keyed (#ff00ff) attack sheet"
+        type: string
+        required: true
+        default: "creative/animation/incoming/mage_starter_attack_sheet.png"
+      license_spdx:
+        description: "SPDX license identifier recorded in docs/ASSET_RIGHTS_REGISTER.csv"
+        type: string
+        required: true
+        default: "CC0-1.0"
+      dry_run:
+        description: "Preview only (stage under build/issue78 and upload artifact without committing)"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: issue78-atlas-import-${{ inputs.hero_class }}
+  cancel-in-progress: false
+
+jobs:
+  import-hero-attack-atlas:
+    name: Import ${{ inputs.hero_class }} starter attack atlas
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HERO_CLASS: ${{ inputs.hero_class }}
+      SOURCE_SHEET_PATH: ${{ inputs.source_sheet_path }}
+      LICENSE_SPDX: ${{ inputs.license_spdx }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      TARGET_BRANCH: art/issue78-${{ inputs.hero_class }}-attack
+      PREFIX: ${{ inputs.hero_class }}_starter_attack
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Pillow
+        run: python3 -m pip install --disable-pip-version-check "Pillow==13.0.0"
+
+      - name: Validate inputs and resolve output directory
+        id: paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$HERO_CLASS" != "mage" && "$HERO_CLASS" != "paladin" ]]; then
+            echo "::error::Unsupported hero_class '$HERO_CLASS'. Expected 'mage' or 'paladin'."
+            exit 1
+          fi
+          if [[ "$SOURCE_SHEET_PATH" == /* || "$SOURCE_SHEET_PATH" == *".."* ]]; then
+            echo "::error::source_sheet_path must be a safe repository-relative path."
+            exit 1
+          fi
+          if [[ ! -f "$SOURCE_SHEET_PATH" ]]; then
+            echo "::error::Source sheet not found at '$SOURCE_SHEET_PATH'."
+            exit 1
+          fi
+          if [[ "$DRY_RUN" == "true" ]]; then
+            OUT_DIR="build/issue78/${PREFIX}"
+          else
+            OUT_DIR="assets/art/Heroes/${PREFIX}"
+          fi
+          echo "out_dir=${OUT_DIR}" >> "$GITHUB_OUTPUT"
+          echo "Resolved output directory: ${OUT_DIR}"
+
+      - name: Import 4x3 attack animation atlas (160x156, 24 FPS, contact frame 2, #ff00ff)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/import_animation_atlas.py "$SOURCE_SHEET_PATH" \
+            --output "${{ steps.paths.outputs.out_dir }}" \
+            --prefix "$PREFIX" \
+            --key-color "#ff00ff" \
+            --tolerance 72
+
+      - name: Register generated PNGs in docs/ASSET_RIGHTS_REGISTER.csv (non-dry-run)
+        if: ${{ inputs.dry_run == false }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT_DIR="${{ steps.paths.outputs.out_dir }}" python3 - <<'PY'
+          import csv
+          import datetime
+          import os
+          from pathlib import Path
+
+          out_dir = Path(os.environ["OUT_DIR"])
+          source_sheet = os.environ["SOURCE_SHEET_PATH"].replace("\\", "/")
+          license_spdx = os.environ["LICENSE_SPDX"].strip() or "CC0-1.0"
+          hero_class = os.environ["HERO_CLASS"]
+          register_path = Path("docs/ASSET_RIGHTS_REGISTER.csv")
+          today = datetime.date.today().isoformat()
+
+          with register_path.open("r", encoding="utf-8-sig", newline="") as f:
+              reader = csv.DictReader(f)
+              fieldnames = list(reader.fieldnames or [])
+              rows = list(reader)
+
+          existing = {(row.get("asset_path") or "").strip().replace("\\", "/") for row in rows}
+          candidates = sorted(p.as_posix() for p in out_dir.glob("*.png"))
+          if Path(source_sheet).is_file():
+              candidates.append(source_sheet)
+
+          added = 0
+          for asset_path in candidates:
+              if asset_path in existing:
+                  continue
+              rows.append({
+                  "asset_path": asset_path,
+                  "category_hint": Path(asset_path).parent.as_posix(),
+                  "creator_or_source": f"Issue #78 {hero_class} starter attack atlas import",
+                  "tool_or_provider": "tools/import_animation_atlas.py",
+                  "creation_date": today,
+                  "license_or_terms": license_spdx,
+                  "commercial_use_status": "UNVERIFIED",
+                  "proof_reference_private_location": f"Issue #78 ({source_sheet})",
+                  "review_notes": "Imported via issue78-atlas-import.yml (4x3, 160x156, 24 FPS, contact frame 2); pending visual and rights review before runtime_activation.",
+              })
+              existing.add(asset_path)
+              added += 1
+
+          with register_path.open("w", encoding="utf-8", newline="") as f:
+              writer = csv.DictWriter(f, fieldnames=fieldnames)
+              writer.writeheader()
+              writer.writerows(rows)
+
+          print(f"Registered {added} new asset entries in {register_path.as_posix()} (SPDX: {license_spdx}).")
+          PY
+
+      - name: Run repository asset audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/asset_audit.py
+
+      - name: Upload imported atlas and report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue78-${{ inputs.hero_class }}-attack-atlas
+          path: ${{ steps.paths.outputs.out_dir }}
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Commit outputs to branch and open/print PR link
+        if: ${{ inputs.dry_run == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$TARGET_BRANCH"
+          git add "${{ steps.paths.outputs.out_dir }}" docs/ASSET_RIGHTS_REGISTER.csv
+
+          if git diff --cached --quiet; then
+            echo "No new changes to commit on branch ${TARGET_BRANCH}."
+          else
+            git commit -m "art(issue-78): import ${HERO_CLASS} starter attack atlas (${LICENSE_SPDX})"
+            git push --force-with-lease origin "$TARGET_BRANCH"
+          fi
+
+          PR_COMPARE_URL="https://github.com/${GITHUB_REPOSITORY}/compare/main...${TARGET_BRANCH}?expand=1"
+          echo "Direct GitHub PR compare URL: ${PR_COMPARE_URL}"
+
+          if command -v gh >/dev/null 2>&1; then
+            PR_BODY="$(printf '%s\n' \
+              "Automated Issue #78 import for \`${HERO_CLASS}_starter_attack\` (4x3 grid, 160x156, 24 FPS, contact frame 2, chroma key \`#ff00ff\`, license \`${LICENSE_SPDX}\`)." \
+              "" \
+              "- Source sheet: \`${SOURCE_SHEET_PATH}\`" \
+              "- Output folder: \`${{ steps.paths.outputs.out_dir }}\`" \
+              "- Asset audit: \`python3 tools/asset_audit.py\` passed." \
+              "- Runtime activation: \`data/art_manifest.json\` intentionally untouched until visual & rights review completes.")"
+            gh pr create \
+              --base main \
+              --head "$TARGET_BRANCH" \
+              --title "art(issue-78): import ${HERO_CLASS} starter attack atlas" \
+              --body "$PR_BODY" || true
+          fi
+
+          {
+            echo "### Issue #78 Atlas Import Complete (\`${HERO_CLASS}\`)"
+            echo "- **Branch:** \`${TARGET_BRANCH}\`"
+            echo "- **Output:** \`${{ steps.paths.outputs.out_dir }}\`"
+            echo "- **License SPDX:** \`${LICENSE_SPDX}\`"
+            echo "- **Direct PR Compare URL:** ${PR_COMPARE_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dry-run summary
+        if: ${{ inputs.dry_run == true }}
+        shell: bash
+        run: |
+          {
+            echo "### Issue #78 Atlas Import Dry Run (\`${HERO_CLASS}\`)"
+            echo "- **Source:** \`${SOURCE_SHEET_PATH}\`"
+            echo "- **Staged Output:** \`${{ steps.paths.outputs.out_dir }}\`"
+            echo "- **License SPDX:** \`${LICENSE_SPDX}\`"
+            echo "- Download the uploaded artifact to inspect frames and \`${PREFIX}_import_report.json\`, then re-run with \`dry_run: false\`."
+          } >> "$GITHUB_STEP_SUMMARY"
