@@ -276,12 +276,14 @@ func _build_status_block() -> void:
 	hero_status.add_child(name_l)
 	name_l.position = Vector2(72, 7)
 	hp_bar = Bar.new()
+	hp_bar.name = "HealthMeter"
 	hp_bar.size = Vector2(128, 15)
 	hp_bar.radius = 5.0
 	hp_bar.text_size = 12
 	hero_status.add_child(hp_bar)
 	hp_bar.position = Vector2(72, 25)
 	mp_bar = Bar.new()
+	mp_bar.name = "ManaMeter"
 	mp_bar.size = Vector2(128, 15)
 	mp_bar.text_size = 12
 	mp_bar.fill = MANA
@@ -291,6 +293,7 @@ func _build_status_block() -> void:
 	hero_status.add_child(mp_bar)
 	mp_bar.position = Vector2(72, 43)
 	st_bar = Bar.new()
+	st_bar.name = "StaminaMeter"
 	st_bar.size = Vector2(128, 15)
 	st_bar.text_size = 12
 	st_bar.fill = UI.STAM
@@ -315,6 +318,7 @@ func _build_status_block() -> void:
 	gold_chip = UI.chip("coins", UI.GOLD_HI)
 	chips.add_child(gold_chip)
 	pot_chip = UI.chip("flask-conical", Color(1, 0.45, 0.55))
+	pot_chip.name = "PotionChip"
 	chips.add_child(pot_chip)
 	status_row = HBoxContainer.new()
 	status_row.add_theme_constant_override("separation", 8)
