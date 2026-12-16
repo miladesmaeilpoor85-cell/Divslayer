@@ -920,6 +920,9 @@ func hazard_at(feet: Vector2) -> String:
 var _ft_recent: Array = []
 
 func float_text(pos: Vector2, text: String, color: Color, big := false) -> void:
+	if fx and fx.texts and fx.texts.has_method("spawn"):
+		fx.texts.spawn(pos, text, color, big, Game.lang == "fa")
+		return
 	var ft := FloatText.new()
 	ft.setup(text, color, big)
 	var now := Time.get_ticks_msec()
