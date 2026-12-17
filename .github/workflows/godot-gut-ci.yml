@@ -1,0 +1,143 @@
+name: Godot GUT CI Tests (Ephemeral, Never Shipped)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "tests/gut/**"
+      - ".gutconfig.json"
+      - ".github/workflows/godot-gut-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-gut-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gut-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Guard against vendored addons/gut in repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -e addons/gut ]]; then
+            echo "::error::addons/gut must stay CI-only and must not be committed to the game repository."
+            exit 1
+          fi
+
+      - name: Verify GUT config and test directory exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .gutconfig.json
+          test -f tests/gut/.gdignore
+
+      - name: Cache commit-pinned GUT v9.7.1 tarball
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gut-v9.7.1.tar.gz
+          key: gut-v9.7.1-aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605
+
+      - name: Fetch, verify SHA-256 (even on cache hit), and extract GUT ephemerally
+        shell: bash
+        run: |
+          set -euo pipefail
+          GUT_SHA="aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605"
+          EXPECTED_SHA256="cc2d3d22e56b8820966ea2d4e9ed09a4420be60bbb5c231572eeb36cda36344f"
+          TGZ="${RUNNER_TEMP}/gut-v9.7.1.tar.gz"
+          if [[ ! -f "$TGZ" ]]; then
+            curl -fsSL "https://codeload.github.com/bitwes/Gut/tar.gz/${GUT_SHA}" -o "$TGZ"
+          fi
+          echo "${EXPECTED_SHA256}  ${TGZ}" | sha256sum -c -
+          TMP_EXTRACT="$(mktemp -d)"
+          tar -xzf "$TGZ" -C "$TMP_EXTRACT"
+          cp -r "${TMP_EXTRACT}/Gut-${GUT_SHA}/addons/gut" addons/gut
+          rm -rf "$TMP_EXTRACT"
+          rm -- tests/gut/.gdignore  # Enable discovery only in this CI checkout.
+
+      - name: Setup Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: "4.7.2"
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import project scripts cleanly (Godot 4.7.2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="${RUNNER_TEMP}/gut-import.log"
+          set +e
+          godot --headless --editor --path . --import 2>&1 | tee "$log_file"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Failed to create an autoload" "$log_file"; then
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Run GUT headless test suite (tests/gut)
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . \
+            -s res://addons/gut/gut_cmdln.gd \
+            -gconfig=res://.gutconfig.json \
+            -gjunit_xml_file="${RUNNER_TEMP}/gut-junit.xml" \
+            -gexit
+
+      - name: Verify JUnit XML executed at least 1 test with zero failures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import os, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          xml_path = Path(os.environ["RUNNER_TEMP"]) / "gut-junit.xml"
+          if not xml_path.is_file():
+              raise SystemExit(f"Missing JUnit report: {xml_path}")
+          root = ET.parse(xml_path).getroot()
+          suites = [root] if root.tag == "testsuite" else list(root.findall("testsuite"))
+          expected = {
+              "tests/gut/test_gut_player_input_buffer.gd",
+              "tests/gut/test_gut_alborz_wind.gd",
+          }
+          cases = root.findall(".//testcase")
+          if any(
+              int(node.get("failures", "0")) or int(node.get("errors", "0"))
+              for node in [root, *suites]
+          ) or any(
+              case.find("failure") is not None or case.find("error") is not None
+              for case in cases
+          ):
+              raise SystemExit("GUT reported test failures or errors.")
+          passed = {
+              case.get("classname")
+              for case in cases
+              if case.find("skipped") is None
+              and int(case.get("assertions", "0")) > 0
+          }
+          if missing := expected - passed:
+              raise SystemExit(f"No executed assertions for: {', '.join(sorted(missing))}")
+          print(f"GUT validated both required suites ({len(cases)} cases in report).")
+          PY
+
+      - name: Upload GUT JUnit XML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gut-junit-report
+          path: ${{ runner.temp }}/gut-junit.xml
+          if-no-files-found: error
+          retention-days: 7
