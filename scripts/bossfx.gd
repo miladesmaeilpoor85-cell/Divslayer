@@ -54,6 +54,8 @@ func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: 
 
 func lane(a: Vector2, b: Vector2, w: float, sec: float, rgb: Color, fire: Callable, en: Node = null) -> Dictionary:
 	var t := {"kind": "lane", "pos": a, "b": b, "w": w, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en, "done": false, "src": _src(en)}
+	if t["src"] == "crosswind":
+		t["warning_outline"] = _crosswind_warning_outline(a.distance_to(b), _lane_warning_half_width(t))
 	tele.append(t)
 	counts["tele"] += 1
 	return t
@@ -78,13 +80,36 @@ func _book(amount: float) -> void:
 func in_circle(t: Dictionary, pad := CIRCLE_CONTACT_PAD) -> bool:
 	return pc().distance_to(t["pos"]) < float(t["r"]) + pad
 
+## Lanes test a point above the hero's feet, with a legacy 8 px contact pad.
+static func _lane_contact_radius(t: Dictionary) -> float:
+	return float(t["w"]) * 0.5 + 8.0
+
+
+static func _lane_warning_half_width(t: Dictionary) -> float:
+	if t.get("src") == "crosswind":
+		return _lane_contact_radius(t)
+	return float(t["w"]) * 0.5
+
+
+static func _crosswind_warning_outline(span: float, radius: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	const CAP_STEPS := 24
+	for i: int in range(CAP_STEPS + 1):
+		var angle := -PI * 0.5 + PI * float(i) / CAP_STEPS
+		points.append(Vector2(span, 0) + Vector2.from_angle(angle) * radius)
+	for i: int in range(CAP_STEPS + 1):
+		var angle := PI * 0.5 + PI * float(i) / CAP_STEPS
+		points.append(Vector2.from_angle(angle) * radius)
+	return points
+
+
 func in_lane(t: Dictionary) -> bool:
 	var p := pc()
 	var a: Vector2 = t["pos"]
 	var v: Vector2 = t["b"] - a
 	var l2: float = max(1.0, v.length_squared())
 	var k: float = clamp((p - a).dot(v) / l2, 0.0, 1.0)
-	return p.distance_to(a + v * k) < float(t["w"]) * 0.5 + 8.0
+	return p.distance_to(a + v * k) < _lane_contact_radius(t)
 
 func in_cone(t: Dictionary) -> bool:
 	var p := pc()
@@ -344,15 +369,25 @@ func _draw() -> void:
 			"lane":
 				var a: Vector2 = t["pos"]
 				var b: Vector2 = t["b"]
-				var w: float = t["w"]
+				var radius := _lane_warning_half_width(t)
+				var w := radius * 2.0
 				var span := a.distance_to(b)
 				draw_set_transform(a, (b - a).angle())
-				var steps := 6
-				for i in steps:
-					var x0 := span * i / steps
-					draw_rect(Rect2(x0, -w * 0.5, span / steps, w), Color(c, 0.30 - 0.22 * float(i) / steps))
-				draw_rect(Rect2(0, -w * 0.5, span * k, w), Color(c, 0.14))
-				draw_rect(Rect2(0, -w * 0.5, span, w), Color(c, 0.4 + 0.4 * k), false, 1.5)
+				if t.get("src") == "crosswind":
+					# The hit shape also extends past the two lane endpoints.
+					var boundary: PackedVector2Array = t["warning_outline"]
+					var border := Color(c, 0.4 + 0.4 * k)
+					draw_colored_polygon(boundary, Color(c, 0.24))
+					draw_polyline(boundary, border, 1.5, true)
+					draw_line(boundary[-1], boundary[0], border, 1.5, true)
+				else:
+					var steps := 6
+					for i in steps:
+						var x0 := span * i / steps
+						draw_rect(Rect2(x0, -radius, span / steps, w), Color(c, 0.30 - 0.22 * float(i) / steps))
+				draw_rect(Rect2(0, -radius, span * k, w), Color(c, 0.14))
+				if t.get("src") != "crosswind":
+					draw_rect(Rect2(0, -radius, span, w), Color(c, 0.4 + 0.4 * k), false, 1.5)
 				var off := fmod(clock * 166.0, 26.0)
 				var d := off
 				while d < span - 6.0:

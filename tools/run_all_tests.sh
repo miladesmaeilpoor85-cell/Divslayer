@@ -733,6 +733,24 @@ else
   echo "AUTOTEST_ASSIGNED_TO_SHARD_0" | tee -a "$out"
 fi
 
+# Engine-only Crosswind regression. Give it its own save/settings context.
+if (( shard_index == 0 )); then
+  fresh=$(mktemp -d)
+  crosswind_log="/tmp/ei_tests/${label}.gale-crosswind.raw.log"
+  XDG_DATA_HOME="$fresh/data" XDG_CONFIG_HOME="$fresh/config" XDG_CACHE_HOME="$fresh/cache" \
+    run_godot -- --test res://tests/gale_crosswind_pillar_probe.gd > "$crosswind_log" 2>&1
+  status=$?
+  rm -rf -- "$fresh"
+  if [[ $status -ne 0 ]] || ! grep -Fxq 'PASS gale_crosswind_paint_and_escape' "$crosswind_log" \
+      || grep -Eq 'SCRIPT ERROR|Parse Error|Invalid polygon data' "$crosswind_log"; then
+    failed=1
+    echo "FAIL gale_crosswind_paint_and_escape (exit=$status)" | tee -a "$out"
+    tail -25 "$crosswind_log" | tee -a "$out"
+  else
+    echo "PASS gale_crosswind_paint_and_escape" | tee -a "$out"
+  fi
+fi
+
 echo "=== Godot test summary: $out ==="
 cat "$out"
 
