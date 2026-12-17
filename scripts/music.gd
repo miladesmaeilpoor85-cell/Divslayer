@@ -14,6 +14,7 @@ const TRACK_DIR := "res://assets/audio/music/%s.ogg"
 const AMB_DIR := "res://assets/audio/amb/%s.ogg"
 # Keep the original CC0 recording outside the legacy generated ambience bank.
 const CRYPT_CAVE_PATH := "res://assets/audio/field/crypt_cave.ogg"
+const ALBORZ_WIND_PATH := "res://assets/audio/field/alborz_wind.ogg"
 const XFADE := 2.4            # seconds: a region change crossfades this long
 const XFADE_BOSS := 0.9       # a boss fight cuts in faster
 const TAIL := 4.5             # a track starts over this many seconds before its end
@@ -27,9 +28,9 @@ const TRACK_DB := {"boss": 0.5, "dungeon": 0.0, "shrine": 0.0}
 const TRACK_ALIAS := {
 	# (v0.31) the second take of the battle theme for the bosses of chapters 2 and 3 (the first take stays with chapter 1)
 	"boss_arbiter": "boss_b", "boss_glaciertitan": "boss_b", "boss_ignarok": "boss_b", "boss_anvilward": "boss_b", "boss_kondrow": "boss_b", "alborz": "peaks", "alborz_eyrie": "peaks"}
-const AMB_KEYS := ["rain", "wind", "crickets", "birds", "fire", "cave", "crypt_cave", "water"]
+const AMB_KEYS := ["rain", "wind", "alborz_wind", "crickets", "birds", "fire", "cave", "crypt_cave", "water"]
 ## each loop's level: the recorded loops, and the synthesised ones (rain; wind and crickets when their files are missing)
-const AMB_DB_FILE := {"wind": -3.0, "crickets": -4.0, "birds": -2.0, "fire": -2.0, "cave": 0.0, "crypt_cave": 0.0, "water": -3.0}
+const AMB_DB_FILE := {"wind": -3.0, "alborz_wind": -2.5, "crickets": -4.0, "birds": -2.0, "fire": -2.0, "cave": 0.0, "crypt_cave": 0.0, "water": -3.0}
 const AMB_DB_SYNTH := {"rain": -6.0, "wind": -6.0, "crickets": -12.0}
 const PATTERNS := {
 	"title": {"scale": [262, 294, 330, 392, 440], "bass": [131, 98, 110, 131], "tempo": 0.62, "wave": "tri"},
@@ -94,7 +95,10 @@ func _ready() -> void:
 		add_child(a)
 		amb[k] = a
 		_amb_want[k] = false
-		var path: String = CRYPT_CAVE_PATH if k == "crypt_cave" else AMB_DIR % k
+		var path: String = AMB_DIR % k
+		match k:
+			"crypt_cave": path = CRYPT_CAVE_PATH
+			"alborz_wind": path = ALBORZ_WIND_PATH
 		if k != "rain" and ResourceLoader.exists(path):
 			var s = load(path)
 			if s is AudioStreamOggVorbis:
@@ -166,6 +170,9 @@ func set_moment(k: String) -> void:
 func ambience(k: String, want: bool) -> void:
 	if _amb_want.has(k):
 		_amb_want[k] = want
+
+func has_ambience_file(k: String) -> bool:
+	return amb_file.has(k)
 
 ## the track key for what is happening now: the boss theme, the shrine theme, or the region's own
 func track_key() -> String:
@@ -294,8 +301,15 @@ func _ambience(dt: float, muted: bool) -> void:
 			continue
 		var want: bool = _amb_want[k] and not muted
 		var lvl: float = float(AMB_DB_FILE.get(k, -4.0)) if amb_file.has(k) else float(AMB_DB_SYNTH.get(k, -6.0))
+		# Finish the outgoing wind before starting the other bed.
+		var other_wind := "alborz_wind" if k == "wind" else ("wind" if k == "alborz_wind" else "")
+		var switching := not muted and other_wind != "" and bool(_amb_want.get(other_wind, false))
+		var blocked := want and other_wind != "" and not a.playing and (amb[other_wind] as AudioStreamPlayer).playing
+		if blocked:
+			continue
 		var target := lvl if want else -60.0
-		a.volume_db = move_toward(a.volume_db, target, dt * (24.0 if want else 30.0))
+		var fade_rate := 24.0 if want else (110.0 if switching else 30.0)
+		a.volume_db = move_toward(a.volume_db, target, dt * fade_rate)
 		if want and not a.playing:
 			a.volume_db = min(a.volume_db, -40.0)
 			a.play(randf() * max(0.0, a.stream.get_length() - 1.0) if amb_file.has(k) else 0.0)
