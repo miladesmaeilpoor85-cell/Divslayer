@@ -246,8 +246,8 @@ func run(_main: Node) -> void:
 		is_equal_approx(PlayerCombat.buffer_time_after_release(0.12, false), 0.12))
 	check("attack_buffer_does_not_create_new_buffer_after_expiry",
 		is_equal_approx(PlayerCombat.buffer_time_after_release(0.0, true), 0.0))
-	check("attack_buffer_covers_standard_light_cooldown",
-		is_equal_approx(PlayerCombat.ATTACK_BUFFER_WINDOW, 0.30))
+	check("attack_buffer_uses_calibrated_window",
+		is_equal_approx(PlayerCombat.ATTACK_BUFFER_WINDOW, 0.15))
 
 	check("attack_buffer_flushes_after_cooldown_and_contact_clear",
 		PlayerCombat.can_release_buffered_attack(0.01, 0.0, false, false, false, false))
@@ -422,6 +422,18 @@ func run(_main: Node) -> void:
 		buffer_target.calm = 99.0
 		var target_hp_before: float = buffer_target.hp
 		var swings_before_flush: int = buffer_hero.swings
+		# A tap with 0.18 s left is now outside the 0.15 s buffer. It must not
+		# trigger a late hit on the same real target used by the positive case.
+		buffer_hero.attack_press()
+		buffer_hero.attack_release()
+		await frames(24)
+		check("runtime_%s_early_buffered_light_tap_expires_without_hitting" % calling,
+			is_zero_approx(buffer_hero._attack_buffer_time)
+			and buffer_hero.swings == swings_before_flush
+			and is_equal_approx(buffer_target.hp, target_hp_before),
+			{"swings_before": swings_before_flush, "swings_after": buffer_hero.swings,
+			"target_hp_before": target_hp_before, "target_hp_after": buffer_target.hp})
+		buffer_hero.atk_cd = 0.10
 		buffer_hero.attack_press()
 		var light_tap_queued: bool = (
 			buffer_hero.charging and buffer_hero._attack_buffer_time > 0.0
