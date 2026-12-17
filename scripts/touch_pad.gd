@@ -185,7 +185,7 @@ func _input(event: InputEvent) -> void:
 			var best := _button_at(pos, bs)
 			if best != "":
 				held[event.index] = best
-				_press(best)
+				_press(best, event.index)
 				get_viewport().set_input_as_handled()
 				return
 			var mid := size.x * 0.5
@@ -211,6 +211,8 @@ func _input(event: InputEvent) -> void:
 				elif held[event.index] == "block":
 					player.hold_block = false
 					player.block_end()
+				elif held[event.index] == "dodge" and event.canceled:
+					player.cancel_dodge_touch(event.index)
 				held.erase(event.index)
 	elif event is InputEventScreenDrag and event.index == joy_id:
 		var fp: Vector2 = _local(event.position)
@@ -231,12 +233,13 @@ func release_all() -> void:
 	held.clear()
 	if player:
 		player.joy = Vector2.ZERO
+		player.cancel_buffered_dodge()
 		player.hold_attack = false
 		player.cancel_attack_charge()
 		player.hold_block = false
 		player.block_end()
 
-func _press(b: String) -> void:
+func _press(b: String, touch_id: int = -1) -> void:
 	_press_t[b] = Time.get_ticks_msec()
 	var used: Dictionary = _used()
 	used[b] = int(used.get(b, 0)) + 1
@@ -248,7 +251,7 @@ func _press(b: String) -> void:
 			if player.near_npc:
 				player.interact.emit(player.near_npc)
 		"dodge":
-			player.dodge()
+			player.request_dodge(touch_id)
 		"block":
 			player.hold_block = true
 			player.block_start()
