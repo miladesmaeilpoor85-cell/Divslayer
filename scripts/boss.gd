@@ -237,6 +237,9 @@ func _check_phase() -> void:
 		return
 	ph = want
 	phase_at[ph] = fight_t
+	var is_final_phase := ph == th.size() + 1
+	set_combat_rage(0.85 if is_final_phase else 0.45, rgb)
+	_trigger_flash(0.16)
 	# (v0.32) each later phase its own row when the sheet has one (Puladvand: phase III); otherwise the last row stays
 	set_variant(ph - 1)
 	if cloaked:

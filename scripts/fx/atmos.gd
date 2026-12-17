@@ -119,7 +119,10 @@ func sound() -> void:
 	for a in ["fire", "cave", "crypt_cave", "water"]:
 		mu.ambience(a, a in base)
 	mu.ambience("rain", weather == "rain")
-	mu.ambience("wind", weather == "ash" or weather == "snow" or k in ["peaks", "frostvale", "alborz", "alborz_eyrie"])
+	var is_alborz := k == "alborz" or k == "alborz_eyrie"
+	var use_alborz_wind: bool = is_alborz and mu.has_ambience_file("alborz_wind")
+	mu.ambience("alborz_wind", use_alborz_wind)
+	mu.ambience("wind", not use_alborz_wind and (is_alborz or weather == "ash" or weather == "snow" or k in ["peaks", "frostvale"]))
 	mu.ambience("birds", outdoor and not n and k in AMB_BIRDS and weather != "rain")
 	mu.ambience("crickets", outdoor and n and k in AMB_CRICKETS and weather != "rain")
 

@@ -200,7 +200,7 @@ func _v017(mus, sfx) -> void:
 		lens[k] = snappedf(mus._track(k).get_length(), 0.1)
 	check("tracks_are_real_length", lens["village"] > 50.0 and lens["dungeon"] > 100.0 and lens["boss"] > 80.0 and lens["shrine"] > 25.0, lens)
 	var amb_ok := true
-	for k in ["wind", "crickets", "birds", "fire", "cave", "water"]:
+	for k in ["wind", "alborz_wind", "crickets", "birds", "fire", "cave", "water"]:
 		var st = mus.amb[k].stream
 		amb_ok = amb_ok and mus.amb_file.has(k) and st is AudioStreamOggVorbis and st.loop
 	check("ambience_files_loop", amb_ok and not mus.amb_file.has("rain") and mus.amb["rain"].stream == mus.loops["rain"], mus.amb_file.keys())
@@ -319,6 +319,7 @@ func _v017(mus, sfx) -> void:
 	want["village_day"] = _amb(mus)
 	check("ambience_by_map", want == {"camp_day": ["birds", "fire"], "camp_night": ["crickets", "fire"], "dungeon": ["crypt_cave"], "peaks": ["wind"],
 		"village_rain": ["rain"], "village_day": ["birds"]}, want)
+	await _alborz_wind_route(main, mus)
 	# light graphics: no weather, but the region's own sounds stay
 	Game.settings["fx"] = 0
 	main.goto_map("emberforge", Vector2(430, 420))
@@ -369,15 +370,55 @@ func _v017(mus, sfx) -> void:
 			files.append(f.get_basename())
 	used.sort()
 	files.sort()
-	check("credits_cover_every_track", used == files and Credits.lines().size() >= files.size() + 4 and cd["sfx"].size() >= 5 and cd["ambience"].size() == 7, [used, files])
+	check("credits_cover_every_track", used == files and Credits.lines().size() >= files.size() + 4 and cd["sfx"].size() >= 5 and cd["ambience"].size() == 8, [used, files])
 	var crypt_credits := 0
 	for entry: Dictionary in cd["ambience"]:
 		if entry.get("use") == "crypt_cave" and entry.get("author") == "JaggedStone" and entry.get("license") == "CC0 1.0":
 			crypt_credits += 1
 	check("crypt_original_has_one_attribution", crypt_credits == 1)
+	var wind_credits := 0
+	for entry: Dictionary in cd["ambience"]:
+		if entry.get("use") == "alborz_wind" and entry.get("author") == "DBlover" and entry.get("license") == "CC0 1.0":
+			wind_credits += 1
+	check("alborz_wind_has_one_attribution", wind_credits == 1)
 	var box: Control = Credits.build()
 	check("credits_block_builds", box.get_child_count() == Credits.lines().size())
 	box.free()
+
+func _alborz_wind_route(main, mus) -> void:
+	var wind: AudioStreamPlayer = mus.amb["wind"]
+	var local: AudioStreamPlayer = mus.amb["alborz_wind"]
+	var recorded := local.stream
+	main.goto_map("peaks", Vector2(430, 420))
+	await secs(0.7)
+	check("peaks_plays_general_wind", wind.playing and not local.playing)
+	var overlap := false
+	for key in ["alborz", "alborz_eyrie", "peaks"]:
+		main.goto_map(key, Vector2(780, 570))
+		main.world.atmos.sound()
+		var in_alborz: bool = key != "peaks"
+		check("wind_requested_" + key, mus._amb_want["alborz_wind"] == in_alborz and mus._amb_want["wind"] != in_alborz)
+		for frame in 60:
+			await get_tree().process_frame
+			overlap = overlap or (wind.playing and local.playing)
+		check("wind_layer_" + key, local.playing == in_alborz and wind.playing != in_alborz)
+	check("wind_layers_never_overlap", not overlap)
+	local.stop()
+	local.stream = null
+	mus.amb_file.erase("alborz_wind")
+	main.goto_map("alborz", Vector2(780, 570))
+	main.world.atmos.sound()
+	check("missing_alborz_wind_uses_general_wind", mus._amb_want["wind"] and not mus._amb_want["alborz_wind"] and wind.playing)
+	local.stream = recorded
+	mus.amb_file["alborz_wind"] = true
+	main.world.atmos.sound()
+	await secs(1.0)
+	Game.set_setting("sound", false)
+	await secs(2.2)
+	check("sound_mute_stops_alborz_wind", not local.playing and not wind.playing)
+	Game.set_setting("sound", true)
+	await secs(0.4)
+	check("sound_unmute_restores_only_alborz_wind", local.playing and not wind.playing)
 
 func _amb(mus) -> Array:
 	var on := []
