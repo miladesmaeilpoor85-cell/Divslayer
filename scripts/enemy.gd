@@ -23,6 +23,8 @@ var boss := false
 var miniboss := false
 var box := Vector2(24, 24)
 var home := Vector2.ZERO
+var _alborz_bypass := PackedVector2Array()
+var _alborz_bypass_retry := 0.0
 var dead := false
 var hit_cd := 0.0
 var flash := 0.0
@@ -283,6 +285,8 @@ func hit_rect() -> Rect2:
 	return Rect2(global_position - Vector2(box.x * 0.5, box.y), box)
 
 func _physics_process(dt: float) -> void:
+	_alborz_bypass_retry = maxf(0.0, _alborz_bypass_retry - dt)
+	var keep_bypass := false
 	if dead:
 		return
 	hit_cd = max(0.0, hit_cd - dt)
@@ -298,6 +302,7 @@ func _physics_process(dt: float) -> void:
 	_hover(dt)
 	if _estatus(dt):
 		_cancel_contact_attack()
+		_alborz_bypass.clear()
 		# A hard interrupt cancels a committed movement attack cleanly.
 		leap_windup = 0.0
 		leap_time = 0.0
@@ -317,6 +322,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if parley:
 		_cancel_contact_attack()
+		_alborz_bypass.clear()
 		velocity = knock * 0.3
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
 		move_and_slide()
@@ -404,6 +410,9 @@ func _physics_process(dt: float) -> void:
 				v = (toward_hero * 0.9 + flank * 0.55).normalized() * spd * 1.12
 			else:
 				v = toward_hero * spd
+				if world.key == "alborz" and not boss and not miniboss and knock.length() <= 1.0:
+					keep_bypass = true
+					v = _alborz_walk_to(to)
 		elif not chasing:
 			v = _wander(dt)
 		# Ordinary enemies announce a short contact strike before it can hurt the hero.
@@ -413,15 +422,88 @@ func _physics_process(dt: float) -> void:
 				is_instance_valid(p), not p.dead, target_in_contact_range, special_move):
 			_start_contact_attack(p)
 			special_move = true
+			keep_bypass = false
 			v = Vector2.ZERO
 		if anim and abs(to.x) > 2.0 and chasing:
 			anim.flip_h = to.x < 0
+	if not keep_bypass:
+		_alborz_bypass.clear()
 	if knock.length() > 1.0:
 		v += knock
 		knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
 	velocity = v
 	move_and_slide()
 	global_position = global_position.clamp(Vector2(box.x * 0.5, box.y), world.size - Vector2(box.x * 0.5, 0))
+
+# Use at most a two-corner detour around the authored wall we actually bumped.
+# These rectangles are physical obstacles, not the wind shelter trigger zones.
+func _alborz_walk_to(to: Vector2) -> Vector2:
+	var here: Vector2 = world.to_local(global_position)
+	var goal := here + to
+	while not _alborz_bypass.is_empty() and here.distance_squared_to(_alborz_bypass[0]) <= 4.0:
+		_alborz_bypass.remove_at(0)
+	if _alborz_bypass.is_empty() and _alborz_bypass_retry <= 0.0 and get_slide_collision_count() > 0:
+		_alborz_bypass_retry = 0.25
+		for i: int in get_slide_collision_count():
+			var hit := get_slide_collision(i)
+			if not hit.get_collider() is StaticBody2D:
+				continue
+			var contact: Vector2 = world.to_local(hit.get_position())
+			for wall: Rect2 in world.wall_rects:
+				if wall.grow(2.0).has_point(contact):
+					_alborz_bypass = _alborz_corner_path(here, goal, wall)
+					break
+			if not _alborz_bypass.is_empty():
+				break
+	if not _alborz_bypass.is_empty():
+		return here.direction_to(_alborz_bypass[0]) * spd
+	return to.normalized() * spd
+
+
+# Enemy feet are centered horizontally and the collision body extends upwards.
+func _enemy_foot_block(wall: Rect2) -> Rect2:
+	var half_width := box.x * 0.4
+	return Rect2(wall.position - Vector2(half_width, 0), wall.size + Vector2(half_width * 2, minf(box.y, 18.0)))
+
+
+func _walk_segment_clear(a: Vector2, b: Vector2, blocks: Array[Rect2]) -> bool:
+	for r: Rect2 in blocks:
+		# Contact/sliding exactly along an obstacle edge is legal.
+		if Geometry2D.segment_intersects_segment(a, b, r.position, Vector2(r.end.x, r.position.y)) != null \
+				or Geometry2D.segment_intersects_segment(a, b, Vector2(r.end.x, r.position.y), r.end) != null \
+				or Geometry2D.segment_intersects_segment(a, b, r.end, Vector2(r.position.x, r.end.y)) != null \
+				or Geometry2D.segment_intersects_segment(a, b, Vector2(r.position.x, r.end.y), r.position) != null \
+				or r.has_point(a) or r.has_point(b):
+			return false
+	return true
+
+
+func _alborz_corner_path(here: Vector2, goal: Vector2, wall: Rect2) -> PackedVector2Array:
+	var blocks: Array[Rect2] = []
+	for other: Rect2 in world.wall_rects:
+		blocks.append(_enemy_foot_block(other).grow(-0.15))
+	if _walk_segment_clear(here, goal, blocks):
+		return PackedVector2Array()
+	var r := _enemy_foot_block(wall).grow(6.0)
+	var corners := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	var best := PackedVector2Array()
+	var best_len := INF
+	var room := Rect2(Vector2(15, 20), world.size - Vector2(30, 40))
+	for i: int in corners.size():
+		var a := corners[i]
+		if not room.has_point(a) or not _walk_segment_clear(here, a, blocks):
+			continue
+		for j: int in [i, (i + 1) % 4, (i + 3) % 4]:
+			var b := corners[j]
+			if not room.has_point(b) or (i != j and not _walk_segment_clear(a, b, blocks)) \
+					or not _walk_segment_clear(b, goal, blocks):
+				continue
+			var cost := here.distance_to(a) + a.distance_to(b) + b.distance_to(goal)
+			if cost < best_len:
+				best_len = cost
+				best = PackedVector2Array([a]) if i == j else PackedVector2Array([a, b])
+	return best
+
 
 # ---------------------------------------------------------------- creature movement archetypes
 func _leap_step(dt: float, to: Vector2, d: float) -> bool:
