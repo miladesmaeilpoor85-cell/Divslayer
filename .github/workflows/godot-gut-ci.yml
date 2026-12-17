@@ -112,6 +112,7 @@ jobs:
           expected = {
               "tests/gut/test_gut_player_input_buffer.gd",
               "tests/gut/test_gut_alborz_wind.gd",
+              "tests/gut/test_gut_combat_calibration.gd",
           }
           cases = root.findall(".//testcase")
           if any(
@@ -130,7 +131,7 @@ jobs:
           }
           if missing := expected - passed:
               raise SystemExit(f"No executed assertions for: {', '.join(sorted(missing))}")
-          print(f"GUT validated both required suites ({len(cases)} cases in report).")
+          print(f"GUT validated all required suites ({len(cases)} cases in report).")
           PY
 
       - name: Upload GUT JUnit XML report

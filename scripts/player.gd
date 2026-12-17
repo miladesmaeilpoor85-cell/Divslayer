@@ -39,7 +39,8 @@ var charging := false
 var near_npc: Node = null
 var charge_fx: Node2D
 const HEAVY_AT := 0.45
-const ATTACK_BUFFER_WINDOW := 0.30
+const ATTACK_BUFFER_WINDOW := 0.15
+const DODGE_BUFFER_WINDOW := 0.14
 var atk_cd := 0.0
 var attacking := 0.0
 var _attack_visual_facing := ""
@@ -49,6 +50,8 @@ var _attack_buffer_time := 0.0
 var _attack_buffer_heavy := false
 var invuln := 0.0
 var dodge_cd := 0.0
+var _dodge_buffer_time := 0.0
+var _dodge_buffer_touch := -1
 var stamina := 100.0
 const Gear = preload("res://scripts/gear.gd")
 var combo := 0
@@ -221,6 +224,7 @@ func _look_tick(dt: float) -> void:
 		world.fx.emit("shine", global_position + Vector2(randf_range(-6, 6), -6), 1, Color(tc, 0.85), -facing_vec(), 40.0, 26.0, 0.8)
 
 func enter_world(w: Node, feet: Vector2) -> void:
+	cancel_buffered_dodge()
 	_stop_mage_cast_front()
 	_cancel_pending_attack()
 	world = w
@@ -257,6 +261,7 @@ func _physics_process(dt: float) -> void:
 	attacking = max(0.0, attacking - dt)
 	invuln = max(0.0, invuln - dt)
 	dodge_iframes = max(0.0, dodge_iframes - dt)
+	var dodge_cd_before := dodge_cd
 	dodge_cd = max(0.0, dodge_cd - dt)
 	guard_broken = max(0.0, guard_broken - dt)
 	shove_cd = max(0.0, shove_cd - dt)
@@ -266,6 +271,7 @@ func _physics_process(dt: float) -> void:
 		_stop_mage_cast_front()
 		return
 	_tick_attack_impact(dt)
+	_tick_dodge_buffer(dt, dodge_cd_before)
 	_tick_attack_buffer(dt)
 	if dead:
 		_stop_mage_cast_front()
@@ -351,7 +357,7 @@ func _physics_process(dt: float) -> void:
 	if Input.is_action_just_pressed("shove"):
 		signature()
 	if Input.is_action_just_pressed("dodge"):
-		dodge()
+		request_dodge()
 	if Input.is_action_just_pressed("potion"):
 		drink()
 	if Input.is_action_just_pressed("skill1"):
@@ -726,6 +732,7 @@ static func should_cancel_attack_charge_on_notification(what: int) -> bool:
 func _notification(what: int) -> void:
 	if should_cancel_attack_charge_on_notification(what):
 		cancel_attack_charge()
+		cancel_buffered_dodge()
 
 func _clear_attack_buffer() -> void:
 	_attack_buffer_time = 0.0
@@ -973,12 +980,46 @@ func _procs(e: Node) -> void:
 	if Gear.uniq("emberfall") and (hits_landed + 1) % 5 == 0:
 		_emberfall(e)
 
+func _dodge_input_allowed() -> bool:
+	return not dead and stamina >= 30.0 and caster != null and not caster.busy()
+
 func can_dodge() -> bool:
-	return not dead and dodge_cd <= 0.0 and stamina >= 30.0 and not caster.busy()
+	return dodge_cd <= 0.0 and _dodge_input_allowed()
+
+## Tap inputs can wait for cooldown, but never for stamina or a busy caster.
+func request_dodge(touch_id: int = -1) -> void:
+	if not _dodge_input_allowed():
+		cancel_buffered_dodge()
+		return
+	if dodge_cd <= 0.0:
+		dodge()
+		return
+	if dodge_cd <= DODGE_BUFFER_WINDOW:
+		_dodge_buffer_time = DODGE_BUFFER_WINDOW
+		_dodge_buffer_touch = touch_id
+
+func cancel_buffered_dodge() -> void:
+	_dodge_buffer_time = 0.0
+	_dodge_buffer_touch = -1
+
+func cancel_dodge_touch(touch_id: int) -> void:
+	if touch_id == _dodge_buffer_touch:
+		cancel_buffered_dodge()
+
+func _tick_dodge_buffer(dt: float, cooldown_before: float) -> void:
+	if _dodge_buffer_time <= 0.0:
+		return
+	if not _dodge_input_allowed() or cooldown_before > _dodge_buffer_time:
+		cancel_buffered_dodge()
+	elif dodge_cd <= 0.0:
+		dodge()
+	else:
+		_dodge_buffer_time -= dt
 
 func dodge() -> void:
 	if not can_dodge():
 		return
+	cancel_buffered_dodge()
 	_cancel_pending_attack()
 	# A dodge interrupts a held or buffered attack. Without this, releasing a
 	# multi-touch attack button after dodging can unexpectedly fire a charged hit.
@@ -990,12 +1031,12 @@ func dodge() -> void:
 	if dir.length() < 0.1:
 		dir = facing_vec()
 	dir = dir.normalized()
-	var iframes := 0.42 + Gear.sum("dodgeBonus")
+	var iframes := 0.42
 	if Game.cls == "rogue":
 		iframes = 0.58
 	elif Game.cls == "mage":
 		iframes = 0.32
-	iframes += 0.1 * Game.talent("dodge_master")
+	iframes += Gear.sum("dodgeBonus") + 0.1 * Game.talent("dodge_master")
 	invuln = max(invuln, iframes)
 	dodge_iframes = iframes
 	rolls_n += 1
@@ -1118,6 +1159,7 @@ func take_hit(raw: float, from_status := false) -> void:
 			world.reset_wind()
 		_cancel_pending_attack()
 		dead = true
+		cancel_buffered_dodge()
 		charging = false
 		charge_fx.visible = false
 		velocity = Vector2.ZERO
@@ -1125,6 +1167,7 @@ func take_hit(raw: float, from_status := false) -> void:
 
 ## (v0.21) between two memories of the Boss Rush: statuses gone, stamina and guard back, the ultimate kept, health as it is
 func refresh_between() -> void:
+	cancel_buffered_dodge()
 	sneaking = false
 	block_end()
 	stamina = Game.max_stamina()
@@ -1138,6 +1181,7 @@ func refresh_between() -> void:
 	Game.stats_changed.emit()
 
 func revive() -> void:
+	cancel_buffered_dodge()
 	dead = false
 	sneaking = false
 	shove_cd = 0.0
