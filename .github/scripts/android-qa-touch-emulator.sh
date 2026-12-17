@@ -54,27 +54,43 @@ adb_retry() {
 }
 
 assert_game_window() {
-  local allow_recovery="${1:-no}" recovered=no attempt activity_dump window_dump focus
+  local allow_recovery="${1:-no}" recovered=no attempt activity_dump window_dump focus serial
+  if [[ "$allow_recovery" == yes && "${GITHUB_ACTIONS:-}" == true ]]; then
+    serial="$(timeout 10s adb get-serialno 2>/dev/null | tr -d '\r')" || serial=''
+    if [[ "$serial" =~ ^emulator-[0-9]+$ ]]; then
+      # Use the same confirmed disposable runner for dumps, recovery and input.
+      export ANDROID_SERIAL="$serial"
+    else
+      allow_recovery=no
+    fi
+  else
+    allow_recovery=no
+  fi
+  local game_focus='^[[:space:]]*mCurrentFocus=Window\{[[:xdigit:]]+[[:space:]]+u0[[:space:]]+com\.example\.divslayer\.qa/[^[:space:]{}]+\}[[:space:]]*$'
+  local launcher_anr='^[[:space:]]*mCurrentFocus=Window\{[[:xdigit:]]+[[:space:]]+u0[[:space:]]+Application Not Responding: com\.google\.android\.apps\.nexuslauncher\}[[:space:]]*$'
   for attempt in 1 2 3 4 5 6; do
     # mFocusedApp can already say Divslayer while an ANR dialog owns the input.
-    # Require the actual focused window, not the nominal focused app.
-    window_dump="$(timeout 10s adb shell dumpsys window 2>/dev/null || true)"
-    focus="$(awk '/^[[:space:]]*mCurrentFocus=/{print; exit}' <<< "$window_dump" | tr -d '\r')"
+    # Require the actual focused window and a successful, unambiguous dump.
+    if ! window_dump="$(timeout 10s adb shell dumpsys window 2>/dev/null)"; then
+      window_dump=''
+    fi
+    focus="$(awk '/^[[:space:]]*mCurrentFocus=/{line=$0; count++} END {if (count == 1) print line}' <<< "$window_dump" | tr -d '\r')"
     printf '%s\n' "$window_dump" > build/android/emulator-window.txt
-    if [[ "$focus" == *'mCurrentFocus=Window{'* && "$focus" == *' com.example.divslayer.qa/'* \
-          && "$focus" != *'Application Not Responding'* ]]; then
-      timeout 10s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1 || true
-      activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
-      if [[ -n "$activity_dump" ]]; then
-        printf '%s\n' "$activity_dump" "$focus"
-        return 0
+    if [[ "$focus" =~ $game_focus ]]; then
+      if timeout 10s adb shell dumpsys activity activities > build/android/emulator-activity.txt 2>&1; then
+        activity_dump="$(grep -E 'topResumedActivity|ResumedActivity' build/android/emulator-activity.txt | grep -F 'com.example.divslayer.qa/' || true)"
+        if [[ -n "$activity_dump" ]]; then
+          printf '%s\n' "$activity_dump" "$focus"
+          return 0
+        fi
       fi
-    elif [[ "$allow_recovery" == yes && "$recovered" == no \
-           && "$focus" == *'Application Not Responding: com.google.android.apps.nexuslauncher}' ]]; then
+    elif [[ "$allow_recovery" == yes && "$recovered" == no && "$focus" =~ $launcher_anr ]]; then
       recovered=yes
       echo "::warning::Pixel Launcher ANR owns the test emulator window; restarting the QA activity once."
-      timeout 15s adb shell am force-stop com.google.android.apps.nexuslauncher || true
-      timeout 25s adb shell monkey -p com.example.divslayer.qa 1 || true
+      if timeout 15s adb shell am force-stop com.google.android.apps.nexuslauncher; then
+        timeout 25s adb shell am start -W -a android.intent.action.MAIN \
+          -c android.intent.category.LAUNCHER -p com.example.divslayer.qa || true
+      fi
     fi
     if (( attempt < 6 )); then sleep 2; fi
   done
@@ -162,7 +178,8 @@ grep -F 'OpenGL API OpenGL ES' build/android/emulator-logcat.txt
 app_pid="$(timeout 20s adb shell pidof com.example.divslayer.qa 2>/dev/null | tr -d '\r' || true)"
 test -n "$app_pid"
 echo "Divslayer process is alive before touch: $app_pid"
-assert_game_window
+# Recovery is permitted only before capturing the title-screen coordinates.
+assert_game_window yes
 
 echo "ANDROID_QA_STAGE=capture_title_menu"
 # Save the actual title menu before sending input.
@@ -189,7 +206,10 @@ tap_x=$((screen_width * 767 / 1000))
 tap_y=$((screen_height * 685 / 1000))
 echo "ANDROID_QA_STAGE=send_new_game_touch"
 echo "Sending Android ADB touch to New Game at ${tap_x},${tap_y} on ${screen_width}x${screen_height}"
-adb_retry timeout 15s adb shell input tap "$tap_x" "$tap_y"
+# Do not recover after the capture or retry a touch after a transport error:
+# a stale focus or an already-delivered tap could target the wrong screen.
+assert_game_window
+timeout 15s adb shell input tap "$tap_x" "$tap_y"
 sleep 8
 wait_for_adb
 

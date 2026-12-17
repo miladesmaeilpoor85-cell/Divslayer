@@ -12,6 +12,7 @@ cat > bin/adb <<'ADB'
 set -euo pipefail
 printf '%s\n' "$*" >> "$CALLS"
 case "$*" in
+  'get-serialno') printf '%s\n' "${MOCK_SERIAL:-emulator-5554}" ;;
   'shell dumpsys window')
     case "$CASE" in
       normal) label='com.example.divslayer.qa/com.godot.game.GodotAppLauncher' ;;
@@ -35,8 +36,13 @@ case "$*" in
     else
       echo '  topResumedActivity=ActivityRecord{cafe u0 com.example.divslayer.qa/com.godot.game.GodotAppLauncher t8}'
     fi ;;
-  'shell am force-stop com.google.android.apps.nexuslauncher') touch "$RECOVERED" ;;
-  'shell monkey -p com.example.divslayer.qa 1') ;;
+  'shell am force-stop com.google.android.apps.nexuslauncher')
+    [[ "${ANDROID_SERIAL:-}" == emulator-5554 ]]
+    touch "$RECOVERED"
+    ;;
+  'shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.example.divslayer.qa')
+    [[ "${ANDROID_SERIAL:-}" == emulator-5554 ]]
+    ;;
   *) exit 99 ;;
 esac
 ADB
@@ -45,6 +51,9 @@ chmod +x bin/adb bin/sleep
 export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" RECOVERED="$tmp/recovered"
 # shellcheck source=/dev/null
 source "$focus_script"
+# Make recovery eligibility deterministic; this runner exclusively uses the fake ADB above.
+unset ANDROID_SERIAL MOCK_SERIAL
+export GITHUB_ACTIONS=true
 
 failures=0
 expect() {
@@ -54,7 +63,7 @@ expect() {
   : > "$CALLS"
   assert_game_window "$allow" > "$tmp/output" 2>&1 || status=blocked
   stop_count="$(grep -c '^shell am force-stop' "$CALLS" || true)"
-  launch_count="$(grep -c '^shell monkey -p' "$CALLS" || true)"
+  launch_count="$(grep -c '^shell am start -W' "$CALLS" || true)"
   if [[ "$status" == "$expected" && "$stop_count" == "$recoveries" && "$launch_count" == "$recoveries" ]]; then
     printf 'PASS %s/%s returned %s recovery=%s\n' "$scenario" "$allow" "$status" "$recoveries"
   else
@@ -68,4 +77,8 @@ expect launcher no blocked 0
 expect system yes blocked 0
 expect game_anr yes blocked 0
 expect stale yes blocked 0
+export MOCK_SERIAL=physical-device
+expect launcher yes blocked 0
+unset MOCK_SERIAL GITHUB_ACTIONS
+expect launcher yes blocked 0
 test "$failures" -eq 0

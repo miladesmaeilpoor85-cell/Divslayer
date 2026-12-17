@@ -9,6 +9,7 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/test-android-qa-window.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -23,6 +24,7 @@ on:
     paths:
       - ".github/workflows/android-qa-apk.yml"
       - ".github/scripts/android-qa-touch-emulator.sh"
+      - ".github/scripts/test-android-qa-window.sh"
       - "ci/android-qa-export-presets.cfg"
       - "project.godot"
       - "icon.png"
@@ -180,6 +182,10 @@ jobs:
             build/android/Divslayer-QA.apk.sha256
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Check Android window recovery policy
+        shell: bash
+        run: bash .github/scripts/test-android-qa-window.sh
 
       - name: Enable KVM for Android emulator
         shell: bash
