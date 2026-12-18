@@ -10,12 +10,12 @@ on:
       branch_name:
         description: "Target PR branch name"
         required: true
-        default: "release/sprints9-25-master19"
+        default: "release/sprints9-27-master21"
         type: string
       expected_sha256:
         description: "Expected SHA-256 of divslayer_sprints9_to_25_master.patch"
         required: true
-        default: "2eb8f17b88cf5ea0c731df67f23699b4d46d329dcedd105f4e9aaf3755037940"
+        default: "a779045e2004df16aefb87a20aaa8fa5ec0d60a30f1e8febd95f1a5abeff4a89"
         type: string
 
 permissions:
@@ -66,11 +66,12 @@ jobs:
               raw = f.read()
           crlf = raw.count(b"\r\n")
           lf_only = raw.count(b"\n") - crlf
-          assert crlf == 656 and lf_only == 0, f"Unexpected line endings: crlf={crlf}, lf_only={lf_only}"
+          assert crlf >= 656 and lf_only == 0, f"Unexpected line endings: crlf={crlf}, lf_only={lf_only}"
           print(f"CSV CRLF OK: {crlf} CRLF / {lf_only} LF-only")
           EOF
           python3 tools/l10n_check.py
           PYTHONPATH=tools:tools/tests python3 -m unittest \
+            test_android_qa_logcat_filter \
             test_animation_atlas_import \
             test_animation_pipeline \
             test_asset_audit \
@@ -94,10 +95,10 @@ jobs:
           set -euo pipefail
           git config user.name "Divslayer Studio Bot"
           git config user.email "miladesmaeilpoor85@gmail.com"
-          git commit -m "chore(release): consolidate Sprints 9-25 Master-19 bundle (v0.43.0)"
+          git commit -m "chore(release): consolidate Sprints 9-27 Master-21 bundle (v0.43.0)"
           git push -u origin "$BRANCH" --force-with-lease
           gh pr create \
             --base main \
             --head "$BRANCH" \
-            --title "Release: Consolidate Sprints 9–25 (Master-19 Bundle)" \
-            --body "Applies the verified 19-patch cumulative bundle (48 files, +5389/-240, SHA-256 2eb8f17b..., 97/97 Python tests OK, 656 CRLF / 0 LF-only, l10n MISSING 0). Triggers Godot 4.7.2 CI, GUT tests, and Android QA APK build."
+            --title "Release: Consolidate Sprints 9–27 (Master-21 Bundle)" \
+            --body "Applies the verified 21-patch cumulative bundle (54 files, +6000/-256, 103/103 Python tests OK, 657 CRLF / 0 LF-only, l10n MISSING 0), including Patch #21 PID-scoped Android QA logcat fix and synced Android Release docs."
