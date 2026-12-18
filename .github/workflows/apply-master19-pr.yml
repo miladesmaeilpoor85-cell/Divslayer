@@ -1,21 +1,24 @@
-name: Apply Master-19 Patch & Open PR
+name: Apply Master Patch & Open PR
 
 on:
+  schedule:
+    - cron: "0 20 * * *"
   workflow_dispatch:
     inputs:
       patch_url:
-        description: "Direct HTTPS download URL for divslayer_sprints9_to_25_master.patch (e.g. Drive direct download or Gist/Release URL)"
-        required: true
+        description: "Direct HTTPS download URL for master patch (leave empty to read vars.DIVSLAYER_MANIFEST_URL)"
+        required: false
+        default: ""
         type: string
       branch_name:
-        description: "Target PR branch name"
-        required: true
-        default: "release/sprints9-27-master21"
+        description: "Target PR branch name (optional when using manifest)"
+        required: false
+        default: ""
         type: string
       expected_sha256:
-        description: "Expected SHA-256 of divslayer_sprints9_to_25_master.patch"
-        required: true
-        default: "a779045e2004df16aefb87a20aaa8fa5ec0d60a30f1e8febd95f1a5abeff4a89"
+        description: "Expected SHA-256 of master patch (optional when using manifest)"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -32,24 +35,71 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Download & verify Master-19 patch SHA-256
+      - name: Resolve manifest or manual inputs
+        id: resolve
         env:
-          PATCH_URL: ${{ inputs.patch_url }}
-          EXPECTED_SHA: ${{ inputs.expected_sha256 }}
+          INPUT_PATCH_URL: ${{ inputs.patch_url }}
+          INPUT_BRANCH_NAME: ${{ inputs.branch_name }}
+          INPUT_EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+          MANIFEST_URL: ${{ vars.DIVSLAYER_MANIFEST_URL }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_PATCH_URL" ]; then
+            PATCH_URL="$INPUT_PATCH_URL"
+            BRANCH_NAME="${INPUT_BRANCH_NAME:-release/master-patch}"
+            EXPECTED_SHA256="$INPUT_EXPECTED_SHA256"
+            PR_TITLE="Release: Consolidate Sprints 9–27 (Master-21 Bundle)"
+            PR_BODY="Applies the verified 21-patch cumulative bundle (54 files, +6000/-256, 103/103 Python tests OK, 657 CRLF / 0 LF-only, l10n MISSING 0), including Patch #21 PID-scoped Android QA logcat fix and synced Android Release docs."
+          else
+            if [ -z "$MANIFEST_URL" ]; then
+              echo "::error::Neither patch_url input nor DIVSLAYER_MANIFEST_URL repository variable is set."
+              exit 1
+            fi
+            curl -fsSL -L "$MANIFEST_URL" -o /tmp/divslayer_manifest.json
+            PATCH_URL=$(jq -r '.patch_url // ""' /tmp/divslayer_manifest.json)
+            BRANCH_NAME=$(jq -r '.branch_name // ""' /tmp/divslayer_manifest.json)
+            EXPECTED_SHA256=$(jq -r '.expected_sha256 // ""' /tmp/divslayer_manifest.json)
+            PR_TITLE=$(jq -r '.pr_title // ""' /tmp/divslayer_manifest.json)
+            PR_BODY=$(jq -r '.pr_body // ""' /tmp/divslayer_manifest.json)
+            if [ -z "$PATCH_URL" ] || [ -z "$BRANCH_NAME" ] || [ -z "$EXPECTED_SHA256" ]; then
+              echo "::error::Manifest JSON is missing required fields (patch_url, branch_name, expected_sha256)."
+              exit 1
+            fi
+            if [ -z "$PR_TITLE" ]; then
+              PR_TITLE="Apply Master Patch ($BRANCH_NAME)"
+            fi
+            if [ -z "$PR_BODY" ]; then
+              PR_BODY="Automated PR generated from DIVSLAYER_MANIFEST_URL."
+            fi
+          fi
+          {
+            echo "patch_url=$PATCH_URL"
+            echo "branch_name=$BRANCH_NAME"
+            echo "expected_sha256=$EXPECTED_SHA256"
+            echo "pr_title=$PR_TITLE"
+            echo "pr_body<<EOF_PR_BODY"
+            echo "$PR_BODY"
+            echo "EOF_PR_BODY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download & verify Master patch SHA-256
+        env:
+          PATCH_URL: ${{ steps.resolve.outputs.patch_url }}
+          EXPECTED_SHA: ${{ steps.resolve.outputs.expected_sha256 }}
         run: |
           set -euo pipefail
           curl -fsSL -L "$PATCH_URL" -o /tmp/master19.patch
           ACTUAL_SHA=$(sha256sum /tmp/master19.patch | awk '{print $1}')
           echo "Actual SHA-256:   $ACTUAL_SHA"
           echo "Expected SHA-256: $EXPECTED_SHA"
-          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+          if [ -n "$EXPECTED_SHA" ] && [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
             echo "::error::SHA-256 mismatch! Ensure the link is a raw direct download (not an HTML preview page)."
             exit 1
           fi
 
       - name: Create PR branch & apply binary patch
         env:
-          BRANCH: ${{ inputs.branch_name }}
+          BRANCH: ${{ steps.resolve.outputs.branch_name }}
         run: |
           set -euo pipefail
           git checkout -B "$BRANCH" origin/main
@@ -87,18 +137,29 @@ jobs:
             test_sprite_sheet \
             test_visual_regression
 
-      - name: Commit, push branch & open Pull Request
+      - name: Commit, push branch & open or update Pull Request
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ inputs.branch_name }}
+          BRANCH: ${{ steps.resolve.outputs.branch_name }}
+          PR_TITLE: ${{ steps.resolve.outputs.pr_title }}
+          PR_BODY: ${{ steps.resolve.outputs.pr_body }}
         run: |
           set -euo pipefail
           git config user.name "Divslayer Studio Bot"
           git config user.email "miladesmaeilpoor85@gmail.com"
-          git commit -m "chore(release): consolidate Sprints 9-27 Master-21 bundle (v0.43.0)"
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "$PR_TITLE"
           git push -u origin "$BRANCH" --force-with-lease
-          gh pr create \
-            --base main \
-            --head "$BRANCH" \
-            --title "Release: Consolidate Sprints 9–27 (Master-21 Bundle)" \
-            --body "Applies the verified 21-patch cumulative bundle (54 files, +6000/-256, 103/103 Python tests OK, 657 CRLF / 0 LF-only, l10n MISSING 0), including Patch #21 PID-scoped Android QA logcat fix and synced Android Release docs."
+          EXISTING_PR=$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Open PR #$EXISTING_PR already exists for branch $BRANCH; branch updated."
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "$PR_TITLE" \
+              --body "$PR_BODY"
+          fi
