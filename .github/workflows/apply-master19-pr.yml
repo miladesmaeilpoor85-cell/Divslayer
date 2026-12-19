@@ -4,121 +4,113 @@ on:
   schedule:
     - cron: "0 20 * * *"
   workflow_dispatch:
-    inputs:
-      patch_url:
-        description: "Direct HTTPS download URL for master patch (leave empty to read vars.DIVSLAYER_MANIFEST_URL)"
-        required: false
-        default: ""
-        type: string
-      branch_name:
-        description: "Target PR branch name (optional when using manifest)"
-        required: false
-        default: ""
-        type: string
-      expected_sha256:
-        description: "Expected SHA-256 of master patch (optional when using manifest)"
-        required: false
-        default: ""
-        type: string
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
+
+concurrency:
+  group: divslayer-master-patch
+  cancel-in-progress: false
+
+# Set the approved base and SHA independently of the manifest after review.
+# A scheduled run is opt-in. The manifest supplies only the download location.
+env:
+  APPROVED_BASE: ${{ vars.DIVSLAYER_MASTER_BASE_SHA }}
+  APPROVED_SHA: ${{ vars.DIVSLAYER_MASTER_PATCH_SHA256 }}
 
 jobs:
-  apply-and-open-pr:
+  fetch:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.DIVSLAYER_MASTER_AUTORUN == 'true')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Checkout main (bef0be2)
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Resolve manifest or manual inputs
-        id: resolve
+      - name: Fetch approved patch without repository credentials
         env:
-          INPUT_PATCH_URL: ${{ inputs.patch_url }}
-          INPUT_BRANCH_NAME: ${{ inputs.branch_name }}
-          INPUT_EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
           MANIFEST_URL: ${{ vars.DIVSLAYER_MANIFEST_URL }}
         run: |
           set -euo pipefail
-          if [ -n "$INPUT_PATCH_URL" ]; then
-            PATCH_URL="$INPUT_PATCH_URL"
-            BRANCH_NAME="${INPUT_BRANCH_NAME:-release/master-patch}"
-            EXPECTED_SHA256="$INPUT_EXPECTED_SHA256"
-            PR_TITLE="Release: Consolidate Sprints 9–27 (Master-21 Bundle)"
-            PR_BODY="Applies the verified 21-patch cumulative bundle (54 files, +6000/-256, 103/103 Python tests OK, 657 CRLF / 0 LF-only, l10n MISSING 0), including Patch #21 PID-scoped Android QA logcat fix and synced Android Release docs."
-          else
-            if [ -z "$MANIFEST_URL" ]; then
-              echo "::error::Neither patch_url input nor DIVSLAYER_MANIFEST_URL repository variable is set."
-              exit 1
-            fi
-            curl -fsSL -L "$MANIFEST_URL" -o /tmp/divslayer_manifest.json
-            PATCH_URL=$(jq -r '.patch_url // ""' /tmp/divslayer_manifest.json)
-            BRANCH_NAME=$(jq -r '.branch_name // ""' /tmp/divslayer_manifest.json)
-            EXPECTED_SHA256=$(jq -r '.expected_sha256 // ""' /tmp/divslayer_manifest.json)
-            PR_TITLE=$(jq -r '.pr_title // ""' /tmp/divslayer_manifest.json)
-            PR_BODY=$(jq -r '.pr_body // ""' /tmp/divslayer_manifest.json)
-            if [ -z "$PATCH_URL" ] || [ -z "$BRANCH_NAME" ] || [ -z "$EXPECTED_SHA256" ]; then
-              echo "::error::Manifest JSON is missing required fields (patch_url, branch_name, expected_sha256)."
-              exit 1
-            fi
-            if [ -z "$PR_TITLE" ]; then
-              PR_TITLE="Apply Master Patch ($BRANCH_NAME)"
-            fi
-            if [ -z "$PR_BODY" ]; then
-              PR_BODY="Automated PR generated from DIVSLAYER_MANIFEST_URL."
-            fi
-          fi
-          {
-            echo "patch_url=$PATCH_URL"
-            echo "branch_name=$BRANCH_NAME"
-            echo "expected_sha256=$EXPECTED_SHA256"
-            echo "pr_title=$PR_TITLE"
-            echo "pr_body<<EOF_PR_BODY"
-            echo "$PR_BODY"
-            echo "EOF_PR_BODY"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Download & verify Master patch SHA-256
-        env:
-          PATCH_URL: ${{ steps.resolve.outputs.patch_url }}
-          EXPECTED_SHA: ${{ steps.resolve.outputs.expected_sha256 }}
-        run: |
-          set -euo pipefail
-          curl -fsSL -L "$PATCH_URL" -o /tmp/master19.patch
-          ACTUAL_SHA=$(sha256sum /tmp/master19.patch | awk '{print $1}')
-          echo "Actual SHA-256:   $ACTUAL_SHA"
-          echo "Expected SHA-256: $EXPECTED_SHA"
-          if [ -n "$EXPECTED_SHA" ] && [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
-            echo "::error::SHA-256 mismatch! Ensure the link is a raw direct download (not an HTML preview page)."
+          if [[ ! "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ || "$APPROVED_BASE" != "$GITHUB_SHA" || ! "$APPROVED_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            echo '::error::Set the independently reviewed base commit and patch SHA-256 before running.'
             exit 1
           fi
+          http_get() {
+            local url="$1" out="$2" max="$3"
+            [[ "$url" == https://* && ! "$url" =~ [[:space:][:cntrl:]] ]] || return 1
+            curl --disable --fail --silent --show-error --location --globoff \
+              --proto '=https' --proto-redir '=https' --max-redirs 5 \
+              --connect-timeout 10 --max-time 60 --max-filesize "$max" \
+              --output "$out" -- "$url"
+          }
+          mkdir -p "$RUNNER_TEMP/master-approved"
+          http_get "$MANIFEST_URL" "$RUNNER_TEMP/master-manifest.json" 65536
+          patch_url="$(jq -er -s 'if length == 1 and (.[0].patch_url | type) == "string" then .[0].patch_url else error("Expected one patch URL") end' "$RUNNER_TEMP/master-manifest.json")"
+          patch="$RUNNER_TEMP/master-approved/candidate.patch"
+          http_get "$patch_url" "$patch" 104857600
+          printf '%s  %s\n' "$APPROVED_SHA" "$patch" | sha256sum --check --status
+      - name: Preserve exact downloaded bytes for both downstream jobs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: master-approved-patch
+          path: ${{ runner.temp }}/master-approved/candidate.patch
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Create PR branch & apply binary patch
-        env:
-          BRANCH: ${{ steps.resolve.outputs.branch_name }}
+  test:
+    needs: fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: master-approved-patch
+          path: ${{ runner.temp }}/master-approved
+      - name: Check approved identity and allowed changes
         run: |
           set -euo pipefail
-          git checkout -B "$BRANCH" origin/main
-          git apply --check --binary /tmp/master19.patch
-          git apply --binary /tmp/master19.patch
-          git add -A
-          git diff --cached --shortstat
-
-      - name: Verify ASSET_RIGHTS_REGISTER.csv CRLF & l10n & Python tests
+          [[ "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ && "$APPROVED_BASE" == "$GITHUB_SHA" ]]
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{64}$ ]]
+          patch="$RUNNER_TEMP/master-approved/candidate.patch"
+          test -f "$patch" && test ! -L "$patch"
+          printf '%s  %s\n' "$APPROVED_SHA" "$patch" | sha256sum --check --status
+          test "$(git rev-parse HEAD)" = "$APPROVED_BASE"
+          git -c core.hooksPath=/dev/null apply --cached --binary -- "$patch"
+          if git diff --cached --quiet; then
+            echo '::error::Approved patch contains no changes.'
+            exit 1
+          fi
+          # Reject metadata that could alter CI, checkout behavior, or ownership.
+          git diff --cached --no-renames --name-only -z | while IFS= read -r -d '' path; do
+            case "/${path,,}/" in
+              /.github/*|*/.gitmodules/*|*/.gitattributes/*|*/.lfsconfig/*|*/codeowners/*)
+                echo '::error::Repository metadata must be submitted separately.'
+                exit 1 ;;
+            esac
+          done
+          # No symlink or submodule changes; only regular files in this workflow.
+          git diff --cached --raw --no-renames -z | python3 -I -c '
+          import sys
+          entries = sys.stdin.buffer.read().split(b"\0")
+          for entry in entries[:-1:2]:
+              fields = entry.split()
+              if len(fields) != 5 or any(m not in (b"000000", b"100644", b"100755") for m in (fields[0][1:], fields[1])):
+                  raise SystemExit("Unsupported Git mode in candidate")
+          '
+      - name: Run existing project checks without repository write access
         run: |
           set -euo pipefail
-          python3 - << 'EOF'
-          with open("docs/ASSET_RIGHTS_REGISTER.csv", "rb") as f:
-              raw = f.read()
-          crlf = raw.count(b"\r\n")
-          lf_only = raw.count(b"\n") - crlf
-          assert crlf >= 656 and lf_only == 0, f"Unexpected line endings: crlf={crlf}, lf_only={lf_only}"
-          print(f"CSV CRLF OK: {crlf} CRLF / {lf_only} LF-only")
-          EOF
+          git -c core.hooksPath=/dev/null apply --binary -- "$RUNNER_TEMP/master-approved/candidate.patch"
+          python3 -I - <<'PY'
+          from pathlib import Path
+          raw = Path("docs/ASSET_RIGHTS_REGISTER.csv").read_bytes()
+          if not raw or b"\r\n" not in raw or b"\n" in raw.replace(b"\r\n", b""):
+              raise SystemExit("Asset rights register must use CRLF")
+          PY
           python3 tools/l10n_check.py
           PYTHONPATH=tools:tools/tests python3 -m unittest \
             test_android_qa_logcat_filter \
@@ -137,29 +129,82 @@ jobs:
             test_sprite_sheet \
             test_visual_regression
 
-      - name: Commit, push branch & open or update Pull Request
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ steps.resolve.outputs.branch_name }}
-          PR_TITLE: ${{ steps.resolve.outputs.pr_title }}
-          PR_BODY: ${{ steps.resolve.outputs.pr_body }}
+  publish:
+    needs: [fetch, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: master-approved-patch
+          path: ${{ runner.temp }}/master-approved
+      - name: Apply exact approved bytes to Git index only
         run: |
           set -euo pipefail
-          git config user.name "Divslayer Studio Bot"
-          git config user.email "miladesmaeilpoor85@gmail.com"
+          [[ "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ && "$APPROVED_BASE" == "$GITHUB_SHA" ]]
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{64}$ ]]
+          patch="$RUNNER_TEMP/master-approved/candidate.patch"
+          test -f "$patch" && test ! -L "$patch"
+          printf '%s  %s\n' "$APPROVED_SHA" "$patch" | sha256sum --check --status
+          test "$(git rev-parse HEAD)" = "$APPROVED_BASE"
+          git -c core.hooksPath=/dev/null apply --cached --binary -- "$patch"
           if git diff --cached --quiet; then
-            echo "No changes to commit."
-            exit 0
+            echo '::error::Approved patch contains no changes.'
+            exit 1
           fi
-          git commit -m "$PR_TITLE"
-          git push -u origin "$BRANCH" --force-with-lease
-          EXISTING_PR=$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -n "$EXISTING_PR" ]; then
-            echo "Open PR #$EXISTING_PR already exists for branch $BRANCH; branch updated."
+          # Reject metadata that could alter CI, checkout behavior, or ownership.
+          git diff --cached --no-renames --name-only -z | while IFS= read -r -d '' path; do
+            case "/${path,,}/" in
+              /.github/*|*/.gitmodules/*|*/.gitattributes/*|*/.lfsconfig/*|*/codeowners/*)
+                echo '::error::Repository metadata must be submitted separately.'
+                exit 1 ;;
+            esac
+          done
+          # No symlink or submodule changes; only regular files in this workflow.
+          git diff --cached --raw --no-renames -z | python3 -I -c '
+          import sys
+          entries = sys.stdin.buffer.read().split(b"\0")
+          for entry in entries[:-1:2]:
+              fields = entry.split()
+              if len(fields) != 5 or any(m not in (b"000000", b"100644", b"100755") for m in (fields[0][1:], fields[1])):
+                  raise SystemExit("Unsupported Git mode in candidate")
+          '
+      - name: Open draft on a create-only branch without running patch code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: Divslayer Studio Bot
+          GIT_AUTHOR_EMAIL: divslayer-studio-bot@users.noreply.github.com
+          GIT_COMMITTER_NAME: Divslayer Studio Bot
+          GIT_COMMITTER_EMAIL: divslayer-studio-bot@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          branch="automation/master-patch/$APPROVED_SHA"
+          target="refs/heads/$branch"
+          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$APPROVED_BASE" ]]
+          tree="$(git write-tree)"
+          existing="$(git ls-remote origin "$target" | cut -f1)"
+          if [[ -z "$existing" ]]; then
+            commit="$(printf 'Apply approved Divslayer master patch\n' | git -c core.hooksPath=/dev/null commit-tree "$tree" -p "$APPROVED_BASE")"
+            # An empty expected value makes this push create-only, even under a race.
+            git -c core.hooksPath=/dev/null push --force-with-lease="$target:" origin "$commit:$target"
           else
-            gh pr create \
-              --base main \
-              --head "$BRANCH" \
-              --title "$PR_TITLE" \
-              --body "$PR_BODY"
+            git fetch --no-tags --depth=2 origin "$target"
+            [[ "$(git rev-parse FETCH_HEAD)" == "$existing" ]]
+            [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" == "$tree" ]]
+            [[ "$(git show -s --format=%P FETCH_HEAD)" == "$APPROVED_BASE" ]]
+          fi
+          # Never reopen or overwrite a PR the maintainer already handled.
+          prior="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --state all --limit 1 --json number --jq '.[0].number // empty')"
+          if [[ -z "$prior" ]]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --draft \
+              --title "Apply reviewed master patch (${APPROVED_SHA:0:12})" \
+              --body "Approved SHA-256: $APPROVED_SHA. Reviewed base: $APPROVED_BASE. Localized text and Python checks ran separately with no repository write permission. Review required before merge."
+          else
+            printf 'Existing PR #%s left unchanged.\n' "$prior"
           fi
