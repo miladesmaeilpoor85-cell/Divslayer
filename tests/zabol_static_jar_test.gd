@@ -31,8 +31,17 @@ func run(m: Node) -> void:
 		return
 	check("other_two_zabol_jars_keep_the_original", _read_asset_path(_sprite_at(Vector2(92,205))) == OLD
 		and _read_asset_path(_sprite_at(Vector2(106,210))) == OLD)
-	check("only_one_matching_asset_is_used", main.world.ysort.get_children().filter(
-		func(n): return n is Sprite2D and _read_asset_path(n) == NEW).size() == (0 if expected == OLD else 1))
+	# The original fixed jar must be a single sprite, not an overlapping
+	# duplicate. The new southern district intentionally reuses the same
+	# verified 2D asset at two other distinct positions.
+	check("exactly_one_sprite_at_original_anchor",main.world.ysort.get_children().filter(
+		func(n):return n is Sprite2D and n.position==LOCATION).size()==1)
+	var north_matches: Array=main.world.ysort.get_children().filter(
+		func(n):return n is Sprite2D and n.position.y<650 and _read_asset_path(n)==NEW)
+	check("one_matching_asset_in_original_north",north_matches.size()==(0 if expected==OLD else 1))
+	if main.world.size.y>650 and expected==NEW:
+		check("south_reuses_two_separate_verified_jars",
+			_read_asset_path(_sprite_at(Vector2(695,899)))==NEW and _read_asset_path(_sprite_at(Vector2(696,1248)))==NEW)
 	check("same_authoring_anchor_and_sprite_layer", jar.get_parent() == main.world.ysort and not jar.centered
 		and jar.position == LOCATION and jar.offset == Vector2(-36, -78)
 		and jar.z_index == 0 and jar.texture.get_size() == Vector2(72, 84))

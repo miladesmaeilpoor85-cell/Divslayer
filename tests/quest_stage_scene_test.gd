@@ -84,6 +84,25 @@ func run(m: Node) -> void:
 	await frames(5)
 	hero = main.player
 	hero.invuln = 99999
+	# Registry lifecycle fixture: actual controller and points, with direct
+	# positioning for metadata/identity only. Separate suites use real touch
+	# routes and weigh, choose, purchase and save.
+	live_stage("zabol_measures_unstarted",["measure_parcel_a","measure_parcel_b","measure_parcel_c","measure_weight_1","measure_weight_3","measure_weight_5","measure_inspector"])
+	var weights := {"A":[1,3],"B":[5],"C":[3,5]}
+	for parcel: String in ["A","B","C"]:
+		var id := "measure_parcel_"+parcel.to_lower()
+		var point := Game.quest_point_definition("village",id)
+		hero.global_position=Vector2(float(point["x"]),float(point["y"]))
+		Game.quest_point_interact("village",id)
+		for weight: int in weights[parcel]:
+			var wid := "measure_weight_"+str(weight)
+			var wp := Game.quest_point_definition("village",wid)
+			hero.global_position=Vector2(float(wp["x"]),float(wp["y"]))
+			Game.quest_point_interact("village",wid)
+		check("zabol_authored_measure_recorded_"+parcel,Game.measures_record()["measured"].has(parcel))
+	hero.global_position=Vector2(450,1150)
+	check("zabol_actual_inspector_commit",Game.measures_inspect(1)=="saved")
+	live_stage("zabol_measures_audited",["measure_inspector","measure_herb","measure_essence"])
 	Game.state["q1"] = "active"
 	Game.begin_quest_progress("q1","forest_clues")
 	main.goto_map("forest",Vector2(560,470))
@@ -157,6 +176,6 @@ func run(m: Node) -> void:
 	Game.state["caravan_relay"]="done"
 	Game.stats_changed.emit()
 	live_stage("caravan_relay_done",[])
-	check("thirty_one_point_scenes_covered", keys.size()==31)
+	check("forty_point_scenes_covered", keys.size()==40)
 	print("STAGE_SCENE_RESULT ", checks, " checks, failures=", failures)
 	get_tree().quit(0 if failures==0 else 1)

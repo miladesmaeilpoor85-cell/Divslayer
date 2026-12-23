@@ -1,4 +1,5 @@
 extends Control
+const LocalMap = preload("res://scripts/ui/minimap.gd")
 ## The world map (pause menu → Map): the regions of the HTML game as illustrated tiles (each one's own
 ## ground in miniature) joined by the roads between them. Regions you have not set foot in stay veiled
 ## with a "?", the one you stand in has a gold ring and your face, and the quest's goal pulses (a skull for
@@ -173,7 +174,16 @@ func _tile(k: String, t: Dictionary, goal_region: String) -> void:
 	draw_rect(r.grow(2), Color(0, 0, 0, 0.45))
 	var tex := _ground(k)
 	if tex:
-		draw_texture_rect(tex, r, false, Color(1, 1, 1) if seen else Color(0.28, 0.26, 0.24))
+		var tint := Color(1,1,1) if seen else Color(0.28,0.26,0.24)
+		var md: Dictionary = Game.map_data(k) if k=="village" else {}
+		var data: Dictionary = md.get("data",{})
+		if k=="village" and float(data.get("h",650.0))>650.0:
+			var village_size := Vector2(float(data.get("w",900.0)),float(data.get("h",1350.0)))
+			if not _tex.has("village_south"):
+				_tex["village_south"] = load(Game.ART+"Maps/"+str(md.get("southGroundFile","zabol_south_ground.webp")))
+			LocalMap.draw_split_village_ground(self,tex,_tex["village_south"],village_size,r,tint,float(md.get("southGroundY",650.0)))
+		else:
+			draw_texture_rect(tex,r,false,tint)
 	var border := UI.GOLD_HI if k == here else (Color(UI.GOLD, 0.8) if seen else Color(UI.GOLD_DIM, 0.6))
 	if k == picked:
 		border = Color(1, 1, 1)

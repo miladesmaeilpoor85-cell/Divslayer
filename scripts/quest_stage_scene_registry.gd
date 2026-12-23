@@ -3,6 +3,16 @@ extends RefCounted
 ## gets its actual authored scene, without reloading the region or copying
 ## the global quest state. No scene is loaded for an unavailable point.
 const SCENES := {
+	"village/measure_parcel_a": "res://scenes/stages/measures/measure_parcel_a.tscn",
+	"village/measure_parcel_b": "res://scenes/stages/measures/measure_parcel_b.tscn",
+	"village/measure_parcel_c": "res://scenes/stages/measures/measure_parcel_c.tscn",
+	"village/measure_weight_1": "res://scenes/stages/measures/measure_weight_1.tscn",
+	"village/measure_weight_3": "res://scenes/stages/measures/measure_weight_3.tscn",
+	"village/measure_weight_5": "res://scenes/stages/measures/measure_weight_5.tscn",
+	"village/measure_inspector": "res://scenes/stages/measures/measure_inspector.tscn",
+	"village/measure_herb": "res://scenes/stages/measures/measure_herb.tscn",
+	"village/measure_essence": "res://scenes/stages/measures/measure_essence.tscn",
+
 	"dungeon/reliquary_latch": "res://scenes/stages/reliquary/reliquary_latch.tscn",
 	"dungeon/reliquary_chest": "res://scenes/stages/reliquary/reliquary_chest.tscn",
 
@@ -58,6 +68,10 @@ static func stage_id(point: Dictionary) -> String:
 		"bellows_console": return "bellows/console"
 		"roadward_console": return "roadward/console"
 		"reliquary_latch": return "reliquary/latch"
+		"measure_parcel_a", "measure_parcel_b", "measure_parcel_c": return "measures/parcels"
+		"measure_weight_1", "measure_weight_3", "measure_weight_5": return "measures/weights"
+		"measure_inspector": return "measures/inspector"
+		"measure_herb", "measure_essence": return "measures/exchange"
 		"reliquary_chest": return "reliquary/cache"
 		"roadward_west", "roadward_east": return "roadward/stones"
 		"highland_fork": return "highland/fork"

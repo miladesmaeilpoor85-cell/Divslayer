@@ -587,6 +587,10 @@ func elite_chance() -> float:
 const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "c4", "picked"]
 
 func start_ng() -> void:
+	# Preserve previously earned finite stock before the old chapter keys reset.
+	var stock_record:=measures_record()
+	if state.has("zabol_measures") or not stock_record["milestones"].is_empty():
+		state["zabol_measures"]=stock_record
 	state["ng"] = ng() + 1
 	for k in NG_RESET:
 		state.erase(k)
@@ -710,6 +714,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key=="village" and point.get("kind")=="zabol_measures":
+		return _measures_point_available(point_id)
 	if map_key == "dungeon" and point.get("kind") == "crypt_reliquary":
 		return _reliquary_point_available(point_id)
 	if map_key == "camp" and point.get("kind") == "roadward":
@@ -742,6 +748,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key=="village" and point.get("kind")=="zabol_measures":
+		return _measures_interact(point_id,title,message)
 	if map_key == "dungeon" and point.get("kind") == "crypt_reliquary":
 		return _reliquary_interact(point_id,title,message)
 	if map_key == "camp" and point.get("kind") == "roadward":
@@ -911,6 +919,146 @@ func caravan_commit_choice(choice: String) -> bool:
 	var fund := caravan_fund()
 	fund["choice"] = choice
 	return _caravan_save(fund)
+
+# House of Measures: finite genuine chapter stock, not an item/money farm.
+const MEASURES_MASSES := {"A":4,"B":5,"C":8}
+const MEASURES_PRICES := {"herb":6,"essence":20}
+const MEASURES_MILESTONES := ["c1","c2","c3","c4"]
+
+func measures_available() -> bool:
+	return rush.is_empty() and not bool(get("rehearsal"))
+
+func measures_record() -> Dictionary:
+	# Read-only normalization: a title or a mere look at stock never writes.
+	var raw:Variant=state.get("zabol_measures",{})
+	if not raw is Dictionary:raw={}
+	var measured:Dictionary={}
+	var old:Variant=raw.get("measured",{})
+	if old is Dictionary:
+		for id in MEASURES_MASSES:
+			var n:Variant=old.get(id)
+			if typeof(n) in [TYPE_INT,TYPE_FLOAT] and float(n)==float(MEASURES_MASSES[id]):
+				measured[id]=int(n)
+	var spent:Variant=raw.get("bought",{})
+	if not spent is Dictionary:spent={}
+	var bought:Dictionary={}
+	for k in MEASURES_PRICES:
+		var n:Variant=spent.get(k,0)
+		bought[k]=clampi(int(n),0,10 if k=="herb" else 5) if typeof(n) in [TYPE_INT,TYPE_FLOAT] else 0
+	var milestones:Array[String]=[]
+	var existing:Variant=raw.get("milestones",[])
+	if existing is Array:
+		for id:String in MEASURES_MILESTONES:
+			if existing.has(id):milestones.append(id)
+	var c1:=q(1) in ["done","complete"] and q(2) in ["done","complete"] and q(3) in ["done","complete"]
+	if c1 and not milestones.has("c1"):milestones.append("c1")
+	for k:String in ["c2","c3","c4"]:
+		var data:Variant=state.get(k,{})
+		if data is Dictionary and data.get("step","")=="done" and not milestones.has(k):
+			milestones.append(k)
+	milestones.sort()
+	return {"measured":measured,"audited":raw.get("audited",false)==true and measured.size()==3,"bought":bought,"milestones":milestones}
+
+func measures_stock(kind: String) -> int:
+	if not MEASURES_PRICES.has(kind):return 0
+	var record:=measures_record()
+	if not record["audited"]:return 0
+	var capacity:int=(1+record["milestones"].size())*(2 if kind=="herb" else 1)
+	return maxi(0,capacity-int(record["bought"][kind]))
+
+func _measures_controller() -> Node:
+	var hero:=get_tree().get_first_node_in_group("player")
+	if not measures_available() or not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key!="village" or str(state.get("map",""))!="village":
+		return null
+	return hero.world.measures
+
+func _measures_near(id: String) -> bool:
+	var hero:=get_tree().get_first_node_in_group("player")
+	var point:=quest_point_definition("village",id)
+	return is_instance_valid(_measures_controller()) and not point.is_empty() and hero.global_position.distance_to(Vector2(float(point["x"]),float(point["y"])))<52.0
+
+func _measures_point_available(id: String) -> bool:
+	if not measures_available():return false
+	if id in ["measure_herb","measure_essence"]:
+		return bool(measures_record()["audited"])
+	if measures_record()["audited"]:
+		return id=="measure_inspector"
+	return id in ["measure_parcel_a","measure_parcel_b","measure_parcel_c","measure_weight_1","measure_weight_3","measure_weight_5","measure_inspector"]
+
+func _measures_checkpoint(record:Dictionary,kind: String="") -> bool:
+	# One write for measurements, audit or a real paid unit; restore every
+	# mutated key (including previously absent inventory/record fields) on fail.
+	var old:Dictionary={}
+	for key:String in ["zabol_measures","gold","herbs","essence","x","y"]:
+		if state.has(key):old[key]=state[key]
+	var hero:=get_tree().get_first_node_in_group("player")
+	state["zabol_measures"]=record
+	if kind!="":
+		state["gold"]=int(state.get("gold",0))-int(MEASURES_PRICES[kind])
+		var inv_key:="herbs" if kind=="herb" else "essence"
+		state[inv_key]=int(state.get(inv_key,0))+1
+	state["x"]=hero.global_position.x
+	state["y"]=hero.global_position.y
+	if not try_save_game():
+		for key:String in ["zabol_measures","gold","herbs","essence","x","y"]:
+			if old.has(key):state[key]=old[key]
+			else:state.erase(key)
+		return false
+	stats_changed.emit()
+	return true
+
+func measures_record_balance(ctl:Node,hero:Node,weight:int) -> bool:
+	if not is_instance_valid(ctl) or ctl!=_measures_controller() or not is_instance_valid(hero) or hero!=get_tree().get_first_node_in_group("player") or not _measures_near("measure_weight_"+str(weight)) or not MEASURES_MASSES.has(ctl.selected) or ctl.balance_state()!="balanced" or ctl.weight_sum()!=int(MEASURES_MASSES[ctl.selected]):
+		return false
+	var record:=measures_record()
+	if record["measured"].get(ctl.selected)==MEASURES_MASSES[ctl.selected]:
+		return true
+	record["measured"][ctl.selected]=ctl.weight_sum()
+	return _measures_checkpoint(record)
+
+func measures_inspect(index:int) -> String:
+	if not _measures_near("measure_inspector"):return "denied"
+	var record:=measures_record()
+	if record["audited"]:return "already"
+	if record["measured"].size()!=3:return "incomplete"
+	if index not in [0,1,2]:return "denied"
+	if index!=1:return "wrong"
+	record["audited"]=true
+	if not _measures_checkpoint(record):return "failed"
+	_measures_controller().audit_done()
+	return "saved"
+
+func measures_buy(kind: String) -> String:
+	if not MEASURES_PRICES.has(kind) or not _measures_near("measure_"+kind) or not measures_record()["audited"]:return "denied"
+	if measures_stock(kind)<=0:return "sold_out"
+	if int(state.get("gold",0))<int(MEASURES_PRICES[kind]):return "poor"
+	var record:=measures_record()
+	record["bought"][kind]=int(record["bought"][kind])+1
+	return "saved" if _measures_checkpoint(record,kind) else "failed"
+
+func _measures_interact(id: String,title: String,_message: String) -> Dictionary:
+	var ctl:=_measures_controller()
+	if not is_instance_valid(ctl) or not _measures_point_available(id) or not _measures_near(id):return {}
+	var hero:=get_tree().get_first_node_in_group("player")
+	if id.begins_with("measure_parcel_"):
+		ctl.choose_parcel(id.trim_prefix("measure_parcel_").to_upper(),hero)
+		return {"title":title,"text":"","measures_toast":true}
+	if id.begins_with("measure_weight_"):
+		ctl.toggle_weight(int(id.trim_prefix("measure_weight_")),hero)
+		return {"title":title,"text":"","measures_toast":true}
+	var record:=measures_record()
+	if id=="measure_inspector":
+		if record["audited"]:
+			var message:=t("Audit complete: A 4, B 5, C 8; B was mislabelled. The two exchange stalls have finite chapter stock.","ممیزی تکمیل شد: الف ۴، ب ۵، پ ۸؛ برچسب ب اشتباه بود. موجودی دو غرفه با پایان فصل‌ها افزوده می‌شود.")
+			return {"title":title,"text":message,"pages":[message]}
+		if record["measured"].size()<3:
+			var message:=t("Measure all three parcels using the weights. Recorded: %d/3." % record["measured"].size(),"هر سه بسته را با وزنه‌ها بسنج. ثبت‌شده: %s/۳." % num(record["measured"].size()))
+			return {"title":title,"text":message,"pages":[message]}
+		var message:=t("Recorded weights: A 4, B 5, C 8. Labels: A 4, B 6, C 8. Which parcel has the wrong label?","وزن ثبت‌شده: الف ۴، ب ۵، پ ۸. برچسب‌ها: الف ۴، ب ۶، پ ۸. برچسب کدام بسته اشتباه است؟")
+		return {"title":title,"text":message,"measures_choice":"inspect"}
+	var kind:=id.trim_prefix("measure_")
+	var message:=t("%d left • %d gold each. Stock increases when a new chapter is completed." % [measures_stock(kind),MEASURES_PRICES[kind]],"%s باقی مانده • هر واحد %s سکه. با پایان هر فصل تازه موجودی افزوده می‌شود." % [num(measures_stock(kind)),num(MEASURES_PRICES[kind])])
+	return {"title":title,"text":message,"measures_choice":kind}
 
 # Restored optional crypt recess; no change to the canonical Q1 state.
 func reliquary_open_available() -> bool:

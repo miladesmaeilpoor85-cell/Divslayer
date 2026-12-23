@@ -28,6 +28,7 @@ const VALE_BANK_WEST := Vector2(294.0, 474.0)
 # The Wyrm Door remains the minimap target.
 const HERO_ARROW_RISE := 17.0
 const QarenGuide = preload("res://scripts/fx/qaren_guidance.gd")
+const ZabolGuide = preload("res://scripts/fx/zabol_expansion_guidance.gd")
 const SANCTUM_WYRM_LANE_X := 760.0
 const SANCTUM_WYRM_LANE_TOP := Vector2(760.0, 159.0)
 
@@ -44,6 +45,9 @@ var _a := 0.0
 var _reliquary_egress := false
 var _display_kind := ""
 var local_escort_point := {}
+var local_measures_point := {}
+var _zabol_returning := false
+var _zabol_return_target := ""
 
 func setup(w: Node, parent: Node) -> void:
 	world = w
@@ -720,7 +724,22 @@ func _process(dt: float) -> void:
 	var p = world.get_tree().get_first_node_in_group("player")
 	_update_reliquary_egress(p, point)
 	local_escort_point = QarenGuide.local_point(p, point)
+	local_measures_point = ZabolGuide.local_point(p)
 	var display := point if local_escort_point.is_empty() else local_escort_point
+	if not local_measures_point.is_empty():
+		display = local_measures_point
+	var zabol_route := false
+	if ZabolGuide.expanded(world) and is_instance_valid(p) and p.world == world:
+		var feet: Vector2 = p.global_position
+		var target_key := str(point.get("pos",Vector2.ZERO)) + ":" + str(point.get("to",""))
+		if feet.y >= 625.0:
+			_zabol_returning = true
+			_zabol_return_target = target_key
+		elif _zabol_returning and (target_key != _zabol_return_target or point.is_empty() or feet.distance_to(point.get("pos",feet)) < 45.0):
+			_zabol_returning = false
+		zabol_route = _zabol_returning or not local_measures_point.is_empty() or str(display.get("to",""))=="zabol_caravanserai"
+	else:
+		_zabol_returning = false
 	_display_kind = str(display.get("kind", ""))
 	var want := 0.0
 	if p != null and p.world == world and not p.dead and not display.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
@@ -728,6 +747,8 @@ func _process(dt: float) -> void:
 		var guide := guidance_position(world.key, p.global_position, display, _reliquary_egress)
 		if not local_escort_point.is_empty():
 			guide = QarenGuide.heading(p.global_position,local_escort_point["guide_goal"]) if bool(local_escort_point["guide_show"]) else c
+		elif zabol_route:
+			guide = ZabolGuide.heading(p.global_position,display)
 		var to: Vector2 = guide - c
 		var d := to.length()
 		var vp := get_viewport()
@@ -736,6 +757,9 @@ func _process(dt: float) -> void:
 		var on_screen := Rect2(Vector2(40, 40), vp.get_visible_rect().size - Vector2(80, 80)).has_point(sp)
 		if not local_escort_point.is_empty():
 			want = 1.0 if bool(local_escort_point["guide_show"]) and d > 3.0 else 0.0
+		elif zabol_route:
+			var distance: float = p.global_position.distance_to(display.get("guide_feet",display["pos"]))
+			want = 1.0 if d > 3.0 and (distance > 42.0 or bool(display["exit"])) else 0.0
 		elif display["exit"]:
 			want = 1.0 if guide != display["pos"] or d > 80.0 else 0.0
 		else:

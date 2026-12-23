@@ -360,5 +360,97 @@
       "text_en": "Secure the road.",
       "text_fa": "راه را ایمن کن."
     }
+  ],
+  "village": [
+    {
+      "id": "measure_parcel_a",
+      "kind": "zabol_measures",
+      "x": 300,
+      "y": 875,
+      "title_en": "Parcel A (4)",
+      "title_fa": "بستهٔ الف (۴)",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_parcel_b",
+      "kind": "zabol_measures",
+      "x": 450,
+      "y": 825,
+      "title_en": "Parcel B (6)",
+      "title_fa": "بستهٔ ب (۶)",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_parcel_c",
+      "kind": "zabol_measures",
+      "x": 600,
+      "y": 875,
+      "title_en": "Parcel C (8)",
+      "title_fa": "بستهٔ پ (۸)",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_weight_1",
+      "kind": "zabol_measures",
+      "x": 320,
+      "y": 970,
+      "title_en": "Weight 1",
+      "title_fa": "وزنهٔ ۱",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_weight_3",
+      "kind": "zabol_measures",
+      "x": 450,
+      "y": 995,
+      "title_en": "Weight 3",
+      "title_fa": "وزنهٔ ۳",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_weight_5",
+      "kind": "zabol_measures",
+      "x": 580,
+      "y": 970,
+      "title_en": "Weight 5",
+      "title_fa": "وزنهٔ ۵",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_inspector",
+      "kind": "zabol_measures",
+      "x": 450,
+      "y": 1150,
+      "title_en": "Inspector",
+      "title_fa": "بازرس",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_herb",
+      "kind": "zabol_measures",
+      "x": 285,
+      "y": 1180,
+      "title_en": "Herb exchange",
+      "title_fa": "مبادلهٔ گیاه",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_essence",
+      "kind": "zabol_measures",
+      "x": 615,
+      "y": 1180,
+      "title_en": "Essence exchange",
+      "title_fa": "مبادلهٔ جوهر",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    }
   ]
 }

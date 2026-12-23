@@ -548,6 +548,10 @@ func _on_interact(npc: Node) -> void:
 			var pages: Array = result.get("pages", [str(result.get("text", ""))])
 			if crypt_lesson:
 				_open_crypt_lesson(title, pages, 0)
+			elif result.has("measures_choice"):
+				_open_measures_choice(title,str(result.get("text","")),str(result["measures_choice"]))
+			elif bool(result.get("measures_toast",false)):
+				pass # the actual controller emitted localized feedback
 			elif bool(result.get("reliquary_toast",false)):
 				pass # the native chamber controller emits the localized result
 			elif bool(result.get("roadward_choice",false)):
@@ -662,6 +666,46 @@ func _after_alborz_scout(active_world: Node) -> void:
 		Sfx.play("quest", -2.0)
 	hud.refresh()
 
+
+var _measures_choice_call:Callable
+
+func _open_measures_choice(title:String,message:String,kind:String) -> void:
+	if _measures_choice_call.is_valid() and hud.dialogue.chosen.is_connected(_measures_choice_call):
+		hud.dialogue.chosen.disconnect(_measures_choice_call)
+	var opts:Array=[]
+	if kind=="inspect":
+		for row in [["Parcel A","بستهٔ الف"],["Parcel B","بستهٔ ب"],["Parcel C","بستهٔ پ"]]:
+			opts.append({"label":Game.t(row[0],row[1]),"ok":true})
+	elif Game.MEASURES_PRICES.has(kind):
+		var ok:bool=Game.measures_stock(kind)>0 and int(Game.state.get("gold",0))>=int(Game.MEASURES_PRICES[kind])
+		opts.append({"label":Game.t("Buy one","خرید یک واحد"),"ok":ok})
+	else:return
+	opts.append({"label":Game.t("Leave","بازگشت"),"ok":true})
+	hud.dialogue.choose(title,message,opts,"")
+	_measures_choice_call=_on_measures_choice.bind(world,hud.dialogue.conversation_serial,kind)
+	hud.dialogue.chosen.connect(_measures_choice_call,CONNECT_ONE_SHOT)
+
+func _on_measures_choice(index:int,from_world:Node,serial:int,kind:String) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial:return
+	var result:String=""
+	if kind=="inspect" and index in [0,1,2]:
+		result=Game.measures_inspect(index)
+	elif Game.MEASURES_PRICES.has(kind) and index==0:
+		result=Game.measures_buy(kind)
+	else:return
+	match result:
+		"saved":
+			hud.toast(Game.t("Audit complete. The exchanges are open.","ممیزی تکمیل شد؛ غرفه‌های مبادله باز شدند.") if kind=="inspect" else Game.t("One unit purchased.","یک واحد خریداری شد."),"check")
+			Sfx.play("quest",-6.0)
+		"wrong":
+			hud.toast(Game.t("Check the measured weight against its label. Try again.","وزن ثبت‌شده را با برچسب مقایسه کن؛ دوباره تلاش کن."),"lock")
+		"failed":
+			hud.toast(Game.t("Could not save. Try again.","ثبت نشد؛ دوباره تلاش کن."),"lock")
+		"sold_out":
+			hud.toast(Game.t("No stock remaining.","موجودی تمام شده است."),"lock")
+		"poor":
+			hud.toast(Game.t("Not enough gold.","سکهٔ کافی نداری."),"lock")
+	hud.refresh()
 
 var _roadward_choice_call: Callable
 

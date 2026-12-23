@@ -37,6 +37,8 @@ const ReliquaryScene = preload("res://scenes/stages/controllers/crypt_reliquary.
 var reliquary: Node = null
 const QarenEvacScene = preload("res://scenes/stages/controllers/qaren_evacuation.tscn")
 var qaren_evac: Node = null
+const MeasuresScene = preload("res://scenes/stages/controllers/zabol_measures.tscn")
+var measures: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -285,6 +287,10 @@ func build(map_key: String) -> void:
 		if not rush:
 			_npc(n)
 	if not rush:
+		if key=="village" and Game.measures_available() and not (is_instance_valid(get_parent()) and get_parent().is_in_group("title_menu_scene")):
+			measures=MeasuresScene.instantiate()
+			add_child(measures)
+			measures.setup(self)
 		if key == "zabol_caravanserai":
 			_caravan_people()
 			caravan_relay = CaravanRelayScene.instantiate()
@@ -583,7 +589,20 @@ func _draw_apron(ap: Node2D, tex: Texture2D, gs: float) -> void:
 		for p in parts:
 			var r: Rect2 = p[2]
 			ap.draw_set_transform(p[0], 0.0, p[1])
-			ap.draw_texture_rect_region(tex, r, Rect2(r.position * g, r.size * g))
+			if key=="village" and h>650.0:
+				var north:=r.intersection(Rect2(0,0,w,650))
+				var south:=r.intersection(Rect2(0,650,w,h-650))
+				if north.has_area():
+					ap.draw_texture_rect_region(tex,north,Rect2(north.position*g,north.size*g))
+				if south.has_area():
+					var tile:=get_node_or_null("SouthDistrictGround") as Sprite2D
+					if is_instance_valid(tile) and tile.texture!=null:
+						var sg:=1.0/maxf(tile.scale.x,0.0001)
+						ap.draw_texture_rect_region(tile.texture,south,Rect2((south.position-Vector2(0,650))*sg,south.size*sg))
+					else:
+						ap.draw_rect(south,Color(0.13,0.10,0.08))
+			else:
+				ap.draw_texture_rect_region(tex, r, Rect2(r.position * g, r.size * g))
 		ap.draw_set_transform(Vector2.ZERO)
 	# darkness falling outward from the edge
 	var d := Color(0.05, 0.04, 0.035)
@@ -717,6 +736,7 @@ func _refresh_quest_points() -> void:
 	if rush or ysort == null or not is_instance_valid(ysort) or is_queued_for_deletion():
 		return
 	for point in Game.quest_points_for_map(key):
+		if point.get("kind")=="zabol_measures" and not is_instance_valid(measures):continue
 		var point_id := str(point.get("id", ""))
 		if point_id == "":
 			continue
@@ -753,12 +773,14 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 ## interaction never move. With no nearby clear slot, the contextual button still names the clue.
 func layout_quest_point_labels(pad: Control) -> void:
 	var points := get_tree().get_nodes_in_group("quest_points")
-	if points.is_empty() and not is_instance_valid(bellows):
+	if points.is_empty() and not is_instance_valid(bellows) and not is_instance_valid(measures):
 		return
 	var blockers: Array[Rect2] = pad.clue_label_blockers()
 	var safe := get_viewport().get_visible_rect().grow(-4.0)
 	if is_instance_valid(bellows):
 		blockers.append_array(bellows.layout_gauges(blockers,safe))
+	if is_instance_valid(measures):
+		blockers.append_array(measures.layout_scale(blockers,safe))
 	for clue: Node2D in points:
 		if clue.get_parent() != ysort or not clue.visible:
 			continue

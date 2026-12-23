@@ -20,6 +20,7 @@ const Minimap = preload("res://scripts/ui/minimap.gd")
 const AchCard = preload("res://scripts/ui/ach_card.gd")
 const HERO_STATUS_WIDTH := 208.0
 const QarenGuide = preload("res://scripts/fx/qaren_guidance.gd")
+const ZabolGuide = preload("res://scripts/fx/zabol_expansion_guidance.gd")
 
 signal quit_to_title
 
@@ -521,7 +522,7 @@ func refresh() -> void:
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	gold_chip.get_node("Value").text = Game.num(int(Game.state.get("gold", 0)))
 	pot_chip.get_node("Value").text = Game.num(int(Game.state.get("potions", 0)))
-	_qaren_text = QarenGuide.hud_text(player)
+	_qaren_text = _local_activity_text()
 	quest_l.text = Game.objective() if _qaren_text.is_empty() else _qaren_text
 	_canonical_shrine_door_was_open = is_instance_valid(player) and is_instance_valid(player.world) and player.world.key in Game.SHRINE_ORDER and is_instance_valid(player.world.shrine) and player.world.shrine.door_open
 	quest_l.text_direction = Control.TEXT_DIRECTION_RTL if Game.lang == "fa" else Control.TEXT_DIRECTION_LTR
@@ -538,6 +539,13 @@ func refresh() -> void:
 	if pad:
 		pad.queue_redraw()
 
+func _local_activity_text() -> String:
+	# HUD can outlive a disposed Player during title/shop transitions.
+	if not is_instance_valid(player):
+		return ""
+	var qaren := QarenGuide.hud_text(player)
+	return ZabolGuide.hud_text(player) if qaren.is_empty() else qaren
+
 func _resource_text(label: String, amount: float, capacity: float) -> String:
 	var value := Game.num("%d / %d" % [int(ceil(maxf(amount, 0.0))), int(capacity)])
 	return label + "  " + ("\u2066" + value + "\u2069" if Game.lang == "fa" else value)
@@ -553,7 +561,7 @@ func _refresh_live_resources() -> void:
 var _status_key := ""
 
 func _process(_dt: float) -> void:
-	if player == null or st_bar == null:
+	if not is_instance_valid(player) or st_bar == null:
 		return
 	if is_instance_valid(player.world) and is_instance_valid(pad):
 		player.world.layout_quest_point_labels(pad)
@@ -609,7 +617,7 @@ func _process(_dt: float) -> void:
 	_qaren_refresh_t -= _dt
 	if _qaren_refresh_t <= 0.0:
 		_qaren_refresh_t = 0.15
-		var local_text := QarenGuide.hud_text(player)
+		var local_text := _local_activity_text()
 		if local_text != _qaren_text:
 			_qaren_text = local_text
 			quest_l.text = Game.objective() if local_text.is_empty() else local_text

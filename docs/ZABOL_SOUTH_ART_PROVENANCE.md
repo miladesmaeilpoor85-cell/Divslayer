@@ -1,0 +1,9 @@
+# Zabol southern court art provenance
+
+Original village upper ground SVG unchanged (SHA-256 00c97e14ae30e23a4b39ae59d557d4d1706583308178a0cbb129f584992a6e08). Existing verified village grass material `village_ground.jpg` SHA-256 9cd4c799f45b632fc8ea56d77f23782dfcf2e2603b46c987531d993b3bfbdd4c reused for seam transition, existing separate caravanserai ground SHA-256 0e3140ff3e857ac1c6bb3fee95117481bfd65495af36adfa1620fef5b6162a76 checked as style reference, not baked into new raster. Existing verified badgir/dome/market/garden props retain native scale, house colliders match actual authored rectangles; no new paid artwork.
+
+New original materials supplied freely under CC0-1.0 by Poly Haven; https://polyhaven.com/license. Official 1K diffuse JPG downloaded and verified against API byte count and MD5, pinned SHA-256:
+- stone_floor: Dimitrios Savva; https://polyhaven.com/a/stone_floor; https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stone_floor/stone_floor_diff_1k.jpg; 911345 bytes; MD5 6dff94d7c1da0fd034ba714c249ec72f; SHA-256 e97eb20c1b7379a0326074991bdd3cb6a15a0af399bb6798a7f814051e0937e7.
+- sand_01: Rob Tuytel; https://polyhaven.com/a/sand_01; https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sand_01/sand_01_diff_1k.jpg; 485088 bytes; MD5 c914c8edb419f040e04224081a3f79a5; SHA-256 a73b90eaa6d675ef57e7d48a8cf23e1f412e353ab2e29cf73930b8ecd4e76875.
+
+Only derivative `zabol_south_ground.webp` shipped: 80408 bytes, SHA-256 56210bdb877c7365601d3750379043b0cbcf5b681e0c65165bfd8d2758ebc4fd, 900x700 (native logical 1x), decoded RGBA 2.40 MiB. Hand-authored paths and civic paving follow final actual room design; seam low walls align exact authored colliders and no fake hazards/triggers. SouthDistrictGround overlay at (0,650), no upper-map pixel replacement. Original source JPGs remain outside game payload. Offline CPU previews not native Android/game screenshots.
