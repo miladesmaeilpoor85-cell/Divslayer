@@ -1,0 +1,14 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/Items/page.png" id="1_page"]
+
+[node name="LostExpedition_page3" type="Node2D" groups=["pickups"]]
+position = Vector2(1240, 991)
+metadata/kind = "page3"
+metadata/key = "frostvale:8"
+
+[node name="PageArt" type="Sprite2D" parent="."]
+position = Vector2(-10.833333, -24)
+scale = Vector2(0.3611111, 0.3611111)
+texture = ExtResource("1_page")
+centered = false

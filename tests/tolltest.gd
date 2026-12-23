@@ -155,8 +155,27 @@ func run(m: Node) -> void:
 	var q = await camp_ready("warrior", "none")
 	check("no_strongbox_before_quest", npc_named("strongbox") == null)
 	check("ledger_in_camp", npc_named("ledger") != null)
+	var encounter: Node = main.world.toll_encounter
+	check("actual_toll_controller_scene", encounter.scene_file_path == "res://scenes/stages/controllers/thornwood_toll.tscn"
+		and encounter.get_parent() == main.world and encounter.world == main.world and encounter.parley_radius == 190.0)
+	check("actual_ledger_scene", npc_named("ledger").scene_file_path == "res://scenes/stages/thornwood_toll/ledger.tscn"
+		and npc_named("ledger").get_parent() == main.world.ysort and npc_named("ledger").position == Vector2(900, 300))
+	check("ledger_painted_and_interactive", npc_named("ledger").get_node("PaintedItem").texture.resource_path == "res://assets/art/Items/ledger.png"
+		and npc_named("ledger").has_node("TalkHint") and npc_named("ledger").has_node("Shadow"))
+	var old_controller: WeakRef = weakref(encounter)
+
 	q = await camp_ready("warrior", "active")
 	check("strongbox_in_camp", npc_named("strongbox") != null)
+	check("controller_replaced_only_on_map_change", old_controller.get_ref() == null and main.world.toll_encounter.world == main.world
+		and main.world.get_node("ThornwoodToll") == main.world.toll_encounter)
+	check("actual_strongbox_scene", npc_named("strongbox").scene_file_path == "res://scenes/stages/thornwood_toll/strongbox.tscn"
+		and npc_named("strongbox").get_parent() == main.world.ysort and npc_named("strongbox").position == Vector2(251, 282))
+	check("strongbox_painted_and_interactive", npc_named("strongbox").get_node("PaintedItem").texture.resource_path == "res://assets/art/Items/strongbox.png"
+		and npc_named("strongbox").has_node("TalkHint") and npc_named("strongbox").has_node("Shadow"))
+	check("one_hero_and_unique_stage_nodes", get_tree().get_nodes_in_group("player").size() == 1
+		and get_tree().get_nodes_in_group("npcs").filter(func(n): return n.get_meta("id", "") == "strongbox").size() == 1
+		and get_tree().get_nodes_in_group("npcs").filter(func(n): return n.get_meta("id", "") == "ledger").size() == 1)
+
 	var sb: Vector2 = npc_named("strongbox").global_position
 	check("strongbox_clear_of_walls", not main.world.is_blocked(sb) if main.world.has_method("is_blocked") else true)
 
@@ -166,6 +185,7 @@ func run(m: Node) -> void:
 	await frames(2)
 	check("ghost_how", Game.toll()["how"] == "ghost" and Game.toll_st() == "box", Game.toll())
 	check("strongbox_gone", npc_named("strongbox") == null)
+	check("controller_survives_pickup", is_instance_valid(main.world.toll_encounter) and npc_named("ledger") != null)
 	check("objective_back", Game.objective().find("Sindokht") >= 0, Game.objective())
 	check("compass_points_at_village", Game.quest_target().get("map", "") == "village")
 	Game.state["gold"] = 0
@@ -177,6 +197,7 @@ func run(m: Node) -> void:
 	await frames(3)
 	check("ghost_reward", int(Game.state["gold"]) == 150, Game.state["gold"])
 	check("quest_done", Game.toll_st() == "done")
+	check("toll_scene_not_in_village", main.world.toll_encounter == null and main.world.get_node_or_null("ThornwoodToll") == null)
 	var pot := {}
 	for it in Game.shop_catalog("merchant"):
 		if str(it.get("id", "")) == "hp_potion":

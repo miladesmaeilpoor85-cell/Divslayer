@@ -877,30 +877,18 @@ func _after_hesk() -> void:
 	else:
 		hud.shop.open("hesk")
 
-func _show_hesk_review() -> void:
-	if not Game.Ch2.expedition_review_pending():
-		return
-	hud.dialogue.choose(Game.Ch2.line("hesk"), Game.Ch2.line("h_case_prompt"), Game.Ch2.expedition_options(), "hesk")
-	hud.dialogue.chosen.connect(_pick_hesk_review, CONNECT_ONE_SHOT)
+const ExpeditionReviewScene = preload("res://scenes/stages/lost_expedition/hom_review.tscn")
 
-func _pick_hesk_review(i: int) -> void:
-	if not Game.Ch2.expedition_review_pending():
+func _show_hesk_review() -> void:
+	if not Game.Ch2.expedition_review_pending() or not is_instance_valid(world) or world.key != "frostvale":
 		return
-	var C = Game.Ch2
-	var who: String = C.line("hesk")
-	match i:
-		0, 2:
-			hud.dialogue.open(who, [C.line("h_case_road_hint" if i == 0 else "h_case_treasure_hint")], "hesk")
-			hud.dialogue.finished.connect(_show_hesk_review, CONNECT_ONE_SHOT)
-		1:
-			if C.expedition_solve():
-				_talk_hesk(who)
-		3:
-			hud.dialogue.open(C.line("page_title"), C.page_lines(1) + C.page_lines(2) + C.page_lines(3),
-				"", PackedInt32Array([1, 2, 3]))
-			hud.dialogue.finished.connect(_show_hesk_review, CONNECT_ONE_SHOT)
-		4:
-			hud.shop.open("hesk")  # Deferred, not declined; Hom still has news.
+	var review := world.get_node_or_null("LostExpeditionReview")
+	if review == null:
+		review = ExpeditionReviewScene.instantiate()
+		review.main = self
+		review.world = world
+		world.add_child(review)
+	review.show_review()
 
 ## (v0.23) Qaren, Kaveh's son, keeps watch at the camp on the Slopes of Damavand
 func _talk_qaren(who: String) -> void:

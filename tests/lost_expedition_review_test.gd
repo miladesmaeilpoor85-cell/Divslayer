@@ -53,6 +53,15 @@ func _expedition(loc: String) -> void:
 		if not is_instance_valid(item):
 			check("expedition_native_page_%d_%s" % [n, loc], false)
 			return
+		var art := item.get_node_or_null("PageArt") as Sprite2D
+		var duplicates := 0
+		for candidate in get_tree().get_nodes_in_group("pickups"):
+			if main.world.ysort.is_ancestor_of(candidate) and candidate.get_meta("kind", "") == "page%d" % n:
+				duplicates += 1
+		check("expedition_live_page_scene_%d_%s" % [n, loc], item.scene_file_path == "res://scenes/stages/lost_expedition/page%d.tscn" % n
+			and item.get_meta("key", "") == "frostvale:%d" % (5 + n) and duplicates == 1
+			and art != null and art.texture != null and art.texture.resource_path == "res://assets/art/Items/page.png"
+			and item.global_position == [Vector2(327, 183), Vector2(935, 186), Vector2(1240, 991)][n - 1])
 		var p: Node = main.player
 		var point: Vector2 = item.global_position
 		# The original first page abutted a tree collider. Approach from
@@ -70,6 +79,10 @@ func _expedition(loc: String) -> void:
 		check("expedition_native_page_%d_%s" % [n, loc], main.hud.dialogue.visible
 			and main.hud.dialogue.lines == C.page_lines(n) and C.hesk()["pages"] == page_count,
 			[p.global_position, point, C.hesk()])
+		var saved_page = Game.read_game_save(Game.SAVE_PATH)
+		check("expedition_legacy_page_key_saved_%d_%s" % [n, loc], typeof(saved_page) == TYPE_DICTIONARY
+			and "frostvale:%d" % (5 + n) in saved_page.state.get("picked", [])
+			and not is_instance_valid(_page(n)))
 		if main.hud.dialogue.visible:
 			var page_dialogue: Control = main.hud.dialogue
 			await frames(2)
@@ -93,6 +106,11 @@ func _expedition(loc: String) -> void:
 		return
 	await frames(3)
 	var d: Control = main.hud.dialogue
+	var review: Node = main.world.get_node_or_null("LostExpeditionReview")
+	var review_id: int = review.get_instance_id() if review != null else 0
+	check("expedition_live_review_scene_" + loc, review != null
+		and review.scene_file_path == "res://scenes/stages/lost_expedition/hom_review.tscn"
+		and d.chosen.is_connected(Callable(review, "_pick_review")))
 	var frame := get_viewport().get_visible_rect()
 	var choices_ok: bool = d.choosing() and d._choice_box.get_child_count() == 5
 	var widest := 0.0
@@ -118,6 +136,9 @@ func _expedition(loc: String) -> void:
 		and d.lines == [C.line("h_case_road_hint")] and C.expedition_review_pending()
 		and int(Game.state["gold"]) == purse)
 	await finish_dialogue()
+	var reopened_review: Node = main.world.get_node_or_null("LostExpeditionReview")
+	check("expedition_review_uses_same_scene_after_wrong_answer_" + loc, reopened_review != null
+		and reopened_review.get_instance_id() == review_id)
 	check("expedition_treasure_answer_has_its_own_feedback_" + loc, await _click_choice(2)
 		and d.lines == [C.line("h_case_treasure_hint")] and C.expedition_review_pending())
 	await finish_dialogue()

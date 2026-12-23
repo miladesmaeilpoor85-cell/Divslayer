@@ -18,11 +18,12 @@ signal lore_sheet(title: String, lines: Array, sheet: String)   # (v0.24) the sa
 
 const QuestStageScenes = preload("res://scripts/quest_stage_scene_registry.gd")
 const Sheets = preload("res://scripts/sheets.gd")
-const Toll = preload("res://scripts/toll.gd")
+const TollEncounterScene = preload("res://scenes/stages/controllers/thornwood_toll.tscn")
 const TrialScene = preload("res://scenes/stages/controllers/trial_of_embers.tscn")
 var trial: Node = null
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
+const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
 const Hazards = preload("res://scripts/hazards.gd")
@@ -36,7 +37,7 @@ const PropsFx = preload("res://scripts/fx/props_fx.gd")
 const Loot = preload("res://scripts/fx/loot.gd")
 const Compass = preload("res://scripts/fx/compass.gd")
 const Spells = preload("res://scripts/fx/spells.gd")
-const Shrine = preload("res://scripts/shrine.gd")
+const ShrineScenes = preload("res://scripts/shrine_scene_registry.gd")
 const ShrineArt = preload("res://scripts/fx/shrine_art.gd")
 var shrine: Node = null          # (v0.18) the puzzle of a shrine map
 const VaultScene = preload("res://scenes/stages/controllers/memory_vault.tscn")
@@ -280,7 +281,11 @@ func build(map_key: String) -> void:
 		var feet := Vector2(float(s["x"]) + float(d.get("w", 24)) * 0.5, float(s["y"]) + float(d.get("h", 24)))
 		if not Game.BOSS_CFG.has(str(s["type"])):
 			feet = _clear_feet(feet, float(d.get("w", 24)) * 0.5, minf(float(d.get("h", 24)), 18.0))
-		var se: Node = spawn_enemy(str(s["type"]), feet)
+		var se: Node
+		if not rush and not Game.rehearsal and StoryEncounterRegistry.has_encounter(key, spawn_type):
+			se = _spawn_story_boss(spawn_type)
+		else:
+			se = spawn_enemy(spawn_type, feet)
 		if not Game.testing and Game.lvl() >= 3 and not Game.BOSS_CFG.has(str(s["type"])) and key != "village" and randf() < Game.elite_chance():
 			var elite_pool: Array[String] = Game.elite_pool(key)
 			se.make_elite(elite_pool[randi() % elite_pool.size()])
@@ -290,9 +295,10 @@ func build(map_key: String) -> void:
 		trial.world = self
 		add_child(trial)
 	if key.begins_with("shrine_") and not Game.shrine_def(key).is_empty():
-		shrine = Shrine.new()
-		add_child(shrine)
-		shrine.setup(self)
+		shrine = ShrineScenes.instantiate_shrine(key)
+		if shrine != null:
+			add_child(shrine)
+			shrine.setup(self)
 	if not rush:
 		_camp_setup()
 		_items_setup()
@@ -775,6 +781,9 @@ func _ensure_q1_boss() -> void:
 	for enemy in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(enemy) and enemy.world == self and enemy.type == "boss" and not enemy.dead:
 			return
+	if not Game.rehearsal:
+		_spawn_story_boss("boss")
+		return
 	for spawn in _arr(data.get("enemySpawns")):
 		if str(spawn.get("type", "")) != "boss":
 			continue
@@ -820,6 +829,18 @@ func _clear_feet(feet: Vector2, hw: float, collision_h: float = 18.0) -> Vector2
 				return p
 	return feet
 
+
+## Story encounters use the actor's own authored Scene feet, not the
+## duplicate legacy JSON position. Enemy.setup still owns all combat stats.
+func _spawn_story_boss(type: String) -> Node:
+	var e := StoryEncounterRegistry.instantiate_encounter(key, type)
+	if e == null:
+		return null # fail closed rather than silently spawning a replacement
+	var authored_feet := e.position
+	e.setup(type, key, authored_feet, self)
+	ysort.add_child(e)
+	stats["enemies"] += 1
+	return e
 
 func spawn_enemy(type: String, feet: Vector2) -> Node:
 	var e: Node = Boss.new() if Game.BOSS_CFG.has(type) else Enemy.new()
@@ -1075,9 +1096,18 @@ func burst(pos: Vector2, color: Color, n := 10, speed := 120.0) -> void:
 
 
 # ---------------------------------------------------------------- Thornwood camp: Sindokht's strongbox, Ashkbus's ledger (v0.9)
-var camp_noticed := false      # someone in the camp has seen the hero
-var parleying := false         # the parley box is open
-var truce := false             # a deal holds: the camp lets the hero walk
+var toll_encounter: Node
+# Compatibility accessors for the existing Main/combat integration: all
+# encounter-local state belongs to the stage scene, not a second copy in World.
+var camp_noticed: bool:
+	get: return toll_encounter.camp_noticed if toll_encounter != null else false
+	set(value):
+		if toll_encounter != null:
+			toll_encounter.camp_noticed = value
+var parleying: bool:
+	get: return toll_encounter.parleying if toll_encounter != null else false
+var truce: bool:
+	get: return toll_encounter.truce if toll_encounter != null else false
 
 func camp_foes() -> Array:
 	var out := []
@@ -1095,67 +1125,16 @@ func varga():
 func _camp_setup() -> void:
 	if key != "camp":
 		return
-	for it in _arr(data.get("items")):
-		var kind := str(it.get("type", ""))
-		if kind == "strongbox" and Game.toll_st() != "active":
-			continue
-		if kind == "ledger" and bool(Game.toll().get("ledger", false)):
-			continue
-		_pickup(kind, it)
-	# A committed fight survives leaving and re-entering the camp; restore hostility, not another parley.
-	var how := str(Game.toll().get("how", ""))
-	var fight_started := bool(Game.toll().get("fight_started", false))
-	if fight_started:
-		camp_noticed = true
-		raise_alarm()
-	elif Game.toll_st() in ["active", "box"] and bool(Game.toll().get("truce", false)):
-		# The paid-for safe passage still holds while carrying the box.
-		_set_truce(true)
-	if how == "dragon" or how == "fight" or Game.is_defeated("captain") or Game.toll_st() == "done":
-		scatter(false)
-	if Game.toll_st() == "done":
-		tip("camp_abandoned", Toll.line("abandoned"), Toll.line("abandoned"))
-	elif Game.toll_st() == "active":
-		tip("camp_danger", Toll.line("low_level"), Toll.line("low_level"))
+	toll_encounter = TollEncounterScene.instantiate()
+	add_child(toll_encounter)
+	toll_encounter.setup(self)
 
-func _pickup(kind: String, it: Dictionary) -> void:
-	var node := Node2D.new()
-	node.position = Vector2(float(it["x"]) + float(it.get("w", 24)) * 0.5, float(it["y"]) + float(it.get("h", 20)))
-	node.add_to_group("npcs")
-	var tex = load("res://assets/art/Items/%s.png" % kind)
-	if tex:
-		var spr := Sprite2D.new()
-		spr.texture = tex
-		spr.centered = false
-		var sc: float = 34.0 / float(tex.get_width())
-		spr.scale = Vector2(sc, sc)
-		spr.position = Vector2(-tex.get_width() * sc * 0.5, -tex.get_height() * sc + 2)
-		node.add_child(spr)
-	Fx.shadow_for(node, 26, 14, 0.3)
-	var nm: String = Game.t("Sindokht's strongbox", "صندوقچهٔ سیندخت") if kind == "strongbox" else Toll.line("ledger_title")
-	node.set_meta("id", kind)
-	node.set_meta("name_en", nm)
-	var th := Node2D.new()
-	th.name = "TalkHint"
-	th.position = Vector2(0, -50)
-	th.z_index = 5
-	th.visible = false
-	th.draw.connect(_draw_talk_hint.bind(th))
-	node.add_child(th)
-	_talk_hints.append(th)
-	ysort.add_child(node)
-	stats["npcs"] += 1
 
 func remove_pickup(kind: String) -> void:
 	for n in get_tree().get_nodes_in_group("npcs"):
 		if is_instance_valid(n) and str(n.get_meta("id", "")) == kind and ysort.is_ancestor_of(n):
 			_talk_hints = _talk_hints.filter(func(h): return is_instance_valid(h) and h.get_parent() != n)
 			n.queue_free()
-
-func _set_truce(on: bool) -> void:
-	truce = on
-	for e in camp_foes():
-		e.parley = on
 
 ## A spotted hero alerts nearby allies; the Thornwood camp then applies its special parley rules.
 func on_notice(source: Node) -> void:
@@ -1167,11 +1146,8 @@ func on_notice(source: Node) -> void:
 				continue
 			if ally.global_position.distance_to(origin) <= 230.0 and ally.has_method("hear_alarm"):
 				ally.hear_alarm(p.global_position)
-	if key != "camp":
-		return
-	camp_noticed = true
-	if Game.toll_st() == "active" and not truce and not parleying and not bool(Game.toll().get("fight_started", false)) and varga() != null and str(Game.toll().get("how", "")) == "":
-		_start_parley()
+	if toll_encounter != null:
+		toll_encounter.noticed()
 
 
 ## Only one nearby ranged foe may launch in a short volley window. Its shot gives
@@ -1209,75 +1185,50 @@ func _order_flankers(shooter: Node) -> void:
 		side *= -1.0
 
 func _camp_tick() -> void:
-	if key != "camp" or parleying or truce or bool(Game.toll().get("fight_started", false)) or Game.toll_st() != "active" or str(Game.toll().get("how", "")) != "":
-		return
-	var v = varga()
-	var p = get_tree().get_first_node_in_group("player")
-	if v != null and p != null and p.world == self and not p.dead and v.global_position.distance_to(p.global_position) < 190.0:
-		camp_noticed = true
-		_start_parley()
+	if toll_encounter != null:
+		toll_encounter.tick()
 
-func _start_parley() -> void:
-	parleying = true
-	_set_truce(true)
-	parley_started.emit()
-
-## the player picked an answer: the main scene applies it and calls this to settle the camp
 func parley_done(how: String) -> void:
-	parleying = false
-	if how == "fight":
-		_set_truce(false)
-		for e in camp_foes():
-			e.alert = true
-			e.rally = true
-	elif how == "dragon":
-		scatter(true)
-	else:
-		Game.toll()["truce"] = true     # the deal holds
-		_set_truce(true)
+	if toll_encounter != null:
+		toll_encounter.parley_done(how)
 
 func truce_broken() -> void:
-	if not truce:
-		return
-	truce = false
-	Game.toll()["truce"] = false
-	var st := Game.toll_st()
-	if st == "active":
-		Game.toll()["how"] = ""
-	if st in ["active", "box"]:
-		# Persist violence, but keep the resolved strongbox method after pickup.
-		Game.toll()["fight_started"] = true
-		Game.save_game()
-	for e in camp_foes():
-		e.parley = false
-		e.alert = true
-		e.rally = true
-	float_text(get_tree().get_first_node_in_group("player").global_position + Vector2(0, -60), Toll.line("thief"), Color(1, 0.55, 0.45))
+	if toll_encounter != null:
+		toll_encounter.truce_broken()
 
-## the hero lifted the box in plain sight (not a deal, not a ghost): the whole camp turns on him
 func raise_alarm() -> void:
-	_set_truce(false)
-	for e in camp_foes():
-		e.alert = true
-		e.rally = true
+	if toll_encounter != null:
+		toll_encounter.raise_alarm()
 
-## the camp empties: the bandits run off and fade away
 func scatter(animated := true) -> void:
-	_set_truce(false)
-	for e in camp_foes():
-		e.parley = false
-		e.dead = true
-		e.remove_from_group("enemies")
-		var tw: Tween = e.create_tween()
-		tw.tween_property(e, "modulate:a", 0.0, 0.8 if animated else 0.01)
-		tw.tween_callback(e.queue_free)
-	if animated:
-		float_text(get_tree().get_first_node_in_group("player").global_position + Vector2(0, -60), Toll.line("run"), Color(1, 0.9, 0.6))
+	if toll_encounter != null:
+		toll_encounter.scatter(animated)
 
 
 # ---------------------------------------------------------------- things lying about the map (v0.10): walk over them
 const PICKUP_KINDS := ["potion", "mana_potion", "greater_potion", "herb", "obsidian", "frost_scroll", "relic", "relic_frost", "relic_essence", "chest",
 	"page1", "page2", "page3", "glen_supply"]
+
+const EXPEDITION_PAGE_SCENES := {
+	"page1": preload("res://scenes/stages/lost_expedition/page1.tscn"),
+	"page2": preload("res://scenes/stages/lost_expedition/page2.tscn"),
+	"page3": preload("res://scenes/stages/lost_expedition/page3.tscn"),
+}
+
+## Keep the original pickup group/key and the common walk-over interaction.
+## Validate scene placement against the unchanged legacy item row/ordinal.
+func _expedition_page(kind: String, it: Dictionary, index: int) -> void:
+	var scene: PackedScene = EXPEDITION_PAGE_SCENES[kind]
+	var node := scene.instantiate() as Node2D
+	var feet := Vector2(float(it["x"]) + float(it.get("w", 24)) * 0.5, float(it["y"]) + float(it.get("h", 24)))
+	if node == null or node.get_meta("kind", "") != kind or node.get_meta("key", "") != "%s:%d" % [key, index] \
+			or node.position != feet or not node.is_in_group("pickups") or not node.has_node("PageArt"):
+		push_error("Lost Expedition page scene does not match legacy item " + kind)
+		if node != null:
+			node.free()
+		return
+	Fx.shadow_for(node, 20, 10, 0.3)
+	ysort.add_child(node)
 
 func _items_setup() -> void:
 	var arr := _arr(data.get("items"))
@@ -1286,6 +1237,9 @@ func _items_setup() -> void:
 		var it: Dictionary = arr[i]
 		var kind := str(it.get("type", ""))
 		if not PICKUP_KINDS.has(kind) or picked.has("%s:%d" % [key, i]):
+			continue
+		if key == "frostvale" and EXPEDITION_PAGE_SCENES.has(kind):
+			_expedition_page(kind, it, i)
 			continue
 		var node := Node2D.new()
 		node.position = Vector2(float(it["x"]) + float(it.get("w", 24)) * 0.5, float(it["y"]) + float(it.get("h", 24)))

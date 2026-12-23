@@ -22,6 +22,11 @@ extends "res://scripts/enemy.gd"
 ##                   a sword sweep, the chains lashing out as a shockwave, rocks shaken from the cave roof; he calls
 ##                   his serpents. The chains hold him near his lair: one breaks at each phase, and his reach grows.
 
+# Only authored story encounter scenes set these. Generic Boss.new(),
+# practice/trial summons and Rush memories remain independent.
+@export var scene_encounter_map := ""
+@export var scene_encounter_type := ""
+
 const STAG_MAX := 100.0
 
 var cfg := {}

@@ -36,6 +36,8 @@ const TIMED_SEC := 9.0
 const SOLID_TYPES := ["altar", "door", "cracked", "brazier", "source", "bramble", "tablet", "block", "lever", "barrel", "frost",
 	"storm", "target", "mirror", "icewall", "emitter"]
 
+@export var scene_shrine_key := ""
+
 var world: Node = null
 var key := ""
 var def := {}
@@ -74,6 +76,30 @@ var _alarm := 0.0
 var _harmony_t := 0.0
 var _gallery_save_blocked := false
 
+## Resolve each authored marker back to its existing immutable puzzle rule.
+## Marker positions/sizes are used in live piece creation, while cell and
+## puzzle-specific fields stay in the data. Fail closed on editor/data drift.
+func authored_piece_definitions(original: Array) -> Array:
+	var anchors := get_node_or_null("PieceAnchors") as Node2D
+	if anchors == null or anchors.get_child_count() != original.size():
+		return []
+	var result: Array = []
+	for i in original.size():
+		var marker := anchors.get_child(i) as Marker2D
+		var src: Dictionary = original[i]
+		var expected := Vector2(float(src["x"]), float(src["y"]))
+		var size := Vector2(float(src["w"]), float(src["h"]))
+		if marker == null or int(marker.get_meta("piece_index", -1)) != i or str(marker.get_meta("piece_kind", "")) != str(src["t"]) or str(marker.get_meta("piece_id", "")) != str(src.get("id", "")) or not marker.position.is_equal_approx(expected) or not (marker.get_meta("piece_size", Vector2.ZERO) as Vector2).is_equal_approx(size):
+			return []
+		var piece := src.duplicate(true)
+		piece["x"] = marker.position.x
+		piece["y"] = marker.position.y
+		var authored_size: Vector2 = marker.get_meta("piece_size")
+		piece["w"] = authored_size.x
+		piece["h"] = authored_size.y
+		result.append(piece)
+	return result
+
 func setup(w: Node) -> void:
 	world = w
 	key = str(w.key)
@@ -84,17 +110,11 @@ func setup(w: Node) -> void:
 	st = Game.shrine(key)
 	door_open = bool(st.get("door", false))
 	door_k = 1.0 if door_open else 0.0
-	floor_node = Node2D.new()
-	floor_node.name = "ShrineFloor"
-	floor_node.z_index = -8
+	floor_node = get_node("ShrineFloor") as Node2D
+	beam_node = get_node("Beam") as Node2D
 	floor_node.draw.connect(_draw_floor)
-	add_child(floor_node)
-	beam_node = Node2D.new()
-	beam_node.name = "Beam"
-	beam_node.z_index = 3
 	beam_node.material = Tex.add_material()
 	beam_node.draw.connect(_draw_beam)
-	add_child(beam_node)
 	# water from the layout: deep (impassable until frozen) and shallow pools
 	for y in layout.size():
 		var row: String = layout[y]
@@ -104,7 +124,7 @@ func setup(w: Node) -> void:
 				water[Vector2i(x, y)] = {"kind": "deep", "ice": 0.0, "solid": _solid(cell_rect(Vector2i(x, y)))}
 			elif ch == "w":
 				water[Vector2i(x, y)] = {"kind": "shallow"}
-	for o in Game.map_data(key).get("v16objs", []):
+	for o in authored_piece_definitions(Game.map_data(key).get("v16objs", [])):
 		_piece(o)
 	for k in def.get("sentinels", {}):
 		var c: Array = str(k).split(",")

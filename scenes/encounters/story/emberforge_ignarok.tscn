@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/boss.gd" id="1_boss"]
+
+[node name="Enemy_ignarok" type="CharacterBody2D"]
+position = Vector2(656, 234)
+script = ExtResource("1_boss")
+scene_encounter_map = "emberforge"
+scene_encounter_type = "ignarok"

@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/toll_encounter.gd" id="1_toll"]
+
+[node name="ThornwoodToll" type="Node"]
+script = ExtResource("1_toll")
+parley_radius = 190.0
