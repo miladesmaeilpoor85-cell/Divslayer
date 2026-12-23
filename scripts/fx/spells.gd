@@ -29,9 +29,13 @@ func setup(w: Node, parent: Node) -> void:
 
 # ---------------------------------------------------------------- spawning
 func shoot(id: String, from: Vector2, dir: Vector2, d: Dictionary, dmg: float) -> void:
-	shots.append({"id": id, "p": from, "v": dir.normalized() * float(d.get("speed", 500.0)), "left": float(d.get("range", 400.0)),
+	var s := {"id": id, "p": from, "v": dir.normalized() * float(d.get("speed", 500.0)), "left": float(d.get("range", 400.0)),
 		"dmg": dmg, "col": d.get("col", Color(1, 1, 1)), "size": float(d.get("size", 1.0)), "pierce": bool(d.get("pierce", false)),
-		"hit": {}, "status": str(d.get("status", "")), "sec": float(d.get("sec", 0.0)), "trail": []})
+		"hit": {}, "status": str(d.get("status", "")), "sec": float(d.get("sec", 0.0)), "trail": []}
+	if id == "arrow" and d.has("roadward_token") and bool(d.get("roadward_hidden", false)):
+		s["roadward_token"] = int(d["roadward_token"])
+		s["roadward_hidden"] = true
+	shots.append(s)
 
 ## a jagged electric line through the given points
 func lightning(pts: Array, col: Color, life := 0.28, w := 3.0) -> void:
@@ -87,6 +91,10 @@ func _step_shots(dt: float) -> void:
 	var keep: Array = []
 	var foes := world.get_tree().get_nodes_in_group("enemies")
 	for s in shots:
+		if s.has("roadward_token"):
+			var roadward = world.get("roadward")
+			if not is_instance_valid(roadward) or not is_instance_valid(caster) or not is_instance_valid(caster.player) or not roadward.accepts_arrow(caster.player, int(s["roadward_token"])):
+				continue
 		var alive := true
 		# two sub-steps a frame so a fast lance never skips a small foe
 		for sub in 2:
@@ -125,6 +133,10 @@ func _step_shots(dt: float) -> void:
 					s["hit"][e.get_instance_id()] = true
 					if caster:
 						caster.hit(e, float(s["dmg"]), (s["v"] as Vector2).normalized(), str(s["status"]), float(s["sec"]))
+						if s["id"] == "arrow" and s.has("roadward_token") and bool(s.get("roadward_hidden", false)):
+							var roadward = world.get("roadward")
+							if is_instance_valid(roadward) and is_instance_valid(e):
+								roadward.on_arrow_hit(e, s)
 					if world.fx:
 						world.fx.emit("shine", s["p"], 6, s["col"], -(s["v"] as Vector2), 70.0, 120.0)
 					hit_one = true

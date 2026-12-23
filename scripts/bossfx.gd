@@ -205,6 +205,18 @@ func shoot(en: Node, n: int, speed: float, mult: float, col: Color, applies := "
 		var a := float(i) / n * TAU + off
 		shots.append({"pos": c, "v": Vector2.from_angle(a) * speed * Game.PXS, "life": 1.8, "dmg": dmg, "col": col, "applies": applies, "src": _src(en) + ":bolt"})
 
+## Road-Ward practice bolt: ordinary visible projectile and real wall/body
+## collisions, but a stale attempt or unwarded hero must never suffer damage.
+func roadward_bolt(from: Vector2, to: Vector2, token: int) -> void:
+	var hero := player()
+	var roadward = world.get("roadward")
+	if not is_instance_valid(hero) or not is_instance_valid(roadward) or not roadward.accepts_ritual_bolt(hero, token):
+		return
+	if from.is_equal_approx(to):
+		return
+	shots.append({"pos": from, "v": from.direction_to(to) * 220.0, "life": 2.0, "dmg": 1.0,
+		"col": Color(1.0, 0.82, 0.42), "applies": "", "src": "roadward:ritual_bolt", "roadward_token": token})
+
 func pool(center: Vector2, size: float, life: float, type := "poison", en: Node = null, mult := 0.0, status: Array = []) -> void:
 	var damaging := en != null and mult > 0.0
 	pools.append({"rect": Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size)), "life": life, "max": life,
@@ -301,16 +313,38 @@ func _physics_process(dt: float) -> void:
 		var pl := player()
 		var body: Rect2 = pl.body_rect() if pl else Rect2()
 		for s in shots:
+			var roadward = null
+			if s.has("roadward_token"):
+				roadward = world.get("roadward")
+				if not is_instance_valid(pl) or not is_instance_valid(roadward) or not roadward.accepts_ritual_bolt(pl, int(s["roadward_token"])):
+					s["life"] = 0.0
+					continue
 			s["pos"] = s["pos"] + s["v"] * dt
 			s["life"] = float(s["life"]) - dt
 			if float(s["life"]) <= 0.0:
+				if is_instance_valid(roadward):
+					roadward.on_ritual_bolt_miss(int(s["roadward_token"]))
 				continue
 			var box := Rect2(s["pos"] - Vector2(3, 3), Vector2(6, 6))
 			if world.wall_hit(box):
 				s["life"] = 0.0
+				if is_instance_valid(roadward):
+					roadward.on_ritual_bolt_miss(int(s["roadward_token"]))
 				world.burst(s["pos"], s["col"], 3, 60.0)
 			elif pl and not pl.dead and box.intersects(body):
 				s["life"] = 0.0
+				if is_instance_valid(roadward):
+					# Let the actual Simorgh ward consume this hit, never bypass
+					# its native hit processing and never provoke real HP damage.
+					var ward_before: float = pl.ward_t
+					var hp_before: float = Game.hp
+					if ward_before > 0.0 and pl.invuln <= 0.0:
+						pl.take_hit(1.0)
+						roadward.on_ritual_bolt_hit(pl, int(s["roadward_token"]), ward_before, hp_before)
+					else:
+						roadward.on_ritual_bolt_miss(int(s["roadward_token"]))
+					world.burst(s["pos"], s["col"], 5, 80.0)
+					continue
 				var h0: float = Game.hp
 				pl.take_hit(float(s["dmg"]))
 				cur_src = s["src"]

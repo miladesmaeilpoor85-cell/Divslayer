@@ -848,7 +848,9 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		world.training.strike(box, fv, heavy)
 
 	var landed := false
+	var real_landed := false
 	var any_crit := false
+	var real_crit := false
 	var stabbed := false
 	var impact_pos := body_c + fv * (reach * 0.72)
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -857,31 +859,38 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		if box.intersects(e.hit_rect()):
 			var crit := randf() < Game.crit_chance()
 			var dmg: float = Game.atk() * multiplier * ((2.3 if Game.cls == "rogue" else 2.0) if crit else 1.0)
+			var effigy := bool(e.get("roadward_effigy"))
 			if sneak_attack and not e.is_in_group("bosses") and not bool(e.get("alert")):
 				dmg *= 3.0
-				backstabs += 1
-				Game.Ach.add("backstabs")
-				stabbed = true
+				if not effigy:
+					backstabs += 1
+					Game.Ach.add("backstabs")
+					stabbed = true
 				world.float_text(e.global_position + Vector2(0, -e.box.y - 22), Game.t("Backstab!", "ضربهٔ از پشت!"), Color(1, 0.55, 0.35), true)
 			e.hurt(dmg, crit, fv * (2.2 if heavy else 1.0), heavy)
 			impact_pos = e.center()
+			landed = true
+			any_crit = any_crit or crit
+			if effigy:
+				continue
+			real_landed = true
+			real_crit = real_crit or crit
 			if crit:
 				Game.Ach.add("crits")
 			var steal := Gear.sum("lifesteal")
 			if steal > 0.0:
 				Game.hp = min(Game.max_hp(), Game.hp + dmg * steal)
 			_procs(e)
-			landed = true
-			any_crit = any_crit or crit
 	swings += 1
 	if stabbed:
 		Game.add_ult(4.0)
 	if landed:
-		hits_landed += 1
+		if real_landed:
+			hits_landed += 1
+			Game.mp = min(Game.max_mp(), Game.mp + Game.Skills.MP_PER_HIT)
+			Game.add_ult(3.0 + (2.0 if heavy else 0.0) + (2.0 if real_crit else 0.0))
 		if world.fx:
 			world.fx.class_impact(impact_pos, fv, str(Game.cls), heavy)
-		Game.mp = min(Game.max_mp(), Game.mp + Game.Skills.MP_PER_HIT)
-		Game.add_ult(3.0 + (2.0 if heavy else 0.0) + (2.0 if any_crit else 0.0))
 		Sfx.play("crit" if any_crit else "hit")
 		world.hitstop(0.08 if heavy else (0.05 if any_crit else 0.028))
 		if heavy or any_crit:
@@ -1360,12 +1369,22 @@ func signature() -> void:
 			var dir: Vector2 = caster.aim_dir(380.0) if steer == Vector2.ZERO else steer
 			facing = _dir_name(dir)
 			var hidden := sneaking
+			# Snapshot the active trial and hidden launch before sneak_end exposes
+			# the Rogue. Native projectile collision (not casting) proves the hit.
+			var shot_context: Dictionary = {}
+			var roadward = world.get("roadward")
+			if is_instance_valid(roadward):
+				shot_context = roadward.arrow_context(self, hidden)
 			var dmg: float = Game.atk() * Game.melee_mul() * 1.3 * (3.0 if hidden else 1.0)
 			if hidden:
 				sneak_end()
 				world.float_text(c + Vector2(0, -34), Game.t("From hiding!", "از نهان!"), Color(0.8, 1.0, 0.7))
 			if world.get("spells") and world.spells:
-				world.spells.shoot("arrow", c + dir * 14.0, dir, {"speed": 760.0, "range": 460.0, "col": col, "size": 0.9}, dmg)
+				var shot := {"speed": 760.0, "range": 460.0, "col": col, "size": 0.9}
+				if shot_context.has("roadward_token") and bool(shot_context.get("roadward_hidden", false)):
+					shot["roadward_token"] = int(shot_context["roadward_token"])
+					shot["roadward_hidden"] = true
+				world.spells.shoot("arrow", c + dir * 14.0, dir, shot, dmg)
 			Sfx.play("swing", -3.0, 0.15)
 		"fire":
 			fire_t = 4.0
@@ -1376,6 +1395,9 @@ func signature() -> void:
 	Game.vibrate(14, 0.6)
 	if world.get("training") and world.training:
 		world.training.on_sig()
+	var roadward = world.get("roadward")
+	if is_instance_valid(roadward):
+		roadward.on_signature(self, str(s["id"]))
 
 ## Rostam's lasso: the nearest foe ahead (within 230) is dragged to the hero's feet and stunned; a boss only staggers
 func _lasso(c: Vector2, col: Color) -> void:
@@ -1420,6 +1442,9 @@ func _lasso(c: Vector2, col: Color) -> void:
 		var pull: Vector2 = (c - best.center())
 		best.knock = pull.normalized() * clamp((pull.length() - 40.0) * 7.0, 0.0, 1100.0) * best.knock_mult
 		best.apply_status("stun", 1.2, 1.0)
+		var roadward = world.get("roadward")
+		if is_instance_valid(roadward):
+			roadward.on_lasso_contact(self, best)
 	Sfx.play("heavy", -5.0, 0.1)
 	world.shake(2.5)
 

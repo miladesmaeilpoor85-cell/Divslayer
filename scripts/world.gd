@@ -31,6 +31,8 @@ const HighlandScene = preload("res://scenes/stages/controllers/highland_patrol.t
 var highland: Node = null
 const BellowsScene = preload("res://scenes/stages/controllers/emberforge_bellows.tscn")
 var bellows: Node = null
+const RoadwardScene = preload("res://scenes/stages/controllers/roadward.tscn")
+var roadward: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -322,6 +324,12 @@ func build(map_key: String) -> void:
 			shrine.setup(self)
 	if not rush:
 		_camp_setup()
+		if key=="camp" and Game.roadward_open():
+			roadward=RoadwardScene.instantiate()
+			add_child(roadward)
+			roadward.setup(self)
+			if not Game.roadward_claimed():
+				tip("roadward","Optional: guard the reclaimed road at the northern ward.","اختیاری: در نشان شمالی از راه آزادشده نگهبانی کن.")
 		_items_setup()
 	_update_markers()
 	Game.stats_changed.connect(_update_markers)
@@ -968,6 +976,8 @@ func hazard_hits(body: Rect2, dt: float) -> Array:
 			out.append(h["type"])
 	if is_instance_valid(reedward):
 		out.append_array(reedward.hazard_hits(body, dt))
+	if is_instance_valid(roadward):
+		out.append_array(roadward.hazard_hits(body,dt))
 	return out
 
 func in_grass(feet: Vector2) -> bool:
@@ -977,6 +987,8 @@ func in_grass(feet: Vector2) -> bool:
 	return false
 
 func on_ice(body: Rect2) -> bool:
+	if is_instance_valid(roadward) and roadward.on_ice(body):
+		return true
 	for h in hazards:
 		if h["type"] == "ice" and body.intersects(h["rect"]):
 			return true
@@ -1093,7 +1105,7 @@ var truce: bool:
 func camp_foes() -> Array:
 	var out := []
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if is_instance_valid(e) and not e.dead and e.world == self:
+		if is_instance_valid(e) and not e.dead and e.world == self and not bool(e.get("roadward_effigy")):
 			out.append(e)
 	return out
 
@@ -1119,6 +1131,8 @@ func remove_pickup(kind: String) -> void:
 
 ## A spotted hero alerts nearby allies; the Thornwood camp then applies its special parley rules.
 func on_notice(source: Node) -> void:
+	if is_instance_valid(source) and bool(source.get("roadward_effigy")):
+		return
 	var p = get_tree().get_first_node_in_group("player")
 	if p != null and p.world == self and not p.dead:
 		var origin: Vector2 = source.global_position if is_instance_valid(source) else p.global_position

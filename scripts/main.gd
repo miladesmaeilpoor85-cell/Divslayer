@@ -546,6 +546,11 @@ func _on_interact(npc: Node) -> void:
 			var pages: Array = result.get("pages", [str(result.get("text", ""))])
 			if crypt_lesson:
 				_open_crypt_lesson(title, pages, 0)
+			elif bool(result.get("roadward_choice",false)):
+				_open_roadward_choice(title,str(result.get("text","")))
+			elif bool(result.get("roadward_toast",false)):
+				if not str(result.get("text","")).is_empty():
+					hud.toast(str(result["text"]),"check" if bool(result.get("advanced",false)) else "lock")
 			elif bool(result.get("bellows_reset_choice", false)):
 				_open_bellows_reset(title, str(result.get("text", "")))
 			elif bool(result.get("bellows_toast", false)):
@@ -651,6 +656,26 @@ func _after_alborz_scout(active_world: Node) -> void:
 		Sfx.play("quest", -2.0)
 	hud.refresh()
 
+
+var _roadward_choice_call: Callable
+
+func _open_roadward_choice(title: String,prompt: String) -> void:
+	var options := [
+		{"label":Game.t("Try / retry: ","آغاز / تلاش دوباره: ")+Game.Skills.sig_name(),"ok":true},
+		{"label":Game.t("Ground the two stones","استوار کردن دو سنگ"),"ok":true},
+		{"label":Game.t("Cancel attempt","لغو تلاش"),"ok":true},
+	]
+	if _roadward_choice_call.is_valid() and hud.dialogue.chosen.is_connected(_roadward_choice_call):
+		hud.dialogue.chosen.disconnect(_roadward_choice_call)
+	hud.dialogue.choose(title,prompt,options,"")
+	_roadward_choice_call=_on_roadward_choice.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_roadward_choice_call,CONNECT_ONE_SHOT)
+
+func _on_roadward_choice(index: int, from_world: Node, serial: int) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial:
+		return
+	if Game.roadward_choose(index):
+		hud.refresh()
 
 var _bellows_reset_call: Callable
 

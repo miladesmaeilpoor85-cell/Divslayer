@@ -145,6 +145,6 @@ func run(m: Node) -> void:
 	Game.state["caravan_relay"]="done"
 	Game.stats_changed.emit()
 	live_stage("caravan_relay_done",[])
-	check("twenty_six_point_scenes_covered", keys.size()==26)
+	check("twenty_nine_point_scenes_covered", keys.size()==29)
 	print("STAGE_SCENE_RESULT ", checks, " checks, failures=", failures)
 	get_tree().quit(0 if failures==0 else 1)

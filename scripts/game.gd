@@ -710,6 +710,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "camp" and point.get("kind") == "roadward":
+		return _roadward_point_available(point_id)
 	if map_key == "emberforge" and point.get("kind") == "three_bellows":
 		return _bellows_point_available(point_id)
 	if map_key == "alborz_highland" and point.get("kind") == "highland_patrol":
@@ -738,6 +740,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "camp" and point.get("kind") == "roadward":
+		return _roadward_interact(point_id,title,message)
 	if map_key == "emberforge" and point.get("kind") == "three_bellows":
 		return _bellows_interact(point_id,title,message)
 	if map_key == "alborz_highland" and point.get("kind") == "highland_patrol":
@@ -903,6 +907,81 @@ func caravan_commit_choice(choice: String) -> bool:
 	var fund := caravan_fund()
 	fund["choice"] = choice
 	return _caravan_save(fund)
+
+# Optional post-Toll rite. Local attempts reset on departure; only the claimed reward is durable.
+func roadward_open() -> bool:
+	return toll_st()=="done" and fight.is_empty() and rush.is_empty() and not bool(get("rehearsal"))
+
+func roadward_claimed() -> bool:
+	return state.get("roadward_claimed",false)==true
+
+func _roadward_controller() -> Node:
+	var hero := get_tree().get_first_node_in_group("player")
+	if not roadward_open() or not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key!="camp" or str(state.get("map",""))!="camp":
+		return null
+	return hero.world.roadward
+
+func _roadward_point_available(id: String) -> bool:
+	if not roadward_open() or roadward_claimed():
+		return false
+	if id=="roadward_console":
+		return true
+	var ctl := _roadward_controller()
+	return is_instance_valid(ctl) and ctl.stone_available(id)
+
+func _roadward_near(id: String) -> bool:
+	var hero := get_tree().get_first_node_in_group("player")
+	var point := quest_point_definition("camp",id)
+	return is_instance_valid(_roadward_controller()) and not point.is_empty() and hero.global_position.distance_to(Vector2(float(point["x"]),float(point["y"])))<52.0
+
+func roadward_choose(index: int) -> bool:
+	var ctl := _roadward_controller()
+	return index in [0,1,2] and is_instance_valid(ctl) and _roadward_near("roadward_console") and ctl.begin(index)
+
+func _roadward_claim(ctl: Node) -> bool:
+	if roadward_claimed() or ctl.phase!="solved" or not _roadward_near("roadward_console"):
+		return false
+	var hero := get_tree().get_first_node_in_group("player")
+	var old_gold := int(state.get("gold",0))
+	var old_x: Variant=state.get("x")
+	var old_y: Variant=state.get("y")
+	var had_claim := state.has("roadward_claimed")
+	var old_claim: Variant=state.get("roadward_claimed")
+	state["roadward_claimed"]=true
+	state["gold"]=old_gold+15
+	state["x"]=hero.global_position.x
+	state["y"]=hero.global_position.y
+	if not try_save_game():
+		if had_claim: state["roadward_claimed"]=old_claim
+		else: state.erase("roadward_claimed")
+		state["gold"]=old_gold
+		state["x"]=old_x
+		state["y"]=old_y
+		return false
+	ctl.mark_done()
+	return true
+
+func _roadward_interact(id: String,title: String,message: String) -> Dictionary:
+	var ctl := _roadward_controller()
+	if not is_instance_valid(ctl) or not _roadward_near(id) or not _roadward_point_available(id):
+		return {}
+	if id=="roadward_console":
+		if ctl.phase=="solved":
+			var ok := _roadward_claim(ctl)
+			message=t("The road is guarded. +15 gold.","راه ایمن شد؛ ۱۵ سکهٔ زر.") if ok else t("Reward not saved; try again.","پاداش ثبت نشد؛ دوباره تلاش کن.")
+			return {"title":title,"text":message,"advanced":ok,"roadward_toast":true}
+		var hint := {
+			"warrior":t("South: stand at the lower mark and Lasso the effigy into the ring.","جنوب: روی نشان پایین بایست و با کمند پیکر را به حلقه بکش."),
+			"mage":t("Southeast: stand on the disc; absorb the bolt with Simorgh's Feather.","جنوب‌شرق: روی دایره بایست و پرتابه را با پر سیمرغ جذب کن."),
+			"rogue":t("West: Sneak in grass and hit the sentinel with Khadang Arrow.","غرب: در علف پنهان شو و با تیر خدنگ به نگهبان بزن."),
+			"paladin":t("Southwest: start on the west bank; Fire-walk across the frost strip.","جنوب‌غرب: در کنارهٔ غربی آغاز کن و با گذر از آتش از نوار یخ بگذر."),
+		}
+		message=str(hint.get(cls,""))+"\n"+t("Or ground both stones: same reward. Leaving resets attempts.","یا هر دو سنگ را استوار کن؛ پاداش یکسان است. خروج تلاش را بازنشانی می‌کند.")
+		return {"title":title,"text":message,"roadward_choice":true}
+	var hero := get_tree().get_first_node_in_group("player")
+	var ok: bool=ctl.ground_stone(id,hero)
+	# Controller emits contextual feedback.
+	return {"title":title,"text":"","advanced":ok,"roadward_toast":true}
 
 # Optional post-forge heat circuit, never a campaign/navigation objective.
 const BELLOWS_START := [4,2,0]

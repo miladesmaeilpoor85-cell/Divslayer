@@ -308,5 +308,37 @@
       "text_en": "Balance the three chambers or reset; claim only when all are at two.",
       "text_fa": "سه مخزن را متعادل یا بازنشانی کن؛ پاداش تنها با دو واحد در هر مخزن."
     }
+  ],
+  "camp": [
+    {
+      "id": "roadward_console",
+      "kind": "roadward",
+      "x": 600,
+      "y": 220,
+      "title_en": "Road-ward",
+      "title_fa": "نشان نگهبانی راه",
+      "text_en": "Secure the road.",
+      "text_fa": "راه را ایمن کن."
+    },
+    {
+      "id": "roadward_west",
+      "kind": "roadward",
+      "x": 270,
+      "y": 580,
+      "title_en": "West grounding stone",
+      "title_fa": "سنگ نگهبان غرب",
+      "text_en": "Secure the road.",
+      "text_fa": "راه را ایمن کن."
+    },
+    {
+      "id": "roadward_east",
+      "kind": "roadward",
+      "x": 950,
+      "y": 550,
+      "title_en": "East grounding stone",
+      "title_fa": "سنگ نگهبان شرق",
+      "text_en": "Secure the road.",
+      "text_fa": "راه را ایمن کن."
+    }
   ]
 }
