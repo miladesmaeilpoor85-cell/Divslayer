@@ -39,6 +39,8 @@ var world: Node = null
 var point := {}
 var _t := 0.0
 var _a := 0.0
+# Per live map/hero; only armed by entering the opened optional room.
+var _reliquary_egress := false
 
 func setup(w: Node, parent: Node) -> void:
 	world = w
@@ -389,7 +391,39 @@ static func _archive_guidance(feet: Vector2, target: Dictionary) -> Vector2:
 				waypoint = p
 	return waypoint - Vector2(0,HERO_ARROW_RISE) if best < INF else dest
 
-static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+## The opened NW reliquary is a small side room, never a new main objective.
+## Align the 26px body in its 40px southern opening before crossing the sill.
+## From there clear the old west pillar before restoring the ordinary bearing.
+static func _reliquary_exit_guidance(feet: Vector2, target: Dictionary) -> Vector2:
+	var next := Vector2(60.0, 302.0)
+	if feet.y < 155.0:
+		next = Vector2(60.0, feet.y) if absf(feet.x - 60.0) > 3.5 else Vector2(60.0, 162.0)
+	elif feet.y >= 285.0 and str(target.get("to", "")) == "forest":
+		# The old Weight Shrine exit occupies x70..114 at y600; the
+		# left lane x25 avoids its trigger, then clears the long wall.
+		next = Vector2(25.0, 500.0 if feet.y < 470.0 else 708.0)
+	return next - Vector2(0, HERO_ARROW_RISE)
+
+
+func _update_reliquary_egress(hero: Node, target: Dictionary) -> void:
+	var room = world.get("reliquary") if world.key == "dungeon" else null
+	if not is_instance_valid(room) or not room.opened or not is_instance_valid(hero) or hero.world != world or hero.dead:
+		_reliquary_egress = false
+		return
+	var feet: Vector2 = hero.global_position
+	if feet.x < 80.0 and feet.y <= 80.0:
+		_reliquary_egress = true
+	elif _reliquary_egress:
+		# Manual east egress or leaving the west route naturally hands back
+		# the original objective without steering an outside hero inside.
+		var limit := 700.0 if str(target.get("to", "")) == "forest" else 285.0
+		if feet.x > 95.0 or feet.y >= limit:
+			_reliquary_egress = false
+
+
+static func guidance_position(map_key: String, feet: Vector2, target: Dictionary, reliquary_egress := false) -> Vector2:
+	if map_key == "dungeon" and reliquary_egress:
+		return _reliquary_exit_guidance(feet, target)
 	if map_key == "shrine_sanctum_icearchive":
 		return _archive_guidance(feet,target)
 	if map_key == "alborz_highland":
@@ -681,10 +715,11 @@ func _process(dt: float) -> void:
 		_t = 0.3
 		point = Game.compass_point(world.key)
 	var p = world.get_tree().get_first_node_in_group("player")
+	_update_reliquary_egress(p, point)
 	var want := 0.0
 	if p != null and p.world == world and not p.dead and not point.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
 		var c: Vector2 = p.global_position + Vector2(0, -HERO_ARROW_RISE)
-		var guide := guidance_position(world.key, p.global_position, point)
+		var guide := guidance_position(world.key, p.global_position, point, _reliquary_egress)
 		var to: Vector2 = guide - c
 		var d := to.length()
 		var vp := get_viewport()

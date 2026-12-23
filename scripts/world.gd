@@ -33,6 +33,8 @@ const BellowsScene = preload("res://scenes/stages/controllers/emberforge_bellows
 var bellows: Node = null
 const RoadwardScene = preload("res://scenes/stages/controllers/roadward.tscn")
 var roadward: Node = null
+const ReliquaryScene = preload("res://scenes/stages/controllers/crypt_reliquary.tscn")
+var reliquary: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -201,10 +203,26 @@ func build(map_key: String) -> void:
 	for g in _arr(md.get("grass")):
 		grass.append(Rect2(float(g["x"]), float(g["y"]), float(g["w"]), float(g["h"])))
 	for o in md.get("objects", []):
+		# Two inherited non-solid barrels covered the actual old recess.
+		# Move only these to clear nearby feet when its real room is enabled.
+		if key=="dungeon" and not rush and Game.reliquary_open_available() and str(o.get("sprite",""))=="barrel_58":
+			var old_feet:=Vector2(float(o["x"]),float(o["y"]))
+			if old_feet in [Vector2(60,80),Vector2(76,86)]:
+				var p:Vector2=Vector2(22,156) if old_feet.x==60 else Vector2(188,138)
+				o=o.duplicate()
+				o["x"]=p.x
+				o["y"]=p.y
+				o["sort"]=p.y
 		_object(o)
 	for w in data.get("walls", []):
 		_wall(Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"])))
 	_edges()
+	if key=="dungeon" and not rush and Game.reliquary_open_available():
+		reliquary=ReliquaryScene.instantiate()
+		add_child(reliquary)
+		reliquary.setup(self)
+		if not Game.reliquary_state()["claimed"]:
+			tip("crypt_reliquary","Optional northwest reliquary: use the quiet eastern latch or hold Attack at the cracked southern panel.","اختیاری: گنج‌خانهٔ شمال‌غربی؛ از ضامن شرقی استفاده کن یا روبه‌روی دیوارهٔ ترک‌خوردهٔ جنوبی حمله را نگه دار.")
 	for hz in _arr(data.get("hazards")):
 		# an untyped hazard is lava (the Ashen Peaks), exactly as in the HTML game
 		var ht := str(hz.get("type", ""))
@@ -313,6 +331,8 @@ func build(map_key: String) -> void:
 			var elite_pool: Array[String] = Game.elite_pool(key)
 			se.make_elite(elite_pool[randi() % elite_pool.size()])
 	_ensure_q1_boss()
+	if is_instance_valid(reliquary):
+		reliquary.spawn_guardian()
 	if key == "trial":
 		trial = TrialScene.instantiate()
 		trial.world = self
@@ -779,6 +799,8 @@ func _ensure_q1_boss() -> void:
 func resolve_arrival_feet(feet: Vector2, body_size: Vector2) -> Vector2:
 	if key=="shrine_sanctum_icearchive" and is_instance_valid(shrine):
 		return shrine.archive_arrival_feet(feet,body_size)
+	if key=="dungeon" and is_instance_valid(reliquary):
+		return reliquary.recover_feet(feet,body_size)
 	var half_w := body_size.x * 0.5
 	var body := Rect2(feet - Vector2(half_w, body_size.y), body_size)
 	for w in _arr(data.get("walls")):
@@ -1131,7 +1153,7 @@ func remove_pickup(kind: String) -> void:
 
 ## A spotted hero alerts nearby allies; the Thornwood camp then applies its special parley rules.
 func on_notice(source: Node) -> void:
-	if is_instance_valid(source) and bool(source.get("roadward_effigy")):
+	if is_instance_valid(source) and (bool(source.get("roadward_effigy")) or bool(source.get("reliquary_guardian"))):
 		return
 	var p = get_tree().get_first_node_in_group("player")
 	if p != null and p.world == self and not p.dead:

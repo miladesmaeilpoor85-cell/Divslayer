@@ -197,6 +197,8 @@ func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
 			"جای پیشینت با لاشهٔ کاروان مسدود بود. به زمین بازِ نزدیک رسیدی.")
 		if key=="shrine_sanctum_icearchive":
 			recovery_text=Game.t("The ice thawed. Back on the last safe bank.","یخ آب شد؛ به آخرین کرانهٔ امن بازگشتی.")
+		elif key=="dungeon" and is_instance_valid(world.reliquary):
+			recovery_text=Game.t("The old recess is blocked. You are on nearby clear ground.","طاقچهٔ کهن بسته است؛ روی زمین بازِ نزدیک بازگشتی.")
 		hud.toast(recovery_text,"info")
 	hud.refresh()
 	if quest_log_hud and is_instance_valid(quest_log_hud):
@@ -546,6 +548,8 @@ func _on_interact(npc: Node) -> void:
 			var pages: Array = result.get("pages", [str(result.get("text", ""))])
 			if crypt_lesson:
 				_open_crypt_lesson(title, pages, 0)
+			elif bool(result.get("reliquary_toast",false)):
+				pass # the native chamber controller emits the localized result
 			elif bool(result.get("roadward_choice",false)):
 				_open_roadward_choice(title,str(result.get("text","")))
 			elif bool(result.get("roadward_toast",false)):

@@ -710,6 +710,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "dungeon" and point.get("kind") == "crypt_reliquary":
+		return _reliquary_point_available(point_id)
 	if map_key == "camp" and point.get("kind") == "roadward":
 		return _roadward_point_available(point_id)
 	if map_key == "emberforge" and point.get("kind") == "three_bellows":
@@ -740,6 +742,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "dungeon" and point.get("kind") == "crypt_reliquary":
+		return _reliquary_interact(point_id,title,message)
 	if map_key == "camp" and point.get("kind") == "roadward":
 		return _roadward_interact(point_id,title,message)
 	if map_key == "emberforge" and point.get("kind") == "three_bellows":
@@ -907,6 +911,71 @@ func caravan_commit_choice(choice: String) -> bool:
 	var fund := caravan_fund()
 	fund["choice"] = choice
 	return _caravan_save(fund)
+
+# Restored optional crypt recess; no change to the canonical Q1 state.
+func reliquary_open_available() -> bool:
+	return q1_crypt_open() and rush.is_empty() and not bool(get("rehearsal"))
+
+func reliquary_state() -> Dictionary:
+	var raw: Variant=state.get("crypt_reliquary",{})
+	if not raw is Dictionary: raw={}
+	var claimed:bool=raw.get("claimed",false)==true
+	return {"open":claimed or raw.get("open",false)==true,"claimed":claimed,"guardian_defeated":raw.get("guardian_defeated",false)==true}
+
+func _reliquary_point_available(id: String) -> bool:
+	if not reliquary_open_available():
+		return false
+	var record:=reliquary_state()
+	return (id=="reliquary_latch" and not record["open"]) or (id=="reliquary_chest" and record["open"] and not record["claimed"])
+
+func reliquary_checkpoint(action: String) -> bool:
+	var hero:=get_tree().get_first_node_in_group("player")
+	if not reliquary_open_available() or not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key!="dungeon" or str(state.get("map",""))!="dungeon" or not is_instance_valid(hero.world.reliquary):
+		return false
+	var record:=reliquary_state()
+	if action=="open" and not record["open"]:
+		record["open"]=true
+	elif action=="claim" and record["open"] and not record["claimed"] and Rect2(0,0,80,80).encloses(hero.body_rect()):
+		record["claimed"]=true
+	elif action=="guardian" and not record["guardian_defeated"]:
+		if not is_instance_valid(hero.world.reliquary.guardian) or not hero.world.reliquary.guardian.dead:
+			return false
+		record["guardian_defeated"]=true
+	else:
+		return false
+	var had_record:=state.has("crypt_reliquary")
+	var old_record: Variant=state.get("crypt_reliquary")
+	var old_gold:=int(state.get("gold",0))
+	var old_x: Variant=state.get("x")
+	var old_y: Variant=state.get("y")
+	state["crypt_reliquary"]=record
+	if action=="claim":state["gold"]=old_gold+20
+	state["x"]=hero.global_position.x
+	state["y"]=hero.global_position.y
+	if not try_save_game():
+		if had_record:state["crypt_reliquary"]=old_record
+		else:state.erase("crypt_reliquary")
+		state["gold"]=old_gold
+		state["x"]=old_x
+		state["y"]=old_y
+		return false
+	return true
+
+func _reliquary_interact(id: String,title: String,_message: String) -> Dictionary:
+	var hero:=get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key!="dungeon" or not is_instance_valid(hero.world.reliquary):
+		return {}
+	var ctl: Node=hero.world.reliquary
+	var point:=quest_point_definition("dungeon",id)
+	if point.is_empty() or hero.global_position.distance_to(Vector2(float(point["x"]),float(point["y"])))>=52.0:
+		return {}
+	var ok: bool=false
+	if id=="reliquary_latch":
+		ok=ctl.talk_latch(hero)
+	elif id=="reliquary_chest":
+		if not Rect2(0,0,80,80).encloses(hero.body_rect()):return {}
+		ok=ctl.claim_cache(hero)
+	return {"title":title,"text":"","advanced":ok,"reliquary_toast":true}
 
 # Optional post-Toll rite. Local attempts reset on departure; only the claimed reward is durable.
 func roadward_open() -> bool:

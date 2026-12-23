@@ -72,6 +72,26 @@
       "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالارِ جنوب‌شرقی به جنبش درآمد.",
       "followup_en": "The pillars shield him. Break them, or draw his charge into one.",
       "followup_fa": "ستون‌ها سپرِ اویند. بشکنشان، یا یورشش را به یکی از آن‌ها بکشان."
+    },
+    {
+      "id": "reliquary_latch",
+      "kind": "crypt_reliquary",
+      "x": 150,
+      "y": 76,
+      "title_en": "Quiet latch",
+      "title_fa": "چفت بی‌صدا",
+      "text_en": "The old recess.",
+      "text_fa": "طاقچهٔ کهن."
+    },
+    {
+      "id": "reliquary_chest",
+      "kind": "crypt_reliquary",
+      "x": 60,
+      "y": 76,
+      "title_en": "Hidden reliquary",
+      "title_fa": "گنج‌خانهٔ پنهان",
+      "text_en": "The old recess.",
+      "text_fa": "طاقچهٔ کهن."
     }
   ],
   "frostvale": [

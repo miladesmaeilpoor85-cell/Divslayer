@@ -95,9 +95,21 @@ func run(m: Node) -> void:
 	live_stage("q1_two_signs",[])
 	main.goto_map("dungeon",Vector2(413,764))
 	await frames(4)
-	live_stage("q1_crypt",["crypt_inscription"])
+	live_stage("q1_crypt",["crypt_inscription","reliquary_latch"])
 	Game.quest_point_interact("dungeon","crypt_inscription")
-	live_stage("q1_boss_ready",[])
+	live_stage("q1_boss_ready",["reliquary_latch"])
+	# Scene-registry lifecycle fixture only: the separate native route suites
+	# exercise the actual walk, attacks, Talk and checkpoint failure paths.
+	hero.global_position=Vector2(150,76)
+	var before_q1 := Game.quest_step("q1")
+	var before_gold := int(Game.state.get("gold",0))
+	check("reliquary_latch_activates_cache",bool(Game.quest_point_interact("dungeon","reliquary_latch").get("advanced",false)))
+	await frames(4)
+	live_stage("reliquary_open",["reliquary_chest"])
+	hero.global_position=Vector2(60,70)
+	check("reliquary_cache_consumes_only_optional_marker",bool(Game.quest_point_interact("dungeon","reliquary_chest").get("advanced",false)) and int(Game.state.get("gold",0))==before_gold+20 and Game.quest_step("q1")==before_q1)
+	await frames(4)
+	live_stage("reliquary_claimed",[])
 	# Hom stages inside a single map.
 	for n in [1,2,3]:
 		Game.state["q%d" % n] = "done"
@@ -145,6 +157,6 @@ func run(m: Node) -> void:
 	Game.state["caravan_relay"]="done"
 	Game.stats_changed.emit()
 	live_stage("caravan_relay_done",[])
-	check("twenty_nine_point_scenes_covered", keys.size()==29)
+	check("thirty_one_point_scenes_covered", keys.size()==31)
 	print("STAGE_SCENE_RESULT ", checks, " checks, failures=", failures)
 	get_tree().quit(0 if failures==0 else 1)

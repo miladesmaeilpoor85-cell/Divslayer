@@ -294,7 +294,7 @@ func hit(e: Node, dmg: float, dir: Vector2, status := "", sec := 0.0) -> void:
 		e.apply_status(status, sec, 1.0)
 	# Optional trial targets accept actual damage/status, never charge a
 	# permanent meter or ordinary combat counters across retries.
-	if not bool(e.get("roadward_effigy")):
+	if not bool(e.get("roadward_effigy")) and not bool(e.get("reliquary_guardian")):
 		spell_hits += 1
 		if not ult_active():
 			Game.add_ult(1.5)

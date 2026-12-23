@@ -666,6 +666,8 @@ func _find_npc() -> void:
 	var best: Node = null
 	var bd := 52.0
 	for n in get_tree().get_nodes_in_group("npcs"):
+		if n.get_meta("point_id","")=="reliquary_chest" and (not Rect2(0,0,80,80).encloses(body_rect()) or global_position.distance_to(n.global_position)>=34.0):
+			continue
 		var d: float = n.global_position.distance_to(global_position)
 		if d < bd:
 			bd = d
@@ -834,6 +836,8 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		sneak_end()
 	var body_c := global_position + Vector2(0, -17)
 	var box := swing_box_for(body_rect(), attack_facing, reach)
+	if is_instance_valid(world.get("reliquary")):
+		world.reliquary.strike(self,box,fv,heavy)
 	var tgt: Node = data.get("target")
 	if is_instance_valid(tgt) and not tgt.dead and tgt.targetable() and _gap(body_rect(), tgt.hit_rect()) <= reach + 6.0:
 		box = box.merge(tgt.hit_rect())
@@ -859,7 +863,7 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		if box.intersects(e.hit_rect()):
 			var crit := randf() < Game.crit_chance()
 			var dmg: float = Game.atk() * multiplier * ((2.3 if Game.cls == "rogue" else 2.0) if crit else 1.0)
-			var effigy := bool(e.get("roadward_effigy"))
+			var effigy := bool(e.get("roadward_effigy")) or bool(e.get("reliquary_guardian"))
 			if sneak_attack and not e.is_in_group("bosses") and not bool(e.get("alert")):
 				dmg *= 3.0
 				if not effigy:
@@ -1097,14 +1101,15 @@ var hits_landed := 0
 func _process(dt: float) -> void:
 	_hurt_t = max(0.0, _hurt_t - dt)
 
-func take_hit(raw: float, from_status := false) -> void:
+func take_hit(raw: float, from_status := false, reward_eligible := true) -> void:
 	if dead or (invuln > 0.0 and not from_status):
 		return
 	if ward_t > 0.0 and not from_status:
 		# the Simorgh's feather turns the blow, and feeds the ember
 		ward_t = 0.0
 		invuln = max(invuln, 0.6)
-		Game.mp = min(Game.max_mp(), Game.mp + 10.0)
+		if reward_eligible:
+			Game.mp = min(Game.max_mp(), Game.mp + 10.0)
 		# (v0.26, playtest: "against a common foe the feather is almost nothing") its light dazzles whoever stands near:
 		# the Sage wins the breath a spell needs
 		for e in get_tree().get_nodes_in_group("enemies"):
@@ -1129,15 +1134,15 @@ func take_hit(raw: float, from_status := false) -> void:
 	if sneaking and not from_status:
 		sneaking = false
 	if blocking and not from_status:
-		raw = _guard(raw)
+		raw = _guard(raw,reward_eligible)
 		if raw <= 0.0:
 			return
 		guarded = blocking      # false when the guard just broke: the blow lands in full
 	var dmg: int = Game.incoming(raw, world.key, from_status)
 	Game.hp = maxf(0.0, Game.hp - dmg)
-	if dmg > 0 and not Game.fight.is_empty():
+	if reward_eligible and dmg > 0 and not Game.fight.is_empty():
 		Game.fight["hurt"] = true        # (v0.20) "Untouched": a boss beaten without a scratch
-	if not from_status and caster and not caster.ult_active():
+	if reward_eligible and not from_status and caster and not caster.ult_active():
 		Game.add_ult(4.0)
 	damage_taken += dmg
 	if Gear.uniq("thorns") and not from_status:
@@ -1235,19 +1240,21 @@ func block_end() -> void:
 		block_fx.visible = false
 
 ## the shield takes the blow: returns what is left of it (0 = nothing, a perfect parry)
-func _guard(raw: float) -> float:
+func _guard(raw: float,reward_eligible := true) -> float:
 	var c := global_position + Vector2(0, -17)
 	if block_t <= PARRY_WIN:
 		parries += 1
-		Game.Ach.add("parries")
+		if reward_eligible:
+			Game.Ach.add("parries")
 		invuln = 0.3
 		Sfx.play("crit", -2.0, 0.1)
 		Sfx.play("clank", -3.0, 0.0)
 		world.hitstop(0.09)
 		world.shake(3.0)
 		Game.vibrate(24, 0.8)
-		Game.add_ult(8.0)
-		Game.mp = min(Game.max_mp(), Game.mp + 4.0)
+		if reward_eligible:
+			Game.add_ult(8.0)
+			Game.mp = min(Game.max_mp(), Game.mp + 4.0)
 		stamina = min(Game.max_stamina(), stamina + 10.0)
 		world.float_text(c + Vector2(0, -34), Game.t("Parry!", "دفاعِ بی‌نقص!"), Color(1, 0.9, 0.5), true)
 		if world.fx:

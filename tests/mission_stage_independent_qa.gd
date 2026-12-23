@@ -11,6 +11,7 @@ var first_instance:Dictionary={}
 var serial:=0
 
 func expected_path(map_key:String,id:String)->String:
+	if id in ["reliquary_latch","reliquary_chest"]:return "res://scenes/stages/reliquary/"+id+".tscn"
 	if id=="caravan_relay_start":return "res://scenes/stages/caravan_relay/caravan_relay_start.tscn"
 	return "res://scenes/stages/"+str(GROUPS.get(map_key,""))+"/"+id+".tscn"
 
@@ -32,7 +33,7 @@ func static_audit()->void:
 			check("authored_scene_"+id,good,path)
 			if good:seen_packed[id]=path;paths[path]=true
 			if is_instance_valid(n):n.free()
-	check("17_unique_authored_paths",paths.size()==17 and seen_packed.size()==17,paths.size())
+	check("19_unique_authored_paths",paths.size()==19 and seen_packed.size()==19,paths.size())
 
 func live_node(id:String)->Node:
 	for n in get_tree().get_nodes_in_group("quest_points"):
@@ -161,10 +162,22 @@ func run(m:Node)->void:
 	await hom_route()
 	await scenario("warrior") # real caravan provisions choice + persistence/failure
 	await scenario("mage") # different branch, actual contract marker activated
-	check("all_17_components_activated",seen_active.size()==17,seen_active)
-	check("consumed_markers_hidden_and_noninteractable",seen_hidden.size()==16 and not seen_hidden.has("caravan_relay_start"),seen_hidden.keys())
+	check("all_19_components_activated",seen_active.size()==19,seen_active)
+	check("consumed_markers_hidden_and_noninteractable",seen_hidden.size()==18 and not seen_hidden.has("caravan_relay_start"),seen_hidden.keys())
 	printerr("MISSION_STAGE_INDEPENDENT_JSON "+JSON.stringify({"fails":fails,"results":results,"seen_active":seen_active}))
 	get_tree().quit(0 if fails.is_empty() else 1)
+
+func tap_reliquary_marker()->void:
+	var pad:Control=main.hud.pad
+	if not pad.buttons().has("talk"):return
+	var pos:Vector2=pad.get_global_transform_with_canvas()*pad.buttons()["talk"]["pos"]
+	for down in [true,false]:
+		var ev:=InputEventScreenTouch.new()
+		ev.index=8
+		ev.position=pos
+		ev.pressed=down
+		get_viewport().push_input(ev,true)
+		await frames(2)
 
 func q1_route()->void:
 	start_case("warrior","fa")
@@ -202,6 +215,25 @@ func q1_route()->void:
 	if main.world.key!="dungeon":return
 	await clear_roamers()
 	observe("crypt_inscription_activated",true)
+	# New optional stage must actually be observed, consumed and retired;
+	# keep canonical inscription advancement separate from its reward.
+	# Architecture fixture already removed roamers and is invulnerable.
+	if not await steps([Vector2(413,700),Vector2(160,690),Vector2(160,450),Vector2(140,170),Vector2(150,76)],"dungeon","reliquary_latch"):return
+	observe("reliquary_latch_live",true)
+	var latch:=live_node("reliquary_latch")
+	check("native_reliquary_latch_interaction",is_instance_valid(latch) and main.player.near_npc==latch)
+	if is_instance_valid(latch):await tap_reliquary_marker()
+	await frames(8)
+	observe("reliquary_latch_consumed",true)
+	if not await steps([Vector2(60,76)],"dungeon","reliquary_chest"):return
+	observe("reliquary_cache_live",true)
+	var cache:=live_node("reliquary_chest")
+	check("native_reliquary_cache_interaction",is_instance_valid(cache) and main.player.near_npc==cache)
+	if is_instance_valid(cache):await tap_reliquary_marker()
+	await frames(8)
+	observe("reliquary_cache_consumed",true)
+	check("reliquary_optional_no_q1_advance",Game.reliquary_state()["claimed"] and Game.quest_step("q1")=="crypt_inscription")
+	if not await steps([Vector2(150,76),Vector2(140,170),Vector2(340,170),Vector2(340,400),Vector2(550,500)],"dungeon","reliquary_return"):return
 	var compass:Node2D=main.world.fx.overlay.get_node("Compass")
 	for i in 500:
 		if main.player.near_npc==live_node("crypt_inscription"):break

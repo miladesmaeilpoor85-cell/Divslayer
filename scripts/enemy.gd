@@ -5,6 +5,7 @@ signal normal_defeat_completed
 var highland_patrol := false
 ## Stationary optional Road-Ward target; separate from Highland patrol.
 var roadward_effigy := false
+var reliquary_guardian := false
 
 const Gear = preload("res://scripts/gear.gd")
 ## A basic enemy: stats from ENEMY_TYPES with region/boss scaling, chases the hero when close,
@@ -234,7 +235,7 @@ func _cancel_contact_attack() -> void:
 ## Called when a nearby ally spots the hero. The short shared alert lets a pack react
 ## to a stealthy approach without granting the whole map permanent aggro.
 func hear_alarm(_where: Vector2) -> void:
-	if dead or parley or roadward_effigy:
+	if dead or parley or roadward_effigy or reliquary_guardian:
 		return
 	alert = true
 	squad_alert_t = maxf(squad_alert_t, 2.4)
@@ -362,6 +363,8 @@ func _physics_process(dt: float) -> void:
 		var chase_r: float = aggro if sm >= 1.0 else see * 1.8
 		var heard_call := squad_alert_t > 0.0 and d < aggro * 1.65
 		var chasing: bool = rally or heard_call or (calm <= 0.0 and d < (chase_r if alert else see))
+		if reliquary_guardian and (p.global_position.distance_to(home)>340.0 or global_position.distance_to(home)>320.0):
+			chasing=false
 		if chasing and not alert:
 			alert = true
 			_voice(false)
@@ -834,12 +837,17 @@ func _flash(dt: float) -> void:
 
 func _contact(p: Node) -> void:
 	var h0: float = Game.hp
-	p.take_hit(dmg)
+	p.take_hit(dmg,false,not reliquary_guardian)
 	if Game.hp < h0:
 		for k in applies:
 			p.apply_status(str(k), 2.6, float(applies[k]))
 
 func _wander(dt: float) -> Vector2:
+	# The guardian holds the authored northwest watch position while idle,
+	# but uses the normal chase, wind-up, contact and knockback when provoked.
+	if reliquary_guardian:
+		var back:=home-global_position
+		return back.normalized()*minf(spd*0.4,back.length()*4.0) if back.length()>3.0 else Vector2.ZERO
 	wander_t -= dt
 	if wander_t <= 0.0:
 		wander_t = randf_range(1.2, 2.8)
@@ -1043,7 +1051,7 @@ func die() -> void:
 	# kill counters. Their normal defeat signal still fires after visuals.
 	var g := 0
 	var x := 0
-	if not highland_patrol and not roadward_effigy:
+	if not highland_patrol and not roadward_effigy and not reliquary_guardian:
 		Game.Ach.add("kills")
 		g = int(round(gold * Game.gold_mul()))
 		x = int(round(xp * Game.xp_mul()))
@@ -1066,7 +1074,7 @@ func die() -> void:
 		fx.burst(c, tint, 10 if not boss else 26, 150.0)
 		fx.emit("shine", c, 6, Color(0.85, 0.95, 1.0), Vector2.UP, 40.0, 70.0)
 		fx.flash_light(c, 110.0 if not boss else 260.0, 0.8, Color(1, 0.9, 0.7), 0.35 if not boss else 0.8)
-	if not highland_patrol and not roadward_effigy:
+	if not highland_patrol and not roadward_effigy and not reliquary_guardian:
 		Loot.spawn(world, c, g, x, boss)
 		# A lethal reflected kill can still drop gear before Player emits died.
 		# Let the Trial defeat checkpoint persist those rewards together, without

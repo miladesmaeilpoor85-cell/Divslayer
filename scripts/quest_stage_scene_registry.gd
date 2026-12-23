@@ -3,6 +3,9 @@ extends RefCounted
 ## gets its actual authored scene, without reloading the region or copying
 ## the global quest state. No scene is loaded for an unavailable point.
 const SCENES := {
+	"dungeon/reliquary_latch": "res://scenes/stages/reliquary/reliquary_latch.tscn",
+	"dungeon/reliquary_chest": "res://scenes/stages/reliquary/reliquary_chest.tscn",
+
 	"camp/roadward_console": "res://scenes/stages/roadward/roadward_console.tscn",
 	"camp/roadward_west": "res://scenes/stages/roadward/roadward_west.tscn",
 	"camp/roadward_east": "res://scenes/stages/roadward/roadward_east.tscn",
@@ -54,6 +57,8 @@ static func stage_id(point: Dictionary) -> String:
 		"bellows_a", "bellows_b", "bellows_c": return "bellows/valves"
 		"bellows_console": return "bellows/console"
 		"roadward_console": return "roadward/console"
+		"reliquary_latch": return "reliquary/latch"
+		"reliquary_chest": return "reliquary/cache"
 		"roadward_west", "roadward_east": return "roadward/stones"
 		"highland_fork": return "highland/fork"
 		"highland_west", "highland_east": return "highland/patrol"
