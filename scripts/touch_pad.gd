@@ -15,6 +15,7 @@ var joy_knob := Vector2.ZERO
 var held := {}            # touch index -> button name
 var _press_t := {}        # button -> time of the last press (for the squash animation)
 var _talk_k := 0.0
+var _last_sneak_feedback := 0
 const JOY_R := 52.0
 
 const BTN := {
@@ -81,6 +82,10 @@ func buttons() -> Dictionary:
 		elif k == "shove":
 			col = Skills.sig()["col"]        # (v0.26) the calling's own move
 			label = Skills.sig_name()
+		elif k == "sneak" and _sneak_feedback() == 2:
+			# Actual tall grass, not merely a dark-looking spot.
+			label = Game.t("Cover", "پوشش")
+			col = Color(0.62, 0.96, 0.68)
 		elif k == "scroll":
 			label = Game.scroll_name(Game.scroll_sel()) + " ×" + Game.num(Game.scroll_count(Game.scroll_sel()))
 		elif k == "ult":
@@ -282,10 +287,13 @@ func _process(dt: float) -> void:
 	_talk_k = move_toward(_talk_k, want, dt * 6.0)
 	_redraw_t -= dt
 	_odd = not _odd
+	var sneak_feedback := _sneak_feedback()
+	var sneak_changed := sneak_feedback != _last_sneak_feedback
+	_last_sneak_feedback = sneak_feedback
 	var charge_live := not _arzhang_charge().is_empty()
 	var charge_changed := charge_live != _arzhang_charge_was_live
 	_arzhang_charge_was_live = charge_live
-	if charge_changed or joy_id != -1 or not held.is_empty() or talk_moving or Game.Tut.teaches() != "" or _pressed_lately():
+	if sneak_changed or charge_changed or joy_id != -1 or not held.is_empty() or talk_moving or Game.Tut.teaches() != "" or _pressed_lately():
 		queue_redraw()
 	elif _ticking() and _odd:
 		queue_redraw()
@@ -403,7 +411,17 @@ func _used() -> Dictionary:
 		v["btn"] = {}
 	return v["btn"]
 
+## Same feet-in-grass predicate as Player.stealth_mul. This indicator
+## describes cover, not immunity to enemy detection.
+func _sneak_feedback() -> int:
+	if not is_instance_valid(player) or player.dead or not player.sneaking or not is_instance_valid(player.world):
+		return 0
+	return 2 if player.world.in_grass(player.global_position) else 1
+
 func needs_label(b_name: String) -> bool:
+	# Active stance feedback stays readable even after the control is learned.
+	if b_name == "sneak" and _sneak_feedback() != 0:
+		return true
 	if Game.lvl() >= 5 or b_name == "talk":
 		return false
 	return int(_used().get(b_name, 0)) < LEARN_USES

@@ -86,7 +86,16 @@ func start_case(cls:String,lang:String)->void:
 func accept()->bool:
 	main.goto_map("village",Vector2(313,246))
 	await frames(15)
-	var ok:=await talk_named("merchant")
+	var merchant:Node=main.player.near_npc
+	var ok:bool=is_instance_valid(merchant) and merchant.get_meta("id","")=="merchant"
+	if ok:
+		ok=await tap_native("talk")
+	if ok:
+		# Inspect the live modal opened by the native Talk action, not merely the translation table.
+		var expected:String=Game.t("Use Sneak and follow tall grass along the fence. Night helps, but getting too close to a patrol will expose you.","پنهان‌روی را فعال کن و از میان علف‌های بلند کنار حصار برو. شب کمک می‌کند، اما اگر زیادی به گشتی‌ها نزدیک شوی، لو می‌روی.")
+		var advice:String=str(main.hud.dialogue.lines.back()) if not main.hud.dialogue.lines.is_empty() else ""
+		check("merchant_live_stealth_advice_"+Game.lang,main.hud.dialogue.visible and advice.contains(expected) and Game.Toll.line("t_after2")==expected and not advice.contains("torchlight") and not advice.contains("مشعل"),advice)
+		await finish_dialogue()
 	main.hud.shop.close()
 	return ok and Game.toll_st()=="active"
 
