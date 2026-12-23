@@ -4,6 +4,7 @@ extends Node
 
 const World = preload("res://scripts/world.gd")
 const Player = preload("res://scripts/player.gd")
+const WorldSceneRegistry = preload("res://scripts/world_scene_registry.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Menu = preload("res://scripts/menu.gd")
 const QuestLogHudScript = preload("res://scripts/ui/quest_log_hud.gd")
@@ -47,47 +48,25 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(Game.args[i + 1])
 		get_tree().quit()
 
+# The aliases are kept for the menu tests and Android Back handler.
 var menu_bg: Node2D = null
+var title_scene: Node = null
 
 func show_menu() -> void:
-	_menu_backdrop()
-	var layer := CanvasLayer.new()
-	layer.name = "MenuLayer"
-	layer.layer = 10
-	add_child(layer)
-	menu = Menu.new()
-	layer.add_child(menu)
-	menu.start_game.connect(_on_start)
+	_dispose_title_scene()
+	title_scene = preload("res://scenes/title_menu.tscn").instantiate()
+	add_child(title_scene)
+	menu = title_scene.menu
+	menu_bg = title_scene.backdrop
+	title_scene.start_game.connect(_on_start)
 
-## the title screen sits over the living village: a camera drifts slowly across it
-func _menu_backdrop() -> void:
-	if menu_bg:
-		menu_bg.queue_free()
-	menu_bg = World.new()
-	add_child(menu_bg)
-	menu_bg.build("village")
-	# The title scene shares the physics space with the next map for one
-	# tick on Continue. Decorative village walls must not shove the hero.
-	for body: StaticBody2D in menu_bg.find_children("*", "StaticBody2D", true, false):
-		body.collision_layer = 0
-	# the title shows Zabol by night: lamps lit, fireflies out
-	menu_bg.lighting.forced_phase = 3
-	menu_bg.atmos.calm = true
-	menu_bg.atmos.set_weather("")
-	Music.set_boss(false)
-	Music.ambience("wind", false)
-	Music.play_region("title")
-	var cam := Camera2D.new()
-	cam.position = Vector2(300, 330)
-	cam.limit_left = 0
-	cam.limit_top = 0
-	cam.limit_right = int(menu_bg.size.x)
-	cam.limit_bottom = int(menu_bg.size.y)
-	menu_bg.add_child(cam)
-	cam.make_current()
-	var tw := cam.create_tween().set_loops()
-	tw.tween_property(cam, "position", Vector2(620, 380), 18.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(cam, "position", Vector2(300, 330), 18.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+func _dispose_title_scene() -> void:
+	if is_instance_valid(title_scene):
+		title_scene.deactivate()
+		title_scene.queue_free()
+	title_scene = null
+	menu = null
+	menu_bg = null
 
 func _on_start(cls: String, cont: bool) -> void:
 	var loaded := cont and Game.load_game()
@@ -96,12 +75,7 @@ func _on_start(cls: String, cont: bool) -> void:
 			# (v0.27, engineering) neither the save nor its .bak can be read: keep it for the developer, do not overwrite it
 			DirAccess.rename_absolute(Game.SAVE_PATH, "user://save.broken.json")
 		Game.new_game(cls if cls != "" else "warrior")
-	if menu:
-		menu.get_parent().queue_free()
-		menu = null
-	if menu_bg:
-		menu_bg.queue_free()
-		menu_bg = null
+	_dispose_title_scene()
 	start_world()
 	if loaded and world.key == "dungeon":
 		_resume_crypt_lesson()
@@ -135,6 +109,27 @@ func start_world() -> void:
 			"%s دستاورد از سفرت تا این‌جا به دست آمد — فهرست ← قهرمان" % Game.num(came)), "trophy", UI.GOLD_HI)
 
 func goto_map(key: String, feet: Vector2) -> void:
+	# Resolve before detaching the hero or freeing a live world. An unknown
+	# exit cannot destroy the current map. A stale/invalid save location at
+	# startup recovers to Zabol, keeping all other hero/quest fields.
+	if not WorldSceneRegistry.has_map(key):
+		if is_instance_valid(world):
+			switching = false
+			world.exits_armed = not world.rush
+			if is_instance_valid(hud):
+				hud.toast(Game.t("This passage has no registered map.", "این گذرگاه نقشهٔ ثبت‌شده‌ای ندارد."), "lock")
+			return
+		push_warning("Unknown saved map; recovering hero to Zabol: " + key)
+		key = "village"
+		feet = Game.ZABOL_RESPAWN
+	var arrived_world := WorldSceneRegistry.instantiate_map(key)
+	if arrived_world == null:
+		switching = false
+		if is_instance_valid(world):
+			# The source exit already disabled itself in anticipation of travel.
+			# Re-arm it, so a failed load is not an irreversible gameplay trap.
+			world.exits_armed = not world.rush
+		return
 	if player.get_parent():
 		player.get_parent().remove_child(player)
 	if world:
@@ -145,7 +140,7 @@ func goto_map(key: String, feet: Vector2) -> void:
 			world.exit_reached.disconnect(_on_exit)
 		world.queue_free()
 		preload("res://scripts/sheets.gd").forget_enemies()
-	world = World.new()
+	world = arrived_world
 	add_child(world)
 	world.build(key)
 	hud.pause.save_before_quit_signal = world.trial == null

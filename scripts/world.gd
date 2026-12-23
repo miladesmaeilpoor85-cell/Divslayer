@@ -59,6 +59,12 @@ const Looks = preload("res://scripts/looks.gd")
 const Training = preload("res://scripts/training.gd")
 var training: Node = null       # (v0.24) Rostam's yard: the post and his drills
 
+## An authored map scene carries the stable ID, linked level data, painted
+## ground and default feet marker. Direct World.new() still works for low
+## level physics fixtures and the decorative title backdrop during migration.
+@export var scene_map_key := ""
+@export_file("*.json") var scene_data_path := ""
+
 var grass: Array[Rect2] = []   # tall-grass patches (v0.7): a sneaking hero is hard to see in them
 var key := ""
 var data := {}
@@ -90,11 +96,14 @@ static func should_spawn_forge_boss(enemy_type: String, brann_state: String) -> 
 		_: return true
 
 func build(map_key: String) -> void:
+	if not scene_map_key.is_empty() and scene_map_key != map_key:
+		push_error("Cannot build a different map inside scene " + scene_map_key)
+		return
 	key = map_key
 	Game.on_map_entered(map_key)
 	name = "World_" + map_key
 	rush = not Game.rush.is_empty() and str(Game.rush.get("map", "")) == map_key
-	var md: Dictionary = Game.map_data(map_key)
+	var md: Dictionary = Game.map_data(map_key) if scene_data_path.is_empty() else Game._json(scene_data_path)
 	data = md.get("data", {}).duplicate()
 	size = Vector2(float(data.get("w", 1000)), float(data.get("h", 800)))
 	configure_wind_zones(data.get("windGusts", []))
@@ -103,14 +112,18 @@ func build(map_key: String) -> void:
 		add_child(wind_visual)
 		wind_visual.setup(self)
 
-	var ground := Sprite2D.new()
-	ground.name = "Ground"
-	ground.centered = false
-	var ground_file := str(md.get("groundFile", map_key + "_ground.jpg"))
-	ground.texture = load(Game.ART + "Maps/" + ground_file)
-	ground.scale = Vector2.ONE / float(md.get("groundScale", 2.0))
-	ground.z_index = -10
-	add_child(ground)
+	# Use the actual scene-authored ground, not a second duplicate Sprite2D.
+	# Non-scene fixtures retain the original procedural fallback.
+	var ground := get_node_or_null("Ground") as Sprite2D
+	if ground == null:
+		ground = Sprite2D.new()
+		ground.name = "Ground"
+		ground.centered = false
+		var ground_file := str(md.get("groundFile", map_key + "_ground.jpg"))
+		ground.texture = load(Game.ART + "Maps/" + ground_file)
+		ground.scale = Vector2.ONE / float(md.get("groundScale", 2.0))
+		ground.z_index = -10
+		add_child(ground)
 	# (v0.35) a map with painted terrain draws its ground from tiled textures; the old picture stays (hidden) for the
 	# minimap and the world map
 	var terrain := Terrain.new()
@@ -123,7 +136,7 @@ func build(map_key: String) -> void:
 	var apron := Node2D.new()
 	apron.name = "Apron"
 	apron.z_index = -11
-	apron.draw.connect(_draw_apron.bind(apron, null if not ground.visible else ground.texture, float(md.get("groundScale", 2.0))))
+	apron.draw.connect(_draw_apron.bind(apron, null if not ground.visible else ground.texture, 1.0 / maxf(ground.scale.x, 0.0001)))
 	if not ground.visible:
 		apron.z_index = -9
 	add_child(apron)
@@ -307,6 +320,9 @@ func _arr(v) -> Array:
 	return v if typeof(v) == TYPE_ARRAY else []
 
 func start_feet() -> Vector2:
+	var authored := get_node_or_null("EntryFeet") as Marker2D
+	if authored != null:
+		return authored.position
 	var s = data.get("playerStart", null)
 	if typeof(s) == TYPE_DICTIONARY:
 		return Vector2(float(s["x"]) + 13.0, float(s["y"]) + 34.0)
