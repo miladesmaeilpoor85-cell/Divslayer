@@ -64,6 +64,7 @@ var training: Node = null       # (v0.24) Rostam's yard: the post and his drills
 ## ground and default feet marker. Direct World.new() still works for low
 ## level physics fixtures and the decorative title backdrop during migration.
 @export var scene_map_key := ""
+@export var scene_rush_type := ""
 @export_file("*.json") var scene_data_path := ""
 
 var grass: Array[Rect2] = []   # tall-grass patches (v0.7): a sneaking hero is hard to see in them
@@ -101,9 +102,15 @@ func build(map_key: String) -> void:
 		push_error("Cannot build a different map inside scene " + scene_map_key)
 		return
 	key = map_key
-	Game.on_map_entered(map_key)
-	name = "World_" + map_key
 	rush = not Game.rush.is_empty() and str(Game.rush.get("map", "")) == map_key
+	if not scene_rush_type.is_empty() and (not rush or scene_rush_type != str(Game.rush.get("type", ""))):
+		push_error("Memory scene built outside its active rush encounter: " + scene_rush_type)
+		return
+	# A remembered battle is not a story visit. Do not advance Crypt or
+	# chapter gates in the preserved campaign state during a rush.
+	if not rush:
+		Game.on_map_entered(map_key)
+	name = "World_" + map_key
 	var md: Dictionary = Game.map_data(map_key) if scene_data_path.is_empty() else Game._json(scene_data_path)
 	data = md.get("data", {}).duplicate()
 	size = Vector2(float(data.get("w", 1000)), float(data.get("h", 800)))
@@ -204,8 +211,8 @@ func build(map_key: String) -> void:
 	hazard_layer = hz_layer
 	stats["vents"] = hz_layer.vents.size()
 	for ex in _arr(data.get("exits")):
-		if rush and bool(ex.get("hideInRush", false)):
-			continue
+		if rush:
+			continue # Memory arenas have no normal map-exit areas.
 		_exit(ex)
 		var dest := str(ex.get("to", ""))
 		if not rush and key == "village" and dest == "zabol_caravanserai":
@@ -217,10 +224,13 @@ func build(map_key: String) -> void:
 		if not rush and not Game.rehearsal and key == "forest" and dest == "dungeon":
 			_crypt_gate_visual(ex)
 	if rush:
-		var cm := CanvasModulate.new()
-		cm.name = "Memory"
-		cm.color = Color(0.8, 0.87, 1.0)
-		add_child(cm)
+		# Runtime memories already own their actual CanvasModulate. Keep a
+		# compatibility fallback only for bare World.new engineering fixtures.
+		if get_node_or_null("Memory") == null:
+			var cm := CanvasModulate.new()
+			cm.name = "Memory"
+			cm.color = Color(0.8, 0.87, 1.0)
+			add_child(cm)
 	elif key == "village":
 		_board()
 		_arena_gate()
@@ -244,7 +254,12 @@ func build(map_key: String) -> void:
 		if key == "zabol_caravanserai":
 			_caravan_people()
 		_refresh_quest_points()
+	if rush and not scene_rush_type.is_empty():
+		var boss_marker := get_node("MemoryBossFeet") as Marker2D
+		spawn_enemy(scene_rush_type, boss_marker.position)
 	for s in _arr(data.get("enemySpawns")):
+		if rush and not scene_rush_type.is_empty():
+			continue # The memory boss was created directly from its Scene marker.
 		if key == "alborz" and not rush and str(s["type"]) in Game.Ch4.GUARDS and Game.Ch4.guards_saved():
 			continue
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
@@ -319,6 +334,10 @@ func _exit_watch() -> void:
 
 func _arr(v) -> Array:
 	return v if typeof(v) == TYPE_ARRAY else []
+
+func memory_entry_feet() -> Vector2:
+	var marker := get_node_or_null("MemoryArrival") as Marker2D
+	return marker.position if marker != null else start_feet()
 
 func start_feet() -> Vector2:
 	var authored := get_node_or_null("EntryFeet") as Marker2D
@@ -751,7 +770,7 @@ func layout_quest_point_labels(pad: Control) -> void:
 
 ## Once an inscription unlocks the encounter, create the existing boss at its authored map spawn.
 func _ensure_q1_boss() -> void:
-	if key != "dungeon" or Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready" or Game.is_defeated("boss"):
+	if rush or key != "dungeon" or Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready" or Game.is_defeated("boss"):
 		return
 	for enemy in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(enemy) and enemy.world == self and enemy.type == "boss" and not enemy.dead:

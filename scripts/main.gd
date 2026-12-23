@@ -5,6 +5,7 @@ extends Node
 const World = preload("res://scripts/world.gd")
 const Player = preload("res://scripts/player.gd")
 const WorldSceneRegistry = preload("res://scripts/world_scene_registry.gd")
+const RushRunScene = preload("res://scenes/stages/controllers/boss_rush_run.tscn")
 const Hud = preload("res://scripts/hud.gd")
 const Menu = preload("res://scripts/menu.gd")
 const QuestLogHudScript = preload("res://scripts/ui/quest_log_hud.gd")
@@ -108,7 +109,7 @@ func start_world() -> void:
 		hud.toast(Game.t("Achievements earned so far: %d — see Menu → Hero" % came,
 			"%s دستاورد از سفرت تا این‌جا به دست آمد — فهرست ← قهرمان" % Game.num(came)), "trophy", UI.GOLD_HI)
 
-func goto_map(key: String, feet: Vector2) -> void:
+func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
 	# Resolve before detaching the hero or freeing a live world. An unknown
 	# exit cannot destroy the current map. A stale/invalid save location at
 	# startup recovers to Zabol, keeping all other hero/quest fields.
@@ -130,6 +131,13 @@ func goto_map(key: String, feet: Vector2) -> void:
 			# Re-arm it, so a failed load is not an irreversible gameplay trap.
 			world.exits_armed = not world.rush
 		return
+	if use_memory_entry:
+		if str(arrived_world.get("scene_rush_type")).is_empty():
+			push_error("Rush arrival requested without a memory scene")
+			arrived_world.free()
+			switching = false
+			return
+		feet = arrived_world.memory_entry_feet()
 	if player.get_parent():
 		player.get_parent().remove_child(player)
 	if world:
@@ -796,7 +804,7 @@ func _keeper_pick(i: int) -> void:
 func start_rush() -> void:
 	if rush_run:
 		return
-	rush_run = Game.Rush.new()
+	rush_run = RushRunScene.instantiate()
 	rush_run.main = self
 	rush_run.finished.connect(func(_won): rush_run = null)
 	add_child(rush_run)
