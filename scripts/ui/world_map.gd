@@ -103,7 +103,7 @@ static func region_of(k: String) -> String:
 		return "village"
 	if k == "shadowfen_reedward":
 		return "shadowfen"
-	if k == "alborz_eyrie":
+	if k in ["alborz_eyrie", "alborz_highland"]:
 		return "alborz"
 	var sd: Dictionary = Game.shrine_def(k)
 	return str(sd.get("parent", k)) if not sd.is_empty() else k
@@ -111,7 +111,7 @@ static func region_of(k: String) -> String:
 static func marker_region(target: Dictionary) -> String:
 	var key := str(target.get("map", ""))
 	# The eyrie shares Alborz’s tile; other existing quest projections stay unchanged.
-	return region_of(key) if key in ["alborz_eyrie", "forest_glen", "shrine_glen_storehouse", "shrine_crypt_lightgallery", "zabol_caravanserai", "shadowfen_reedward"] else key
+	return region_of(key) if key in ["alborz_eyrie", "alborz_highland", "forest_glen", "shrine_glen_storehouse", "shrine_crypt_lightgallery", "zabol_caravanserai", "shadowfen_reedward"] else key
 
 static func visited(k: String) -> bool:
 	return Game.state.get("visited", {}).has(k) or k == marker_region({"map": Game.state.get("map", "")})

@@ -559,7 +559,7 @@ func _footstep_dust_color() -> Color:
 	if world == null:
 		return Color(0.62, 0.56, 0.47, 0.55)
 	match world.key:
-		"sanctum", "frostvale", "wyrmhollow":
+		"sanctum", "frostvale", "wyrmhollow", "alborz_highland":
 			return Color(0.72, 0.86, 1.0, 0.58)
 		"shadowfen", "shadowfen_reedward":
 			return Color(0.44, 0.68, 0.43, 0.52)

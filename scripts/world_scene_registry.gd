@@ -5,6 +5,7 @@ extends RefCounted
 
 const SCENES := {
 	"alborz": "res://scenes/maps/alborz.tscn",
+	"alborz_highland": "res://scenes/maps/alborz_highland.tscn",
 	"alborz_eyrie": "res://scenes/maps/alborz_eyrie.tscn",
 	"camp": "res://scenes/maps/camp.tscn",
 	"damavand": "res://scenes/maps/damavand.tscn",

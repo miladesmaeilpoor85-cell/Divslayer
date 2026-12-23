@@ -108,7 +108,7 @@ func inspect_authored()->void:
 		paths[node.scene_file_path]=true
 		authored_scene_ids[key]=node.get_instance_id()
 		node.free()
-	check("registered_27_unique_scene_resources",Game.world_graph().size()==27 and paths.size()==27,paths.size())
+	check("registered_28_unique_scene_resources",Game.world_graph().size()==28 and paths.size()==28,paths.size())
 
 func run(m:Node)->void:
 	main=m
@@ -142,7 +142,7 @@ func run(m:Node)->void:
 	check("title_backdrop_teardown",not is_instance_valid(title) and not is_instance_valid(backdrop) and main.menu==null and main.menu_bg==null and alive_players()==1)
 	assert_world("village","playable_village_from_title",pid)
 	# Exercise the authored scene factory through the real Main.goto_map for all
-	# 27 keys. This isolates loading/scene identity; later checks use actual gates.
+	# 28 keys. This isolates loading/scene identity; later checks use actual gates.
 	var keys:Array=Game.world_graph().keys()
 	keys.sort()
 	for key_raw in keys:
@@ -155,7 +155,7 @@ func run(m:Node)->void:
 		check("old_instance_retired_"+key,not is_instance_valid(before) and alive_players()==1 and game_worlds()==1)
 	var unique_instances:Dictionary={}
 	for iid in root_instance_ids.values():unique_instances[iid]=true
-	check("all_27_runtime_scene_instances",root_instance_ids.size()==27 and unique_instances.size()==27)
+	check("all_28_runtime_scene_instances",root_instance_ids.size()==28 and unique_instances.size()==28)
 	# Returning to the exact same map must rebuild a new root, preserving player
 	# identity and stable signal counts (no abandoned-world subscriptions).
 	main.goto_map("zabol_caravanserai",Vector2(740,95))

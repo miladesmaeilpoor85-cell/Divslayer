@@ -224,5 +224,47 @@
       "text_en": "The poison channels have fallen quiet. Return safely to Shadowfen. Reward: 10 gold and a healing potion.",
       "text_fa": "آبراه‌های زهرآگین آرام شدند. ایمن به مرداب بازگرد. پاداش: ده سکه و یک معجون درمانی."
     }
+  ],
+  "alborz_highland": [
+    {
+      "id": "highland_fork",
+      "kind": "highland_patrol",
+      "x": 1000,
+      "y": 1120,
+      "title_en": "Highland Crossroads",
+      "title_fa": "دوراهی بلندی‌های البرز",
+      "text_en": "Choose one patrol: western archers behind stone cover, or eastern guards in an open yard. Defeat your chosen patrol, watch for reinforcements at the northern beacon, then light it. Leaving resets the patrol but keeps your choice.",
+      "text_fa": "یک گشتی را انتخاب کن: کمانداران غرب پشت پوشش سنگی یا نگهبانان شرق در حیاط باز. گشتی را شکست بده، مراقب نیروی کمکی کنار فانوس شمال باش و سپس آن را روشن کن. خروج گشتی را بازنشانی می‌کند اما انتخابت می‌ماند."
+    },
+    {
+      "id": "highland_west",
+      "kind": "highland_patrol",
+      "x": 520,
+      "y": 740,
+      "title_en": "Western Archer Outpost",
+      "title_fa": "پایگاه کمانداران غرب",
+      "text_en": "Two archers and one guard. Use the stone cover to close the distance. The beacon holds the reward; you can retreat south and retry this patrol.",
+      "text_fa": "دو کماندار و یک نگهبان؛ از پوشش سنگی برای نزدیک‌شدن استفاده کن. پاداش در فانوس است؛ می‌توانی به جنوب بازگردی و دوباره تلاش کنی."
+    },
+    {
+      "id": "highland_east",
+      "kind": "highland_patrol",
+      "x": 1480,
+      "y": 740,
+      "title_en": "Eastern Guard Outpost",
+      "title_fa": "پایگاه نگهبانان شرق",
+      "text_en": "Two guards and one archer. Use the open yard to separate the guards and evade their strikes. The beacon holds the reward; you can retreat south and retry.",
+      "text_fa": "دو نگهبان و یک کماندار؛ از حیاط باز برای جداکردن نگهبانان و جاخالی استفاده کن. پاداش در فانوس است؛ می‌توانی به جنوب بازگردی و دوباره تلاش کنی."
+    },
+    {
+      "id": "highland_beacon",
+      "kind": "highland_patrol",
+      "x": 1000,
+      "y": 150,
+      "title_en": "Northern Signal Beacon",
+      "title_fa": "فانوس دیده‌بانی شمال",
+      "text_en": "The chosen outpost is secure, and the signal now burns. Reward: 15 gold and a healing potion. Return south whenever you are ready.",
+      "text_fa": "پایگاه انتخابی امن شد و اکنون فانوس روشن است. پاداش: پانزده سکه و یک معجون درمانی. هر زمان آماده بودی به جنوب بازگرد."
+    }
   ]
 }

@@ -9,14 +9,14 @@ extends CanvasLayer
 const Tex = preload("res://scripts/fx/tex.gd")
 
 const WEATHER := {"village": "rain", "forest": "fog", "forest_glen": "fog", "peaks": "ash", "shadowfen": "fog", "sanctum": "snow", "frostvale": "snow",
-	"damavand": "ash", "alborz": "ash", "alborz_eyrie": "ash"}
+	"damavand": "ash", "alborz": "ash", "alborz_eyrie": "ash", "alborz_highland": "snow"}
 ## ambient particle sets per region: names of the presets below
 const AIR := {
 	"village": ["leaves_few", "fireflies"], "zabol_caravanserai": ["leaves_few", "fireflies"], "forest": ["leaves", "fireflies", "pollen"], "forest_glen": ["leaves", "fireflies", "pollen"], "camp": ["leaves_few", "fireflies"],
 	"dungeon": ["motes"], "peaks": ["embers", "ash_flecks"], "shadowfen": ["spores", "fireflies"], "shadowfen_reedward": ["spores", "fireflies"],
 	"sanctum": ["glints"], "emberforge": ["embers", "heat"], "trial": ["motes", "embers_few"],
 	"frostvale": ["glints"], "wyrmhollow": ["motes", "glints"],
-	"damavand": ["embers", "ash_flecks"], "alborz": ["ash_flecks"], "alborz_eyrie": ["ash_flecks", "glints"], "zahhakcave": ["motes", "embers_few"],
+	"damavand": ["embers", "ash_flecks"], "alborz": ["ash_flecks"], "alborz_eyrie": ["ash_flecks", "glints"], "alborz_highland": ["glints"], "zahhakcave": ["motes", "embers_few"],
 }
 
 ## (v0.17) the ambience loops under each region (Music.ambience): fire in the bandit camp and the forge, the drip
@@ -119,7 +119,7 @@ func sound() -> void:
 	for a in ["fire", "cave", "crypt_cave", "water"]:
 		mu.ambience(a, a in base)
 	mu.ambience("rain", weather == "rain")
-	var is_alborz := k == "alborz" or k == "alborz_eyrie"
+	var is_alborz := k in ["alborz", "alborz_eyrie", "alborz_highland"]
 	var use_alborz_wind: bool = is_alborz and mu.has_ambience_file("alborz_wind")
 	mu.ambience("alborz_wind", use_alborz_wind)
 	mu.ambience("wind", not use_alborz_wind and (is_alborz or weather == "ash" or weather == "snow" or k in ["peaks", "frostvale"]))

@@ -1,6 +1,8 @@
 extends CharacterBody2D
 
 signal normal_defeat_completed
+## Set only by the optional Highland patrol; its final beacon grants the reward.
+var highland_patrol := false
 
 const Gear = preload("res://scripts/gear.gd")
 ## A basic enemy: stats from ENEMY_TYPES with region/boss scaling, chases the hero when close,
@@ -415,7 +417,7 @@ func _physics_process(dt: float) -> void:
 				v = (toward_hero * 0.9 + flank * 0.55).normalized() * spd * 1.12
 			else:
 				v = toward_hero * spd
-				if world.key == "alborz" and not boss and not miniboss and knock.length() <= 1.0:
+				if world.key in ["alborz", "alborz_highland"] and not boss and not miniboss and knock.length() <= 1.0:
 					keep_bypass = true
 					v = _alborz_walk_to(to)
 		elif not chasing:
@@ -1007,18 +1009,23 @@ func die() -> void:
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0
-	Game.Ach.add("kills")
-	var g := int(round(gold * Game.gold_mul()))
-	var x := int(round(xp * Game.xp_mul()))
-	Game.state["gold"] = int(Game.state.get("gold", 0)) + g
-	var hero = get_tree().get_first_node_in_group("player")
-	if hero and hero.caster and not hero.caster.ult_active():
-		Game.add_ult(10.0 if boss else 5.0)
-	var up: bool = Game.add_xp(x)
-	world.float_text(global_position + Vector2(0, -box.y - 16), Game.t("+%d XP" % x, "+%s تجربه" % Game.num(x)), Color(0.6, 0.9, 1))
-	if up:
-		Sfx.play("levelup")
-		world.level_up.emit(Game.lvl())
+	# Retryable optional foes must not farm ordinary loot, XP or campaign
+	# kill counters. Their normal defeat signal still fires after visuals.
+	var g := 0
+	var x := 0
+	if not highland_patrol:
+		Game.Ach.add("kills")
+		g = int(round(gold * Game.gold_mul()))
+		x = int(round(xp * Game.xp_mul()))
+		Game.state["gold"] = int(Game.state.get("gold", 0)) + g
+		var hero = get_tree().get_first_node_in_group("player")
+		if hero and hero.caster and not hero.caster.ult_active():
+			Game.add_ult(10.0 if boss else 5.0)
+		var up: bool = Game.add_xp(x)
+		world.float_text(global_position + Vector2(0, -box.y - 16), Game.t("+%d XP" % x, "+%s تجربه" % Game.num(x)), Color(0.6, 0.9, 1))
+		if up:
+			Sfx.play("levelup")
+			world.level_up.emit(Game.lvl())
 	Sfx.play("kill", -3.0)
 	Sfx.play("poof", -8.0)
 	_voice(true)
@@ -1029,37 +1036,38 @@ func die() -> void:
 		fx.burst(c, tint, 10 if not boss else 26, 150.0)
 		fx.emit("shine", c, 6, Color(0.85, 0.95, 1.0), Vector2.UP, 40.0, 70.0)
 		fx.flash_light(c, 110.0 if not boss else 260.0, 0.8, Color(1, 0.9, 0.7), 0.35 if not boss else 0.8)
-	Loot.spawn(world, c, g, x, boss)
-	# A lethal reflected kill can still drop gear before Player emits died.
-	# Let the Trial defeat checkpoint persist those rewards together, without
-	# rotating a temporary zero-HP arena save over the previous good backup.
-	var save_drop: bool = not (world.trial != null and world.trial.active and Game.hp <= 0.0)
-	if elite != "":
-		Game.state["elites"] = Game.elites_slain() + 1
-		Gear.grant(Gear.roll("rare"), save_drop)
-		world.float_text(global_position + Vector2(0, -66), Game.t("Elite slain!", "نخبه کشته شد!"), Color(1, 0.85, 0.45), true)
-	Gear.drop_from(type, boss, save_drop)
-	var c2k: String = Game.Ch2.on_kill(type)
-	if c2k != "":
-		world.float_text(global_position + Vector2(0, -40), c2k, Color(0.75, 0.9, 1.0), true)
-	var c3k: String = Game.Ch3.on_kill(type)        # (v0.23) Qaren's count of serpent guards
-	if c3k != "":
-		world.float_text(global_position + Vector2(0, -40), c3k, Color(0.7, 1.0, 0.6), true)
-		if c3k == Game.Ch3.line("t_guards_done"):
-			world.notice.emit(c3k, "check")
-			Sfx.play("quest", -2.0)
-	var ct := Game.contract_progress(type)
-	if ct != "":
-		world.float_text(global_position + Vector2(0, -52), ct, Color(1, 0.9, 0.5), true)
-		Sfx.play("quest", -4.0)
-	if not boss and Game.herb_drop(world.key):
-		world.float_text(global_position + Vector2(0, -34), Game.t("+1 Bogbloom", "+۱ گلِ مرداب"), Color(0.6, 0.95, 0.55))
-	if world.key == "alborz":
-		Game.Ch4.on_guard_defeat(world, type)
-	if type == "captain" or type == "anvilward":     # the mini bosses: Ashkbus (his men scatter) and Pulad of Ghandi
-		world.boss_down.emit(Game.boss_defeated(type))
-		if type == "captain":
-			world.scatter()
+	if not highland_patrol:
+		Loot.spawn(world, c, g, x, boss)
+		# A lethal reflected kill can still drop gear before Player emits died.
+		# Let the Trial defeat checkpoint persist those rewards together, without
+		# rotating a temporary zero-HP arena save over the previous good backup.
+		var save_drop: bool = not (world.trial != null and world.trial.active and Game.hp <= 0.0)
+		if elite != "":
+			Game.state["elites"] = Game.elites_slain() + 1
+			Gear.grant(Gear.roll("rare"), save_drop)
+			world.float_text(global_position + Vector2(0, -66), Game.t("Elite slain!", "نخبه کشته شد!"), Color(1, 0.85, 0.45), true)
+		Gear.drop_from(type, boss, save_drop)
+		var c2k: String = Game.Ch2.on_kill(type)
+		if c2k != "":
+			world.float_text(global_position + Vector2(0, -40), c2k, Color(0.75, 0.9, 1.0), true)
+		var c3k: String = Game.Ch3.on_kill(type)        # (v0.23) Qaren's count of serpent guards
+		if c3k != "":
+			world.float_text(global_position + Vector2(0, -40), c3k, Color(0.7, 1.0, 0.6), true)
+			if c3k == Game.Ch3.line("t_guards_done"):
+				world.notice.emit(c3k, "check")
+				Sfx.play("quest", -2.0)
+		var ct := Game.contract_progress(type)
+		if ct != "":
+			world.float_text(global_position + Vector2(0, -52), ct, Color(1, 0.9, 0.5), true)
+			Sfx.play("quest", -4.0)
+		if not boss and Game.herb_drop(world.key):
+			world.float_text(global_position + Vector2(0, -34), Game.t("+1 Bogbloom", "+۱ گلِ مرداب"), Color(0.6, 0.95, 0.55))
+		if world.key == "alborz":
+			Game.Ch4.on_guard_defeat(world, type)
+		if type == "captain" or type == "anvilward":     # the mini bosses: Ashkbus (his men scatter) and Pulad of Ghandi
+			world.boss_down.emit(Game.boss_defeated(type))
+			if type == "captain":
+				world.scatter()
 	if bar_bg:
 		bar_bg.visible = false
 	if drop_shadow:

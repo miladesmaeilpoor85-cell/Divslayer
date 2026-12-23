@@ -19,6 +19,10 @@ const SCENES := {
 	"zabol_caravanserai/caravan_steward": "res://scenes/stages/caravan_fund/caravan_steward.tscn",
 	"zabol_caravanserai/caravan_provisions": "res://scenes/stages/caravan_fund/caravan_provisions.tscn",
 	"zabol_caravanserai/caravan_contract": "res://scenes/stages/caravan_fund/caravan_contract.tscn",
+	"alborz_highland/highland_fork": "res://scenes/stages/highland/highland_fork.tscn",
+	"alborz_highland/highland_west": "res://scenes/stages/highland/highland_west.tscn",
+	"alborz_highland/highland_east": "res://scenes/stages/highland/highland_east.tscn",
+	"alborz_highland/highland_beacon": "res://scenes/stages/highland/highland_beacon.tscn",
 	"shadowfen_reedward/reedward_seal": "res://scenes/stages/reedward/reedward_seal.tscn",
 	"zabol_caravanserai/caravan_relay_start": "res://scenes/stages/caravan_relay/caravan_relay_start.tscn",
 }
@@ -39,6 +43,9 @@ static func stage_id(point: Dictionary) -> String:
 		"caravan_provisions", "caravan_contract": return "caravan/settlement"
 		"caravan_relay_start": return "caravan/relay"
 		"reedward_seal": return "reedward/seal"
+		"highland_fork": return "highland/fork"
+		"highland_west", "highland_east": return "highland/patrol"
+		"highland_beacon": return "highland/beacon"
 	return ""
 
 static func scene_path(map_key: String, point_id: String) -> String:

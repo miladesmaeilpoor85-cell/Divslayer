@@ -91,6 +91,16 @@
         "spawnX": 48,
         "spawnY": 550,
         "dir": "right"
+      },
+      {
+        "x": 560,
+        "y": 0,
+        "w": 120,
+        "h": 20,
+        "to": "alborz_highland",
+        "spawnX": 987,
+        "spawnY": 1406,
+        "dir": "up"
       }
     ],
     "hazards": [],
@@ -210,6 +220,26 @@
       "y": 220,
       "sort": 220,
       "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 535,
+      "y": 90,
+      "sort": 90,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 710,
+      "y": 90,
+      "sort": 90,
+      "kind": "banner",
       "isWall": false,
       "animated": false,
       "smoke": null

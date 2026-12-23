@@ -17,7 +17,7 @@ const AMBIENT := {
 	"dungeon": [0.54, Color(0.02, 0.024, 0.055)], "shrine_crypt_lightgallery": [0.36, Color(0.025, 0.045, 0.085)], "peaks": [0.18, Color(0.078, 0.039, 0.031)],
 	"shadowfen": [0.40, Color(0.024, 0.063, 0.031)], "shadowfen_reedward": [0.27, Color(0.03, 0.075, 0.046)], "sanctum": [0.38, Color(0.016, 0.063, 0.118)],
 	"emberforge": [0.48, Color(0.086, 0.024, 0.012)], "trial": [0.30, Color(0.039, 0.031, 0.063)],
-	"camp": [0.16, Color(0.035, 0.05, 0.04)],
+	"camp": [0.16, Color(0.035, 0.05, 0.04)], "alborz_highland": [0.20, Color(0.025, 0.052, 0.075)],
 }
 const DEFAULT_AMB := [0.24, Color(0.031, 0.031, 0.063)]
 const PHASE_ADD := [0.06, 0.0, 0.16, 0.34]                  # dawn, day, dusk, night (outdoors only)

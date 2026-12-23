@@ -1,0 +1,556 @@
+{
+  "groundFile": "alborz_highland_ground.webp",
+  "groundScale": 1,
+  "data": {
+    "name": "Alborz Highland",
+    "w": 2000,
+    "h": 1500,
+    "bg": "#60707d",
+    "walls": [
+      {
+        "x": 305,
+        "y": 635,
+        "w": 108,
+        "h": 38,
+        "color": "#445461"
+      },
+      {
+        "x": 632,
+        "y": 635,
+        "w": 108,
+        "h": 38,
+        "color": "#445461"
+      },
+      {
+        "x": 285,
+        "y": 785,
+        "w": 100,
+        "h": 35,
+        "color": "#445461"
+      },
+      {
+        "x": 660,
+        "y": 785,
+        "w": 100,
+        "h": 35,
+        "color": "#445461"
+      },
+      {
+        "x": 905,
+        "y": 420,
+        "w": 190,
+        "h": 130,
+        "color": "#445461"
+      },
+      {
+        "x": 865,
+        "y": 550,
+        "w": 270,
+        "h": 240,
+        "color": "#445461"
+      },
+      {
+        "x": 930,
+        "y": 790,
+        "w": 140,
+        "h": 110,
+        "color": "#445461"
+      }
+    ],
+    "exits": [
+      {
+        "x": 940,
+        "y": 1480,
+        "w": 120,
+        "h": 20,
+        "to": "alborz",
+        "spawnX": 607,
+        "spawnY": 46,
+        "dir": "down"
+      }
+    ],
+    "hazards": [],
+    "npcs": [],
+    "enemySpawns": [],
+    "items": [],
+    "playerStart": {
+      "x": 987,
+      "y": 1406
+    }
+  },
+  "objects": [
+    {
+      "sprite": "alborz_cairn",
+      "x": 910,
+      "y": 1438,
+      "sort": 1438,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 1090,
+      "y": 1438,
+      "sort": 1438,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 871,
+      "y": 1124,
+      "sort": 1124,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 1129,
+      "y": 1124,
+      "sort": 1124,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 690,
+      "y": 1000,
+      "sort": 1000,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 1307,
+      "y": 1000,
+      "sort": 1000,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 410,
+      "y": 852,
+      "sort": 852,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 630,
+      "y": 852,
+      "sort": 852,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 1350,
+      "y": 850,
+      "sort": 850,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 1610,
+      "y": 850,
+      "sort": 850,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 900,
+      "y": 298,
+      "sort": 298,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 1100,
+      "y": 298,
+      "sort": 298,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 855,
+      "y": 195,
+      "sort": 195,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_cairn",
+      "x": 1145,
+      "y": 195,
+      "sort": 195,
+      "kind": "stone",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 250,
+      "y": 910,
+      "sort": 910,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 810,
+      "y": 870,
+      "sort": 870,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 1220,
+      "y": 870,
+      "sort": 870,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 1750,
+      "y": 910,
+      "sort": 910,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 390,
+      "y": 475,
+      "sort": 475,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 670,
+      "y": 480,
+      "sort": 480,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 1350,
+      "y": 415,
+      "sort": 415,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 1680,
+      "y": 440,
+      "sort": 440,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 830,
+      "y": 208,
+      "sort": 208,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_streamer_pole",
+      "x": 1170,
+      "y": 208,
+      "sort": 208,
+      "kind": "banner",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 195,
+      "y": 420,
+      "sort": 420,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 180,
+      "y": 1160,
+      "sort": 1160,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 410,
+      "y": 1230,
+      "sort": 1230,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 1830,
+      "y": 300,
+      "sort": 300,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 1770,
+      "y": 1200,
+      "sort": 1200,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 1540,
+      "y": 1280,
+      "sort": 1280,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 250,
+      "y": 160,
+      "sort": 160,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 420,
+      "y": 300,
+      "sort": 300,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 1650,
+      "y": 180,
+      "sort": 180,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 720,
+      "y": 1260,
+      "sort": 1260,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 1250,
+      "y": 1300,
+      "sort": 1300,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 780,
+      "y": 135,
+      "sort": 135,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 1220,
+      "y": 110,
+      "sort": 110,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 620,
+      "y": 180,
+      "sort": 180,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "alborz_scree_boulder",
+      "x": 1510,
+      "y": 200,
+      "sort": 200,
+      "kind": "rock",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 90,
+      "y": 250,
+      "sort": 250,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 120,
+      "y": 940,
+      "sort": 940,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 260,
+      "y": 1360,
+      "sort": 1360,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 420,
+      "y": 110,
+      "sort": 110,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 1700,
+      "y": 1380,
+      "sort": 1380,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 1860,
+      "y": 850,
+      "sort": 850,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 1890,
+      "y": 430,
+      "sort": 430,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pine_bushy",
+      "x": 1750,
+      "y": 110,
+      "sort": 110,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    }
+  ],
+  "lights": [],
+  "grass": [],
+  "v16objs": []
+}

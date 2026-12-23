@@ -192,7 +192,107 @@ static func _caravan_guidance(feet: Vector2, target: Dictionary) -> Vector2:
 		return destination
 	return _caravan_feet(chosen) - Vector2(0, HERO_ARROW_RISE)
 
+## Highland's central rock ridge deliberately divides the tactical routes.
+## Build a coarse, body-clear local graph only when a direct bearing is
+## blocked. Moving patrol targets are quantized and cached in a bounded
+## FIFO, so following an archer cannot grow a route field every frame.
+const HIGHLAND_STEP := 40.0
+const HIGHLAND_OFFSET := Vector2(20, 38)
+const HIGHLAND_CACHE_LIMIT := 8
+static var _highland_walls: Array[Rect2] = []
+static var _highland_nodes := {}
+static var _highland_links := {}
+static var _highland_routes := {}
+static var _highland_route_order: Array[Vector2i] = []
+
+static func _highland_feet(cell: Vector2i) -> Vector2:
+	return Vector2(cell) * HIGHLAND_STEP + HIGHLAND_OFFSET
+
+static func _highland_sweep_clear(a: Vector2, b: Vector2, margin := 1.0) -> bool:
+	var swept := Rect2(a - Vector2(13, 34), Vector2(26, 34)).merge(Rect2(b - Vector2(13, 34), Vector2(26, 34))).grow(margin)
+	if swept.position.x < 0 or swept.position.y < 0 or swept.end.x > 2000 or swept.end.y > 1500:
+		return false
+	for wall in _highland_walls:
+		if swept.intersects(wall):
+			return false
+	return true
+
+static func _build_highland_routes() -> void:
+	var data: Dictionary = Game.map_data("alborz_highland").get("data", {})
+	for w in data.get("walls", []):
+		_highland_walls.append(Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"])))
+	for y in 37:
+		for x in 50:
+			var cell := Vector2i(x, y)
+			var feet := _highland_feet(cell)
+			if _highland_sweep_clear(feet, feet):
+				_highland_nodes[cell] = feet
+	for cell in _highland_nodes:
+		var links: Array[Vector2i] = []
+		for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var other: Vector2i = cell + direction
+			if _highland_nodes.has(other) and _highland_sweep_clear(_highland_feet(cell), _highland_feet(other)):
+				links.append(other)
+		_highland_links[cell] = links
+
+static func _highland_guidance(feet: Vector2, target: Dictionary) -> Vector2:
+	var destination: Vector2 = target.get("pos", feet)
+	if _highland_nodes.is_empty():
+		_build_highland_routes()
+	if _highland_nodes.is_empty() or _highland_sweep_clear(feet, destination):
+		return destination
+	var rounded_goal := Vector2i(((destination - HIGHLAND_OFFSET) / HIGHLAND_STEP).round())
+	var goal := rounded_goal
+	var best := INF
+	for dy in range(-3,4):
+		for dx in range(-3,4):
+			var c := rounded_goal + Vector2i(dx, dy)
+			if _highland_nodes.has(c):
+				var distance := _highland_feet(c).distance_squared_to(destination)
+				if distance < best:
+					goal = c
+					best = distance
+	if best == INF:
+		return destination
+	if not _highland_routes.has(goal):
+		if _highland_route_order.size() >= HIGHLAND_CACHE_LIMIT:
+			_highland_routes.erase(_highland_route_order.pop_front())
+		var steps := {goal: 0}
+		var queue: Array[Vector2i] = [goal]
+		var index := 0
+		while index < queue.size():
+			var current := queue[index]
+			index += 1
+			for next: Vector2i in _highland_links[current]:
+				if not steps.has(next):
+					steps[next] = int(steps[current]) + 1
+					queue.append(next)
+		_highland_routes[goal] = steps
+		_highland_route_order.append(goal)
+	var route: Dictionary = _highland_routes[goal]
+	var rounded := Vector2i(((feet - HIGHLAND_OFFSET) / HIGHLAND_STEP).round())
+	var chosen := rounded
+	var nearest := INF
+	var rank := 999999
+	for dy in range(-2,3):
+		for dx in range(-2,3):
+			var c := rounded + Vector2i(dx,dy)
+			if not route.has(c):
+				continue
+			var f := _highland_feet(c)
+			var distance := f.distance_squared_to(feet)
+			var cost: int = route[c]
+			if (cost < rank or (cost == rank and distance < nearest)) and _highland_sweep_clear(feet, f, 0.0):
+				chosen = c
+				nearest = distance
+				rank = cost
+	if nearest == INF or (rank == 0 and nearest <= 9.0):
+		return destination
+	return _highland_feet(chosen) - Vector2(0, HERO_ARROW_RISE)
+
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	if map_key == "alborz_highland":
+		return _highland_guidance(feet, target)
 	if map_key == "zabol_caravanserai":
 		return _caravan_guidance(feet, target)
 	if map_key == "shrine_crypt_lightgallery":

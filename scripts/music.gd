@@ -28,7 +28,7 @@ const TRACK_DB := {"boss": 0.5, "dungeon": 0.0, "shrine": 0.0}
 const TRACK_ALIAS := {
 	"forest_glen": "forest", "zabol_caravanserai": "village", "shadowfen_reedward": "shadowfen",
 	# (v0.31) the second take of the battle theme for the bosses of chapters 2 and 3 (the first take stays with chapter 1)
-	"boss_arbiter": "boss_b", "boss_glaciertitan": "boss_b", "boss_ignarok": "boss_b", "boss_anvilward": "boss_b", "boss_kondrow": "boss_b", "alborz": "peaks", "alborz_eyrie": "peaks"}
+	"boss_arbiter": "boss_b", "boss_glaciertitan": "boss_b", "boss_ignarok": "boss_b", "boss_anvilward": "boss_b", "boss_kondrow": "boss_b", "alborz": "peaks", "alborz_eyrie": "peaks", "alborz_highland": "peaks"}
 const AMB_KEYS := ["rain", "wind", "alborz_wind", "crickets", "birds", "fire", "cave", "crypt_cave", "water"]
 ## each loop's level: the recorded loops, and the synthesised ones (rain; wind and crickets when their files are missing)
 const AMB_DB_FILE := {"wind": -3.0, "alborz_wind": -2.5, "crickets": -4.0, "birds": -2.0, "fire": -2.0, "cave": 0.0, "crypt_cave": 0.0, "water": -3.0}
@@ -183,6 +183,8 @@ func track_key() -> String:
 		return "boss_" + boss_type if boss_type != "" and has_track("boss_" + boss_type) else "boss"
 	if region.begins_with("shrine_"):
 		return "shrine"
+	if region == "alborz_highland":
+		return "alborz"
 	if region == "shadowfen_reedward":
 		return "shadowfen"
 	return "forest" if region == "forest_glen" else ("village" if region == "zabol_caravanserai" else region)

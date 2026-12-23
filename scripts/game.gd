@@ -566,6 +566,8 @@ const NG_DMG := 0.2
 ## damage is the memory's own
 func area_scale(area: String) -> Dictionary:
 	var a: Dictionary = table("V12_BAL").get("AREA", {}).get(area, {"hp": 1, "dmg": 1})
+	if area == "alborz_highland":
+		a = {"hp": 4.5, "dmg": 1.15} # Optional late-game patrol; not the main Alborz rescue.
 	var hp := float(a.get("hp", 1))
 	var dmg := float(a.get("dmg", 1))
 	if not rush.is_empty():
@@ -708,6 +710,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "alborz_highland" and point.get("kind") == "highland_patrol":
+		return _highland_point_available(point_id)
 	if map_key == "shadowfen_reedward" and point_id == "reedward_seal":
 		return not reedward_sealed()
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_relay":
@@ -732,6 +736,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "alborz_highland" and point.get("kind") == "highland_patrol":
+		return _highland_interact(point_id,title,message)
 	if map_key == "shadowfen_reedward" and point_id == "reedward_seal":
 		return _reedward_interact(title, message)
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_relay":
@@ -893,6 +899,129 @@ func caravan_commit_choice(choice: String) -> bool:
 	var fund := caravan_fund()
 	fund["choice"] = choice
 	return _caravan_save(fund)
+
+# Optional Highland patrol. Missing state is an untouched older save.
+func highland_route() -> String:
+	var route := str(state.get("highland_route", ""))
+	return route if route in ["west","east"] else ""
+
+func highland_done() -> bool:
+	return highland_route() != "" and state.get("highland_done", false) == true
+
+func _highland_controller() -> Node:
+	var hero := get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key != "alborz_highland" or not rush.is_empty() or str(state.get("map", "")) != "alborz_highland":
+		return null
+	return hero.world.highland
+
+func _highland_point_available(id: String) -> bool:
+	if highland_done() or not rush.is_empty():
+		return false
+	var route := highland_route()
+	var ctl := _highland_controller()
+	var phase := str(ctl.phase) if is_instance_valid(ctl) else "ready"
+	if id == "highland_fork":
+		return route == ""
+	if id == "highland_beacon":
+		return route != "" and phase == "cleared"
+	if id in ["highland_west","highland_east"]:
+		return phase == "ready" and (route == "" or id == "highland_" + route)
+	return false
+
+func _highland_checkpoint(route: String, complete: bool) -> bool:
+	var had_route := state.has("highland_route")
+	var had_done := state.has("highland_done")
+	var old_route: Variant=state.get("highland_route")
+	var old_done: Variant=state.get("highland_done")
+	var gold := int(state.get("gold",0))
+	var potions := int(state.get("potions",0))
+	var feet := Vector2(float(state.get("x",1000)),float(state.get("y",1440)))
+	var hero := get_tree().get_first_node_in_group("player")
+	state["highland_route"] = route
+	if not complete and str(old_route) not in ["west","east"]:
+		state.erase("highland_done")
+	if complete:
+		state["highland_done"] = true
+		state["gold"] = gold + 15
+		state["potions"] = potions + 1
+	state["x"] = hero.global_position.x
+	state["y"] = hero.global_position.y
+	if not try_save_game():
+		if had_route: state["highland_route"] = old_route
+		else: state.erase("highland_route")
+		if had_done: state["highland_done"] = old_done
+		else: state.erase("highland_done")
+		state["gold"] = gold
+		state["potions"] = potions
+		state["x"] = feet.x
+		state["y"] = feet.y
+		return false
+	return true
+
+func _highland_interact(id: String, title: String, message: String) -> Dictionary:
+	var ctl := _highland_controller()
+	var hero := get_tree().get_first_node_in_group("player")
+	var point := quest_point_definition("alborz_highland",id)
+	if not is_instance_valid(ctl) or not _highland_point_available(id) or point.is_empty() or hero.global_position.distance_to(Vector2(float(point["x"]),float(point["y"]))) >= 52.0:
+		return {}
+	if id == "highland_fork":
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	if id == "highland_beacon":
+		if ctl.phase != "cleared" or ctl.remaining() != 0:
+			return {}
+		if _highland_checkpoint(highland_route(),true):
+			ctl.mark_done()
+			return {"title":title,"text":message,"pages":[message],"advanced":true}
+		message = t("Could not save the beacon. Try again.", "فانوس ثبت نشد؛ دوباره تلاش کن.")
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	var route := id.trim_prefix("highland_")
+	if not ctl.can_begin(route):
+		message = t("The patrol cannot assemble here. Try again.", "گشتی آماده نشد؛ دوباره تلاش کن.")
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	if not _highland_checkpoint(route,false):
+		message = t("Could not save the outpost. Try again.", "پایگاه ثبت نشد؛ دوباره تلاش کن.")
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	var began: bool = ctl.begin(route)
+	return {"title":title,"text":message,"pages":[message],"advanced":began}
+
+func _highland_target() -> Dictionary:
+	const HERE := "alborz_highland"
+	if highland_done():
+		return {"map":HERE,"pos":Vector2(1000,1485),"kind":"exit"}
+	var ctl := _highland_controller()
+	var hero := get_tree().get_first_node_in_group("player")
+	var route := highland_route()
+	if route == "":
+		if is_instance_valid(hero) and hero.global_position.y > 1190:
+			return {"map":HERE,"pos":Vector2(1000,1120),"kind":"quest_point"}
+		return {} # Let the player freely choose at the fork.
+	if is_instance_valid(ctl):
+		if ctl.phase in ["approach_beacon","cleared"]:
+			return {"map":HERE,"pos":Vector2(1000,150),"kind":"quest_point"}
+		if ctl.phase in ["active","reinforcement"]:
+			var foe: Node=ctl.next_foe(hero.global_position)
+			if is_instance_valid(foe):
+				return {"map":HERE,"pos":foe.global_position,"kind":"quest_point"}
+	return {"map":HERE,"pos":Vector2(520,740) if route=="west" else Vector2(1480,740),"kind":"quest_point"}
+
+func _highland_objective() -> String:
+	if highland_done():
+		return t("Beacon lit. Return south to Alborz", "فانوس روشن شد؛ از جنوب به البرز بازگرد")
+	var ctl := _highland_controller()
+	if is_instance_valid(ctl):
+		if ctl.phase == "cleared":
+			return t("Light the northern beacon", "فانوس شمال را روشن کن")
+		if ctl.phase == "approach_beacon":
+			return t("Approach the beacon; watch both sides", "به فانوس نزدیک شو؛ مراقب دو سوی راه باش")
+		if ctl.phase == "reinforcement":
+			return t("Clear the final patrol (%d left)" % ctl.remaining(), "آخرین گشتی را شکست بده (%s مانده)" % num(ctl.remaining()))
+		if ctl.phase == "active":
+			return t("Clear your chosen patrol (%d left)" % ctl.remaining(), "گشتی انتخابی را شکست بده (%s مانده)" % num(ctl.remaining()))
+	if highland_route()=="west":
+		return t("Restart the western outpost patrol", "گشتی پایگاه غربی را دوباره آغاز کن")
+	if highland_route()=="east":
+		return t("Restart the eastern outpost patrol", "گشتی پایگاه شرقی را دوباره آغاز کن")
+	return t("Choose western archers or eastern guards", "کمانداران غرب یا نگهبانان شرق را انتخاب کن")
 
 # Optional timed traversal. No migration or campaign dependency.
 func reedward_sealed() -> bool:
@@ -1355,6 +1484,8 @@ func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
 ## the current objective for the HUD
 func objective() -> String:
 	var current_map := str(state.get("map", ""))
+	if current_map == "alborz_highland" and rush.is_empty():
+		return _highland_objective()
 	if current_map == "shadowfen_reedward" and rush.is_empty():
 		if reedward_sealed():
 			return t("Channels sealed. Return west to Shadowfen", "آبراه‌ها مهر شدند؛ از غرب به مرداب بازگرد")
@@ -1526,7 +1657,7 @@ func region_open(map_key: String) -> bool:
 			return q(2) != "not_started"
 		"emberforge":
 			return brann_key()
-		"alborz":
+		"alborz", "alborz_highland":
 			return Ch4.path_open()
 		"alborz_eyrie":
 			return Ch4.eyrie_open()
@@ -2186,6 +2317,8 @@ func world_graph() -> Dictionary:
 
 ## the place the current objective points at: {"map", "pos", "kind": "npc" | "boss"} or {} when free to explore
 func quest_target() -> Dictionary:
+	if str(state.get("map", "")) == "alborz_highland" and rush.is_empty():
+		return _highland_target()
 	if str(state.get("map", "")) == "shadowfen_reedward" and rush.is_empty():
 		return _reedward_target()
 	if str(state.get("map", "")) == "zabol_caravanserai" and rush.is_empty():

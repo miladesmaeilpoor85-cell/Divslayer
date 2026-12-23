@@ -27,6 +27,8 @@ const CaravanRelayScene = preload("res://scenes/stages/caravan_relay/caravan_rel
 var caravan_relay: Node = null
 const ReedwardScene = preload("res://scenes/stages/controllers/reedward_basin.tscn")
 var reedward: Node = null
+const HighlandScene = preload("res://scenes/stages/controllers/highland_patrol.tscn")
+var highland: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -261,6 +263,12 @@ func build(map_key: String) -> void:
 			reedward.setup(self)
 			if not Game.reedward_sealed():
 				tip("reedward_pulses", "Wait at each bank while bars warn or poison crosses appear. Walk during CROSS. Return west anytime.", "کنار هر آبراه در زمان هشدار یا نقش‌های ضربدری زهر صبر کن؛ با نشان عبور راه برو. هر زمان خواستی از غرب بازگرد.")
+		if key == "alborz_highland":
+			highland = HighlandScene.instantiate()
+			add_child(highland)
+			highland.setup(self)
+			if not Game.highland_done():
+				tip("highland_fork", "At the fork, choose the western archers or eastern guards. Clear your chosen patrol then light the north beacon.", "در دوراهی، کمانداران غرب یا نگهبانان شرق را انتخاب کن؛ گشتی را شکست بده و فانوس شمال را روشن کن.")
 		_refresh_quest_points()
 	if rush and not scene_rush_type.is_empty():
 		var boss_marker := get_node("MemoryBossFeet") as Marker2D
