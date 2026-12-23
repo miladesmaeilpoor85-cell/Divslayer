@@ -1,5 +1,6 @@
 {
  "groundScale": 2,
+ "groundFile": "dungeon_inscription_route.webp",
  "data": {
   "name": "Sunken Crypt",
   "w": 1000,

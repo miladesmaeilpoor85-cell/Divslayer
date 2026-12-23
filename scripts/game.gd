@@ -1217,6 +1217,10 @@ func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
 
 ## the current objective for the HUD
 func objective() -> String:
+	var current_map := str(state.get("map", ""))
+	# Canonical side rooms temporarily own guidance, not the campaign state.
+	if rush.is_empty() and current_map in SHRINE_ORDER:
+		return _canonical_shrine_objective(current_map)
 	if str(state.get("map", "")) == "zabol_caravanserai" and rush.is_empty():
 		var fund := caravan_fund()
 		if fund["claimed"]:
@@ -1383,8 +1387,40 @@ func region_open(map_key: String) -> bool:
 			return Ch4.eyrie_open()
 	return true
 
-## where the compass points for the shrines: the altar inside an unfinished shrine, else the nearest unfinished
-## shrine whose region is open (fewest regions away)
+## Read-only guidance for the current canonical puzzle. Keep the introductory
+## action short and avoid revealing an exact solution or sending the arrow
+## through the sealed door. This never changes the quest, puzzle or saved gift.
+func _canonical_shrine_objective(map_key: String) -> String:
+	if shrine_done(map_key):
+		if map_key == "shrine_tides":
+			return t("Freeze the water to return south.", "آب را یخ بزن و از جنوب بازگرد.")
+		return t("Sigil claimed. Return through the south exit.", "نشان دریافت شد؛ از خروجی جنوب بازگرد.")
+	var progress: Dictionary = state.get("shrines", {}).get(map_key, {})
+	if bool(progress.get("door", false)):
+		if bool(progress.get("claimed", false)):
+			return t("Choose your sigil at the altar.", "نشانت را در محراب انتخاب کن.")
+		if map_key == "shrine_tides":
+			return t("Door open. Reach the altar; freeze water if needed.", "راه باز است؛ به محراب برس و اگر لازم شد آب را یخ بزن.")
+		return t("Door open. Use the altar to choose your sigil.", "راه باز است؛ در محراب نشانت را انتخاب کن.")
+	match map_key:
+		"shrine_embers":
+			return t("Strike the eternal flame; light all braziers.", "به شعلهٔ جاودان ضربه بزن؛ همهٔ آتشدان‌ها را روشن کن.")
+		"shrine_weight":
+			return t("Push stones onto the plates. Strike the lever to reset.", "سنگ‌ها را روی صفحه‌ها ببر؛ با ضربه به اهرم بازنشانی کن.")
+		"shrine_fuse":
+			return t("Push the barrel to the cracked wall, ignite it, retreat.", "بشکه را کنار دیوار ترک‌خورده ببر، روشنش کن و دور شو.")
+		"shrine_tides":
+			return t("Freeze water with the frost crystal; clear foes and cross.", "با بلور سرما آب را یخ بزن؛ دشمنان را شکست بده و بگذر.")
+		"shrine_light":
+			return t("Strike mirrors to guide the light; melt blocking ice.", "با ضربه آینه‌ها را بچرخان؛ یخِ مانع را آب کن.")
+		"shrine_echoes":
+			return t("Follow the mosaic's rune order; light both timed braziers.", "ترتیب رون‌های موزاییک را دنبال کن؛ هر دو آتشدان را روشن کن.")
+		"shrine_shadows":
+			return t("Use Sneak in grass; avoid Watchers and reach the far plate.", "در علف پنهان‌روی کن؛ از نگهبانان دور بمان و به صفحهٔ دور برس.")
+	return ""
+
+## where the compass points for the shrines: the altar after opening, the
+## southern exit after claiming the gift, otherwise the nearest available shrine.
 func shrine_target() -> Dictionary:
 	var here := str(state.get("map", "village"))
 	if here == "shrine_crypt_lightgallery":
@@ -1401,8 +1437,14 @@ func shrine_target() -> Dictionary:
 		var complete := shrine_done(here)
 		var opened := bool(shrine(here).get("door", false))
 		return {"map": here, "pos": Vector2(340, 500) if complete else (Vector2(340, 80) if opened else Vector2(260, 180)), "kind": "exit" if complete else "npc"}
-	if here.begins_with("shrine_") and not shrine_done(here):
-		return {"map": here, "pos": Vector2(340, 70), "kind": "npc"}
+	if here in SHRINE_ORDER:
+		if shrine_done(here):
+			return {"map": here, "pos": Vector2(340, 513), "kind": "exit", "to": str(shrine_def(here).get("parent", ""))}
+		if bool(state.get("shrines", {}).get(here, {}).get("door", false)):
+			return {"map": here, "pos": Vector2(340, 70), "kind": "npc"}
+		# The local HUD and tablet teach the mechanism; no misleading bearing
+		# to the campaign or the inaccessible altar while the door is shut.
+		return {}
 	var best := {}
 	var best_d := 999
 	for k in SHRINE_ORDER:
@@ -2001,7 +2043,7 @@ func world_graph() -> Dictionary:
 func quest_target() -> Dictionary:
 	if str(state.get("map", "")) == "zabol_caravanserai" and rush.is_empty():
 		return _caravan_target()
-	if optional_shrine(str(state.get("map", ""))) and rush.is_empty():
+	if rush.is_empty() and (optional_shrine(str(state.get("map", ""))) or str(state.get("map", "")) in SHRINE_ORDER):
 		return shrine_target()
 	if str(state.get("map", "")) == "forest_glen" and rush.is_empty():
 		return _glen_target()
@@ -2080,7 +2122,10 @@ func compass_point(map: String) -> Dictionary:
 	if t.is_empty():
 		return {}
 	if t["map"] == map:
-		return {"pos": t["pos"], "kind": t["kind"], "exit": str(t.get("kind", "")) == "exit"}
+		var point := {"pos": t["pos"], "kind": t["kind"], "exit": str(t.get("kind", "")) == "exit"}
+		if t.has("to"):
+			point["to"] = t["to"]
+		return point
 	var hop := next_hop(map, str(t["map"]))
 	for e in world_graph().get(map, {}).get("exits", []):
 		if str(e["to"]) == hop:

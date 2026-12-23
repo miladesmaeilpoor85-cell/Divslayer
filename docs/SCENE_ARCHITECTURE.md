@@ -102,3 +102,17 @@ The story encounter registry loads 12 actual boss actor Scenes from `scenes/enco
 Lost Expedition has three independent page pickup scenes and the actual Hom review scene. These retain original page IDs, pickup and settlement paths, and are not separate duplicate terrains. The nine dungeon puzzle controllers each have a separate PackedScene using authored render layers and piece anchors with JSON/grid parity; see [SHRINE_SCENES.md](SHRINE_SCENES.md).
 
 All stable save/map IDs remain unchanged; ordinary narrative handoffs sharing a location are still governed by the existing chapter state machines. Further migration can move those handoffs into real separately authored interaction/controller scenes without cloning map terrain or global progress.
+
+## Phase 7 — map-authored story handoff actors
+
+All twelve map-authored NPCs now have actual independent, editor-previewable and runtime-instantiated PackedScenes under `scenes/stages/actors/<map>/<id>.tscn`:
+
+| Location | Actors |
+|---|---|
+| Zabol | Zal, Kavian, Sindokht, Rudabeh, Shade of Jamshid, Rostam, Siavash, Gordafarid |
+| Crystal Sanctum | Sorush |
+| Hoarfrost Vale | Hom |
+| Damavand | Qaren |
+| Alborz | Alborz Scout |
+
+Each scene owns the existing full atlas-based directional walk/idle/attack SpriteFrames, exact art/pivot/scale/tint, position, stable NPC identity, nameplate and actual proximity Talk cue plus quest-news marker where applicable. World instantiates the scene through StoryActorRegistry, validates map/id/name/look/feet against JSON, adopts it in shared YSort and retains the existing shared news update, localization and interaction signals. Actor scenes are real live interaction components, not copies of a map or entire mission. Updating an actor's position or art requires keeping the map JSON and art manifest compatible; the native story_actor_scene_test checks both registry/data directions, each frame against the original Sheets builder including atlas region/texture/speed/loop, and actual scene lifecycle/interaction. The existing Main dialogue dispatcher and Game/Chapter state machines remain responsible for acceptance, shared NPC choices, turn-ins, rewards and saved IDs. A dialogue line or transient state transition does not create a duplicate NPC or new map scene.

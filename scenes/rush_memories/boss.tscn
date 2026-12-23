@@ -1,9 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/maps/dungeon.tscn" id="1_arena"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/dungeon_ground.jpg" id="2_memory_ground"]
 
 [node name="RushMemory_boss" instance=ExtResource("1_arena")]
 scene_rush_type = "boss"
+
+[node name="Ground" parent="." index="0"]
+texture = ExtResource("2_memory_ground")
 
 [node name="Memory" type="CanvasModulate" parent="."]
 color = Color(0.8, 0.87, 1, 1)

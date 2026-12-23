@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
-[ext_resource type="Texture2D" path="res://assets/art/Maps/dungeon_ground.jpg" id="2_ground"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/dungeon_inscription_route.webp" id="2_ground"]
 
 [node name="World_dungeon" type="Node2D"]
 script = ExtResource("1_world")

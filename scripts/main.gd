@@ -149,6 +149,11 @@ func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
 		world.queue_free()
 		preload("res://scripts/sheets.gd").forget_enemies()
 	world = arrived_world
+	# Build can emit one-time tips before the hero and destination HUD are ready.
+	# Keep their order, including tips during arrival, until the old messages clear.
+	var arrival_tips: Array[String] = []
+	var buffer_tip := func(text: String): arrival_tips.append(text)
+	world.tip_shown.connect(buffer_tip)
 	add_child(world)
 	world.build(key)
 	hud.pause.save_before_quit_signal = world.trial == null
@@ -165,7 +170,6 @@ func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
 	world.boss_engaged.connect(_on_engage)
 	world.boss_victory.connect(_on_victory)
 	world.banner.connect(func(a, b, c, sec): hud.banner(a, b, c, sec))
-	world.tip_shown.connect(func(t): hud.hint(t))
 	world.level_up.connect(_on_level_up)
 	if not Game.fight.is_empty() and Game.fight.get("map", "") != key:
 		Game.fight = {}
@@ -184,6 +188,10 @@ func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
 	Game.save_game()
 	hud.clear_msgs()
 	hud.show_title(Game.map_title(key))
+	world.tip_shown.disconnect(buffer_tip)
+	world.tip_shown.connect(_on_world_tip.bind(arrived_world))
+	for text in arrival_tips:
+		_on_world_tip(text, arrived_world)
 	if recovered:
 		hud.toast(Game.t("Your old position was blocked by the wreck. You are on nearby clear ground.",
 			"جای پیشینت با لاشهٔ کاروان مسدود بود. به زمین بازِ نزدیک رسیدی."), "info")
@@ -196,6 +204,11 @@ func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
 	switching = false
 	if not hud.shop.bought.is_connected(player.refresh_look):
 		hud.shop.bought.connect(player.refresh_look)
+
+func _on_world_tip(text: String, source: Node) -> void:
+	# A queued-for-deletion source map can still emit this frame after travel.
+	if world == source and is_instance_valid(source) and not source.is_queued_for_deletion() and is_instance_valid(hud):
+		hud.hint(text)
 
 func _on_exit(to: String, spawn: Vector2) -> void:
 	if switching or player.dead:

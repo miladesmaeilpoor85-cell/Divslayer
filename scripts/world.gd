@@ -50,14 +50,8 @@ var fountain: Node = null        # (v0.20) Zabol's fountain
 
 const WALL_LAYER := 1
 const NATURAL := ["tree", "pine", "bush", "rock", "stump", "willow", "deadtree", "reeds", "boulders"]   # (v0.35) may be mirrored
-const NPC_LOOKS := ["elder", "smith", "merchant", "alchemist", "brann", "keeper", "hesk", "qaren", "alborz_scout"]
-## villagers who can have news ("!" over their heads): the Elder (his quests, chapters 2 and 3), Sorush, Jamshid, Hom,
-## (v0.23) Kaveh and his son Qaren
-const NEWS_NPCS := ["elder", "keeper", "brann", "hesk", "smith", "qaren", "rostam", "alborz_scout"]
-## (v0.24) the Shahnameh's heroes are people of the tale now: drawn from the heroes' own sheets, each in his colours
-const HERO_NPCS := {"rostam": ["warrior_endgame", "npc_rostam"], "siavash": ["paladin_endgame", "npc_siavash"],
-	"gordafarid": ["rogue_endgame", "npc_gordafarid"]}
-const Looks = preload("res://scripts/looks.gd")
+const StoryActorScenes = preload("res://scripts/story_actor_registry.gd")
+const NPC_LOOKS := ["elder", "smith", "merchant", "alchemist", "brann", "keeper", "hesk", "qaren", "alborz_scout"] # dialogue portrait compatibility
 const TrainingScene = preload("res://scenes/stages/controllers/rostam_training.tscn")
 var training: Node = null       # (v0.24) Rostam's yard: the post and his drills
 
@@ -575,80 +569,17 @@ func _relabel_caravan_sign() -> void:
 	label.position = Vector2(730 - label.size.x * 0.5, 600 - label.size.y)
 
 func _npc(n: Dictionary) -> void:
-	var id := str(n.get("id", ""))
-	var requested_look := str(n.get("look", id if id in NPC_LOOKS else "merchant"))
-	var look: String = requested_look if requested_look in NPC_LOOKS else "merchant"
-	var feet := Vector2(float(n["x"]) + float(n.get("w", 26)) * 0.5, float(n["y"]) + float(n.get("h", 34)))
-	var node := Node2D.new()
-	node.position = feet
-	node.add_to_group("npcs")
-	var hero_sheet := ""
-	# (v0.30) a hero of the tale with his own painted sheet (Npcs/<id>.png) is drawn from it; until he has one, from a
-	# calling's sheet in his own colours (v0.24)
-	if HERO_NPCS.has(id):
-		if Game.manifest.get("npcs", {}).has(id):
-			look = id
-		else:
-			hero_sheet = str(HERO_NPCS[id][0])
-	var ch: Dictionary = Sheets.character("heroes", hero_sheet) if hero_sheet != "" else Sheets.character("npcs", look)
-	var spr := AnimatedSprite2D.new()
-	spr.name = "CharacterSprite"
-	spr.sprite_frames = ch["frames"]
-	spr.animation = "idle_down"
-	spr.centered = false
-	spr.offset = ch["offset"]
-	spr.scale = Vector2.ONE * Sheets.SCALE
-	spr.position.y = 2
-	node.add_child(spr)
-	# (v0.24) Rostam stands a head over the others
-	var tall: float = 1.18 if id == "rostam" else 1.0
-	spr.scale *= tall
-	var lift: float = (tall - 1.0) * 48.0
-	if id == "brann":
-		spr.modulate = Color(0.78, 0.9, 1.0, 0.78)      # (v0.25) Jamshid is a shade: pale, half seen
-	node.set_meta("lift", lift)
-	if hero_sheet != "":
-		Looks.apply(spr, hero_sheet, str(HERO_NPCS[id][1]))
-		node.set_meta("sheet", "hero:" + hero_sheet)
-	elif HERO_NPCS.has(id):
-		node.set_meta("sheet", "npc:" + id)
-	Fx.shadow_for(node, 26, 34, 0.34)
-	# name plate: bold name on a dark pill, readable over grass and stone
-	var label := Label.new()
-	label.name = "NamePlate"
-	label.text = Game.t(str(n.get("_en", n.get("name", id))))
-	label.add_theme_font_override("font", UI.font_bold)
-	label.add_theme_font_size_override("font_size", 11)
-	label.add_theme_color_override("font_color", Color(1, 0.9, 0.64))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	label.add_theme_constant_override("outline_size", 3)
-	label.add_theme_stylebox_override("normal", UI.box(Color(0.06, 0.04, 0.03, 0.55), Color(UI.GOLD, 0.35), 1, 7, 6))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	node.add_child(label)
-	label.reset_size()
-	label.position = Vector2(-label.size.x * 0.5, -66 - lift)
-	# (v0.23, playtest) the name plate follows a change of language
+	var node := StoryActorScenes.instantiate_actor(key, n)
+	if node == null:
+		return
 	if not Game.lang_changed.is_connected(_relabel_all):
 		Game.lang_changed.connect(_relabel_all)
-	# a speech bubble over the villager you are next to
-	var th := Node2D.new()
-	th.name = "TalkHint"
-	th.position = Vector2(0, -80 - lift)
-	th.z_index = 5
-	th.visible = false
+	var th := node.get_node("TalkHint") as Node2D
 	th.draw.connect(_draw_talk_hint.bind(th))
-	node.add_child(th)
 	_talk_hints.append(th)
-	node.set_meta("name_en", str(n.get("_en", n.get("name", id))))
-	node.set_meta("id", id)
-	if id in NEWS_NPCS:
-		var mk := Node2D.new()
-		mk.set_meta("id", id)
-		mk.name = "NewsMarker"
-		mk.position = Vector2(0, -84 - lift)
-		mk.z_index = 5
+	var mk := node.get_node_or_null("NewsMarker") as Node2D
+	if mk != null:
 		mk.draw.connect(_draw_marker.bind(mk))
-		node.add_child(mk)
 		_markers.append(mk)
 	ysort.add_child(node)
 	stats["npcs"] += 1
