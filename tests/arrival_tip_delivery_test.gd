@@ -91,7 +91,7 @@ func run(m: Node) -> void:
 	Game.save_game()
 	main._on_start("mage", true)
 	await frames(45)
-	var generic := "Each wild region hides an ancient shrine — look for a pillar of light."
+	var generic := "Seek the shrine’s pillar of light. Approach and press Enter."
 	check("two_cold_arrival_tips_in_emission_order", main.hud.notify.showing_text() == generic
 		and message_count(GALLERY_EN) == 1 and saved_seen("shrines") and saved_seen("crypt_lightgallery"))
 	var displayed_second := false

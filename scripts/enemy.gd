@@ -1052,6 +1052,8 @@ func die() -> void:
 	# kill counters. Their normal defeat signal still fires after visuals.
 	var g := 0
 	var x := 0
+	# Capture living status before a possible reflected-kill level-up.
+	var ordinary_reward_living := Game.hp > 0.0
 	if not highland_patrol and not roadward_effigy and not reliquary_guardian and not shadowfen_brood_foe:
 		Game.Ach.add("kills")
 		g = int(round(gold * Game.gold_mul()))
@@ -1107,6 +1109,10 @@ func die() -> void:
 			world.boss_down.emit(Game.boss_defeated(type))
 			if type == "captain":
 				world.scatter()
+		elif ordinary_reward_living and not boss and not miniboss:
+			# Queue only after all ordinary reward/contract/herb hooks have run.
+			# Game rejects special worlds, active encounters, stale worlds and death.
+			Game.queue_ordinary_reward_checkpoint(world)
 	if bar_bg:
 		bar_bg.visible = false
 	if drop_shadow:

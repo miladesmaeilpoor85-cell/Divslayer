@@ -62,6 +62,9 @@ func buttons() -> Dictionary:
 			b.erase("skill1")
 		if drill == "sig":
 			b["shove"] = Vector2(s.x - 328, s.y - 88)
+			# Rogue must actually be able to practise the hidden arrow.
+			if Game.cls == "rogue":
+				b["sneak"] = Vector2(s.x - 394, s.y - 58)
 	if Game.scroll_sel() != "":
 		b["scroll"] = Vector2(s.x - 244, s.y - 252)
 	if player and player.near_npc:
@@ -86,6 +89,10 @@ func buttons() -> Dictionary:
 			# Actual tall grass, not merely a dark-looking spot.
 			label = Game.t("Cover", "پوشش")
 			col = Color(0.62, 0.96, 0.68)
+		elif k=="talk" and is_instance_valid(player.near_npc) and player.near_npc.get_meta("id","")=="shrine_entrance":
+			label=Game.t("Enter","ورود")
+		elif k=="talk" and is_instance_valid(player.near_npc) and player.near_npc.get_meta("id","")=="forge_entrance":
+			label=Game.t("Enter","ورود") if Game.brann_key() else Game.t("Inspect","بررسی")
 		elif k == "scroll":
 			label = Game.scroll_name(Game.scroll_sel()) + " ×" + Game.num(Game.scroll_count(Game.scroll_sel()))
 		elif k == "ult":
@@ -355,6 +362,8 @@ func _draw() -> void:
 	var behind := _behind_spots()
 	var charge_focus := _arzhang_charge_focus(_arzhang_charge())
 	var teach: String = Game.Tut.teaches()      # (v0.24) the button Rostam's drill asks for: never faded, it glows
+	if teach == "shove" and Game.cls == "rogue" and not player.sneaking:
+		teach = "sneak"
 	for b_name in bs:
 		var b: Dictionary = bs[b_name]
 		var k := 1.0

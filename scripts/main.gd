@@ -532,6 +532,10 @@ func _on_interact(npc: Node) -> void:
 	var id := str(npc.get_meta("id", ""))
 	var who := Game.t(str(npc.get_meta("name_en", id)))
 	match id:
+		"forge_entrance":
+			if is_instance_valid(world): world.enter_forge(player,npc)
+		"shrine_entrance":
+			if is_instance_valid(world): world.enter_shrine(player,npc)
 		"quest_point":
 			var point_id := str(npc.get_meta("point_id", ""))
 			var crypt_lesson: bool = world.key == "dungeon" and point_id == "crypt_inscription" \

@@ -86,6 +86,14 @@ func run(m:Node)->void:
 	else:
 		main.player.global_position=Vector2(330,459)
 	await frames(45)
-	await walk_out("forest",Vector2.UP,85)
+	for i in 85:
+		if main.switching or main.world.key!="forest" or (is_instance_valid(main.player.near_npc) and main.player.near_npc.get_meta("id","")=="shrine_entrance"):break
+		main.player.joy=Vector2.UP
+		await frames(1)
+	main.player.joy=Vector2.ZERO
+	await frames(2)
+	if is_instance_valid(main.player.near_npc) and main.player.near_npc.get_meta("id","")=="shrine_entrance":
+		await tap_talk()
+	await frames(55)
 	check("intentional_optional_shrine_entry_still_available",main.world.key=="shrine_embers")
 	get_tree().quit(0 if fails.is_empty() else 1)

@@ -22,6 +22,10 @@ const GAIN := {"swing": -7.0, "swing2": -7.0, "heavy": -1.0, "hit": -4.5, "crit"
 	"chest": -2.0, "ui": -2.0, "error": -4.0, "potion": -4.0, "quest": -9.0, "levelup": -8.0, "victory": -8.0,
 	"defeat": -9.0, "found": -10.0, "roar": -2.0, "growl": -6.0, "die": -7.0, "slime": -2.0, "bug": -3.0,
 	"step_grass": -11.5, "step_stone": -12.5, "step_snow": -17.0, "achieve": -5.0}
+## Vorbis decoding overshoots the pre-encode -1 dBFS target on these
+## measured high-pressure cues. Restore their intended headroom only;
+## synthesised sounds, other cues and user bus volume stay unchanged.
+const DECODE_HEADROOM_DB := {"hurt": 3.2, "hit": 3.2, "bug": 3.0, "achieve": 3.2, "defeat": 3.2}
 ## a heavier swing is the same swish played lower
 const PITCH := {"heavy": 0.84, "roar": 0.92}
 ## sounds that also play their synthesised version under the recording, at this offset (dB): the glass clink of a potion
@@ -120,7 +124,7 @@ func play(sound_name: String, vol_db := 0.0, pitch_jitter := 0.06) -> void:
 			k = (k + 1 + randi() % (arr.size() - 1)) % arr.size()
 		_last[sound_name] = k
 		p.stream = arr[k]
-		p.volume_db = vol_db + float(GAIN.get(sound_name, -3.0))
+		p.volume_db = vol_db + float(GAIN.get(sound_name, -3.0)) - float(DECODE_HEADROOM_DB.get(sound_name, 0.0))
 		p.pitch_scale = float(PITCH.get(sound_name, 1.0)) * (1.0 + randf_range(-pitch_jitter, pitch_jitter))
 		p.play()
 		if LAYER.has(sound_name) and streams.has(sound_name):

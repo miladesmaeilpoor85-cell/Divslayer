@@ -344,7 +344,11 @@ func old_portals_and_saves()->void:
 	main.goto_map(MAP,Vector2(float(Game.state["x"]),float(Game.state["y"])));await isolate_old();await frames(45)
 	check("locked_bridge_checkpoint_safe_recovery",main.player.global_position.distance_to(Vector2(435,1065))<3 and not Game.shadowfen_brood_record()["restored"],main.player.global_position)
 	main.goto_map(MAP,Vector2(130,572));await isolate_old();await frames(45)
-	check("actual_legacy_tides_gate",await cross_exit(Vector2.UP,"shrine_tides") and main.player.global_position.distance_to(Vector2(340,477))<3,[main.world.key,main.player.global_position])
+	var near_tides:=await walk_to(Vector2(130,546),MAP)
+	var tide_marker:bool=is_instance_valid(main.player.near_npc) and main.player.near_npc.get_meta("to","")=="shrine_tides"
+	if near_tides and tide_marker:await action_tap("talk")
+	await frames(48)
+	check("actual_legacy_tides_gate",near_tides and tide_marker and main.world.key=="shrine_tides" and main.player.global_position.distance_to(Vector2(340,477))<3,[main.world.key,main.player.global_position])
 	if main.world.key=="shrine_tides":
 		check("actual_tides_return_anchor",await cross_exit(Vector2.DOWN,MAP) and main.player.global_position.distance_to(Vector2(130,606))<3,[main.world.key,main.player.global_position])
 	main.goto_map(MAP,Vector2(1100,135));await isolate_old();await frames(45)

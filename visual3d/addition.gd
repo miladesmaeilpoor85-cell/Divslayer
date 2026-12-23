@@ -1,6 +1,6 @@
 extends Node
 
-const HERO = preload("res://visual3d/hero.scn")
+const HERO = preload("res://visual3d/pahlavan_original.tscn")
 var hero_view = preload("res://visual3d/actor.gd")
 var pool_view = preload("res://visual3d/pool.gd")
 

@@ -104,12 +104,15 @@ func verify_zahhak_return() -> void:
 		get_viewport().push_input(event, true)
 	await frames(3)
 	check("zahhak_epilogue_button_returns_to_game", not get_tree().paused and not end.visible)
+	check("zahhak_epilogue_ch4_not_started_until_intro", Game.Ch4.step().is_empty() and not Game.Ch4.path_open() and not Game.region_open("alborz") and Game.objective() == Game.Ch4.line("o_start"), [Game.Ch4.step(), Game.objective()])
 	var balance := int(Game.state["gold"])
 	check("zahhak_epilogue_repeat_talk_uses_touch", await tap_sorush())
+	check("zahhak_next_zal_talk_really_explains_chapter4", main.hud.dialogue.lines == [Game.Ch4.line("intro1"), Game.Ch4.line("intro2"), Game.Ch4.line("intro3")] and not Game.Ch4.path_open(), main.hud.dialogue.lines)
 	await finish_dialogue()
 	await frames(32)
+	check("zahhak_intro_completed_opens_only_pass", Game.Ch4.step()=="pass" and Game.Ch4.path_open() and not Game.Ch4.eyrie_open())
 	check("zahhak_epilogue_no_duplicate_ending_or_payout", not end.visible and Game.Ch3.step() == "done"
 		and balance == int(Game.state["gold"]), [before, balance, Game.state["gold"]])
 	check("zahhak_epilogue_reload_keeps_chapter_and_banner", Game.load_game() and Game.Ch3.step() == "done"
-		and Game.Ch3.st()["banner"] and Game.is_defeated("zahhak") and Game.Ch4.open(), Game.quest_target())
+		and Game.Ch3.st()["banner"] and Game.is_defeated("zahhak") and Game.Ch4.path_open() and Game.Ch4.step()=="pass", Game.quest_target())
 	done()

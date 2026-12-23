@@ -104,6 +104,39 @@ class AssetAuditTests(unittest.TestCase):
         self.assertTrue(any("audio file is not registered" in error for error in report["errors"]))
         self.assertTrue(any("font file is not registered" in error for error in report["errors"]))
 
+    def test_packaged_third_party_sfx_coverage(self):
+        root = self.make_repo()
+        audio = root / "assets/third_party/cc0/sfx/kenney.ogg"
+        audio.parent.mkdir(parents=True, exist_ok=True)
+        audio.write_bytes(b"OggS" + bytes([0]) + bytes(22))
+        self.write_registry(root, [])
+        report = audit_repository(root)
+        self.assertTrue(any("audio file is not registered: assets/third_party/cc0/sfx/kenney.ogg" in e for e in report["errors"]))
+        self.write_registry(root, [{"asset_path": "assets/third_party/cc0/sfx/kenney.ogg", "commercial_use_status": "VERIFIED"}])
+        report = audit_repository(root)
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["registered_audio_files"], 1)
+        audio.write_bytes(b"bad")
+        self.assertTrue(any("invalid audio file" in e for e in audit_repository(root)["errors"]))
+        audio.unlink()
+        self.assertTrue(any("rights register points to a missing file" in e for e in audit_repository(root)["errors"]))
+
+    def test_explicit_packaged_shader_model_provenance_coverage(self):
+        root = self.make_repo()
+        for name in ("shaders/divslayer_combat_sprite.gdshader", "visual3d/pahlavan_original.tscn"):
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"nonempty provenance fixture")
+        self.write_registry(root, [])
+        report = audit_repository(root)
+        self.assertEqual(sum("packaged provenance resource is not registered" in e for e in report["errors"]), 2)
+        self.write_registry(root, [{"asset_path": name, "commercial_use_status": "UNVERIFIED"} for name in ("shaders/divslayer_combat_sprite.gdshader", "visual3d/pahlavan_original.tscn")])
+        report = audit_repository(root)
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["registered_packaged_provenance_resources"], 2)
+        (root / "visual3d/pahlavan_original.tscn").write_bytes(b"")
+        self.assertTrue(any("resource is empty" in e for e in audit_repository(root)["errors"]))
+
     def test_unregistered_image_fails(self):
         root = self.make_repo()
         (root / "assets/art/Enemies/a.png").write_bytes(png_bytes())

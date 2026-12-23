@@ -240,35 +240,42 @@ func _layout_inset(inset: Rect2, s: float) -> void:
 		sky.offset_bottom = foot + 20.0
 	_place_qaren_tracker()
 
-## Only the local escort tracker may move sideways if the mirrored Large
-## control cluster reaches its normal position. Keep both lines legible at
-## their existing font size and restore the old tracker position on handoff.
+## Keep both ordinary objectives and local activity text clear of the actual
+## mirrored minimap, hero block, weather line and touch controls. Prefer
+## the familiar position; move sideways only where the current layout
+## requires it. This also handles long translated/keyboard-assisted hints.
 func _place_qaren_tracker() -> void:
 	if not is_instance_valid(quest):
 		return
 	var base := Vector2(10,110)
-	if _qaren_text.is_empty() or not is_instance_valid(root) or not is_instance_valid(pad):
+	if not is_instance_valid(root) or not is_instance_valid(pad):
 		quest.position = base
 		return
 	var blockers: Array[Rect2] = pad.clue_label_blockers()
-	for control in [hero_status,minimap,sky]:
+	for control in [hero_status,minimap,sky,menu_btn]:
 		if is_instance_valid(control) and control.is_visible_in_tree():
 			blockers.append(control.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,control.size))
 	var xform := root.get_global_transform_with_canvas()
+	var screen := xform * Rect2(Vector2.ZERO,root.size)
 	var right := maxf(10.0,root.size.x-quest.size.x-10.0)
-	for x in range(10,floori(right)+1,8):
-		var candidate := Vector2(x,base.y)
-		var rect := xform*Rect2(candidate,quest.size)
-		var blocked := false
-		for other: Rect2 in blockers:
-			if rect.intersects(other):
-				blocked = true
-				break
-		if not blocked:
-			quest.position = candidate
-			return
-	# No tested phone layout falls here; retain required instruction rather
-	# than suppress it on an unusually constrained safe area.
+	# Search the original row first (including the original EN position).
+	# Nearby higher/lower rows are a fallback for real safe-area geometry.
+	for y:float in [base.y,base.y-24.0,base.y+24.0,base.y-48.0,base.y+48.0]:
+		for x in range(10,floori(right)+1,8):
+			var candidate := Vector2(x,y)
+			var rect := xform * Rect2(candidate,quest.size)
+			if not screen.grow(0.1).encloses(rect):
+				continue
+			var blocked := false
+			for other: Rect2 in blockers:
+				if rect.intersects(other):
+					blocked=true
+					break
+			if not blocked:
+				quest.position=candidate
+				return
+	# On unusually constrained screens keep the instruction accessible
+	# rather than hide its content; standard landscape layouts fit above.
 	quest.position = base
 
 func _place_hero_status() -> void:
@@ -379,6 +386,7 @@ func _build_quest() -> void:
 	quest.position = Vector2(10, 110)
 	quest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(quest)
+	quest.resized.connect(_place_qaren_tracker)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE

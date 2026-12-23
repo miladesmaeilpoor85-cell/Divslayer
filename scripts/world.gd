@@ -99,6 +99,8 @@ var props: Node2D
 var loot: Node2D
 var spells: Node2D               # the hero's spells in flight (v0.6)
 var hazard_layer: Node2D
+var forge_entrance: Node2D = null
+var shrine_entrances: Dictionary = {}
 var exits_armed := false
 var rush := false                # (v0.21) this map is a memory of the Boss Rush: only its boss, no way out, a cold tint
 var stats := {"walls": 0, "objects": 0, "exits": 0, "npcs": 0, "enemies": 0, "hazards": 0, "quest_points": 0}
@@ -533,7 +535,7 @@ func _exit(ex: Dictionary) -> void:
 	add_child(area)
 	stats["exits"] += 1
 
-func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
+func _on_exit_body(b: Node, to: String, spawn: Vector2, deliberate := false) -> void:
 	if not (exits_armed and b.is_in_group("player")) or is_queued_for_deletion():
 		return
 	if key == "forest" and to == "dungeon" and not Game.rehearsal and not Game.q1_crypt_open():
@@ -552,6 +554,13 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 		Sfx.play("latch")
 		var back: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, 500.0 if key=="shadowfen" else size.y * 0.5)).normalized()
 		b.global_position -= back * 40.0
+		return
+	# The seven authored canonical shrines are interior optional stairs.
+	# Body overlap is not intent; newer edge gates and all returns stay automatic.
+	if shrine_entrances.has(to) and not deliberate:return
+	# This interior doorway shares walkable combat ground, unlike map-edge
+	# exits. A key unlocks the door, not a forced transition on contact.
+	if key=="peaks" and to=="emberforge" and Game.brann_key() and not deliberate:
 		return
 	if to == "emberforge" and not Game.brann_key():
 		message.emit(Game.Story.line("sealed"))
@@ -1443,6 +1452,28 @@ func _shrine_gate(ex: Dictionary) -> void:
 	if lighting:
 		lighting.map_lights.append({"pos": feet + Vector2(0, -20), "r": 150.0, "i": 0.75,
 			"c": Color(1, 0.84, 0.45) if Game.shrine_done(to) else Color(0.7, 0.9, 1.0), "fire": false, "seed": 0.0})
+	if to in Game.SHRINE_ORDER:
+		var gate:=Node2D.new()
+		gate.name="ShrineEntrance_"+to
+		gate.position=Vector2(float(ex["x"])+w*0.5,float(ex["y"])+float(ex["h"])*0.5)
+		var def:=Game.shrine_def(to)
+		gate.set_meta("id","shrine_entrance")
+		gate.set_meta("to",to)
+		gate.set_meta("name_en",str(def.get("en",to)))
+		gate.set_meta("title_fa",str(def.get("fa","")))
+		gate.set_meta("spawn",Vector2(float(ex["spawnX"])+13.0,float(ex["spawnY"])+34.0))
+		gate.add_to_group("npcs")
+		var hint:=Node2D.new()
+		hint.name="TalkHint"
+		hint.position=Vector2(0,-54)
+		hint.z_index=5
+		hint.visible=false
+		hint.draw.connect(_draw_talk_hint.bind(hint))
+		gate.add_child(hint)
+		_talk_hints.append(hint)
+		ysort.add_child(gate)
+		shrine_entrances[to]=gate
+		stats["npcs"]+=1
 	if to == "shrine_crypt_lightgallery":
 		tip("crypt_lightgallery", "Optional: Hall of the Sealed Light", "اختیاری: تالار نور مهرشده")
 	elif to == "shrine_glen_storehouse":
@@ -1450,7 +1481,23 @@ func _shrine_gate(ex: Dictionary) -> void:
 	elif to=="shrine_sanctum_icearchive":
 		tip("ice_archive","Optional: Ice Archive","اختیاری: بایگانی یخ")
 	else:
-		tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
+		tip("shrines", "Seek the shrine’s pillar of light. Approach and press Enter.", "ستون نور زیارتگاه را پیدا کن؛ نزدیک شو و «ورود» را بزن.")
+
+## Only the actual local canonical interior marker can request entry.
+func enter_shrine(hero:Node, gate:Node)->void:
+	if rush or not is_instance_valid(gate) or not is_instance_valid(hero) or hero.dead or hero.world!=self or not exits_armed or is_queued_for_deletion():
+		return
+	var to:=str(gate.get_meta("to",""))
+	if not shrine_entrances.has(to) or shrine_entrances[to]!=gate or hero.global_position.distance_to(gate.global_position)>=52.0:
+		return
+	_on_exit_body(hero,to,gate.get_meta("spawn"),true)
+
+## The interior Forge door uses the existing contextual interaction rather
+## than body overlap. Verify the actual local authored gate and hero proximity.
+func enter_forge(hero:Node, gate:Node)->void:
+	if key!="peaks" or rush or not is_instance_valid(forge_entrance) or gate!=forge_entrance or not is_instance_valid(hero) or hero.dead or hero.world!=self or hero.global_position.distance_to(gate.global_position)>=52.0 or not exits_armed or is_queued_for_deletion():
+		return
+	_on_exit_body(hero,"emberforge",gate.get_meta("spawn"),true)
 
 ## the stone door in the Ashen Peaks: dark while sealed, ember-bright once Jamshid's key is yours
 func _door_visual(ex: Dictionary) -> void:
@@ -1468,6 +1515,25 @@ func _door_visual(ex: Dictionary) -> void:
 			d.draw_circle(Vector2(60, 26), 5.0, Color(0.8, 0.25, 0.12)))
 	add_child(d)
 	Game.stats_changed.connect(d.queue_redraw)
+	if key=="peaks":
+		forge_entrance=Node2D.new()
+		forge_entrance.name="ForgeEntrance"
+		forge_entrance.position=Vector2(float(ex["x"])+float(ex["w"])*0.5,float(ex["y"])+float(ex["h"])*0.5)
+		forge_entrance.set_meta("id","forge_entrance")
+		forge_entrance.set_meta("name_en","Emberforge")
+		forge_entrance.set_meta("title_fa","آهنگرخانهٔ اخگر")
+		forge_entrance.set_meta("spawn",Vector2(float(ex["spawnX"])+13.0,float(ex["spawnY"])+34.0))
+		forge_entrance.add_to_group("npcs")
+		var hint:=Node2D.new()
+		hint.name="TalkHint"
+		hint.position=Vector2(0,-54)
+		hint.z_index=5
+		hint.visible=false
+		hint.draw.connect(_draw_talk_hint.bind(hint))
+		forge_entrance.add_child(hint)
+		_talk_hints.append(hint)
+		ysort.add_child(forge_entrance)
+		stats["npcs"]+=1
 
 
 ## the Bounty Board in the village square (v0.15): a wooden board with notices pinned to it

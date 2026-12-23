@@ -136,15 +136,20 @@ func _after_setup() -> void:
 	if type == "arbiter":
 		burn_bonus = 1.3
 
+## Arzhang intentionally waits below the reading corridor. Do not let
+## ranged or magic attacks defeat the dormant encounter before its intro.
+func _awaiting_arzhang_arena() -> bool:
+	return not engaged and is_instance_valid(world) and _is_story_arzhang()
+
 func targetable() -> bool:
-	return not dead and not cloaked
+	return not dead and not cloaked and not _awaiting_arzhang_arena()
 
 func player() -> Node:
 	return get_tree().get_first_node_in_group("player")
 
 # ================================================================ framework
 func add_stagger(amt: float) -> void:
-	if dead or staggered > 0.0 or inv > 0.0 or cloaked:
+	if dead or staggered > 0.0 or inv > 0.0 or cloaked or _awaiting_arzhang_arena():
 		return
 	stag = min(STAG_MAX, stag + amt / res)
 	last_gain = 2.5
@@ -177,7 +182,7 @@ func _cc_ready(kind: String) -> bool:
 
 ## ice and stun never lock a boss: they feed the stagger meter (fire too, if the boss is weak to it)
 func apply_status(kind: String, sec: float, potency := 1.0) -> void:
-	if dead:
+	if dead or _awaiting_arzhang_arena():
 		return
 	var weak: Dictionary = cfg.get("weak", {})
 	if kind == "freeze" or kind == "stun":
@@ -193,7 +198,7 @@ func apply_status(kind: String, sec: float, potency := 1.0) -> void:
 		add_stagger(14.0 * float(weak["burn"]))
 
 func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
-	if dead:
+	if dead or _awaiting_arzhang_arena():
 		return
 	if parley and world and world.has_method("truce_broken"):
 		world.truce_broken()

@@ -72,9 +72,11 @@ func run(m:Node)->void:
 	await frames(4)
 	main.player.joy=Vector2.UP
 	for i in 150:
-		if main.switching or main.world.key!="dungeon":break
+		if main.switching or main.world.key!="dungeon" or (is_instance_valid(main.player.near_npc) and main.player.near_npc.get_meta("id","")=="shrine_entrance"):break
 		await frames(1)
 	main.player.joy=Vector2.ZERO
+	await frames(2)
+	await tap_talk()
 	await frames(48)
 	check("real_weight_gate_entry",main.world.key=="shrine_weight",main.world.key)
 	for k:String in ["shrine_weight","shrine_shadows","shrine_embers","shrine_fuse","shrine_tides","shrine_light","shrine_echoes"]:

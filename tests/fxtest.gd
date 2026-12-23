@@ -81,6 +81,14 @@ func run(m: Node) -> void:
 	main.world.atmos.set_weather("rain")
 	await frames(5)
 	check("rain_falls", main.world.atmos.emitters.has("rain") and main.world.atmos.emitters["rain"].emitting and Music._amb_want["rain"])
+	var rain_emitter: CPUParticles2D = main.world.atmos.emitters["rain"]
+	var rain_mat := rain_emitter.material as ShaderMaterial
+	check("rain_tint_uses_fixed_cool_shader", rain_mat != null and rain_mat.shader != null and
+		"vec4(0.8, 0.88, 1.0, alpha)" in rain_mat.shader.code and "texture(TEXTURE, UV).a * drop_alpha" in rain_mat.shader.code)
+	check("rain_particle_budget_and_lifetime_preserved", rain_emitter.amount == 150 and
+		is_equal_approx(rain_emitter.lifetime, 0.55) and not rain_emitter.local_coords and rain_emitter.particle_flag_align_y)
+	check("splash_and_leaves_keep_original_materials", main.world.atmos.emitters["splash"].material == null and
+		main.world.atmos.emitters["leaves_few"].material == null)
 	main.world.atmos.set_weather("")
 	await frames(2)
 	check("rain_stops", not main.world.atmos.emitters["rain"].emitting and not Music._amb_want["rain"])

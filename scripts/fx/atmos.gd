@@ -264,6 +264,23 @@ func _preset(k: String) -> CPUParticles2D:
 			e.scale_amount_max = 0.8
 			e.color = Color(0.8, 0.88, 1.0, 0.8)
 			e.color_ramp = Tex.fade_ramp(0.8)
+			# Weather rain has a fixed cool tint. Preserve the particle lifetime alpha,
+			# but do not depend on packed per-instance RGB values in the GL renderer.
+			var rain_shader := Shader.new()
+			rain_shader.code = """
+shader_type canvas_item;
+varying float drop_alpha;
+void vertex() {
+	drop_alpha = clamp(COLOR.a, 0.0, 0.8);
+}
+void fragment() {
+	float alpha = texture(TEXTURE, UV).a * drop_alpha;
+	COLOR = vec4(0.8, 0.88, 1.0, alpha);
+}
+"""
+			var rain_material := ShaderMaterial.new()
+			rain_material.shader = rain_shader
+			e.material = rain_material
 			add = false
 		"splash":
 			e.texture = Tex.pip()

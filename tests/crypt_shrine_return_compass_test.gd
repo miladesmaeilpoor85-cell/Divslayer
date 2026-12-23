@@ -58,9 +58,11 @@ func _route(spec: Array) -> void:
 		await frames(1)
 	p.joy=Vector2.UP
 	for i in 140:
-		if main.switching or main.world.key!="dungeon": break
+		if main.switching or main.world.key!="dungeon" or (is_instance_valid(p.near_npc) and p.near_npc.get_meta("id","")=="shrine_entrance"): break
 		await frames(1)
 	p.joy=Vector2.ZERO
+	await frames(2)
+	await _tap_talk()
 	await frames(48)
 	check("intentional_entry_uses_actual_weight_shrine_"+locale,main.world.key=="shrine_weight", [main.world.key,p.global_position])
 	if main.world.key!="shrine_weight": return

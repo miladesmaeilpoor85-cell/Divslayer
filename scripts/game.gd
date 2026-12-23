@@ -43,6 +43,11 @@ const CAM_ZOOMS := [1.0, 1.15, 1.32]
 var cls := "warrior"
 var state := {}
 var _new_hero_pending_save := false
+# Coalesce ordinary combat rewards into one living checkpoint per short burst.
+# Timers are invalidated after successful existing saves or a hero replacement.
+const ORDINARY_REWARD_SAVE_DELAY := 0.75
+var _ordinary_reward_save_pending := false
+var _ordinary_reward_save_generation := 0
 var hp := 1.0
 var mp := 0.0          # mana (saved with the hero, like hp)
 var args := PackedStringArray()
@@ -358,6 +363,7 @@ func class_def() -> Dictionary:
 const START_PURSE := 40
 
 func new_game(c: String) -> void:
+	_cancel_ordinary_reward_checkpoint()
 	cls = c
 	fight = {}
 	_new_hero_pending_save = true
@@ -1905,6 +1911,11 @@ func elder_lines() -> Array:
 		# (v0.19) chapter 2 speaks through the Elder once his three quests are done
 		var c2: Array = Ch2.elder_lines()
 		if not c2.is_empty():
+			# Completing the Wyrm's chapter opens the next main chapter, not
+			# an obligation to finish the older optional Forge or Toll.
+			if Ch2.step()=="slain" and Ch3.step()=="":
+				c2.append(t("Before you leave Zabol, speak with Kavian the Smith. News has come from Damavand.",
+					"پیش از ترک زابل با کاویانِ آهنگر سخن بگو؛ از دماوند خبری رسیده است."))
 			save_game()
 			return c2
 		var c3: Array = Ch3.elder_lines()        # (v0.23) chapter 3's epilogue is his to tell
@@ -2009,6 +2020,19 @@ func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
 	return jamshid_stage == "core" and str(state.get("map", "")) == "peaks" and q(1) == "done" and q(2) == "active"
 
 ## the current objective for the HUD
+## Resolve only the newly opened Chapter III on-ramp. Being physically
+## inside a live older side region remains a meaningful local choice.
+## The quest log's selected card is a detail view, not a tracked objective.
+func _chapter3_opening_route()->String:
+	if not Ch3.open() or q(1)!="done" or q(2)!="done" or q(3)!="done" or Ch3.step()!="":
+		return ""
+	var here:=str(state.get("map",""))
+	if here=="emberforge" and brann_objective()!="":
+		return "brann"
+	if here=="camp" and toll_st() in ["active","box"]:
+		return "toll"
+	return "chapter3"
+
 func objective() -> String:
 	var current_map := str(state.get("map", ""))
 	if current_map == "alborz_highland" and rush.is_empty():
@@ -2073,6 +2097,10 @@ func objective() -> String:
 	# (v0.24, playtest: after Arzhang the compass sent the hero to Jamshid first) Zal's reward and the tale lead
 	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return t("Return to Zal", "نزد زال برگرد")
+	match _chapter3_opening_route():
+		"chapter3": return Ch3.objective()
+		"brann": return brann_objective()
+		"toll": return Toll.line("obj_camp" if toll_st()=="active" else "obj_back")
 	var bo := brann_objective()
 	if bo != "" and ["core", "anvil_done", "ignarok_done"].has(brann()) and not _prefer_peaks_king_to_pending_core(brann()):
 		return bo
@@ -2891,6 +2919,10 @@ func quest_target() -> Dictionary:
 	var elder := {"map": "village", "pos": _v(g.get("village", {}).get("npcs", {}).get("elder", [443, 334])), "kind": "npc"}
 	if q(1) == "complete" or q(2) == "complete" or _sorceress_reward_ready():
 		return elder            # (v0.24) as the objective: Zal's reward first
+	match _chapter3_opening_route():
+		"chapter3": return Ch3.target()
+		"brann": return brann_target()
+		"toll": return _toll_target(g)
 	var jamshid_stage := brann_sync()
 	if ["core", "anvil_done", "ignarok_done"].has(jamshid_stage) and not _prefer_peaks_king_to_pending_core(jamshid_stage):
 		return brann_target()
@@ -2914,13 +2946,18 @@ func quest_target() -> Dictionary:
 		return c3t
 	if brann_objective() != "":
 		return brann_target()
-	if toll_st() == "active":
-		return {"map": "camp", "pos": _v(g.get("camp", {}).get("bosses", {}).get("captain", [600, 430])), "kind": "boss"}
-	if toll_st() == "box":
-		return {"map": "village", "pos": _v(g.get("village", {}).get("npcs", {}).get("merchant", [313, 214])), "kind": "npc"}
+	if toll_st() in ["active","box"]:
+		return _toll_target(g)
 	if not c3t.is_empty():
 		return c3t
 	return shrine_target()
+
+func _toll_target(g:Dictionary)->Dictionary:
+	if toll_st()=="active":
+		return {"map":"camp","pos":_v(g.get("camp",{}).get("bosses",{}).get("captain",[600,430])),"kind":"boss"}
+	if toll_st()=="box":
+		return {"map":"village","pos":_v(g.get("village",{}).get("npcs",{}).get("merchant",[313,214])),"kind":"npc"}
+	return {}
 
 static func _v(a) -> Vector2:
 	return Vector2(float(a[0]), float(a[1])) if typeof(a) == TYPE_ARRAY and a.size() >= 2 else Vector2.ZERO
@@ -3035,7 +3072,48 @@ func save_game() -> void:
 ## Existing save shape, with the write result available to a caller that
 ## must not commit a reward to the profile when the hero checkpoint failed.
 func try_save_game() -> bool:
-	return _store_hero_checkpoint(state, hp, mp)
+	var written := _store_hero_checkpoint(state, hp, mp)
+	if written and _ordinary_reward_save_pending:
+		_cancel_ordinary_reward_checkpoint()
+	return written
+
+## Ordinary combat earns gold, XP and quest counters immediately, but the
+## hero checkpoint keeps its last established map position. Don't save the
+## exact combat position (it might be a hazard or an encounter trigger).
+func queue_ordinary_reward_checkpoint(world: Node) -> void:
+	if _ordinary_reward_save_pending or not _ordinary_reward_checkpoint_allowed(world):
+		return
+	_ordinary_reward_save_pending = true
+	_ordinary_reward_save_generation += 1
+	# Delay from the FIRST kill rather than from the latest, so a long combo
+	# can't postpone all progress. Save at most once per 0.75 s burst here.
+	get_tree().create_timer(ORDINARY_REWARD_SAVE_DELAY, false).timeout.connect(
+		_flush_ordinary_reward_checkpoint.bind(_ordinary_reward_save_generation, weakref(world)), CONNECT_ONE_SHOT)
+
+func _ordinary_reward_checkpoint_allowed(world: Node) -> bool:
+	if not is_instance_valid(world) or world.is_queued_for_deletion() or not world.is_inside_tree():
+		return false
+	var practice: Variant = get("practice_stage")
+	if bool(get("rehearsal")) or (practice is String and not practice.is_empty()):
+		return false
+	if hp <= 0.0 or not fight.is_empty() or not rush.is_empty() or world.rush or world.trial != null or world.key == "trial":
+		return false
+	var hero := get_tree().get_first_node_in_group("player")
+	return (is_instance_valid(hero) and not hero.is_queued_for_deletion() and not hero.dead
+		and hero.world == world and str(state.get("map", "")) == world.key)
+
+func _cancel_ordinary_reward_checkpoint() -> void:
+	_ordinary_reward_save_pending = false
+	_ordinary_reward_save_generation += 1
+
+func _flush_ordinary_reward_checkpoint(generation: int, owner: WeakRef) -> void:
+	# A successful map/pause/manual save already committed these rewards.
+	if not _ordinary_reward_save_pending or generation != _ordinary_reward_save_generation:
+		return
+	_ordinary_reward_save_pending = false
+	var world := owner.get_ref() as Node
+	if _ordinary_reward_checkpoint_allowed(world):
+		save_game()
 
 func save_trial_defeat() -> void:
 	# The Trial is over and has no rematch. Save the ordinary Zabol
@@ -3147,6 +3225,7 @@ func load_game() -> bool:
 	var d = read_game_save(SAVE_PATH)
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
+	_cancel_ordinary_reward_checkpoint()
 	_new_hero_pending_save = false
 	cls = d.get("cls", "warrior")
 	state = SaveSchemaMigrator.migrate(d["state"])

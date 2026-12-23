@@ -131,6 +131,9 @@ func run(m: Node) -> void:
 	for n in [1, 2, 3]:
 		Game.state["q%d" % n] = "done"        # the main story is finished: the side quest owns the compass
 	Game.state["c2"] = {"step": "done"}       # (v0.19) chapter 2 included
+	Game.state["c3"]={"step":"done"}
+	Game.state["c4"]={"step":"done"}
+	Game.state["defeated"]={"alborzwarden":true}
 
 	# ---- Sindokht gives the quest, then the shop opens
 	Game.state.erase("toll")

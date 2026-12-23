@@ -182,6 +182,9 @@ def apk_audit(path, *, package, version_code, version_name, abis, min_sdk=24,tar
         for n in names:
             p=PurePosixPath(n); require(not p.is_absolute() and '..' not in p.parts and '\\' not in n,'unsafe archive name')
             if len(p.parts)>1 and p.parts[0]=='assets':
+                require(not p.parts[1].startswith('PROVENANCE_REGISTER.'),f'development provenance metadata in APK: {n}')
+                require(not (len(p.parts)>2 and p.parts[1] in {'scripts','scenes'} and p.parts[2]=='dev'),f'development review resource in APK: {n}')
+                require(not (p.parts[1]=='.godot' and re.search(r'-(?:mage_cast_runtime_qa|warrior_animation_review)\.scn$',p.name)),f'development review cache resource in APK: {n}')
                 require(p.parts[1] not in BUILTIN_DENY and not (len(p.parts)>2 and p.parts[1]=='addons' and p.parts[2].lower() in {'gut','gdunit4'}),f'development resource in APK: {n}')
                 require(p.suffix.lower() not in {'.py','.patch','.zip','.gd'},f'raw development source in APK: {n}')
         info=manifest_info(z.read('AndroidManifest.xml'))

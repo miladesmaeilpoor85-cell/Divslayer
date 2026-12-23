@@ -304,5 +304,54 @@ func run(m: Node) -> void:
 	await pick(0)
 	check("training_after_all", T.step() == "strike" and T.has_news())
 
+	await rogue_signature_lesson()
 	print("TUTORIALTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit()
+
+
+func native_button(id: String) -> bool:
+	var pad: Control=main.hud.pad
+	if not pad.buttons().has(id):return false
+	var point: Vector2=pad.get_global_transform_with_canvas()*pad.buttons()[id]["pos"]
+	for down in [true,false]:
+		var ev:=InputEventScreenTouch.new()
+		ev.index=7;ev.position=point;ev.pressed=down
+		get_viewport().push_input(ev,true)
+		await frames(2)
+	return true
+
+## This is a staged signature-drill fixture, with actual mobile touch
+## replacing direct player methods. The ordinary professional run covers
+## reaching this stage through all earlier drills and the true title UI.
+func rogue_signature_lesson() -> void:
+	for cls in ["warrior","mage","paladin","rogue"]:
+		Game.new_game(cls)
+		T.start()
+		T.set_step("sig")
+		main.goto_map("village",Vector2(470,265))
+		main.player.revive()
+		await frames(8)
+		check("signature_drill_sneak_scoped_"+cls,main.hud.pad.buttons().has("sneak")== (cls=="rogue") and main.hud.pad.buttons().has("shove") and not main.hud.pad.buttons().has("ult"))
+	for locale in ["fa","en"]:
+		Game.new_game("rogue")
+		Game.set_lang(locale)
+		Game.set_setting("left_hand",locale=="en")
+		T.start()
+		T.set_step("sig")
+		main.goto_map("village",Vector2(470,265))
+		main.player.revive()
+		await frames(8)
+		var p: Node=main.player
+		var gold: int=int(Game.state["gold"])
+		var pot: int=int(Game.state["potions"])
+		var base: float=Game.atk()*Game.melee_mul()*1.3
+		check("rogue_drill_localized_sneak_instruction_"+locale,Game.objective().contains(Game.t("Sneak","پنهان")) and Game.objective().contains(Game.Skills.sig_name()),Game.objective())
+		var touched:=await native_button("sneak")
+		check("rogue_drill_actual_sneak_without_reward_"+locale,touched and p.sneaking and T.step()=="sig" and int(Game.state["gold"])==gold and int(Game.state["potions"])==pot)
+		var before: int=p.sig_uses
+		var shot_touch:=await native_button("shove")
+		var shots: Array=main.world.spells.shots.filter(func(shot):return shot["id"]=="arrow")
+		check("rogue_drill_actual_triple_projectile_"+locale,shot_touch and p.sig_uses==before+1 and not p.sneaking and shots.size()==1 and is_equal_approx(float(shots[0]["dmg"]),base*3.0),[base,shots])
+		check("rogue_drill_actual_reward_once_"+locale,T.step()=="done" and int(Game.state["gold"])==gold+T.GIFT_GOLD and int(Game.state["potions"])==pot+T.GIFT_POTIONS)
+		await read_all()
+		check("rogue_drill_pad_returns_to_normal_"+locale,not main.hud.pad.buttons().has("sneak") and not main.hud.pad.buttons().has("shove"))

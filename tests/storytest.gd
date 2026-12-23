@@ -102,7 +102,7 @@ func finish_dialogue() -> void:
 	await frames(2)
 
 func fresh() -> void:
-	for k in ["brann", "gift_firewall", "defeated", "bonus_talents", "forge", "q1", "q2", "q3", "c2"]:
+	for k in ["brann", "gift_firewall", "defeated", "bonus_talents", "forge", "q1", "q2", "q3", "c2", "c3", "c4"]:
 		Game.state.erase(k)
 	Game.state["gold"] = 0
 
@@ -196,6 +196,17 @@ func verify_jamshid_dialogue_priority() -> void:
 	Game.state = previous
 	Game.lang = "en"
 	Game.save_game()
+
+func approach_forge_door() -> void:
+	main.player.joy=Vector2.UP
+	for i in 80:
+		if main.world.key!="peaks" or main.switching:break
+		if is_instance_valid(main.player.near_npc) and main.player.near_npc.get_meta("id","")=="forge_entrance":break
+		await frames(1)
+	main.player.joy=Vector2.ZERO
+	await frames(2)
+	await tap_npc("forge_entrance")
+	await frames(45)
 
 func walk_for(direction: Vector2, frame_limit: int) -> void:
 	var start_map: String = main.world.key
@@ -403,7 +414,12 @@ func run(m: Node) -> void:
 	for n in [1, 2, 3]:
 		Game.state["q%d" % n] = "done"        # the Elder's chain is finished: chapter 2 comes first (v0.19) ...
 	check("chapter2_objective_first", Game.objective() == Game.Ch2.line("o_elder"), Game.objective())
-	Game.state["c2"] = {"step": "done"}       # ... and with it done, Jamshid's objective shows
+	Game.state["c2"] = {"step": "done"}
+	Game.state["c3"]={"step":"done"}
+	Game.state["c4"]={"step":"done"}
+	var defeated_end:Dictionary=Game.state.get("defeated",{})
+	defeated_end["alborzwarden"]=true
+	Game.state["defeated"]=defeated_end       # ... and with it done, Jamshid's objective shows
 	check("objective_slay_anvil", Game.objective().find("Pulad of Ghandi") >= 0, Game.objective())
 	check("compass_to_anvil", Game.quest_target().get("map", "") == "emberforge" and Game.quest_target().get("kind", "") == "boss", Game.quest_target())
 	check("peaks_route_to_forge_uses_kindling_door", Game.next_hop("peaks", "emberforge") == "emberforge", Game.next_hop("peaks", "emberforge"))
@@ -431,14 +447,10 @@ func run(m: Node) -> void:
 			and peak_hop.get("pos") == forge_door.get_meta("rect").get_center(), peak_hop)
 	clear_foes()
 	await frames(3)
-	main.player.joy = Vector2.UP
-	var steps := 0
-	while main.world.key == "peaks" and not main.switching and steps < 80:
-		await frames(1)
-		steps += 1
-	main.player.joy = Vector2.ZERO
-	await frames(45)
-	check("walking_through_open_door_arrives_at_emberforge",
+	# The interior Forge door intentionally uses the existing contextual
+	# touch. Physically approach the real marker, never teleport past it.
+	await approach_forge_door()
+	check("intentional_open_door_arrives_at_emberforge",
 		main.world.key == "emberforge" and str(Game.state["map"]) == "emberforge", main.world.key)
 	check("forge_compass_targets_boss_after_travel",
 		Game.compass_point("emberforge").get("kind") == "boss" and Game.brann_key())
@@ -448,7 +460,7 @@ func run(m: Node) -> void:
 		main.world.key == "peaks" and absf(main.player.global_position.x - door_pos.x) < 3.0
 		and main.player.global_position.y > door_pos.y + 35.0, [main.world.key, main.player.global_position])
 	await frames(45)
-	await walk_for(Vector2.UP, 70)
+	await approach_forge_door()
 	check("side_door_can_be_reentered", main.world.key == "emberforge", main.world.key)
 	var warden = null
 	for e in main.world.camp_foes():
@@ -543,6 +555,11 @@ func run(m: Node) -> void:
 	Game.state["q2"] = "done"
 	Game.state["q3"] = "done"
 	Game.state["c2"] = {"step": "done"}
+	Game.state["c3"]={"step":"done"}
+	Game.state["c4"]={"step":"done"}
+	defeated_end=Game.state.get("defeated",{})
+	defeated_end["alborzwarden"]=true
+	Game.state["defeated"]=defeated_end
 	check("brann_objective_after_elder_chain", Game.objective().find("Pulad of Ghandi") >= 0, Game.objective())
 
 	# ---- the quest log

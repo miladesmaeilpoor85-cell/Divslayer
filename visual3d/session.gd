@@ -14,7 +14,7 @@ func pahlavan_portrait() -> Texture2D:
   add_child(portrait_studio)
   portrait_studio.hide()
   portrait_studio.studio(Vector2i(192,192),1.05,Vector3(0,1.65,0),0.45)
-  var figure=preload("res://visual3d/hero.scn").instantiate()
+  var figure=preload("res://visual3d/pahlavan_original.tscn").instantiate()
   portrait_studio.stage.add_child(figure)
   figure.rotation.y=-0.22
   portrait_studio.vp.render_target_update_mode=SubViewport.UPDATE_ONCE
