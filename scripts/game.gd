@@ -710,6 +710,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "emberforge" and point.get("kind") == "three_bellows":
+		return _bellows_point_available(point_id)
 	if map_key == "alborz_highland" and point.get("kind") == "highland_patrol":
 		return _highland_point_available(point_id)
 	if map_key == "shadowfen_reedward" and point_id == "reedward_seal":
@@ -736,6 +738,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "emberforge" and point.get("kind") == "three_bellows":
+		return _bellows_interact(point_id,title,message)
 	if map_key == "alborz_highland" and point.get("kind") == "highland_patrol":
 		return _highland_interact(point_id,title,message)
 	if map_key == "shadowfen_reedward" and point_id == "reedward_seal":
@@ -899,6 +903,131 @@ func caravan_commit_choice(choice: String) -> bool:
 	var fund := caravan_fund()
 	fund["choice"] = choice
 	return _caravan_save(fund)
+
+# Optional post-forge heat circuit, never a campaign/navigation objective.
+const BELLOWS_START := [4,2,0]
+const BELLOWS_TARGET := [2,2,2]
+
+func bellows_open() -> bool:
+	return brann()=="done" and is_defeated("anvilward") and is_defeated("ignarok") and fight.is_empty() and rush.is_empty() and not bool(get("rehearsal"))
+
+func bellows_claimed() -> bool:
+	return state.get("bellows_claimed",false) == true
+
+static func bellows_valid_heat(raw: Variant) -> bool:
+	if not raw is Array or raw.size()!=3:
+		return false
+	var total := 0
+	for n in raw:
+		if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or float(n)<0.0 or float(n)>4.0 or float(n)!=float(int(n)):
+			return false
+		total += int(n)
+	return total==6
+
+func bellows_heat() -> Array:
+	if bellows_claimed():
+		return BELLOWS_TARGET.duplicate()
+	var raw: Variant=state.get("bellows_heat")
+	if not bellows_valid_heat(raw):
+		return BELLOWS_START.duplicate()
+	return [int(raw[0]),int(raw[1]),int(raw[2])]
+
+func bellows_solved() -> bool:
+	return bellows_heat()==BELLOWS_TARGET
+
+## Pure, bounded transfer. Copy the input so the saved state is never
+## accidentally mutated on a blocked operation or failed checkpoint.
+static func bellows_step(raw: Array, source: int) -> Array:
+	var result := raw.duplicate()
+	if not bellows_valid_heat(raw) or source<0 or source>=3:
+		return result
+	var dest := (source+1)%3
+	if int(raw[source])<=0 or int(raw[dest])>=4:
+		return result
+	result[source]=int(raw[source])-1
+	result[dest]=int(raw[dest])+1
+	return result
+
+func _bellows_point_available(id: String) -> bool:
+	if not bellows_open() or bellows_claimed():
+		return false
+	return id=="bellows_console" or (id in ["bellows_a","bellows_b","bellows_c"] and not bellows_solved())
+
+func _bellows_hero_near(id: String) -> bool:
+	var hero := get_tree().get_first_node_in_group("player")
+	var point := quest_point_definition("emberforge",id)
+	return bellows_open() and is_instance_valid(hero) and not hero.dead and is_instance_valid(hero.world) and hero.world.key=="emberforge" and str(state.get("map",""))=="emberforge" and not point.is_empty() and hero.global_position.distance_to(Vector2(float(point["x"]),float(point["y"])))<52.0
+
+func _bellows_checkpoint(next: Array, claim := false) -> bool:
+	var had_heat := state.has("bellows_heat")
+	var old_heat: Variant=state.get("bellows_heat")
+	var had_claim := state.has("bellows_claimed")
+	var old_claim: Variant=state.get("bellows_claimed")
+	var had_obsidian := state.has("obsidian")
+	var obsidian := int(state.get("obsidian",0))
+	var feet := Vector2(float(state.get("x",660)),float(state.get("y",690)))
+	var hero := get_tree().get_first_node_in_group("player")
+	state["bellows_heat"]=next.duplicate()
+	if claim:
+		state["bellows_claimed"]=true
+		state["obsidian"]=obsidian+2
+	state["x"]=hero.global_position.x
+	state["y"]=hero.global_position.y
+	if not try_save_game():
+		if had_heat: state["bellows_heat"]=old_heat
+		else: state.erase("bellows_heat")
+		if had_claim: state["bellows_claimed"]=old_claim
+		else: state.erase("bellows_claimed")
+		if had_obsidian: state["obsidian"]=obsidian
+		else: state.erase("obsidian")
+		state["x"]=feet.x
+		state["y"]=feet.y
+		return false
+	stats_changed.emit()
+	return true
+
+func bellows_reset() -> bool:
+	# Only called by the explicit console Reset choice, with proximity and
+	# current state checked again after the conversation.
+	if not _bellows_hero_near("bellows_console") or bellows_solved() or bellows_claimed():
+		return false
+	if bellows_heat()==BELLOWS_START:
+		return true
+	return _bellows_checkpoint(BELLOWS_START)
+
+func _bellows_readout(heat: Array) -> String:
+	return t("A %d, B %d, C %d — aim for 2 each." % [heat[0],heat[1],heat[2]], "الف %s، ب %s، پ %s؛ هدف هر مخزن ۲." % [num(heat[0]),num(heat[1]),num(heat[2])])
+
+func _bellows_interact(id: String, title: String, message: String) -> Dictionary:
+	if not _bellows_hero_near(id) or not _bellows_point_available(id):
+		return {}
+	var heat := bellows_heat()
+	if id=="bellows_console":
+		if bellows_solved():
+			if _bellows_checkpoint(BELLOWS_TARGET,true):
+				message=t("The heat is balanced. Two obsidian are yours.","گرما متعادل شد؛ دو سنگ ابسیدین گرفتی.")
+				return {"title":title,"text":message,"pages":[message],"advanced":true}
+			message=t("Could not save your reward. Try again.","پاداش ثبت نشد؛ دوباره تلاش کن.")
+			return {"title":title,"text":message,"pages":[message],"advanced":false}
+		message=t("Each valve moves one heat unit to the next chamber; maximum 4, total 6. ","هر شیر یک واحد گرما به مخزن بعدی می‌فرستد؛ ظرفیت ۴ و مجموع ۶ است. ")+_bellows_readout(heat)
+		return {"title":title,"text":message,"pages":[message],"advanced":false,"bellows_reset_choice":true}
+	var source := ["bellows_a","bellows_b","bellows_c"].find(id)
+	if source<0 or bellows_solved():
+		return {}
+	var dest := (source+1)%3
+	var next := bellows_step(heat,source)
+	var advanced := false
+	if next==heat:
+		message=t("No transfer: source is empty.","انتقال ممکن نیست: مخزن مبدأ خالی است.") if heat[source]==0 else t("No transfer: destination is full.","انتقال ممکن نیست: مخزن مقصد پر است.")
+	elif _bellows_checkpoint(next):
+		advanced=true
+		heat=next
+		message=t("One heat unit transferred.","یک واحد گرما منتقل شد.")
+		if bellows_solved():
+			message+=t(" Balanced! Claim at the controller to the north."," متعادل شد! پاداش را از میز کنترل شمالی دریافت کن.")
+	else:
+		message=t("Transfer was not saved. Try again.","انتقال ثبت نشد؛ دوباره تلاش کن.")
+	return {"title":title,"text":message,"pages":[message+"\n"+_bellows_readout(heat)],"advanced":advanced,"bellows_toast":true}
 
 # Optional Highland patrol. Missing state is an untouched older save.
 func highland_route() -> String:

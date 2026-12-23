@@ -543,6 +543,13 @@ func _on_interact(npc: Node) -> void:
 			var pages: Array = result.get("pages", [str(result.get("text", ""))])
 			if crypt_lesson:
 				_open_crypt_lesson(title, pages, 0)
+			elif bool(result.get("bellows_reset_choice", false)):
+				_open_bellows_reset(title, str(result.get("text", "")))
+			elif bool(result.get("bellows_toast", false)):
+				var advanced: bool=bool(result.get("advanced",false))
+				hud.toast(str(result.get("text","")),"check" if advanced else "lock")
+				if advanced:
+					Sfx.play("quest",-6.0)
 			elif bool(result.get("caravan_choice", false)):
 				_open_caravan_choice(title, str(result.get("text", "")))
 			else:
@@ -636,6 +643,29 @@ func _after_alborz_scout(active_world: Node) -> void:
 	if msg != "":
 		hud.toast(msg, "check", UI.GOLD_HI)
 		Sfx.play("quest", -2.0)
+	hud.refresh()
+
+
+var _bellows_reset_call: Callable
+
+func _open_bellows_reset(title: String, prompt: String) -> void:
+	var options := [
+		{"label":Game.t("Keep current heat","گرمای فعلی را نگه دار"),"ok":true},
+		{"label":Game.t("Reset all three chambers","بازنشانی هر سه مخزن"),"ok":true},
+	]
+	if _bellows_reset_call.is_valid() and hud.dialogue.chosen.is_connected(_bellows_reset_call):
+		hud.dialogue.chosen.disconnect(_bellows_reset_call)
+	hud.dialogue.choose(title,prompt,options,"")
+	_bellows_reset_call=_on_bellows_reset.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_bellows_reset_call,CONNECT_ONE_SHOT)
+
+func _on_bellows_reset(index: int, from_world: Node, serial: int) -> void:
+	if index!=1 or not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial:
+		return
+	if Game.bellows_reset():
+		hud.toast(Game.t("Heat reset to 4, 2, 0.","گرما به ۴، ۲، ۰ بازگشت."),"check")
+	else:
+		hud.toast(Game.t("Could not reset the heat. Try again.","بازنشانی ثبت نشد؛ دوباره تلاش کن."),"lock")
 	hud.refresh()
 
 

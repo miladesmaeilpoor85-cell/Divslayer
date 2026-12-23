@@ -29,6 +29,8 @@ const ReedwardScene = preload("res://scenes/stages/controllers/reedward_basin.ts
 var reedward: Node = null
 const HighlandScene = preload("res://scenes/stages/controllers/highland_patrol.tscn")
 var highland: Node = null
+const BellowsScene = preload("res://scenes/stages/controllers/emberforge_bellows.tscn")
+var bellows: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -269,6 +271,10 @@ func build(map_key: String) -> void:
 			highland.setup(self)
 			if not Game.highland_done():
 				tip("highland_fork", "At the fork, choose the western archers or eastern guards. Clear your chosen patrol then light the north beacon.", "در دوراهی، کمانداران غرب یا نگهبانان شرق را انتخاب کن؛ گشتی را شکست بده و فانوس شمال را روشن کن.")
+		if key == "emberforge":
+			bellows = BellowsScene.instantiate()
+			add_child(bellows)
+			bellows.setup(self)
 		_refresh_quest_points()
 	if rush and not scene_rush_type.is_empty():
 		var boss_marker := get_node("MemoryBossFeet") as Marker2D
@@ -695,10 +701,12 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 ## interaction never move. With no nearby clear slot, the contextual button still names the clue.
 func layout_quest_point_labels(pad: Control) -> void:
 	var points := get_tree().get_nodes_in_group("quest_points")
-	if points.is_empty():
+	if points.is_empty() and not is_instance_valid(bellows):
 		return
 	var blockers: Array[Rect2] = pad.clue_label_blockers()
 	var safe := get_viewport().get_visible_rect().grow(-4.0)
+	if is_instance_valid(bellows):
+		blockers.append_array(bellows.layout_gauges(blockers,safe))
 	for clue: Node2D in points:
 		if clue.get_parent() != ysort or not clue.visible:
 			continue

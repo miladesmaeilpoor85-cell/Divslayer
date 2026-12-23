@@ -23,6 +23,10 @@ const SCENES := {
 	"alborz_highland/highland_west": "res://scenes/stages/highland/highland_west.tscn",
 	"alborz_highland/highland_east": "res://scenes/stages/highland/highland_east.tscn",
 	"alborz_highland/highland_beacon": "res://scenes/stages/highland/highland_beacon.tscn",
+	"emberforge/bellows_a": "res://scenes/stages/bellows/bellows_a.tscn",
+	"emberforge/bellows_b": "res://scenes/stages/bellows/bellows_b.tscn",
+	"emberforge/bellows_c": "res://scenes/stages/bellows/bellows_c.tscn",
+	"emberforge/bellows_console": "res://scenes/stages/bellows/bellows_console.tscn",
 	"shadowfen_reedward/reedward_seal": "res://scenes/stages/reedward/reedward_seal.tscn",
 	"zabol_caravanserai/caravan_relay_start": "res://scenes/stages/caravan_relay/caravan_relay_start.tscn",
 }
@@ -43,6 +47,8 @@ static func stage_id(point: Dictionary) -> String:
 		"caravan_provisions", "caravan_contract": return "caravan/settlement"
 		"caravan_relay_start": return "caravan/relay"
 		"reedward_seal": return "reedward/seal"
+		"bellows_a", "bellows_b", "bellows_c": return "bellows/valves"
+		"bellows_console": return "bellows/console"
 		"highland_fork": return "highland/fork"
 		"highland_west", "highland_east": return "highland/patrol"
 		"highland_beacon": return "highland/beacon"

@@ -266,5 +266,47 @@
       "text_en": "The chosen outpost is secure, and the signal now burns. Reward: 15 gold and a healing potion. Return south whenever you are ready.",
       "text_fa": "پایگاه انتخابی امن شد و اکنون فانوس روشن است. پاداش: پانزده سکه و یک معجون درمانی. هر زمان آماده بودی به جنوب بازگرد."
     }
+  ],
+  "emberforge": [
+    {
+      "id": "bellows_a",
+      "kind": "three_bellows",
+      "x": 480,
+      "y": 800,
+      "title_en": "Valve A to B",
+      "title_fa": "شیر الف به ب",
+      "text_en": "Move one heat unit from A to B.",
+      "text_fa": "یک واحد گرما از الف به ب بفرست."
+    },
+    {
+      "id": "bellows_b",
+      "kind": "three_bellows",
+      "x": 620,
+      "y": 800,
+      "title_en": "Valve B to C",
+      "title_fa": "شیر ب به پ",
+      "text_en": "Move one heat unit from B to C.",
+      "text_fa": "یک واحد گرما از ب به پ بفرست."
+    },
+    {
+      "id": "bellows_c",
+      "kind": "three_bellows",
+      "x": 760,
+      "y": 800,
+      "title_en": "Valve C to A",
+      "title_fa": "شیر پ به الف",
+      "text_en": "Move one heat unit from C to A.",
+      "text_fa": "یک واحد گرما از پ به الف بفرست."
+    },
+    {
+      "id": "bellows_console",
+      "kind": "three_bellows",
+      "x": 660,
+      "y": 690,
+      "title_en": "Bellows Controller",
+      "title_fa": "میز کنترل دم‌ها",
+      "text_en": "Balance the three chambers or reset; claim only when all are at two.",
+      "text_fa": "سه مخزن را متعادل یا بازنشانی کن؛ پاداش تنها با دو واحد در هر مخزن."
+    }
   ]
 }
