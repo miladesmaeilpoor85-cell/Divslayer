@@ -6,14 +6,14 @@
    {
     "id": "hp_potion",
     "name": "Health Potion",
-    "desc": "+20 HP",
+    "desc": "Up to 20 HP + 20% max HP (+ gear bonus)",
     "price": 8,
     "icon": "heart"
    },
    {
     "id": "mp_potion",
     "name": "Mana Potion",
-    "desc": "+10 MP",
+    "desc": "Up to 10 MP + 20% max MP",
     "price": 6,
     "icon": "drop"
    },
@@ -111,21 +111,21 @@
    {
     "id": "hp_potion",
     "name": "Health Potion",
-    "desc": "+20 HP",
+    "desc": "Up to 20 HP + 20% max HP (+ gear bonus)",
     "price": 10,
     "icon": "heart"
    },
    {
     "id": "mp_potion",
     "name": "Mana Potion",
-    "desc": "+10 MP",
+    "desc": "Up to 10 MP + 20% max MP",
     "price": 8,
     "icon": "drop"
    },
    {
     "id": "greater_potion",
     "name": "Greater Potion",
-    "desc": "+50 HP, +30% max HP",
+    "desc": "Up to 50 HP + 30% max HP (+ gear bonus)",
     "price": 40,
     "icon": "heart"
    }

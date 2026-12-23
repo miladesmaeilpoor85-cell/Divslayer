@@ -1,0 +1,1148 @@
+{
+  "groundScale": 1,
+  "groundFile": "zabol_caravanserai_ground.webp",
+  "data": {
+    "name": "Zabol Caravanserai",
+    "w": 1500,
+    "h": 1100,
+    "bg": "#a47b4b",
+    "walls": [
+      {
+        "x": 0,
+        "y": 0,
+        "w": 680,
+        "h": 28,
+        "color": "#876b4d"
+      },
+      {
+        "x": 800,
+        "y": 0,
+        "w": 700,
+        "h": 28,
+        "color": "#876b4d"
+      },
+      {
+        "x": 0,
+        "y": 28,
+        "w": 28,
+        "h": 1044,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1472,
+        "y": 28,
+        "w": 28,
+        "h": 1044,
+        "color": "#876b4d"
+      },
+      {
+        "x": 0,
+        "y": 1072,
+        "w": 1500,
+        "h": 28,
+        "color": "#876b4d"
+      },
+      {
+        "x": 90.0,
+        "y": 120,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 90.0,
+        "y": 410,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 90.0,
+        "y": 790,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1250.0,
+        "y": 120,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1250.0,
+        "y": 410,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1250.0,
+        "y": 790,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 460.0,
+        "y": 100,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 860.0,
+        "y": 100,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 480.0,
+        "y": 920,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 860.0,
+        "y": 920,
+        "w": 160,
+        "h": 110,
+        "color": "#876b4d"
+      },
+      {
+        "x": 266.0,
+        "y": 228,
+        "w": 68,
+        "h": 40,
+        "color": "#876b4d"
+      },
+      {
+        "x": 376.0,
+        "y": 228,
+        "w": 68,
+        "h": 40,
+        "color": "#876b4d"
+      },
+      {
+        "x": 266.0,
+        "y": 455,
+        "w": 68,
+        "h": 40,
+        "color": "#876b4d"
+      },
+      {
+        "x": 376.0,
+        "y": 455,
+        "w": 68,
+        "h": 40,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1055.0,
+        "y": 214,
+        "w": 50,
+        "h": 36,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1155.0,
+        "y": 214,
+        "w": 50,
+        "h": 36,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1055.0,
+        "y": 464,
+        "w": 50,
+        "h": 36,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1155.0,
+        "y": 464,
+        "w": 50,
+        "h": 36,
+        "color": "#876b4d"
+      },
+      {
+        "x": 705,
+        "y": 430,
+        "w": 90,
+        "h": 64,
+        "color": "#776b59"
+      },
+      {
+        "x": 318.0,
+        "y": 158,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 408.0,
+        "y": 158,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 278.0,
+        "y": 603,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 388.0,
+        "y": 603,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1098.0,
+        "y": 152,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1198.0,
+        "y": 152,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1088.0,
+        "y": 618,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 1198.0,
+        "y": 618,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 603.0,
+        "y": 688,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 873.0,
+        "y": 688,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 608.0,
+        "y": 933,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 868.0,
+        "y": 933,
+        "w": 24,
+        "h": 22,
+        "color": "#876b4d"
+      },
+      {
+        "x": 718.0,
+        "y": 500,
+        "w": 64,
+        "h": 30,
+        "color": "#876b4d"
+      }
+    ],
+    "exits": [
+      {
+        "x": 680,
+        "y": 0,
+        "w": 120,
+        "h": 20,
+        "to": "village",
+        "spawnX": 727,
+        "spawnY": 541,
+        "dir": "up"
+      }
+    ],
+    "npcs": [],
+    "enemySpawns": [],
+    "items": [],
+    "playerStart": {
+      "x": 727,
+      "y": 61
+    }
+  },
+  "objects": [
+    {
+      "sprite": "g_house_badgir",
+      "x": 170,
+      "y": 230,
+      "sort": 230,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_dome",
+      "x": 170,
+      "y": 520,
+      "sort": 520,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_badgir",
+      "x": 170,
+      "y": 900,
+      "sort": 900,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_dome",
+      "x": 1330,
+      "y": 230,
+      "sort": 230,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_badgir",
+      "x": 1330,
+      "y": 520,
+      "sort": 520,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_dome",
+      "x": 1330,
+      "y": 900,
+      "sort": 900,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_badgir",
+      "x": 540,
+      "y": 210,
+      "sort": 210,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_dome",
+      "x": 940,
+      "y": 210,
+      "sort": 210,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_badgir",
+      "x": 560,
+      "y": 1030,
+      "sort": 1030,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_dome",
+      "x": 940,
+      "y": 1030,
+      "sort": 1030,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_stall",
+      "x": 300,
+      "y": 268,
+      "sort": 268,
+      "kind": "stall",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_stall",
+      "x": 410,
+      "y": 268,
+      "sort": 268,
+      "kind": "stall",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_stall",
+      "x": 300,
+      "y": 495,
+      "sort": 495,
+      "kind": "stall",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_stall",
+      "x": 410,
+      "y": 495,
+      "sort": 495,
+      "kind": "stall",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_tent",
+      "x": 1080,
+      "y": 250,
+      "sort": 250,
+      "kind": "tent",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_tent",
+      "x": 1180,
+      "y": 250,
+      "sort": 250,
+      "kind": "tent",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_tent",
+      "x": 1080,
+      "y": 500,
+      "sort": 500,
+      "kind": "tent",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_tent",
+      "x": 1180,
+      "y": 500,
+      "sort": 500,
+      "kind": "tent",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 330,
+      "y": 180,
+      "sort": 180,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 420,
+      "y": 180,
+      "sort": 180,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 290,
+      "y": 625,
+      "sort": 625,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 400,
+      "y": 625,
+      "sort": 625,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 1110,
+      "y": 174,
+      "sort": 174,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 1210,
+      "y": 174,
+      "sort": 174,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 1100,
+      "y": 640,
+      "sort": 640,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 1210,
+      "y": 640,
+      "sort": 640,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 615,
+      "y": 710,
+      "sort": 710,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 885,
+      "y": 710,
+      "sort": 710,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 620,
+      "y": 955,
+      "sort": 955,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 880,
+      "y": 955,
+      "sort": 955,
+      "kind": "tree",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 660,
+      "y": 119,
+      "sort": 119,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 820,
+      "y": 119,
+      "sort": 119,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 640,
+      "y": 350,
+      "sort": 350,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 840,
+      "y": 350,
+      "sort": 350,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 650,
+      "y": 535,
+      "sort": 535,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 850,
+      "y": 535,
+      "sort": 535,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 640,
+      "y": 625,
+      "sort": 625,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 860,
+      "y": 625,
+      "sort": 625,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 230,
+      "y": 820,
+      "sort": 820,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 450,
+      "y": 820,
+      "sort": 820,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 1050,
+      "y": 820,
+      "sort": 820,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 1270,
+      "y": 820,
+      "sort": 820,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 690,
+      "y": 1000,
+      "sort": 1000,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 810,
+      "y": 1000,
+      "sort": 1000,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar",
+      "x": 253,
+      "y": 268,
+      "sort": 268,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar_zabol_3d",
+      "x": 453,
+      "y": 268,
+      "sort": 268,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 253,
+      "y": 495,
+      "sort": 495,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar",
+      "x": 453,
+      "y": 495,
+      "sort": 495,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 1038,
+      "y": 250,
+      "sort": 250,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_hay",
+      "x": 1224,
+      "y": 250,
+      "sort": 250,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 1038,
+      "y": 500,
+      "sort": 500,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_hay",
+      "x": 1224,
+      "y": 500,
+      "sort": 500,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar_zabol_3d",
+      "x": 686,
+      "y": 477,
+      "sort": 477,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar_zabol_3d",
+      "x": 814,
+      "y": 477,
+      "sort": 477,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 294,
+      "y": 865,
+      "sort": 865,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar",
+      "x": 386,
+      "y": 865,
+      "sort": 865,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_hay",
+      "x": 1108,
+      "y": 865,
+      "sort": 865,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 1212,
+      "y": 865,
+      "sort": 865,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_sign",
+      "x": 1040,
+      "y": 375,
+      "sort": 375,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_sign",
+      "x": 460,
+      "y": 375,
+      "sort": 375,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 263,
+      "y": 731,
+      "sort": 731,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar",
+      "x": 417,
+      "y": 731,
+      "sort": 731,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 1083,
+      "y": 731,
+      "sort": 731,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_hay",
+      "x": 1230,
+      "y": 731,
+      "sort": 731,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rosebush",
+      "x": 598,
+      "y": 690,
+      "sort": 690,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rosebush",
+      "x": 902,
+      "y": 690,
+      "sort": 690,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 598,
+      "y": 935,
+      "sort": 935,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 902,
+      "y": 935,
+      "sort": 935,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_stall",
+      "x": 750,
+      "y": 530,
+      "sort": 530,
+      "kind": "stall",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar",
+      "x": 700,
+      "y": 530,
+      "sort": 530,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar_zabol_3d",
+      "x": 800,
+      "y": 530,
+      "sort": 530,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_loot",
+      "x": 300,
+      "y": 800,
+      "sort": 800,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null,
+      "caravanChoice": "provisions"
+    },
+    {
+      "sprite": "g_crate",
+      "x": 380,
+      "y": 800,
+      "sort": 800,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null,
+      "caravanChoice": "provisions"
+    },
+    {
+      "sprite": "g_sign",
+      "x": 1120,
+      "y": 790,
+      "sort": 790,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null,
+      "caravanChoice": "contract"
+    },
+    {
+      "sprite": "g_banner",
+      "x": 1200,
+      "y": 790,
+      "sort": 790,
+      "kind": "landmark",
+      "isWall": false,
+      "animated": false,
+      "smoke": null,
+      "caravanChoice": "contract"
+    }
+  ],
+  "lights": [
+    {
+      "x": 660,
+      "y": 94,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 820,
+      "y": 94,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 640,
+      "y": 325,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 840,
+      "y": 325,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 650,
+      "y": 510,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 850,
+      "y": 510,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 640,
+      "y": 600,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 860,
+      "y": 600,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 230,
+      "y": 795,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 450,
+      "y": 795,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 1050,
+      "y": 795,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 1270,
+      "y": 795,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 690,
+      "y": 975,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 810,
+      "y": 975,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    }
+  ],
+  "grass": [],
+  "v16objs": []
+}

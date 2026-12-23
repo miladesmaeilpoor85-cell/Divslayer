@@ -527,6 +527,8 @@ func _on_interact(npc: Node) -> void:
 			var pages: Array = result.get("pages", [str(result.get("text", ""))])
 			if crypt_lesson:
 				_open_crypt_lesson(title, pages, 0)
+			elif bool(result.get("caravan_choice", false)):
+				_open_caravan_choice(title, str(result.get("text", "")))
 			else:
 				hud.dialogue.open(title, pages, "")
 			if world and world.has_method("_ensure_q1_boss"):
@@ -620,6 +622,31 @@ func _after_alborz_scout(active_world: Node) -> void:
 		Sfx.play("quest", -2.0)
 	hud.refresh()
 
+
+var _caravan_choice_call: Callable
+
+func _open_caravan_choice(title: String, prompt: String) -> void:
+	var options := [
+		{"label": Game.t("Stock supplies (+3 potions)", "توشهٔ همگانی (۳ معجون)"), "ok": true},
+		{"label": Game.t("Repair the cart (+20 gold)", "تعمیر ارابه (۲۰ سکه)"), "ok": true},
+		{"label": Game.t("Decide later", "بعداً تصمیم می‌گیرم"), "ok": true},
+	]
+	if _caravan_choice_call.is_valid() and hud.dialogue.chosen.is_connected(_caravan_choice_call):
+		hud.dialogue.chosen.disconnect(_caravan_choice_call)
+	hud.dialogue.choose(title, prompt, options, "")
+	_caravan_choice_call = _on_caravan_choice.bind(world, hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_caravan_choice_call, CONNECT_ONE_SHOT)
+
+func _on_caravan_choice(index: int, from_world: Node, serial: int) -> void:
+	if not is_instance_valid(from_world) or world != from_world or hud.dialogue.conversation_serial != serial or index not in [0, 1]:
+		return
+	var choice := "provisions" if index == 0 else "contract"
+	if Game.caravan_commit_choice(choice):
+		Sfx.play("quest")
+		hud.toast(Game.t("Fund allocated. Visit the chosen site.", "بودجه اختصاص یافت. به محل انتخاب‌شده برو."), "check")
+	else:
+		hud.toast(Game.t("Could not save your decision. Try again.", "تصمیم ثبت نشد. دوباره تلاش کن."), "lock")
+	hud.refresh()
 
 func _shrine_altar() -> void:
 	var sh = world.get("shrine") if world else null

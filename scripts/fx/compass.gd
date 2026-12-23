@@ -99,7 +99,102 @@ static func _lightgallery_guidance(feet: Vector2, target: Dictionary) -> Vector2
 		waypoint = Vector2(center.x, feet.y)
 	return waypoint - Vector2(0, HERO_ARROW_RISE)
 
+## The bazaar uses irregular adobe walls, so the shrine's tile layout is
+## insufficient here. Cache a compact 30px graph of clear 26x34-body
+## footprints and swept cardinal links. Only the local district uses it.
+const CARAVAN_STEP := 30.0
+const CARAVAN_OFFSET := Vector2(15, 35)
+static var _caravan_walls: Array[Rect2] = []
+static var _caravan_nodes := {}
+static var _caravan_links := {}
+static var _caravan_routes := {}
+
+static func _caravan_feet(cell: Vector2i) -> Vector2:
+	return Vector2(cell) * CARAVAN_STEP + CARAVAN_OFFSET
+
+static func _caravan_sweep_clear(a: Vector2, b: Vector2, margin := 1.0) -> bool:
+	# A conservative bounding rectangle covers the entire 26x34 body
+	# throughout a step, with 1px clearance from authored walls.
+	var swept := Rect2(a - Vector2(13, 34), Vector2(26, 34)).merge(Rect2(b - Vector2(13, 34), Vector2(26, 34))).grow(margin)
+	if swept.position.x < 0 or swept.position.y < 0 or swept.end.x > 1500 or swept.end.y > 1100:
+		return false
+	for w in _caravan_walls:
+		if swept.intersects(w):
+			return false
+	return true
+
+static func _build_caravan_routes() -> void:
+	var map := Game.map_data("zabol_caravanserai")
+	var data: Dictionary = map.get("data", {})
+	for w in data.get("walls", []):
+		_caravan_walls.append(Rect2(float(w["x"]),float(w["y"]),float(w["w"]),float(w["h"])))
+	for y in 36:
+		for x in 50:
+			var cell := Vector2i(x, y)
+			var f := _caravan_feet(cell)
+			if _caravan_sweep_clear(f, f):
+				_caravan_nodes[cell] = f
+	for cell in _caravan_nodes:
+		var links: Array[Vector2i] = []
+		for direction: Vector2i in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var other: Vector2i = cell + direction
+			if _caravan_nodes.has(other) and _caravan_sweep_clear(_caravan_feet(cell), _caravan_feet(other)):
+				links.append(other)
+		_caravan_links[cell] = links
+
+static func _caravan_guidance(feet: Vector2, target: Dictionary) -> Vector2:
+	var destination: Vector2 = target.get("pos", feet)
+	if _caravan_nodes.is_empty():
+		_build_caravan_routes()
+	if _caravan_nodes.is_empty():
+		return destination
+	if not _caravan_routes.has(destination):
+		var goal := Vector2i.ZERO
+		var best := INF
+		for cell: Vector2i in _caravan_nodes:
+			var d := _caravan_feet(cell).distance_squared_to(destination)
+			if d < best:
+				goal = cell
+				best = d
+		var steps := {goal: 0}
+		var queue: Array[Vector2i] = [goal]
+		var index := 0
+		while index < queue.size():
+			var c := queue[index]
+			index += 1
+			for n: Vector2i in _caravan_links[c]:
+				if not steps.has(n):
+					steps[n] = int(steps[c]) + 1
+					queue.append(n)
+		_caravan_routes[destination] = steps
+	var route: Dictionary = _caravan_routes[destination]
+	var rounded := Vector2i(((feet - CARAVAN_OFFSET) / CARAVAN_STEP).round())
+	var chosen := rounded
+	var nearest := INF
+	var rank := 999999
+	# Select a clear nearby waypoint of strictly lower remaining path cost.
+	# Choosing the closest grid center alone would oscillate as the hero moves away.
+	for dy in range(-2,3):
+		for dx in range(-2,3):
+			var c := rounded + Vector2i(dx,dy)
+			if not route.has(c):
+				continue
+			var f := _caravan_feet(c)
+			var d := f.distance_squared_to(feet)
+			var cost: int = route[c]
+			if (cost < rank or (cost == rank and d < nearest)) and _caravan_sweep_clear(feet, f, 0.0):
+				chosen = c
+				nearest = d
+				rank = cost
+	if nearest == INF:
+		return destination
+	if rank == 0 and nearest <= 9.0:
+		return destination
+	return _caravan_feet(chosen) - Vector2(0, HERO_ARROW_RISE)
+
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	if map_key == "zabol_caravanserai":
+		return _caravan_guidance(feet, target)
 	if map_key == "shrine_crypt_lightgallery":
 		return _lightgallery_guidance(feet, target)
 	# Return to the southern supplies after leaving the grove or detouring.

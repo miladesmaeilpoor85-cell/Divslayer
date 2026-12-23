@@ -598,6 +598,9 @@ func start_ng() -> void:
 	state["y"] = 490.0
 	hp = max_hp()
 	mp = max_mp()
+	# The story gates reset, but completed bounties and reachable progress survive.
+	if state.has("contracts"):
+		contract_reconcile()
 	Ach.unlock("ng_start")
 	save_game()
 	stats_changed.emit()
@@ -705,6 +708,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_fund":
+		return _caravan_point_available(point_id)
 	if map_key == "forest_glen" and point.get("kind") == "glen_waymark":
 		return _glen_point_available(point_id)
 	var quest_id := str(point.get("quest_id", ""))
@@ -723,6 +728,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_fund":
+		return _caravan_interact(point_id, title, message)
 	if map_key == "forest_glen" and point.get("kind") == "glen_waymark":
 		return _glen_interact(point_id, title, message)
 	if point.get("kind") == "hom_wolf_trail":
@@ -785,6 +792,115 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	save_game()
 	stats_changed.emit()
 	return {"title": title, "text": message, "pages": pages, "advanced": advanced}
+
+# Zabol's optional district has no relationship to Q1, the player's own
+# purse, or any shrine count. Lazy state keeps existing saves untouched.
+func caravan_fund() -> Dictionary:
+	var raw: Variant = state.get("caravan_fund", {})
+	var stored: Dictionary = raw if raw is Dictionary else {}
+	var heard: Array = []
+	var raw_heard: Variant = stored.get("heard", [])
+	if raw_heard is Array:
+		for who in ["merchant", "porter"]:
+			if raw_heard.has(who):
+				heard.append(who)
+	var choice := str(stored.get("choice", ""))
+	if choice not in ["provisions", "contract"]:
+		choice = ""
+	return {"heard": heard, "choice": choice, "claimed": choice != "" and bool(stored.get("claimed", false))}
+
+func caravan_choice() -> String:
+	return caravan_fund()["choice"]
+
+func _caravan_point_available(id: String) -> bool:
+	var fund := caravan_fund()
+	if fund["choice"] != "":
+		return not fund["claimed"] and id == "caravan_" + str(fund["choice"])
+	match id:
+		"caravan_merchant": return not fund["heard"].has("merchant")
+		"caravan_porter": return not fund["heard"].has("porter")
+		"caravan_steward": return fund["heard"].size() == 2
+	return false
+
+func _caravan_hero_near(id: String) -> bool:
+	if str(state.get("map", "")) != "zabol_caravanserai" or not rush.is_empty():
+		return false
+	var h = get_tree().get_first_node_in_group("player")
+	var point := quest_point_definition("zabol_caravanserai", id)
+	return is_instance_valid(h) and not h.dead and is_instance_valid(h.world) and h.world.key == "zabol_caravanserai" and not point.is_empty() and h.global_position.distance_to(Vector2(float(point["x"]), float(point["y"]))) < 52.0
+
+## Transaction: both the decision and the later reward are stable before
+## a visible marker/prop changes. A failed checkpoint cannot mint anything.
+func _caravan_save(fund: Dictionary, gold_delta := 0, potion_delta := 0) -> bool:
+	var existed := state.has("caravan_fund")
+	var previous: Variant = state.get("caravan_fund")
+	var gold := int(state.get("gold", 0))
+	var potions := int(state.get("potions", 0))
+	var feet := Vector2(float(state.get("x", 740)), float(state.get("y", 95)))
+	state["caravan_fund"] = fund
+	state["gold"] = gold + gold_delta
+	state["potions"] = potions + potion_delta
+	var h = get_tree().get_first_node_in_group("player")
+	if is_instance_valid(h) and is_instance_valid(h.world) and h.world.key == "zabol_caravanserai":
+		state["x"] = h.global_position.x
+		state["y"] = h.global_position.y
+	if not try_save_game():
+		if existed: state["caravan_fund"] = previous
+		else: state.erase("caravan_fund")
+		state["gold"] = gold
+		state["potions"] = potions
+		state["x"] = feet.x
+		state["y"] = feet.y
+		return false
+	stats_changed.emit()
+	return true
+
+func _caravan_interact(id: String, title: String, message: String) -> Dictionary:
+	if not _caravan_point_available(id) or not _caravan_hero_near(id):
+		return {}
+	var fund := caravan_fund()
+	if id == "caravan_steward":
+		# This is an actual dialogue choice. Merely opening or leaving it does nothing.
+		return {"title": title, "text": message, "pages": [message], "advanced": false, "caravan_choice": true}
+	var gold_delta := 0
+	var potion_delta := 0
+	match id:
+		"caravan_merchant": fund["heard"].append("merchant")
+		"caravan_porter": fund["heard"].append("porter")
+		"caravan_provisions":
+			fund["claimed"] = true
+			potion_delta = 3
+		"caravan_contract":
+			fund["claimed"] = true
+			gold_delta = 20
+		_: return {}
+	if not _caravan_save(fund, gold_delta, potion_delta):
+		message = t("The record could not be saved. Try again.", "ثبت ممکن نشد. دوباره تلاش کن.")
+		return {"title": title, "text": message, "pages": [message], "advanced": false}
+	return {"title": title, "text": message, "pages": [message], "advanced": true}
+
+func caravan_commit_choice(choice: String) -> bool:
+	if choice not in ["provisions", "contract"] or not _caravan_point_available("caravan_steward") or not _caravan_hero_near("caravan_steward"):
+		return false
+	var fund := caravan_fund()
+	fund["choice"] = choice
+	return _caravan_save(fund)
+
+func _caravan_target() -> Dictionary:
+	var fund := caravan_fund()
+	var id := ""
+	if fund["claimed"]:
+		return {"map": "zabol_caravanserai", "pos": Vector2(740, 10), "kind": "exit"}
+	if fund["choice"] != "":
+		id = "caravan_" + str(fund["choice"])
+	elif fund["heard"].size() == 2:
+		id = "caravan_steward"
+	elif fund["heard"].size() == 1:
+		id = "caravan_porter" if fund["heard"].has("merchant") else "caravan_merchant"
+	else:
+		return {} # Both perspectives are equally valid starting points.
+	var point := quest_point_definition("zabol_caravanserai", id)
+	return {"map": "zabol_caravanserai", "pos": Vector2(float(point.get("x", 740)), float(point.get("y", 95))), "kind": "quest_point"}
 
 # Optional Deep Grove trail. Lazy state preserves every pre-expansion save.
 func glen_stage() -> String:
@@ -1101,6 +1217,17 @@ func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
 
 ## the current objective for the HUD
 func objective() -> String:
+	if str(state.get("map", "")) == "zabol_caravanserai" and rush.is_empty():
+		var fund := caravan_fund()
+		if fund["claimed"]:
+			return t("Explore or return north to Zabol", "کاوش کن یا از شمال به زابل بازگرد")
+		if fund["choice"] == "provisions":
+			return t("Visit the communal supplies in the southwest", "به توشهٔ همگانی در جنوب‌غرب برو")
+		if fund["choice"] == "contract":
+			return t("Visit the restored contract board in the southeast", "به تابلوی پیمانِ بازسازی‌شده در جنوب‌شرق برو")
+		if fund["heard"].size() == 2:
+			return t("Meet the steward by the central well", "با کارپرداز کنار چاه مرکزی گفت‌وگو کن")
+		return t("Hear the west merchant and east porter (%d/2)" % fund["heard"].size(), "حرفِ بازرگانِ غرب و باربرِ شرق را بشنو (%s/۲)" % num(fund["heard"].size()))
 	if str(state.get("map", "")) == "shrine_crypt_lightgallery" and rush.is_empty():
 		if shrine_done("shrine_crypt_lightgallery"):
 			return t("Return via the southwestern gallery", "از دالان جنوب‌غربی به سرداب بازگرد")
@@ -1401,8 +1528,27 @@ func contract_new(avoid: Array = []) -> Dictionary:
 		"gold": need * maxi(2, int(e.get("gold", 2))) * 2 + 15,
 		"xp": int(round(need * maxf(4.0, float(e.get("xp", 5))) * 1.5))}
 
+## Replace unfinished bounties that are no longer reachable after a campaign reset.
+## Completed rewards and still-reachable progress are retained, including in older NG+ saves.
+func contract_reconcile() -> bool:
+	var list: Array = contracts()["list"]
+	var pool := contract_pool()
+	var replaced := false
+	for i in list.size():
+		var c: Dictionary = list[i]
+		if contract_done(c) or pool.has(str(c["type"])):
+			continue
+		var taken := []
+		for k in list.size():
+			if k != i:
+				taken.append(list[k]["type"])
+		list[i] = contract_new(taken)
+		replaced = true
+	return replaced
+
 ## three contracts, always
 func contract_fill() -> void:
+	var reconciled := contract_reconcile()
 	var c := contracts()
 	var list: Array = c["list"]
 	while list.size() < 3:
@@ -1410,6 +1556,8 @@ func contract_fill() -> void:
 		for x in list:
 			taken.append(x["type"])
 		list.append(contract_new(taken))
+	if reconciled:
+		save_game()
 
 ## a foe of this type fell: returns the text to float when a contract just finished ("" otherwise)
 func contract_progress(ty: String) -> String:
@@ -1851,6 +1999,8 @@ func world_graph() -> Dictionary:
 
 ## the place the current objective points at: {"map", "pos", "kind": "npc" | "boss"} or {} when free to explore
 func quest_target() -> Dictionary:
+	if str(state.get("map", "")) == "zabol_caravanserai" and rush.is_empty():
+		return _caravan_target()
 	if optional_shrine(str(state.get("map", ""))) and rush.is_empty():
 		return shrine_target()
 	if str(state.get("map", "")) == "forest_glen" and rush.is_empty():

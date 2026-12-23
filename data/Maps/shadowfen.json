@@ -1,5 +1,6 @@
 {
  "groundScale": 2,
+ "groundFile": "shadowfen_boardwalk_ground.webp",
  "data": {
   "name": "Shadowfen Bog",
   "w": 1200,

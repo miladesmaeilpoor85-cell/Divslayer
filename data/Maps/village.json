@@ -55,6 +55,17 @@
         "spawnX": 327,
         "spawnY": 443,
         "dir": "up"
+      },
+      {
+        "x": 680,
+        "y": 630,
+        "w": 120,
+        "h": 20,
+        "to": "zabol_caravanserai",
+        "spawnX": 727,
+        "spawnY": 61,
+        "dir": "down",
+        "hideInRush": true
       }
     ],
     "npcs": [

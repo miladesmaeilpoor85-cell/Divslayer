@@ -194,6 +194,8 @@ func build(map_key: String) -> void:
 			continue
 		_exit(ex)
 		var dest := str(ex.get("to", ""))
+		if not rush and key == "village" and dest == "zabol_caravanserai":
+			_caravan_entrance_sign()
 		if not rush and dest.begins_with("shrine_") and not Game.shrine_def(dest).is_empty():
 			_shrine_gate(ex)
 		if not rush and dest == "emberforge":
@@ -225,6 +227,8 @@ func build(map_key: String) -> void:
 		if not rush:
 			_npc(n)
 	if not rush:
+		if key == "zabol_caravanserai":
+			_caravan_people()
 		_refresh_quest_points()
 	for s in _arr(data.get("enemySpawns")):
 		if key == "alborz" and not rush and str(s["type"]) in Game.Ch4.GUARDS and Game.Ch4.guards_saved():
@@ -266,6 +270,8 @@ func build(map_key: String) -> void:
 	_update_markers()
 	Game.stats_changed.connect(_update_markers)
 	Game.stats_changed.connect(_refresh_quest_points)
+	if key == "zabol_caravanserai":
+		Game.stats_changed.connect(_refresh_caravan_consequences)
 	atmos = Atmos.new()
 	add_child(atmos)
 	atmos.setup(self)
@@ -327,7 +333,16 @@ func _object(o: Dictionary) -> void:
 	if str(o.get("kind", "")) in NATURAL and (int(o["x"]) * 7 + int(o["y"]) * 13) % 2 == 1:
 		spr.flip_h = true
 	ysort.add_child(spr)
-	props.add_prop(o, spr, m)
+	var caravan_choice := str(o.get("caravanChoice", ""))
+	if key == "zabol_caravanserai" and caravan_choice in ["provisions", "contract"]:
+		# These static props illustrate the allocated public fund. Their visibility
+		# is driven only by the committed save state and has no collision.
+		spr.set_meta("caravanChoice", caravan_choice)
+		spr.add_to_group("caravan_consequence")
+		spr.visible = Game.caravan_choice() == caravan_choice
+
+	else:
+		props.add_prop(o, spr, m)
 	stats["objects"] += 1
 
 func _wall(r: Rect2) -> void:
@@ -468,6 +483,54 @@ func _draw_apron(ap: Node2D, tex: Texture2D, gs: float) -> void:
 	# the edge itself: a thin dark seam where the map ends
 	if tex != null:
 		ap.draw_rect(Rect2(-1.0, -1.0, w + 2.0, h + 2.0), Color(d, 0.55), false, 2.0)
+
+## The optional district's people remain physically present even once
+## their quest marker is removed. Reuse existing villager animation frames
+## with ordinary market clothing colors; these are unnamed local roles.
+func _refresh_caravan_consequences() -> void:
+	if not is_instance_valid(ysort) or is_queued_for_deletion():
+		return
+	var chosen := Game.caravan_choice()
+	for prop in ysort.get_children():
+		if is_instance_valid(prop) and prop.is_in_group("caravan_consequence"):
+			prop.visible = str(prop.get_meta("caravanChoice", "")) == chosen
+
+func _caravan_people() -> void:
+	for info in [["merchant", Vector2(340,385), Color(0.94,0.84,0.70)], ["smith", Vector2(1160,385), Color(0.76,0.87,0.82)], ["keeper", Vector2(750,570), Color(0.86,0.88,0.95)]]:
+		var ch: Dictionary = Sheets.character("npcs", str(info[0]))
+		var spr := AnimatedSprite2D.new()
+		spr.name = "CaravanResident_" + str(info[0])
+		spr.sprite_frames = ch["frames"]
+		spr.animation = "idle_down"
+		spr.centered = false
+		spr.offset = ch["offset"]
+		spr.scale = Vector2.ONE * Sheets.SCALE
+		spr.position = info[1]
+		spr.modulate = info[2]
+		ysort.add_child(spr)
+
+func _caravan_entrance_sign() -> void:
+	var label := Label.new()
+	label.name = "CaravanseraiRoadSign"
+	label.add_theme_font_override("font", UI.font_bold)
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", UI.CREAM)
+	label.add_theme_constant_override("outline_size", 3)
+	label.add_theme_color_override("font_outline_color", Color(0.06,0.04,0.03))
+	label.add_theme_stylebox_override("normal", UI.box(Color(0.12,0.08,0.04,0.9), UI.GOLD, 1, 7, 6))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.z_index = 5
+	add_child(label)
+	Game.lang_changed.connect(_relabel_caravan_sign)
+	_relabel_caravan_sign()
+
+func _relabel_caravan_sign() -> void:
+	var label := get_node_or_null("CaravanseraiRoadSign") as Label
+	if label == null or is_queued_for_deletion():
+		return
+	label.text = Game.t("Caravanserai ↓", "کاروانسرا ↓")
+	label.reset_size()
+	label.position = Vector2(730 - label.size.x * 0.5, 600 - label.size.y)
 
 func _npc(n: Dictionary) -> void:
 	var id := str(n.get("id", ""))

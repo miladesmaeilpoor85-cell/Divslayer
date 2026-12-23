@@ -5,6 +5,7 @@ extends Control
 
 signal finished
 signal chosen(i: int)           # (v0.9) an answer was picked from the choice list
+var conversation_serial := 0
 
 const Portrait = preload("res://scripts/ui/portrait.gd")
 
@@ -110,6 +111,7 @@ func _ready() -> void:
 func open(who: String, ls: Array, sheet := "", page_ids := PackedInt32Array()) -> void:
 	if ls.is_empty():
 		return
+	conversation_serial += 1
 	_choice_finger = -1
 	if _choice_scroll:
 		_choice_scroll.hide()

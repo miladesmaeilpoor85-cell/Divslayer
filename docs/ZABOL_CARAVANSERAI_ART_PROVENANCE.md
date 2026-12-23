@@ -1,0 +1,5 @@
+# Zabol caravanserai ground art provenance
+
+No new external asset or spend. Existing VERIFIED `assets/art/Maps/village_ground.jpg` SHA-256 `9cd4c799f45b632fc8ea56d77f23782dfcf2e2603b46c987531d993b3bfbdd4c` and `camp_ground.jpg` SHA-256 `554c79e23c7b07ade3d960d2f2b91665240d9bdf58fe07f21de1c8e4e3306b62` are reused at exact native 1x logical scale via mirrored crops and color grading, no stretch. Existing rights register records Hoosha paid API commercial-use art; no separate financial receipt review. Existing 3x Zabol map sprites retain native runtime logical sizes. New authored geometric pavement, adobe perimeter and basin design are local arrangement, not a third-party asset.
+
+Output `zabol_caravanserai_ground.webp`: 1500x1100, 273326 bytes, SHA-256 `0e3140ff3e857ac1c6bb3fee95117481bfd65495af36adfa1620fef5b6162a76`. Native-scale grass, cobble and worn soil mark bazaar stalls, loading yard, well court, southern choice pads. Two mutually exclusive authored world-state prop sets (`caravanChoice`) reuse registered g_loot/g_crate vs g_sign/g_banner. No collision added to conditional props. Offline compositions are not native rendered gameplay screenshots.

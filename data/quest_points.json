@@ -150,5 +150,57 @@
       "text_en": "The refuge remembers your choice. Follow the marked middle trail west to return to the forest.",
       "text_fa": "پناهگاه انتخابت را به یاد دارد. از مسیر میانی نشانه‌گذاری‌شده به غرب و جنگل بازگرد."
     }
+  ],
+  "zabol_caravanserai": [
+    {
+      "id": "caravan_merchant",
+      "kind": "caravan_fund",
+      "x": 340,
+      "y": 385,
+      "title_en": "Grain Merchant",
+      "title_fa": "بازرگان غله",
+      "text_en": "We have grain, but travelers arrive hungry and injured. Fill the public supply chests now, before another caravan comes. We can share food and medicine without asking for payment.",
+      "text_fa": "غله داریم، اما رهگذران گرسنه و زخمی می‌رسند. پیش از ورود کاروان بعدی، صندوق‌های توشهٔ همگانی را پر کنیم. می‌توانیم رایگان خوراک و دارو بدهیم."
+    },
+    {
+      "id": "caravan_porter",
+      "kind": "caravan_fund",
+      "x": 1160,
+      "y": 385,
+      "title_en": "Caravan Porter",
+      "title_fa": "باربر کاروان",
+      "text_en": "Our cart is broken. If we repair it, we can carry cargo again and earn an honest wage. A good cart will bring supplies for many journeys, not just today.",
+      "text_fa": "ارابه‌مان شکسته است. اگر تعمیرش کنیم، دوباره بار می‌بریم و دستمزد می‌گیریم. ارابهٔ سالم برای سفرهای زیادی توشه می‌آورد، نه فقط امروز."
+    },
+    {
+      "id": "caravan_steward",
+      "kind": "caravan_fund",
+      "x": 750,
+      "y": 570,
+      "title_en": "Fund Steward",
+      "title_fa": "کارپرداز کاروانسرا",
+      "text_en": "The caravan fund can cover either food and medicine today or a cart repair for future trade. Which should we fund? It is the caravanserai’s money, not yours.",
+      "text_fa": "بودجهٔ کاروانسرا یا برای خوراک و داروی امروز کافی است یا برای تعمیر ارابه و دادوستد آینده. کدام را ترجیح می‌دهی؟ این پول کاروانسراست، نه پول تو."
+    },
+    {
+      "id": "caravan_provisions",
+      "kind": "caravan_fund",
+      "x": 340,
+      "y": 820,
+      "title_en": "Shared Supplies",
+      "title_fa": "توشهٔ همگانی",
+      "text_en": "The supply chest is open for travelers. The merchants thank you with three healing potions.",
+      "text_fa": "صندوق توشه برای رهگذران آماده است. بازرگانان به سپاس سه معجون درمانی به تو می‌دهند."
+    },
+    {
+      "id": "caravan_contract",
+      "kind": "caravan_fund",
+      "x": 1160,
+      "y": 820,
+      "title_en": "Restored Contract Board",
+      "title_fa": "تابلوی پیمان نو",
+      "text_en": "The repair contract is posted. The porters can work again; they thank you with twenty gold from their earnings.",
+      "text_fa": "پیمان تعمیر ارابه روی تابلو ثبت شد. باربران دوباره کار می‌کنند و به سپاس بیست سکه از دستمزد خود به تو می‌دهند."
+    }
   ]
 }
