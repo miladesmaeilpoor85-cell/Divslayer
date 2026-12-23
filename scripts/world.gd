@@ -19,7 +19,7 @@ signal lore_sheet(title: String, lines: Array, sheet: String)   # (v0.24) the sa
 const QuestStageScenes = preload("res://scripts/quest_stage_scene_registry.gd")
 const Sheets = preload("res://scripts/sheets.gd")
 const Toll = preload("res://scripts/toll.gd")
-const Trial = preload("res://scripts/trial.gd")
+const TrialScene = preload("res://scenes/stages/controllers/trial_of_embers.tscn")
 var trial: Node = null
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
@@ -39,11 +39,11 @@ const Spells = preload("res://scripts/fx/spells.gd")
 const Shrine = preload("res://scripts/shrine.gd")
 const ShrineArt = preload("res://scripts/fx/shrine_art.gd")
 var shrine: Node = null          # (v0.18) the puzzle of a shrine map
-const Vault = preload("res://scripts/vault.gd")
+const VaultScene = preload("res://scenes/stages/controllers/memory_vault.tscn")
 var vault: Node = null           # (v0.19) Sorush's rimeglass vault (Crystal Sanctum)
 const Fountain = preload("res://scripts/fx/fountain.gd")
 const Terrain = preload("res://scripts/fx/terrain.gd")
-const Altars = preload("res://scripts/altars.gd")
+const AltarsScene = preload("res://scenes/stages/controllers/damavand_fire_temple.tscn")
 var altars: Node = null          # (v0.23) the fire temple's three altars (Slopes of Damavand)
 var fountain: Node = null        # (v0.20) Zabol's fountain
 
@@ -57,7 +57,7 @@ const NEWS_NPCS := ["elder", "keeper", "brann", "hesk", "smith", "qaren", "rosta
 const HERO_NPCS := {"rostam": ["warrior_endgame", "npc_rostam"], "siavash": ["paladin_endgame", "npc_siavash"],
 	"gordafarid": ["rogue_endgame", "npc_gordafarid"]}
 const Looks = preload("res://scripts/looks.gd")
-const Training = preload("res://scripts/training.gd")
+const TrainingScene = preload("res://scenes/stages/controllers/rostam_training.tscn")
 var training: Node = null       # (v0.24) Rostam's yard: the post and his drills
 
 ## An authored map scene carries the stable ID, linked level data, painted
@@ -224,7 +224,7 @@ func build(map_key: String) -> void:
 	elif key == "village":
 		_board()
 		_arena_gate()
-		training = Training.new()
+		training = TrainingScene.instantiate()
 		add_child(training)
 		training.setup(self)
 		fountain = Fountain.new()
@@ -271,7 +271,7 @@ func build(map_key: String) -> void:
 			se.make_elite(elite_pool[randi() % elite_pool.size()])
 	_ensure_q1_boss()
 	if key == "trial":
-		trial = Trial.new()
+		trial = TrialScene.instantiate()
 		trial.world = self
 		add_child(trial)
 	if key.begins_with("shrine_") and not Game.shrine_def(key).is_empty():
@@ -1444,7 +1444,7 @@ func _arena_gate() -> void:
 # ---------------------------------------------------------------- chapter 2 in the Crystal Sanctum (v0.19)
 ## the Wyrm's door behind the Judge's seat (north), the rimeglass of the east passage (to the Hoarfrost Vale), the vault
 func _ch2_sanctum() -> void:
-	vault = Vault.new()
+	vault = VaultScene.instantiate()
 	add_child(vault)
 	vault.setup(self)
 	# the Wyrm's door: a dark arch in the north wall with an eye-shaped lock; open, cold light breathes out of it
@@ -1547,7 +1547,7 @@ func _ch3_rubble() -> void:
 
 ## the Slopes of Damavand: the fire temple's altars and the Gate of Damavand (open for the Derafsh-e Kaviani)
 func _ch3_damavand() -> void:
-	altars = Altars.new()
+	altars = AltarsScene.instantiate()
 	add_child(altars)
 	altars.setup(self)
 	var ch3: Dictionary = Game.map_data(key).get("ch3", {})

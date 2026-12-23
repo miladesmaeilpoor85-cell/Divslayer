@@ -42,14 +42,31 @@ These are sixteen independently instantiated **mission-point components**, not s
 | Future controller migration | Existing code / scope |
 |---|---|
 | Main chapter 1 | Zal acceptance/return and rewards, crypt combat encounter and remaining Zal hunts in game.gd, main.gd, boss.gd |
-| Rostam optional tutorial | Training-yard props, strike/heavy/roll/block/spell drills in training.gd, tutorial.gd |
-| Chapter 2 and Hom follow-ups | Sorush, three Wyrm Key shard routes, rimeglass vault, Wyrm encounter, frost-heart and journal page finish/rewards in chapter2.gd, vault.gd |
+| Rostam optional tutorial | The drill controller and actual post become a scene in phase 3 below; shared-map individual drill substeps/acceptance remain in training.gd, tutorial.gd |
+| Chapter 2 and Hom follow-ups | Sorush, three Wyrm Key shard routes, Wyrm encounter, frost-heart and journal page finish/rewards in chapter2.gd, vault.gd |
 | Jamshid / Thornwood side chains | Core, Anvil Ward and Ignarok forge chain in Game/Main; toll, parley and rewards in toll.gd and Game/Main |
-| Chapter 3 | Damavand jewels, three timed temple altars, Qaren’s guard quest, Kavian's banner and Zahhak binding in chapter3.gd, altars.gd |
+| Chapter 3 | Damavand jewels, Qaren’s guard quest, Kavian's banner and Zahhak binding in chapter3.gd, altars.gd |
 | Chapter 4 | Alborz guard rescue, scout report, optional Gale Warden in chapter4.gd and encounter/map systems |
-| Independent challenge / puzzle controllers | Seven canonical shrines plus the two optional halls; Trials, Boss Rush and bounty contracts (shrine.gd, trial.gd, rush.gd, Game/Main). Their physical rooms are separate map scenes already; internal controller phases remain scripted. |
+| Independent challenge / puzzle controllers | Seven canonical shrines plus the two optional halls; Boss Rush and bounty contracts (shrine.gd, trial.gd, rush.gd, Game/Main). Their physical rooms are separate map scenes already; internal controller phases remain scripted. |
 
 Future migrations should extract the actual controller node, authored world pieces and activation contract into reusable stage scenes, not create unused marker resources for every dialogue line. Keep stable progression IDs and save shape, and retain real runtime regression coverage before retiring the old builder.
+
+## Live mission controller scenes (phase 3)
+
+Four existing shared-map mechanical controllers now instantiate genuine independent PackedScenes under scenes/stages/controllers/ instead of procedural root construction:
+
+| Scene | Runtime owner and authored contents |
+|---|---|
+| rostam_training.tscn | Training in Zabol; actual strike/dodge post, whose authored feet are read by all drill geometry |
+| memory_vault.tscn | Vault in Crystal Sanctum; all five actual rimeglass nodes and painted Memory chest |
+| damavand_fire_temple.tscn | Altars on Damavand; three real painted braziers, flame nodes, carved floor rings and sealed treasure chest |
+| trial_of_embers.tscn | Trial on the Trial Grounds; active wave controller with authored countdown/rest timing and fallback spawn marker |
+
+World instantiates the appropriate controller at the same setup point as before. Training, vault and altar world pieces are moved from their scene root into the original world/YSort parent so their render depth and interaction behavior stay identical; the controller root remains alive under World. Vault collision rectangles and saved broken-cell IDs, and altar gameplay geometry, still follow the existing map data. Scene/data parity is checked before use in debug builds and by the native regression. Trial's scene configuration is actually read by the wave timer and fallback spawn. Controller lifetime, existing signals, stage/puzzle rules, rewards and save fields are unchanged. The hero remains the same single instance.
+
+The scenes contain the real existing mission components, not empty alternate maps. Drill steps, individual Trial waves, quest accept/turn-in dialogues, and other state transitions inside these controllers still use the established progression state. No additional Scene is required for every generated Trial wave. Remaining future work includes independent controller extraction for Toll/parley, Rush, main bosses and remaining chapter quests/NPC conversations. The nine shrine rooms already use separate physical scenes and retain their existing puzzle builder; no duplicate shrine kit is introduced in this tranche.
+
+tests/controller_scene_test.gd runs in the isolated standard CI suite and verifies the four live controller identities, exact authored piece adoption, one persistent hero, native post strikes, Trial timing, and release on leaving. Existing gameplay suites still cover the complete drills, Vault, Fire Temple, wave and settlement behavior.
 
 ## Maintenance contract
 For a new map, create its JSON, ground and scene; add the stable ID/path to the scene registry and its exits to `data/world_graph.json`; add bilingual title if needed and register any new assets. Keep scene ground/scale and default entry marker consistent with the JSON until those fields are deliberately migrated to one source. Do not rename a shipped map ID: saved `map`, quest IDs, exit targets and return feet rely on it. Run the existing `tests/mapintegritytest.gd`; it verifies all registered live map scene identities, ground texture/scale, arrival markers, exit bounds and one persistent hero. An unregistered live exit is rejected before disposal of the active map; an invalid obsolete save location can recover to Zabol without replacing its quest progression.

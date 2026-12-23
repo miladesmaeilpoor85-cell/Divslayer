@@ -10,6 +10,12 @@ signal run_ended(cleared: int)
 const START_DELAY := 3.0
 const REST := 5.0
 
+## These run settings are authored by the Trial packed scene; the default
+## behavior is unchanged. The fallback spawn is an actual scene marker.
+@export var start_delay := START_DELAY
+@export var rest_delay := REST
+@onready var spawn_fallback: Marker2D = get_node("SpawnFallback")
+
 var world: Node = null
 var wave := 0                 # the wave being fought (0 before the first)
 var cleared := 0              # waves fully cleared in this run
@@ -49,7 +55,7 @@ func start_run() -> void:
 	cleared = 0
 	active = true
 	mode = "countdown"
-	timer = START_DELAY
+	timer = start_delay
 	if world:
 		world.banner.emit(Game.t("Trial of Embers", "آزمونِ اخگر"), Game.t("The Trial begins! Survive the endless waves.", "آزمون آغاز شد! در برابر موج‌های بی‌پایان بایست."), Color(1.0, 0.55, 0.2), 2.2)
 
@@ -94,7 +100,7 @@ func start_wave() -> void:
 func _spawn(type: String, pl: Dictionary, hero, elite: bool, champion := false) -> void:
 	if world == null:
 		return
-	var feet := Vector2(550, 360)
+	var feet := spawn_fallback.position
 	for tries in 30:
 		var f := Vector2(randf_range(80, world.size.x - 80), randf_range(100, world.size.y - 140))
 		if world.free_spot(f, Vector2(30, 30)) and (hero == null or f.distance_to(hero.global_position) > 220.0):
@@ -140,7 +146,7 @@ func _clear_wave() -> void:
 		Sfx.play("coin", -3.0)
 	wave_cleared.emit(wave)
 	mode = "rest"
-	timer = REST
+	timer = rest_delay
 
 ## An explicit Save & quit or south-gate exit settles a genuinely finished wave
 ## before Main writes the checkpoint. The subsequent tree exit writes nothing.
