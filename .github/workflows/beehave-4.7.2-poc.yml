@@ -155,6 +155,8 @@ jobs:
           retention-days: 14
 
   android-size-and-runtime:
+    # Keep installable game artifacts in explicitly private repositories only.
+    if: github.event.repository.private == true
     name: Matched Android APK size and runtime smoke test
     needs: [godot-runtime]
     runs-on: ubuntu-latest
@@ -376,7 +378,7 @@ jobs:
           script: bash .github/scripts/run-beehave-emulator-qa.sh
 
       - name: Upload matched APKs, size comparison and Android evidence
-        if: always()
+        if: github.event.repository.private == true && always()
         uses: actions/upload-artifact@v4
         with:
           name: Divslayer-Beehave-Godot-4.7.2-Android-Comparison

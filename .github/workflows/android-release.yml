@@ -23,7 +23,7 @@ on:
       create_draft_release:
         description: "Create a Draft GitHub Release with signed artifacts and SHA-256 checksums"
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions: {}
@@ -33,7 +33,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  reject-public-release:
+    name: Refuse production packaging in a public repository
+    if: github.event.repository.private != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop before checkout or signing-secret access
+        run: |
+          echo "::error::Production packaging is restricted to a private repository."
+          exit 1
+
   build-android-release:
+    if: github.event.repository.private == true
     name: Build & Verify Android Release (Godot 4.7.2)
     runs-on: ubuntu-latest
     environment: android-release-prod
@@ -373,6 +384,7 @@ jobs:
           } | tee "$notes_file" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload signed release artifacts
+        if: github.event.repository.private == true && success()
         uses: actions/upload-artifact@v4
         with:
           name: Divslayer-Android-Release-${{ inputs.version_name }}-${{ inputs.version_code }}
@@ -384,7 +396,7 @@ jobs:
           retention-days: 30
 
       - name: Create Draft GitHub Release
-        if: inputs.create_draft_release == true
+        if: github.event.repository.private == true && inputs.create_draft_release == true
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

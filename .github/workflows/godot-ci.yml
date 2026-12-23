@@ -33,7 +33,7 @@ jobs:
 
       - name: Install gdtoolkit and Pillow
         run: |
-          python3 -m pip install --disable-pip-version-check "gdtoolkit==4.*" "Pillow==13.0.0"
+          python3 -m pip install --disable-pip-version-check "gdtoolkit==4.*" "Pillow==13.0.0" "PyYAML==6.0.3"
 
       - name: Run gdlint on project scripts and tests
         shell: bash
@@ -61,6 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest tools.test_animation_atlas_import -v
+          python3 -m unittest tools.test_android_artifact_privacy -v
           python3 -m unittest discover -s tools -p "test_asset_audit.py" -v
           python3 -m unittest discover -s tools -p "test_release_evidence.py" -v
           python3 tools/asset_audit.py
