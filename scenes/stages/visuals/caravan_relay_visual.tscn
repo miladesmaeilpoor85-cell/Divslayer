@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/caravan_relay_visual.gd" id="1_visual"]
+[ext_resource type="Texture2D" path="res://assets/art/MapObjects/g_crate.png" id="2_crate"]
+
+[node name="CaravanCargo" type="Node2D"]
+script = ExtResource("1_visual")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Crate" type="Sprite2D" parent="Body"]
+position = Vector2(0, -16.38)
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("2_crate")
+
+[node name="SealBorder" type="Polygon2D" parent="Body"]
+polygon = PackedVector2Array(3, -15, 11, -19, 17, -12, 9, -6)
+color = Color(0.24, 0.15, 0.09, 1)
+
+[node name="SealCloth" type="Polygon2D" parent="Body"]
+polygon = PackedVector2Array(4, -15, 11, -18, 16, -12, 9, -7)
+color = Color(0.565, 0.251, 0.165, 1)
+
+[node name="SealGlyph" type="Node2D" parent="Body"]
+position = Vector2(10.3, -12.7)

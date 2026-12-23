@@ -141,7 +141,10 @@ func run(m: Node) -> void:
 	live_stage("caravan_persian",["caravan_contract"])
 	Game.state["caravan_fund"]["claimed"]=true
 	Game.stats_changed.emit()
-	live_stage("caravan_done",[])
-	check("sixteen_point_scenes_covered", keys.size()==16)
+	live_stage("caravan_fund_done_relay_available",["caravan_relay_start"])
+	Game.state["caravan_relay"]="done"
+	Game.stats_changed.emit()
+	live_stage("caravan_relay_done",[])
+	check("seventeen_point_scenes_covered", keys.size()==17)
 	print("STAGE_SCENE_RESULT ", checks, " checks, failures=", failures)
 	get_tree().quit(0 if failures==0 else 1)

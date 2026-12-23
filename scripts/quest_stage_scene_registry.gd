@@ -19,6 +19,7 @@ const SCENES := {
 	"zabol_caravanserai/caravan_steward": "res://scenes/stages/caravan_fund/caravan_steward.tscn",
 	"zabol_caravanserai/caravan_provisions": "res://scenes/stages/caravan_fund/caravan_provisions.tscn",
 	"zabol_caravanserai/caravan_contract": "res://scenes/stages/caravan_fund/caravan_contract.tscn",
+	"zabol_caravanserai/caravan_relay_start": "res://scenes/stages/caravan_relay/caravan_relay_start.tscn",
 }
 
 ## Stable presentation grouping only; these strings are not new save keys.
@@ -35,6 +36,7 @@ static func stage_id(point: Dictionary) -> String:
 		"caravan_merchant", "caravan_porter": return "caravan/listen"
 		"caravan_steward": return "caravan/decision"
 		"caravan_provisions", "caravan_contract": return "caravan/settlement"
+		"caravan_relay_start": return "caravan/relay"
 	return ""
 
 static func scene_path(map_key: String, point_id: String) -> String:

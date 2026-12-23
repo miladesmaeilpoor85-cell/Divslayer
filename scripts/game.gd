@@ -708,6 +708,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_relay":
+		return caravan_fund()["claimed"] and caravan_relay_state() != "done"
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_fund":
 		return _caravan_point_available(point_id)
 	if map_key == "forest_glen" and point.get("kind") == "glen_waymark":
@@ -728,6 +730,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_relay":
+		return _caravan_relay_interact(point_id, title, message)
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_fund":
 		return _caravan_interact(point_id, title, message)
 	if map_key == "forest_glen" and point.get("kind") == "glen_waymark":
@@ -886,10 +890,84 @@ func caravan_commit_choice(choice: String) -> bool:
 	fund["choice"] = choice
 	return _caravan_save(fund)
 
+# Optional post-fund work. Missing state is an untouched old save.
+func caravan_relay_state() -> String:
+	if not caravan_fund()["claimed"]:
+		return ""
+	var stage := str(state.get("caravan_relay", ""))
+	return stage if stage in ["ready", "done"] else ""
+
+func _caravan_relay_controller() -> Node:
+	var h := get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(h) or h.dead or not is_instance_valid(h.world) or h.world.key != "zabol_caravanserai" or not rush.is_empty():
+		return null
+	return h.world.caravan_relay
+
+func _caravan_relay_save(stage: String, gold_delta := 0) -> bool:
+	var had := state.has("caravan_relay")
+	var previous: Variant = state.get("caravan_relay")
+	var gold := int(state.get("gold", 0))
+	var feet := Vector2(float(state.get("x", 740)), float(state.get("y", 95)))
+	state["caravan_relay"] = stage
+	state["gold"] = gold + gold_delta
+	var h := get_tree().get_first_node_in_group("player")
+	state["x"] = h.global_position.x
+	state["y"] = h.global_position.y
+	if not try_save_game():
+		if had: state["caravan_relay"] = previous
+		else: state.erase("caravan_relay")
+		state["gold"] = gold
+		state["x"] = feet.x
+		state["y"] = feet.y
+		return false
+	stats_changed.emit()
+	return true
+
+func _caravan_relay_interact(id: String, title: String, message: String) -> Dictionary:
+	var relay := _caravan_relay_controller()
+	if not is_instance_valid(relay) or not _caravan_hero_near(id) or not caravan_fund()["claimed"] or caravan_relay_state() == "done":
+		return {}
+	var began := caravan_relay_state() == ""
+	if began and not _caravan_relay_save("ready"):
+		message = t("Could not save the relay. Try again.", "کار ثبت نشد؛ دوباره تلاش کن.")
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	relay.reset_relay()
+	if not began:
+		message = t("Cargo returned to its starting pad.", "بار به جای آغاز برگشت.")
+	return {"title":title,"text":message,"pages":[message],"advanced":true}
+
+func claim_caravan_relay(relay: Node) -> bool:
+	var h := get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(relay) or relay != _caravan_relay_controller() or caravan_relay_state() != "ready" or relay.phase != "weighed" or not is_instance_valid(h) or h.global_position.distance_to(relay.destination_feet()) >= 28.0:
+		return false
+	return _caravan_relay_save("done", 5)
+
+func _caravan_relay_target() -> Dictionary:
+	var relay := _caravan_relay_controller()
+	if not is_instance_valid(relay) or caravan_relay_state() != "ready":
+		return {}
+	var pos: Vector2 = relay.source_feet()
+	match relay.phase:
+		"carrying": pos = relay.weigh_feet()
+		"weighed": pos = relay.destination_feet()
+	return {"map":"zabol_caravanserai","pos":pos,"kind":"pickup"}
+
+func _caravan_relay_objective() -> String:
+	var relay := _caravan_relay_controller()
+	if not is_instance_valid(relay):
+		return t("Find the cargo relay in the southern yard", "کار حمل بار را در حیاط جنوبی پیدا کن")
+	match relay.phase:
+		"carrying": return t("Use the center lane to reach the weighing pad", "از مسیر میانی به جایگاه توزین برس")
+		"weighed": return t("Return along the center lane to deliver the crate", "از مسیر میانی بازگرد و صندوق را به مقصد ببر")
+	return t("Walk over the marked cargo crate", "روی صندوق بارِ نشانه‌گذاری‌شده برو")
+
 func _caravan_target() -> Dictionary:
 	var fund := caravan_fund()
 	var id := ""
 	if fund["claimed"]:
+		if caravan_relay_state() == "ready":
+			var relay_target := _caravan_relay_target()
+			if not relay_target.is_empty(): return relay_target
 		return {"map": "zabol_caravanserai", "pos": Vector2(740, 10), "kind": "exit"}
 	if fund["choice"] != "":
 		id = "caravan_" + str(fund["choice"])
@@ -1224,6 +1302,7 @@ func objective() -> String:
 	if str(state.get("map", "")) == "zabol_caravanserai" and rush.is_empty():
 		var fund := caravan_fund()
 		if fund["claimed"]:
+			if caravan_relay_state() == "ready": return _caravan_relay_objective()
 			return t("Explore or return north to Zabol", "کاوش کن یا از شمال به زابل بازگرد")
 		if fund["choice"] == "provisions":
 			return t("Visit the communal supplies in the southwest", "به توشهٔ همگانی در جنوب‌غرب برو")

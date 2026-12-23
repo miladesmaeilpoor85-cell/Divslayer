@@ -23,6 +23,8 @@ const TrialScene = preload("res://scenes/stages/controllers/trial_of_embers.tscn
 var trial: Node = null
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
+const CaravanRelayScene = preload("res://scenes/stages/caravan_relay/caravan_relay.tscn")
+var caravan_relay: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -248,6 +250,9 @@ func build(map_key: String) -> void:
 	if not rush:
 		if key == "zabol_caravanserai":
 			_caravan_people()
+			caravan_relay = CaravanRelayScene.instantiate()
+			add_child(caravan_relay)
+			caravan_relay.setup(self)
 		_refresh_quest_points()
 	if rush and not scene_rush_type.is_empty():
 		var boss_marker := get_node("MemoryBossFeet") as Marker2D

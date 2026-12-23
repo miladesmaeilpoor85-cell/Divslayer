@@ -11,6 +11,7 @@ var first_instance:Dictionary={}
 var serial:=0
 
 func expected_path(map_key:String,id:String)->String:
+	if id=="caravan_relay_start":return "res://scenes/stages/caravan_relay/caravan_relay_start.tscn"
 	return "res://scenes/stages/"+str(GROUPS.get(map_key,""))+"/"+id+".tscn"
 
 func own_children(n:Node)->bool:
@@ -31,7 +32,7 @@ func static_audit()->void:
 			check("authored_scene_"+id,good,path)
 			if good:seen_packed[id]=path;paths[path]=true
 			if is_instance_valid(n):n.free()
-	check("16_unique_authored_paths",paths.size()==16 and seen_packed.size()==16,paths.size())
+	check("17_unique_authored_paths",paths.size()==17 and seen_packed.size()==17,paths.size())
 
 func live_node(id:String)->Node:
 	for n in get_tree().get_nodes_in_group("quest_points"):
@@ -160,8 +161,8 @@ func run(m:Node)->void:
 	await hom_route()
 	await scenario("warrior") # real caravan provisions choice + persistence/failure
 	await scenario("mage") # different branch, actual contract marker activated
-	check("all_16_components_activated",seen_active.size()==16,seen_active)
-	check("consumed_markers_hidden_and_noninteractable",seen_hidden.size()==16,seen_hidden.keys())
+	check("all_17_components_activated",seen_active.size()==17,seen_active)
+	check("consumed_markers_hidden_and_noninteractable",seen_hidden.size()==16 and not seen_hidden.has("caravan_relay_start"),seen_hidden.keys())
 	printerr("MISSION_STAGE_INDEPENDENT_JSON "+JSON.stringify({"fails":fails,"results":results,"seen_active":seen_active}))
 	get_tree().quit(0 if fails.is_empty() else 1)
 

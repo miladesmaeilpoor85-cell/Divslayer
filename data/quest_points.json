@@ -189,8 +189,8 @@
       "y": 820,
       "title_en": "Shared Supplies",
       "title_fa": "توشهٔ همگانی",
-      "text_en": "The supply chest is open for travelers. The merchants thank you with three healing potions.",
-      "text_fa": "صندوق توشه برای رهگذران آماده است. بازرگانان به سپاس سه معجون درمانی به تو می‌دهند."
+      "text_en": "The supply chest is open for travelers. The merchants thank you with three healing potions. Optional: help carry cargo at the central yard board.",
+      "text_fa": "صندوق توشه برای رهگذران آماده است. بازرگانان به سپاس سه معجون درمانی به تو می‌دهند. کار اختیاریِ حمل بار را از تابلوی وسط حیاط آغاز کن."
     },
     {
       "id": "caravan_contract",
@@ -199,8 +199,18 @@
       "y": 820,
       "title_en": "Restored Contract Board",
       "title_fa": "تابلوی پیمان نو",
-      "text_en": "The repair contract is posted. The porters can work again; they thank you with twenty gold from their earnings.",
-      "text_fa": "پیمان تعمیر ارابه روی تابلو ثبت شد. باربران دوباره کار می‌کنند و به سپاس بیست سکه از دستمزد خود به تو می‌دهند."
+      "text_en": "The repair contract is posted. The porters can work again; they thank you with twenty gold from their earnings. Optional: help carry cargo at the central yard board.",
+      "text_fa": "پیمان تعمیر ارابه روی تابلو ثبت شد. باربران دوباره کار می‌کنند و به سپاس بیست سکه از دستمزد خود به تو می‌دهند. کار اختیاریِ حمل بار را از تابلوی وسط حیاط آغاز کن."
+    },
+    {
+      "id": "caravan_relay_start",
+      "kind": "caravan_relay",
+      "x": 750,
+      "y": 780,
+      "title_en": "Cargo Relay Board",
+      "title_fa": "تابلوی حمل بار",
+      "text_en": "Help the porters carry a crate via the weighing pad. Leaving the district or talking here again returns the cargo to its starting place.",
+      "text_fa": "به باربران کمک کن صندوق را از روی جایگاه توزین ببرند. خروج از کاروانسرا یا گفت‌وگوی دوباره با این تابلو، بار را به جای آغاز برمی‌گرداند."
     }
   ]
 }
