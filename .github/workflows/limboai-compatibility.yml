@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   godot-android-probe:
+    # Keep installable game artifacts in explicitly private repositories only.
+    if: github.event.repository.private == true
     name: Godot 4.7.2 + LimboAI Android probe
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -296,7 +298,7 @@ jobs:
             timeout 60s adb pull /sdcard/limboai-probe.png artifacts/limboai/android-probe.png || true
 
       - name: Upload APKs, size comparison and emulator evidence
-        if: always()
+        if: github.event.repository.private == true && always()
         uses: actions/upload-artifact@v4
         with:
           name: LimboAI-Godot-4.7.2-Android-Probe
