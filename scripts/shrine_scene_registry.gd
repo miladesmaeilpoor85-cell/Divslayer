@@ -9,6 +9,7 @@ const SCENES := {
 	"shrine_fuse": "res://scenes/stages/controllers/shrines/shrine_fuse.tscn",
 	"shrine_glen_storehouse": "res://scenes/stages/controllers/shrines/shrine_glen_storehouse.tscn",
 	"shrine_light": "res://scenes/stages/controllers/shrines/shrine_light.tscn",
+	"shrine_sanctum_icearchive": "res://scenes/stages/controllers/shrines/shrine_sanctum_icearchive.tscn",
 	"shrine_shadows": "res://scenes/stages/controllers/shrines/shrine_shadows.tscn",
 	"shrine_tides": "res://scenes/stages/controllers/shrines/shrine_tides.tscn",
 	"shrine_weight": "res://scenes/stages/controllers/shrines/shrine_weight.tscn",

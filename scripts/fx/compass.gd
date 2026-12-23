@@ -290,7 +290,108 @@ static func _highland_guidance(feet: Vector2, target: Dictionary) -> Vector2:
 		return destination
 	return _highland_feet(chosen) - Vector2(0, HERO_ARROW_RISE)
 
+## Ice Archive's objective is deliberately local: the mechanism teaches its
+## elemental crossings, not an arrow across unfrozen water. The door-open
+## vault and the north return have compact dry route fields from live walls.
+static var _archive_world_id := 0
+static var _archive_routes := {}
+
+static func _archive_feet(cell: Vector2i) -> Vector2:
+	return Vector2(cell) * 40.0 + Vector2(20,35)
+
+static func _archive_sweep_clear(a: Vector2, b: Vector2, walls: Array) -> bool:
+	var sweep := Rect2(a - Vector2(13,34),Vector2(26,34)).merge(Rect2(b - Vector2(13,34),Vector2(26,34))).grow(0.5)
+	if sweep.position.x < 0.0 or sweep.position.y < 0.0 or sweep.end.x > 1800.0 or sweep.end.y > 1280.0:
+		return false
+	for wall in walls:
+		if sweep.intersects(wall):
+			return false
+	return true
+
+static func _archive_guidance(feet: Vector2, target: Dictionary) -> Vector2:
+	var dest: Vector2 = target.get("pos",feet)
+	var hero := Game.get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(hero) or not is_instance_valid(hero.world) or hero.world.key != "shrine_sanctum_icearchive":
+		return dest
+	var w: Node = hero.world
+	var north := dest.y < 100.0
+	# These fields cannot lead across the live water or closed ice gate.
+	if (north and feet.y >= 282.0) or (not north and feet.y < 1080.0):
+		return dest
+	if _archive_world_id != w.get_instance_id():
+		_archive_world_id = w.get_instance_id()
+		_archive_routes.clear()
+	var walls: Array = w.wall_rects
+	var exit := bool(target.get("exit",false))
+	# Approach the altar's west side, not its solid footprint.
+	var approach := dest if exit else Vector2(1500,1155)
+	var route_key := str(dest)
+	if not _archive_routes.has(route_key):
+		var nodes := {}
+		var first_y := 0 if north else 27
+		var last_y := 7 if north else 32
+		var goal := Vector2i.ZERO
+		var best := INF
+		for cy in range(first_y,last_y):
+			for cx in 45:
+				var c := Vector2i(cx,cy)
+				var p := _archive_feet(c)
+				if not _archive_sweep_clear(p,p,walls):
+					continue
+				nodes[c] = p
+				var distance := p.distance_squared_to(approach)
+				if distance < best:
+					best = distance
+					goal = c
+		if best == INF:
+			return dest
+		var distance_map := {goal:0}
+		var queue: Array[Vector2i] = [goal]
+		var head := 0
+		while head < queue.size():
+			var c := queue[head]
+			head += 1
+			for dir in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+				var n: Vector2i = c + dir
+				if nodes.has(n) and not distance_map.has(n) and _archive_sweep_clear(nodes[c],nodes[n],walls):
+					distance_map[n] = int(distance_map[c]) + 1
+					queue.append(n)
+		_archive_routes[route_key] = {"nodes":nodes,"dist":distance_map,"goal":goal}
+	var field: Dictionary = _archive_routes[route_key]
+	var nodes: Dictionary = field["nodes"]
+	var ranks: Dictionary = field["dist"]
+	var goal: Vector2i = field["goal"]
+	var target_feet: Vector2 = nodes[goal]
+	# A directly clear approach is preferred; near the open stair the real
+	# exit glyph takes over smoothly, and the altar remains a Talk target.
+	if feet.distance_to(target_feet) <= 14.0:
+		return dest
+	if _archive_sweep_clear(feet,target_feet,walls):
+		return target_feet - Vector2(0,HERO_ARROW_RISE)
+	var best := INF
+	var waypoint := feet
+	var rank := 999999
+	# Keep per-frame work bounded regardless of dungeon size.
+	var local := Vector2i(floori(feet.x / 40.0), floori((feet.y - 0.1) / 40.0))
+	for dy in range(-2,3):
+		for dx in range(-2,3):
+			var c := local + Vector2i(dx,dy)
+			if not ranks.has(c):
+				continue
+			var p: Vector2 = nodes[c]
+			if not _archive_sweep_clear(feet,p,walls):
+				continue
+			var steps := int(ranks[c])
+			var distance := feet.distance_squared_to(p)
+			if steps < rank or (steps == rank and distance < best):
+				rank = steps
+				best = distance
+				waypoint = p
+	return waypoint - Vector2(0,HERO_ARROW_RISE) if best < INF else dest
+
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	if map_key == "shrine_sanctum_icearchive":
+		return _archive_guidance(feet,target)
 	if map_key == "alborz_highland":
 		return _highland_guidance(feet, target)
 	if map_key == "zabol_caravanserai":

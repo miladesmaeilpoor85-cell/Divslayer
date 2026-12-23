@@ -1,5 +1,5 @@
 extends "res://tests/questpointtest.gd"
-## Verify the nine independently authored puzzle controller scenes, not just
+## Verify the ten independently authored puzzle controller scenes, not just
 ## the existence of files. Existing puzzle tests cover their actual solutions.
 const Registry = preload("res://scripts/shrine_scene_registry.gd")
 
@@ -17,11 +17,11 @@ func run(m: Node) -> void:
 	Game.set_setting("music", false)
 	Game.set_setting("fx", 0)
 	var expected: Array = Game.SHRINE_ORDER.duplicate()
-	expected.append_array(["shrine_glen_storehouse", "shrine_crypt_lightgallery"])
+	expected.append_array(["shrine_glen_storehouse", "shrine_crypt_lightgallery", "shrine_sanctum_icearchive"])
 	var keys: Array = Registry.SCENES.keys()
 	keys.sort()
 	expected.sort()
-	check("all_nine_puzzle_keys", keys == expected and keys.size() == 9, [keys, expected])
+	check("all_ten_puzzle_keys", keys == expected and keys.size() == 10, [keys, expected])
 	var player_id: int = main.player.get_instance_id()
 	var previous: Node = null
 	var paths := {}
@@ -65,7 +65,7 @@ func run(m: Node) -> void:
 		previous = sh
 	main.goto_map("village", Game.ZABOL_RESPAWN)
 	await frames(10)
-	check("all_unique_puzzle_scenes_and_clean_return", paths.size() == 9 and main.world.shrine == null and not is_instance_valid(previous) and main.player.get_instance_id() == player_id)
-	check("all_expected_checks", results.size() == 65)
+	check("all_unique_puzzle_scenes_and_clean_return", paths.size() == 10 and main.world.shrine == null and not is_instance_valid(previous) and main.player.get_instance_id() == player_id)
+	check("all_expected_checks", results.size() == 72)
 	printerr("SHRINE_SCENE_LIFECYCLE_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit(0 if fails.is_empty() else 1)

@@ -495,6 +495,19 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 				Sfx.play("latch")
 				b.global_position += Vector2.DOWN * 40.0
 				return
+	# The optional southern archive cannot become an escape from a live Arbiter.
+	if key=="sanctum" and to=="shrine_sanctum_icearchive" and not rush:
+		for bo in get_tree().get_nodes_in_group("bosses"):
+			if is_instance_valid(bo) and bo.world==self and bo.type=="arbiter" and not bo.dead and bo.engaged:
+				message.emit(Game.t("Finish the battle before entering the archive.","پیش از ورود به بایگانی، نبرد را تمام کن."))
+				b.global_position+=Vector2.UP*40.0
+				return
+	if key=="shrine_sanctum_icearchive" and to=="sanctum" and b.global_position.y>1240.0 and (not is_instance_valid(shrine) or not shrine.door_open):
+		message.emit(Game.t("The vault stair is sealed.","پلکان گنجینه مهر شده است."))
+		if is_instance_valid(shrine):
+			shrine.hero=b
+			shrine.splash()
+		return
 	# (v0.23, playtest: a roll in Arzhang's arena carried the hero out through the shrine's door) no way out mid-fight
 	for bo in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(bo) and not bo.dead and bo.engaged and bo.world == self and not rush \
@@ -756,6 +769,8 @@ func _ensure_q1_boss() -> void:
 ## an explicitly marked newly-solid obstacle. Leave every already-clear save and
 ## all unrelated walls alone; reuse the existing nearest clear ground search.
 func resolve_arrival_feet(feet: Vector2, body_size: Vector2) -> Vector2:
+	if key=="shrine_sanctum_icearchive" and is_instance_valid(shrine):
+		return shrine.archive_arrival_feet(feet,body_size)
 	var half_w := body_size.x * 0.5
 	var body := Rect2(feet - Vector2(half_w, body_size.y), body_size)
 	for w in _arr(data.get("walls")):
@@ -1294,6 +1309,8 @@ func _shrine_gate(ex: Dictionary) -> void:
 		tip("crypt_lightgallery", "Optional: Hall of the Sealed Light", "اختیاری: تالار نور مهرشده")
 	elif to == "shrine_glen_storehouse":
 		tip("storehouse", "Optional: Stone Sluice Storehouse", "اختیاری: انبار آب‌بند سنگی")
+	elif to=="shrine_sanctum_icearchive":
+		tip("ice_archive","Optional: Ice Archive","اختیاری: بایگانی یخ")
 	else:
 		tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
 

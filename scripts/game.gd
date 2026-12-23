@@ -1637,6 +1637,13 @@ func objective() -> String:
 		if fund["heard"].size() == 2:
 			return t("Meet the steward by the central well", "با کارپرداز کنار چاه مرکزی گفت‌وگو کن")
 		return t("Hear the west merchant and east porter (%d/2)" % fund["heard"].size(), "حرفِ بازرگانِ غرب و باربرِ شرق را بشنو (%s/۲)" % num(fund["heard"].size()))
+	if current_map=="shrine_sanctum_icearchive" and rush.is_empty():
+		if shrine_done(current_map):
+			return t("Return via a reachable stair","از پلکانِ در دسترس بازگرد")
+		var hero:=get_tree().get_first_node_in_group("player")
+		if is_instance_valid(hero) and hero.global_position.y>=1080.0 and bool(shrine(current_map).get("door",false)):
+			return t("Collect the archive cache in the east","گنجینهٔ بایگانی در شرق را بردار")
+		return t("Strike frost to cross water; melt the ice gate, then step on the plate","برای عبور از آب به بلور یخ ضربه بزن؛ سد یخی را آب کن و روی صفحه برو")
 	if str(state.get("map", "")) == "shrine_crypt_lightgallery" and rush.is_empty():
 		if shrine_done("shrine_crypt_lightgallery"):
 			return t("Return via the southwestern gallery", "از دالان جنوب‌غربی به سرداب بازگرد")
@@ -1718,7 +1725,7 @@ const SIGILS := {
 
 ## Optional rooms use the shrine interaction code but never contribute to the seven canonical sigils.
 static func optional_shrine(map_key: String) -> bool:
-	return map_key in ["shrine_glen_storehouse", "shrine_crypt_lightgallery"]
+	return map_key in ["shrine_glen_storehouse", "shrine_crypt_lightgallery", "shrine_sanctum_icearchive"]
 
 func shrine_def(map_key: String) -> Dictionary:
 	if optional_shrine(map_key):
@@ -1828,6 +1835,23 @@ func _canonical_shrine_objective(map_key: String) -> String:
 ## southern exit after claiming the gift, otherwise the nearest available shrine.
 func shrine_target() -> Dictionary:
 	var here := str(state.get("map", "village"))
+	if here=="shrine_sanctum_icearchive":
+		var hero:=get_tree().get_first_node_in_group("player")
+		if not is_instance_valid(hero) or not is_instance_valid(hero.world) or hero.world.key!=here:
+			return {}
+		var feet: Vector2=hero.global_position
+		var opened:=bool(shrine(here).get("door",false))
+		if shrine_done(here):
+			if opened and feet.x>=1440.0 and feet.y>=1080.0:
+				for e in map_data(here).get("data",{}).get("exits",[]):
+					if float(e.get("y",0))>1240.0:
+						return {"map":here,"pos":Vector2(1500,1270),"kind":"exit","to":"sanctum"}
+			if feet.y<=278.0:
+				return {"map":here,"pos":Vector2(900,10),"kind":"exit","to":"sanctum"}
+			return {}
+		if opened and feet.y>=1080.0:
+			return {"map":here,"pos":Vector2(1540,1156),"kind":"npc"}
+		return {} # Local teaching tablets and visible sources guide each crossing.
 	if here == "shrine_crypt_lightgallery":
 		if shrine_done(here):
 			return {"map": here, "pos": Vector2(10, 900), "kind": "exit", "to": "dungeon"}

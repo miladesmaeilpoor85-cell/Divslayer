@@ -93,7 +93,7 @@ func _ground(k: String) -> Texture2D:
 static func region_of(k: String) -> String:
 	if LAYOUT.has(k):
 		return k
-	if k == "wyrmhollow":
+	if k in ["wyrmhollow", "shrine_sanctum_icearchive"]:
 		return "sanctum"
 	if k == "zahhakcave":
 		return "damavand"
@@ -111,7 +111,7 @@ static func region_of(k: String) -> String:
 static func marker_region(target: Dictionary) -> String:
 	var key := str(target.get("map", ""))
 	# The eyrie shares Alborz’s tile; other existing quest projections stay unchanged.
-	return region_of(key) if key in ["alborz_eyrie", "alborz_highland", "forest_glen", "shrine_glen_storehouse", "shrine_crypt_lightgallery", "zabol_caravanserai", "shadowfen_reedward"] else key
+	return region_of(key) if key in ["alborz_eyrie", "alborz_highland", "forest_glen", "shrine_glen_storehouse", "shrine_crypt_lightgallery", "shrine_sanctum_icearchive", "zabol_caravanserai", "shadowfen_reedward"] else key
 
 static func visited(k: String) -> bool:
 	return Game.state.get("visited", {}).has(k) or k == marker_region({"map": Game.state.get("map", "")})

@@ -14,7 +14,7 @@ const WEATHER := {"village": "rain", "forest": "fog", "forest_glen": "fog", "pea
 const AIR := {
 	"village": ["leaves_few", "fireflies"], "zabol_caravanserai": ["leaves_few", "fireflies"], "forest": ["leaves", "fireflies", "pollen"], "forest_glen": ["leaves", "fireflies", "pollen"], "camp": ["leaves_few", "fireflies"],
 	"dungeon": ["motes"], "peaks": ["embers", "ash_flecks"], "shadowfen": ["spores", "fireflies"], "shadowfen_reedward": ["spores", "fireflies"],
-	"sanctum": ["glints"], "emberforge": ["embers", "heat"], "trial": ["motes", "embers_few"],
+	"sanctum": ["glints"], "shrine_sanctum_icearchive": ["glints"], "emberforge": ["embers", "heat"], "trial": ["motes", "embers_few"],
 	"frostvale": ["glints"], "wyrmhollow": ["motes", "glints"],
 	"damavand": ["embers", "ash_flecks"], "alborz": ["ash_flecks"], "alborz_eyrie": ["ash_flecks", "glints"], "alborz_highland": ["glints"], "zahhakcave": ["motes", "embers_few"],
 }
@@ -23,7 +23,7 @@ const AIR := {
 ## and hum of the crypt and the sanctum, water in the bog; birds by day and crickets by night outdoors, wind on the
 ## peaks and in snow or ash storms, rain with the rain
 const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["crypt_cave"], "shrine_crypt_lightgallery": ["crypt_cave"], "sanctum": ["cave"], "trial": ["cave"],
-	"shadowfen": ["water"], "shadowfen_reedward": ["water"], "shrine_tides": ["water", "cave"], "wyrmhollow": ["cave"],
+	"shadowfen": ["water"], "shadowfen_reedward": ["water"], "shrine_tides": ["water", "cave"], "shrine_sanctum_icearchive": ["water", "cave"], "wyrmhollow": ["cave"],
 	"damavand": ["fire"], "zahhakcave": ["cave"]}
 const AMB_BIRDS := ["village", "zabol_caravanserai", "forest", "forest_glen", "camp", "shadowfen", "shadowfen_reedward"]
 const AMB_CRICKETS := ["village", "zabol_caravanserai", "forest", "forest_glen", "camp", "shadowfen", "shadowfen_reedward"]

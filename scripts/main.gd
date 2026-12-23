@@ -193,8 +193,11 @@ func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
 	for text in arrival_tips:
 		_on_world_tip(text, arrived_world)
 	if recovered:
-		hud.toast(Game.t("Your old position was blocked by the wreck. You are on nearby clear ground.",
-			"جای پیشینت با لاشهٔ کاروان مسدود بود. به زمین بازِ نزدیک رسیدی."), "info")
+		var recovery_text := Game.t("Your old position was blocked by the wreck. You are on nearby clear ground.",
+			"جای پیشینت با لاشهٔ کاروان مسدود بود. به زمین بازِ نزدیک رسیدی.")
+		if key=="shrine_sanctum_icearchive":
+			recovery_text=Game.t("The ice thawed. Back on the last safe bank.","یخ آب شد؛ به آخرین کرانهٔ امن بازگشتی.")
+		hud.toast(recovery_text,"info")
 	hud.refresh()
 	if quest_log_hud and is_instance_valid(quest_log_hud):
 		quest_log_hud.refresh()
@@ -579,7 +582,10 @@ func _on_interact(npc: Node) -> void:
 				Game.shrine(world.key)["tablet_read"] = true
 			var tabs: Array = Game.shrine_def(world.key).get("tablets", [])
 			if not tabs.is_empty():
-				hud.dialogue.open(Game.t("Ancient Tablet", "لوح کهن"), [Game.t(str(tabs[0][0]), str(tabs[0][1]))], "")
+				var index:=0
+				if world.key=="shrine_sanctum_icearchive":
+					index=clampi(int(npc.get_meta("archive_tablet_index",0)),0,tabs.size()-1)
+				hud.dialogue.open(Game.t("Ancient Tablet", "لوح کهن"), [Game.t(str(tabs[index][0]), str(tabs[index][1]))], "")
 		"arena":
 			_open_arena()
 		"elder":
@@ -710,7 +716,7 @@ func _shrine_altar() -> void:
 		Game.state["y"] = player.global_position.y
 		for line in sh.claim():
 			hud.toast(line, "coins", UI.GOLD_HI)
-		if world.key == "shrine_crypt_lightgallery" and not bool(s.get("claimed", false)):
+		if world.key in ["shrine_crypt_lightgallery","shrine_sanctum_icearchive"] and not bool(s.get("claimed", false)):
 			Game.state["x"] = last_feet.x
 			Game.state["y"] = last_feet.y
 		hud.refresh()

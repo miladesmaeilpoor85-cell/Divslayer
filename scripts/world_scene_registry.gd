@@ -24,6 +24,7 @@ const SCENES := {
 	"shrine_fuse": "res://scenes/maps/shrine_fuse.tscn",
 	"shrine_glen_storehouse": "res://scenes/maps/shrine_glen_storehouse.tscn",
 	"shrine_light": "res://scenes/maps/shrine_light.tscn",
+	"shrine_sanctum_icearchive": "res://scenes/maps/shrine_sanctum_icearchive.tscn",
 	"shrine_shadows": "res://scenes/maps/shrine_shadows.tscn",
 	"shrine_tides": "res://scenes/maps/shrine_tides.tscn",
 	"shrine_weight": "res://scenes/maps/shrine_weight.tscn",
