@@ -27,3 +27,5 @@ The exact width-43, width-43 and width-34 trail geometry is extracted from exist
 Derivative: 901334 bytes, SHA-256 35096b139ac1228f82f0c9bc6a59b07ef6b636745941c20fd23b80ffc14deb95, WebP 2200x1700, forest logical size 1100x850 at groundScale 2. CPU composite inspected, not a native Android screenshot.
 
 Deep Grove forest_glen_ground.webp reuses the same four original texture files; independently authored North, South and return path/ridge masks. Output 2000x1450 RGB, 737912 bytes, SHA256 883bd3b7fef741262b9f7cf995d2c9beb65632ec3db2ee8e9fc2540a37f41cb6; no new external source.
+
+Witness-cover overlay `glen-witness-grass.webp`: lossless RGB 98×72, 9334 bytes, SHA256 7306dd94ee82d0e98de262f2559f12f5d20df144927941336c55ae47c4a6bf02. Derived exclusively from decoded coordinates (990,232)-(1088,304) of the existing Deep Grove WebP by a local green tint, feathered inside its boundary; outside pixels remain unchanged. Exact art aligns to real grass rectangle, under 4 reused g_fern sprites; strongbox pickup uses the existing verified `assets/art/Items/strongbox.png`. No new provider or external content. Offline composited comparison only, not a native Android capture.

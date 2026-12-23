@@ -805,8 +805,13 @@ func _glen_interact(id: String, title: String, message: String) -> Dictionary:
 	var old_potions := int(state.get("potions", 0))
 	match id:
 		"glen_fork": state["glen_stage"] = "choose"
-		"glen_north": state["glen_stage"] = "north"
-		"glen_south": state["glen_stage"] = "south"
+		"glen_north":
+			var hero = get_tree().get_first_node_in_group("player")
+			if hero == null or hero.world == null or hero.world.key != "forest_glen" or hero.dead or not hero.sneaking or not hero.world.in_grass(hero.global_position) or hero.global_position.distance_to(Vector2(1040,260)) >= 60.0:
+				message = t("Stand in the tall grass beside the banner and use Sneak, then read the witness again.", "کنار بیرق در علف بلند بایست، پنهان‌روی را فعال کن و دوباره گواه را بخوان.")
+				return {"title":title,"text":message,"pages":[message],"advanced":false}
+			state["glen_stage"] = "north"
+		"glen_south": state["glen_stage"] = "south_search"
 		"glen_refuge":
 			state["glen_stage"] = "done"
 			state["glen_route"] = before
@@ -815,7 +820,7 @@ func _glen_interact(id: String, title: String, message: String) -> Dictionary:
 				message = t("Your witness guides travelers through the quiet grove. They left one healing potion in thanks.", "گواه تو مسافران را از بیشهٔ آرام می‌گذراند. به سپاس، یک معجون درمانی گذاشته‌اند.") + "\n" + message
 			else:
 				state["gold"] = old_gold + 10
-				message = t("Your news of the stored waystation supplies will help the travelers. They left ten gold in thanks.", "خبر تو از توشهٔ ایستگاه به رهگذران کمک می‌کند. به سپاس، ده سکهٔ زر گذاشته‌اند.") + "\n" + message
+				message = t("The waystation supplies will help the travelers. They left ten gold in thanks.", "توشهٔ ایستگاه به رهگذران کمک می‌کند. به سپاس، ده سکهٔ زر گذاشته‌اند.") + "\n" + message
 	if not try_save_game():
 		if before == "": state.erase("glen_stage")
 		else: state["glen_stage"] = before
@@ -835,6 +840,7 @@ func _glen_target() -> Dictionary:
 		"choose":
 			# Both trail markers remain visible. Suppress the forced compass bearing.
 			return {}
+		"south_search": return {"map":"forest_glen","pos":Vector2(1140,1203),"kind":"pickup"}
 		"north", "south": pos = Vector2(1740,725)
 		"done": return {"map":"forest_glen","pos":Vector2(10,725),"kind":"exit"}
 	return {"map":"forest_glen","pos":pos,"kind":"quest_point"}
@@ -1104,7 +1110,8 @@ func objective() -> String:
 	if str(state.get("map", "")) == "forest_glen" and rush.is_empty():
 		match glen_stage():
 			"": return t("Inspect the wayfarer’s cairn east of the entrance", "سنگ‌چین رهگذر را در شرق ورودی بررسی کن")
-			"choose": return t("Choose: northern witness trail or southern waystation", "انتخاب کن: مسیر شاهد در شمال یا ایستگاه در جنوب")
+			"choose": return t("North: sneak in grass and read banner; south: recover supplies", "شمال: پنهانی در علف گواه را بخوان؛ جنوب: توشه را بردار")
+			"south_search": return t("Walk over the supply box east of the waystation", "روی توشه‌دان در شرق ایستگاه برو")
 			"north", "south": return t("Reach the travelers’ refuge in the east", "به پناهگاه رهگذران در شرق برس")
 			"done": return t("Explore, or return west along the middle trail", "کاوش کن یا از مسیر میانی به غرب بازگرد")
 	if not rush.is_empty():
@@ -1723,6 +1730,25 @@ func herb_drop(map_key: String) -> bool:
 # ---------------------------------------------------------------- things lying about the maps (v0.10)
 ## the hero walked over one: returns the toast text ("" when nothing happened). `key` = "map:index", remembered so it is not found twice
 func collect(kind: String, key: String) -> String:
+	# The pre-existing "south" state means a completed route task, even in old saves.
+	# New south_search saves need a physically recovered, persistently marked item.
+	if kind == "glen_supply":
+		if glen_stage() != "south_search" or key != "forest_glen:1" or str(state.get("map", "")) != "forest_glen":
+			return ""
+		var hero = get_tree().get_first_node_in_group("player")
+		if hero == null or hero.dead or hero.world == null or hero.world.key != "forest_glen" or hero.global_position.distance_to(Vector2(1140,1203)) >= 26.0:
+			return ""
+		var old_picked: Array = state.get("picked", []).duplicate()
+		if old_picked.has(key):
+			return ""
+		state["picked"] = old_picked + [key]
+		state["glen_stage"] = "south"
+		if not try_save_game():
+			state["picked"] = old_picked
+			state["glen_stage"] = "south_search"
+			return ""
+		stats_changed.emit()
+		return t("Supplies recovered! Carry them to the refuge.", "توشه پیدا شد! آن را به پناهگاه ببر.")
 	var picked: Array = state.get("picked", [])
 	if picked.has(key):
 		return ""

@@ -44,6 +44,17 @@ func talk_at(id: String) -> bool:
 	await finish_dialogue()
 	return shown
 
+func tap_sneak() -> void:
+	var pad: Control=main.hud.pad
+	var point: Vector2=pad.get_global_transform_with_canvas()*pad.buttons()["sneak"]["pos"]
+	for down in [true,false]:
+		var e:=InputEventScreenTouch.new()
+		e.index=5
+		e.position=point
+		e.pressed=down
+		get_viewport().push_input(e,true)
+		await frames(2)
+
 func run(m: Node) -> void:
 	main=m
 	Game.new_game("warrior")
@@ -60,6 +71,8 @@ func run(m: Node) -> void:
 	for cls in ["warrior","mage","rogue","paladin"]:
 		for direction in ["north","south"]:
 			check("return_confirmed_"+cls+"_"+direction, results.get("real_return_core_"+cls+"_"+direction,false))
+	await legacy_routes()
+	check("all_expected_checks",results.size()==191)
 	printerr("GLEN_RESULT " + JSON.stringify({"fails":fails,"results":results}))
 	get_tree().quit(0 if fails.is_empty() else 1)
 
@@ -78,6 +91,8 @@ func route(cls: String,north: bool) -> void:
 	if not entered:return
 	check("live_mob_population_"+suffix,main.world.stats["enemies"]==5)
 	check("ground_size_"+suffix,main.world.get_node("Ground").texture.get_size()==Vector2(2000,1450))
+	var cover_art := main.world.get_node_or_null("GlenWitnessGrass") as Sprite2D
+	check("cover_visual_matches_rect_"+suffix,cover_art != null and cover_art.texture.get_size()==Vector2(98,72) and cover_art.position==Vector2(990,232) and not cover_art.centered and main.world.grass.count(Rect2(990,232,98,72))==1)
 	check("unearned_refuge_locked_"+suffix,Game.quest_point_interact("forest_glen","glen_refuge").is_empty())
 	var reached:=await walk_to(Vector2(350,735),"forest_glen")
 	check("fork_reached_"+suffix,reached and await talk_at("glen_fork"))
@@ -87,7 +102,38 @@ func route(cls: String,north: bool) -> void:
 		if not await walk_to(p,"forest_glen"):
 			check("route_stalled_"+suffix,false,main.player.global_position)
 			return
+	if north:
+		check("visible_cannot_read_"+suffix,not main.player.sneaking and main.world.in_grass(main.player.global_position) and await talk_at("glen_north") and Game.glen_stage()=="choose")
+		await tap_sneak()
+		check("actual_touch_sneaks_"+suffix,main.player.sneaking)
+		check("real_read_outside_cover_rejected_"+suffix,await walk_to(Vector2(1040,218),"forest_glen") and not main.world.in_grass(main.player.global_position) and await talk_at("glen_north") and Game.glen_stage()=="choose")
+		check("covered_witness_reached_"+suffix,await walk_to(Vector2(1040,270),"forest_glen"))
+	else:
+		check("supply_before_choice_locked_"+suffix,await walk_to(Vector2(1140,1203),"forest_glen") and Game.glen_stage()=="choose" and not Game.state.get("picked",[]).has("forest_glen:1"))
+		check("waystation_reached_"+suffix,await walk_to(Vector2(1050,1210),"forest_glen"))
 	check("branch_interaction_"+suffix,await talk_at("glen_north" if north else "glen_south"))
+	if north:
+		await tap_sneak()
+		check("touch_unsneaks_"+suffix,not main.player.sneaking)
+	else:
+		check("south_search_saved_"+suffix,Game.glen_stage()=="south_search" and Game.load_game() and Game.glen_stage()=="south_search" and Game.quest_point_interact("forest_glen","glen_refuge").is_empty())
+		check("distant_supply_no_pickup_"+suffix,Game.collect("glen_supply","forest_glen:1").is_empty())
+		check("supply_compass_"+suffix,Game.quest_target().get("pos")==Vector2(1140,1203) and Game.quest_target().get("kind")=="pickup")
+		if cls=="warrior":
+			for p in [Vector2(650,1160),Vector2(450,1000),Vector2(350,725),Vector2(56,725)]:
+				if not await walk_to(p,"forest_glen"):
+					check("prepickup_exit_stall_"+suffix,false);return
+			check("leave_before_pickup_"+suffix,await cross_exit(Vector2.LEFT,"forest") and Game.glen_stage()=="south_search")
+			check("reenter_before_pickup_"+suffix,await cross_exit(Vector2.RIGHT,"forest_glen") and Game.glen_stage()=="south_search")
+			for p in [Vector2(420,1000),Vector2(650,1160),Vector2(1050,1210)]:
+				if not await walk_to(p,"forest_glen"):
+					check("prepickup_reentry_stall_"+suffix,false);return
+		var block_path := ProjectSettings.globalize_path(Game.SAVE_PATH + ".tmp")
+		check("block_pickup_save_"+suffix,DirAccess.make_dir_absolute(block_path)==OK)
+		check("failed_physical_pickup_rolls_back_"+suffix,await walk_to(Vector2(1140,1203),"forest_glen") and Game.glen_stage()=="south_search" and not Game.state.get("picked",[]).has("forest_glen:1"))
+		check("unblock_pickup_save_"+suffix,DirAccess.remove_absolute(block_path)==OK)
+		await frames(60)
+		check("physical_pickup_saved_"+suffix,Game.glen_stage()=="south" and Game.state.get("picked",[]).has("forest_glen:1") and Game.collect("glen_supply","forest_glen:1").is_empty())
 	var branch: String="north" if north else "south"
 	check("branch_persists_"+suffix,Game.glen_stage()==branch and Game.load_game() and Game.glen_stage()==branch and not Game.quest_point_available("forest_glen","glen_south" if north else "glen_north"))
 	way=[Vector2(1450,300),Vector2(1650,560),Vector2(1740,735)] if north else [Vector2(1450,1150),Vector2(1650,890),Vector2(1740,735)]
@@ -106,3 +152,18 @@ func route(cls: String,north: bool) -> void:
 			return
 	check("live_return_survived_"+suffix,Game.hp>0.0,Game.hp)
 	check("real_return_core_"+suffix,await cross_exit(Vector2.LEFT,"forest") and Game.glen_stage()=="done" and Game.quest_step("q1")=="")
+
+func legacy_routes() -> void:
+	for branch in ["south","done"]:
+		Game.new_game("warrior")
+		Game.Tut.skip()
+		Game.state["glen_stage"]=branch
+		if branch=="done": Game.state["glen_route"]="south"
+		main.goto_map("forest_glen",Vector2(1740,735))
+		await frames(45)
+		var gold:=int(Game.state["gold"])
+		check("legacy_load_"+branch,Game.try_save_game() and Game.load_game() and Game.glen_stage()==branch and not Game.state.get("picked",[]).has("forest_glen:1"))
+		if branch=="south":
+			check("legacy_south_refuge_reward",await talk_at("glen_refuge") and Game.glen_stage()=="done" and int(Game.state["gold"])==gold+10)
+		else:
+			check("legacy_done_retains_reward",Game.quest_point_interact("forest_glen","glen_refuge").is_empty() and int(Game.state["gold"])==gold)

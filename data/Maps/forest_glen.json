@@ -148,6 +148,13 @@
         "w": 20,
         "h": 20,
         "type": "potion"
+      },
+      {
+        "x": 1128,
+        "y": 1179,
+        "w": 24,
+        "h": 24,
+        "type": "glen_supply"
       }
     ],
     "playerStart": null
@@ -1064,16 +1071,6 @@
       "smoke": null
     },
     {
-      "sprite": "g_fern",
-      "x": 1010,
-      "y": 270,
-      "sort": 270,
-      "kind": "landmark",
-      "isWall": false,
-      "animated": false,
-      "smoke": null
-    },
-    {
       "sprite": "g_tent",
       "x": 1050,
       "y": 1144,
@@ -1212,6 +1209,46 @@
       "isWall": false,
       "animated": false,
       "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1013,
+      "y": 260,
+      "sort": 260,
+      "kind": "grass",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1065,
+      "y": 260,
+      "sort": 260,
+      "kind": "grass",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1013,
+      "y": 299,
+      "sort": 299,
+      "kind": "grass",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1065,
+      "y": 299,
+      "sort": 299,
+      "kind": "grass",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
     }
   ],
   "lights": [
@@ -1245,6 +1282,12 @@
     }
   ],
   "grass": [
+    {
+      "x": 990,
+      "y": 232,
+      "w": 98,
+      "h": 72
+    },
     {
       "x": 780,
       "y": 205,

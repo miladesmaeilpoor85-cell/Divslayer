@@ -137,6 +137,16 @@ func build(map_key: String) -> void:
 		scree.z_index = -8 # above ground and below the hazard silhouettes
 		add_child(scree)
 
+	if key == "forest_glen" and not rush:
+		# This art patch is exactly coextensive with the witness's actual grass rectangle.
+		var witness_grass := Sprite2D.new()
+		witness_grass.name = "GlenWitnessGrass"
+		witness_grass.texture = preload("res://assets/art/Maps/glen-witness-grass.webp")
+		witness_grass.centered = false
+		witness_grass.position = Vector2(990, 232)
+		witness_grass.z_index = -8
+		add_child(witness_grass)
+
 	bossfx = BossFx.new()
 	bossfx.world = self
 	add_child(bossfx)
@@ -1215,7 +1225,7 @@ func scatter(animated := true) -> void:
 
 # ---------------------------------------------------------------- things lying about the map (v0.10): walk over them
 const PICKUP_KINDS := ["potion", "mana_potion", "greater_potion", "herb", "obsidian", "frost_scroll", "relic", "relic_frost", "relic_essence", "chest",
-	"page1", "page2", "page3"]
+	"page1", "page2", "page3", "glen_supply"]
 
 func _items_setup() -> void:
 	var arr := _arr(data.get("items"))
@@ -1230,13 +1240,15 @@ func _items_setup() -> void:
 		node.add_to_group("pickups")
 		node.set_meta("kind", kind)
 		node.set_meta("key", "%s:%d" % [key, i])
-		var tex = load("res://assets/art/Items/%s.png" % ("page" if kind.begins_with("page") else kind))
+		var tex = load("res://assets/art/Items/%s.png" % ("strongbox" if kind == "glen_supply" else ("page" if kind.begins_with("page") else kind)))
+		if kind == "glen_supply":
+			node.visible = Game.glen_stage() == "south_search"
 		if tex:
 			var spr := Sprite2D.new()
 			spr.texture = tex
 			spr.centered = false
 			var sc: float = 26.0 / float(max(tex.get_width(), tex.get_height()))
-			if kind == "chest":
+			if kind in ["chest", "glen_supply"]:
 				sc = 34.0 / float(tex.get_width())
 			spr.scale = Vector2(sc, sc)
 			spr.position = Vector2(-tex.get_width() * sc * 0.5, -tex.get_height() * sc + 2)
@@ -1251,9 +1263,19 @@ func _items_tick() -> void:
 	for n in get_tree().get_nodes_in_group("pickups"):
 		if not is_instance_valid(n) or not ysort.is_ancestor_of(n):
 			continue
+		var kind := str(n.get_meta("kind"))
+		if kind == "glen_supply":
+			n.visible = Game.glen_stage() == "south_search"
+			if not n.visible:
+				continue
 		if n.global_position.distance_to(p.global_position) < 26.0:
-			var kind := str(n.get_meta("kind"))
+			# An unwritable checkpoint must not trigger disk writes every frame.
+			if kind == "glen_supply" and enemy_tactics_clock < float(n.get_meta("glen_retry_at", 0.0)):
+				continue
 			var txt := Game.collect(kind, str(n.get_meta("key")))
+			if txt == "" and kind == "glen_supply":
+				n.set_meta("glen_retry_at", enemy_tactics_clock + 0.75)
+				float_text(n.global_position + Vector2(0, -26), Game.t("Could not save the supplies. Try again.", "توشه ذخیره نشد. دوباره تلاش کن."), Color(1, 0.75, 0.5))
 			if txt != "":
 				if txt != "-":
 					float_text(n.global_position + Vector2(0, -26), txt, Color(1, 0.92, 0.6))

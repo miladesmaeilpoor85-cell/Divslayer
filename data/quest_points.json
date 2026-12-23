@@ -117,8 +117,8 @@
       "y": 725,
       "title_en": "Wayfarer’s cairn",
       "title_fa": "سنگ‌چین رهگذر",
-      "text_en": "Travelers left two trails and a refuge to the east. Take the northern witness trail with grass cover or recover supplies at the southern waystation. Either sign will open the refuge cache. The middle trail returns west.",
-      "text_fa": "رهگذران دو مسیر و پناهگاهی در شرق بر جا گذاشته‌اند. در مسیر شمال از پوشش علف‌ها برای خواندن نشانه بهره ببر یا در ایستگاه جنوبی توشه را پیدا کن. هر کدام برای گشودن توشه‌دان پناهگاه کافی است. مسیر میانی به غرب بازمی‌گردد."
+      "text_en": "Travelers left two trails and a refuge to the east. Sneak in tall grass to read the northern witness banner, or collect the supply box beside the southern waystation. Either sign will open the refuge cache. The middle trail returns west.",
+      "text_fa": "رهگذران دو مسیر و پناهگاهی در شرق بر جا گذاشته‌اند. در شمال با پنهان‌روی در علف بلند گواه را بخوان یا توشه‌دان کنار ایستگاه جنوبی را بردار. هر کدام برای گشودن توشه‌دان پناهگاه کافی است. مسیر میانی به غرب بازمی‌گردد."
     },
     {
       "id": "glen_north",
@@ -127,8 +127,8 @@
       "y": 260,
       "title_en": "Witness banner",
       "title_fa": "بیرق شاهد",
-      "text_en": "The northern trail offers grass cover. Carry this witness to the eastern refuge to guide travelers when the danger has passed.",
-      "text_fa": "مسیر شمالی پوشش علف‌ها را دارد. این گواه را به پناهگاه شرق برسان تا پس از رفع خطر راهنمای رهگذران شود."
+      "text_en": "You read the witness from cover. Carry it to the eastern refuge to guide travelers when the danger has passed.",
+      "text_fa": "گواه را از پشت پوشش علف‌ها خواندی. آن را به پناهگاه شرق برسان تا پس از رفع خطر راهنمای رهگذران شود."
     },
     {
       "id": "glen_south",
@@ -137,8 +137,8 @@
       "y": 1200,
       "title_en": "Abandoned supplies",
       "title_fa": "توشهٔ جامانده",
-      "text_en": "The waystation’s supplies are still dry. Carry news of the cache to the refuge in the east.",
-      "text_fa": "توشهٔ ایستگاه هنوز خشک مانده است. خبر آن را به پناهگاه شرق برسان."
+      "text_en": "The supply box is east of this marker. Walk over the box to collect it, then take it to the travelers’ refuge.",
+      "text_fa": "توشه‌دان در شرق این نشانه است. روی آن برو تا توشه را برداری، سپس آن را به پناهگاه رهگذران برسان."
     },
     {
       "id": "glen_refuge",

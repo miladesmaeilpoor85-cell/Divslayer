@@ -46,6 +46,14 @@ func setup(w: Node, parent: Node) -> void:
 	parent.add_child(self)
 
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	# Return to the southern supplies after leaving the grove or detouring.
+	# Avoid leading the hero through the two massive tree walls.
+	if map_key == "forest_glen" and target.get("kind") == "pickup" and feet.y < 1040:
+		if feet.x < 675:
+			return Vector2(630,1090)
+		if feet.x > 1350:
+			return Vector2(1390,1090)
+		return Vector2(630 if feet.x < 1010 else 1390, feet.y)
 	if map_key == "forest_glen" and target.get("pos") == Vector2(1740,725):
 		if feet.y < 440 and feet.x < 1380:
 			return Vector2(1430,300)
