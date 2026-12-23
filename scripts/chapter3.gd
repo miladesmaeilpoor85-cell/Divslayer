@@ -36,7 +36,7 @@ const L := {
 	"o_temple": [": light all three south-east altars together", ": سه آتشدانِ جنوب‌شرق را هم‌زمان روشن کن"],
 	"o_temple_chest": [": open the fire temple chest", ": صندوقِ آتشکده را باز کن"],
 	"o_qaren_meet": [": speak with Qaren at the camp", ": با قارن در اردوگاه صحبت کن"],
-	"o_qaren": [": Qaren's task — serpent guards %d/%d", ": کارِ قارن — روزبانانِ ضحاک %d/%d"],
+	"o_qaren": [": Qaren — guards %d/%d or guide the worker", ": قارن — روزبانان %d/%d یا همراهی کارگر"],
 	"o_qaren_back": [": return to Qaren", ": نزدِ قارن برگرد"],
 	"o_forge": ["Bring the three jewels to Kavian in Zabol", "سه گوهر را نزدِ کاویان در زابل ببر"],
 	"o_descend": ["Raise the banner at the Gate of Damavand and go down to Zahhak", "درفش را پیشِ دروازهٔ دماوند برافراز و به سراغِ ضحاک پایین برو"],
@@ -52,7 +52,7 @@ const L := {
 	"t_altar_out": ["The altar's fire dies.", "آتشِ آتشدان خاموش شد."],
 	"t_temple": ["The three fires burn together. The temple opens its heart.", "سه آتش با هم می‌سوزند. آتشکده دلش را می‌گشاید."],
 	"t_altar_cold": ["A cold altar. Strike it, or bring fire.", "آتشدانی سرد. ضربه‌ای بزن یا آتش بیاور."],
-	"t_qtask": ["Qaren's task: the serpent guards (%d of %d)", "کارِ قارن: روزبانانِ ضحاک (%d از %d)"],
+	"t_qtask": ["Qaren: guards %d/%d or guide the worker home", "قارن: روزبانان %d/%d یا رساندن کارگر به اردوگاه"],
 	"t_guard": ["Serpent guards %d/%d", "روزبانانِ ضحاک %d/%d"],
 	"t_guards_done": ["Ten serpent guards — return to Qaren", "ده پاسدارِ ماردوش — نزدِ قارن برگرد"],
 	"t_gold": ["+%d gold", "+%d سکه"],
@@ -76,6 +76,8 @@ const L := {
 	"q1": ["You came from Zabol? Then Kavian sent you — the last of my line who still keeps a forge. I am Qaren, son of Kaveh.", "از زابل آمدی؟ پس کاویان فرستادت — آخرینِ تبارِ من که هنوز کوره روشن نگه می‌دارد. من قارنم، پسرِ کاوه."],
 	"q1b": ["I stood beside Fereydun the day we chained Zahhak to this mountain. I have kept watch on it ever since.", "روزی که ضحاک را به این کوه بستیم، کنارِ فریدون ایستاده بودم. از آن روز نگهبانِ این کوهم."],
 	"q2": ["Zahhak's serpent guards come down the slopes every night. Bring ten of them down, and I will give you what I found in the ash: a jewel of the banner.", "روزبانانِ ضحاک هر شب از دامنه پایین می‌آیند. ده‌تایشان را از پا دربیاور تا آنچه را در خاکستر پیدا کردم به تو بدهم: گوهری از درفش."],
+	"q_rescue_offer": ["Or guide our captive worker home. Find the worker east of camp, choose either path, and stay close. Alerted guards make the worker wait. Both solutions earn the same jewel; leaving resets an unfinished escort.", "یا کارگرِ گرفتار را به اردوگاه برسان. او را شرقِ اردوگاه پیدا کن، یکی از راه‌ها را برگزین و نزدیکش بمان. روزبان‌های هشیار او را به انتظار می‌اندازند. پاداش هر دو راه یکسان است؛ اگر از منطقه خارج شوی، مسیر ناتمام از اول شروع می‌شود."],
+	"q_rescue_done": ["Our worker is home. You have opened the road for us. Here — the jewel, as I promised.", "کارگرمان به اردوگاه رسید. راه را برایمان باز کردی. بگیر — گوهر، همان‌طور که قول دادم."],
 	"q3": ["The second jewel hangs on Kondrow's chain. The steward holds the ruined terrace to the north-west.", "گوهرِ دوم به گردنبندِ کُندرو آویخته است. پیشکار ایوانِ ویرانِ شمال‌غرب را در دست دارد."],
 	"q4": ["The third lies in the old fire temple to the south-east. Its three altars have been cold for a thousand years — light them together, and the temple may give it up.", "سومی در آتشکدهٔ کهنِ جنوب‌شرق است. سه آتشدانش هزار سال است سردند — هر سه را با هم روشن کن، شاید آتشکده آن را پس بدهد."],
 	"qp": ["Serpent guards: %d of %d. Keep at it.", "روزبانانِ ضحاک: %d از %d. ادامه بده."],
@@ -230,6 +232,11 @@ static func target() -> Dictionary:
 				"qaren":
 					if not bool(qaren()["met"]) or qaren()["st"] == "ready":
 						return qn
+					if qaren()["st"]=="active":
+						var hero:=Game.get_tree().get_first_node_in_group("player")
+						if is_instance_valid(hero) and is_instance_valid(hero.world) and hero.world.key=="damavand" and is_instance_valid(hero.world.qaren_evac):
+							return hero.world.qaren_evac.target()
+						return {"map":"damavand","pos":Vector2(650,665),"kind":"npc","qaren_worker":true}
 					return {}
 		"descend":
 			return {"map": "zahhakcave", "pos": Game._v(g.get("zahhakcave", {}).get("bosses", {}).get("zahhak", [600, 770])), "kind": "boss"}
@@ -310,37 +317,92 @@ static func qaren_lines() -> Array:
 	if not bool(q["met"]):
 		var pages := [line("q1"), line("q1b")]
 		pages.append(line("q_early_done" if int(q["kills"]) >= GUARDS_NEED else "q2"))
+		if int(q["kills"])<GUARDS_NEED:
+			pages.append(line("q_rescue_offer"))
 		if not bool(st()["jewels"]["kondrow"]):
 			pages.append(line("q3"))
 		if not bool(st()["jewels"]["temple"]):
 			pages.append(line("q4"))
 		return pages
 	if q["st"] == "ready":
-		return [line("qdone")]
+		return [line("q_rescue_done" if q.get("evacuated",false)==true else "qdone")]
 	if at_least("bound"):
 		return [line("q_bound")]
 	if q["st"] == "done":
 		return [line("q_after")]
-	return [fmt("qp", [int(q["kills"]), GUARDS_NEED])]
+	return [fmt("qp", [int(q["kills"]), GUARDS_NEED]),line("q_rescue_offer")]
 
+static var last_qaren_save_failed := false
+
+## Single atomic checkpoint for the old kill route or the real evacuation
+## route. Do not call take_jewel here: it performs its own nested write.
 static func qaren_done() -> Array:
-	var q := qaren()
+	last_qaren_save_failed=false
+	var s:=st()
+	var before:=s.duplicate(true)
+	var old_gold:=int(Game.state.get("gold",0))
+	var old_x:Variant=Game.state.get("x")
+	var old_y:Variant=Game.state.get("y")
+	var q:=qaren()
 	var out := []
 	if not bool(q["met"]):
 		q["met"] = true
 		if q["st"] == "none":
 			q["st"] = "active" if int(q["kills"]) < GUARDS_NEED else "ready"
-	if q["st"] == "ready":
+	# Repair a legacy jewel that was already paid without paying it twice.
+	if bool(s["jewels"].get("qaren",false)):
+		q["st"]="done"
+	elif q["st"] == "ready" and road_open():
 		q["st"] = "done"
 		var g := int(round(200.0 * Game.gold_mul()))
-		Game.state["gold"] = int(Game.state.get("gold", 0)) + g
+		Game.state["gold"] = old_gold + g
 		out.append(fmt("t_gold", [g]))
-		var m := take_jewel("qaren")
-		if m != "":
-			out.append(m)
-	Game.save_game()
+		s["jewels"]["qaren"]=true
+		var text:=fmt("t_jewel",[line("j_qaren"),jewels_have()])
+		if jewels_have()>=3 and step()=="jewels":
+			s["step"]="forge"
+			text+="\n"+line("t_all")
+		out.append(text)
+	if before==s and old_gold==int(Game.state.get("gold",0)):return out
+	var hero:=Game.get_tree().get_first_node_in_group("player")
+	if is_instance_valid(hero) and is_instance_valid(hero.world) and hero.world.key=="damavand":
+		Game.state["x"]=hero.global_position.x
+		Game.state["y"]=hero.global_position.y
+	if not Game.try_save_game():
+		Game.state["c3"]=before
+		Game.state["gold"]=old_gold
+		Game.state["x"]=old_x
+		Game.state["y"]=old_y
+		last_qaren_save_failed=true
+		return []
 	Game.stats_changed.emit()
 	return out
+
+## Physical delivery proof. No kill count synthesis or reward at the worker.
+static func qaren_evacuate(ctl: Node,hero: Node) -> bool:
+	var q:=qaren()
+	if not road_open() or Game.rehearsal or not Game.rush.is_empty() or not bool(q.get("met",false)) or q.get("st") not in ["active","ready"] or q.get("evacuated",false)==true:
+		return false
+	if not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key!="damavand" or str(Game.state.get("map",""))!="damavand" or hero.world.qaren_evac!=ctl or not is_instance_valid(ctl.worker) or ctl.phase!="delivery_wait" or not ctl.ROUTES.has(ctl.route) or ctl.returning:
+		return false
+	var destination:Vector2=ctl.ROUTES[ctl.route].back()
+	if ctl.waypoint_index!=ctl.ROUTES[ctl.route].size()-1 or ctl.worker.global_position.distance_to(destination)>12.0 or hero.global_position.distance_to(ctl.worker.global_position)>90.0:
+		return false
+	var before:=st().duplicate(true)
+	var old_x:Variant=Game.state.get("x")
+	var old_y:Variant=Game.state.get("y")
+	q["evacuated"]=true
+	q["evac_route"]=ctl.route
+	q["st"]="ready"
+	Game.state["x"]=hero.global_position.x
+	Game.state["y"]=hero.global_position.y
+	if not Game.try_save_game():
+		Game.state["c3"]=before
+		Game.state["x"]=old_x
+		Game.state["y"]=old_y
+		return false
+	# Controller emits stats_changed after setting the actual delivered phase.
+	return true
 
 # ---------------------------------------------------------------- bosses, kills, the temple
 static func on_boss(type: String) -> String:
@@ -442,7 +504,7 @@ static func log_lines() -> Array:
 	var q := qaren()
 	if bool(q["met"]):
 		var d: bool = q["st"] == "done"
-		out.append(["check" if d else "target", line("q_qaren"), Game.t("done", "انجام شد") if d else ("%s/%s" % [Game.num(int(q["kills"])), Game.num(GUARDS_NEED)]), d])
+		out.append(["check" if d else "target", line("q_qaren"), Game.t("done", "انجام شد") if d else (Game.t("Worker safe — return", "کارگر در امان است — بازگرد") if q.get("evacuated",false)==true else ("%s/%s" % [Game.num(int(q["kills"])), Game.num(GUARDS_NEED)])), d])
 	if bool(st()["banner"]):
 		out.append(["check", line("banner"), Game.t("+12% damage on Damavand", "+۱۲٪ آسیب در دماوند"), true])
 	return out

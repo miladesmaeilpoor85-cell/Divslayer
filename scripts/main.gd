@@ -607,6 +607,8 @@ func _on_interact(npc: Node) -> void:
 			_talk_hesk(who)
 		"qaren":
 			_talk_qaren(who)
+		"qaren_worker":
+			_talk_qaren_worker()
 		"alborz_scout":
 			hud.dialogue.open(who, Game.Ch4.scout_lines(world), "alborz_scout")
 			hud.dialogue.finished.connect(_after_alborz_scout.bind(world), CONNECT_ONE_SHOT)
@@ -969,19 +971,58 @@ func _show_hesk_review() -> void:
 	review.show_review()
 
 ## (v0.23) Qaren, Kaveh's son, keeps watch at the camp on the Slopes of Damavand
-func _talk_qaren(who: String) -> void:
-	hud.dialogue.open(who, Game.Ch3.qaren_lines(), "qaren")
-	hud.dialogue.finished.connect(_after_qaren, CONNECT_ONE_SHOT)
+var _qaren_finished_call: Callable
+var _qaren_worker_choice: Callable
 
-func _after_qaren() -> void:
+func _talk_qaren(who: String) -> void:
+	if _qaren_finished_call.is_valid() and hud.dialogue.finished.is_connected(_qaren_finished_call):
+		hud.dialogue.finished.disconnect(_qaren_finished_call)
+	hud.dialogue.open(who, Game.Ch3.qaren_lines(), "qaren")
+	_qaren_finished_call=_after_qaren.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.finished.connect(_qaren_finished_call,CONNECT_ONE_SHOT)
+
+func _after_qaren(from_world:Node,serial:int) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or world.key!="damavand" or hud.dialogue.conversation_serial!=serial or not is_instance_valid(player) or player.dead or player.global_position.distance_to(Vector2(390,830))>=52.0:
+		return
 	var first: bool = not bool(Game.Ch3.qaren()["met"])
-	for line in Game.Ch3.qaren_done():
+	var lines:=Game.Ch3.qaren_done()
+	if Game.Ch3.last_qaren_save_failed:
+		hud.toast(Game.t("Qaren's record could not be saved. Talk again.","ثبت گفت‌وگو با قارن ممکن نشد؛ دوباره صحبت کن."),"lock")
+		hud.refresh()
+		return
+	for line in lines:
 		hud.toast(str(line), "gem", UI.GOLD_HI)
 		Sfx.play("coin")
 		Sfx.play("quest", -4.0)
 	if first and Game.Ch3.qaren()["st"] == "active":
 		hud.toast(Game.Ch3.fmt("t_qtask", [int(Game.Ch3.qaren()["kills"]), Game.Ch3.GUARDS_NEED]), "scroll-text", UI.GOLD_HI)
 		Sfx.play("quest", -2.0)
+	hud.refresh()
+
+func _talk_qaren_worker() -> void:
+	var ctl:Node=world.qaren_evac
+	if not is_instance_valid(ctl) or not ctl.can_talk(player):return
+	if ctl.phase=="delivery_wait":
+		ctl.retry_delivery(player)
+		hud.refresh()
+		return
+	if _qaren_worker_choice.is_valid() and hud.dialogue.chosen.is_connected(_qaren_worker_choice):
+		hud.dialogue.chosen.disconnect(_qaren_worker_choice)
+	var title:=Game.t("Captive worker","کارگر گرفتار")
+	var message:=Game.t("Stay close. I stop near alerted guards. The short west lane is narrow; the south road is longer but wider. Leaving resets an unfinished escort.","نزدیکم بمان؛ کنار روزبان‌های هشیار می‌ایستم. راه کوتاه غربی باریک است و راه جنوبی طولانی‌تر اما بازتر. اگر از منطقه خارج شوی، مسیر ناتمام از اول شروع می‌شود.")
+	var opts: Array=[
+		{"label":Game.t("Short west lane","راه کوتاه غربی"),"ok":true},
+		{"label":Game.t("Broad south road","راه باز جنوبی"),"ok":true},
+		{"label":Game.t("Wait here","همین‌جا بمان"),"ok":true},
+	]
+	hud.dialogue.choose(title,message,opts,"")
+	_qaren_worker_choice=_on_qaren_worker_choice.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_qaren_worker_choice,CONNECT_ONE_SHOT)
+
+func _on_qaren_worker_choice(index:int,from_world:Node,serial:int) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial or not is_instance_valid(world.qaren_evac):
+		return
+	world.qaren_evac.choose(player,index)
 	hud.refresh()
 
 ## (v0.23) Zahhak overcome: Sorush stays the hero's hand — he is bound to the mountain, as Fereydun bound him

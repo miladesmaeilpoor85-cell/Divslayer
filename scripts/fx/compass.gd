@@ -27,6 +27,7 @@ const VALE_BANK_WEST := Vector2(294.0, 474.0)
 # From Sorush, use the clear east lane between the inner ice and the column.
 # The Wyrm Door remains the minimap target.
 const HERO_ARROW_RISE := 17.0
+const QarenGuide = preload("res://scripts/fx/qaren_guidance.gd")
 const SANCTUM_WYRM_LANE_X := 760.0
 const SANCTUM_WYRM_LANE_TOP := Vector2(760.0, 159.0)
 
@@ -41,6 +42,8 @@ var _t := 0.0
 var _a := 0.0
 # Per live map/hero; only armed by entering the opened optional room.
 var _reliquary_egress := false
+var _display_kind := ""
+var local_escort_point := {}
 
 func setup(w: Node, parent: Node) -> void:
 	world = w
@@ -716,20 +719,27 @@ func _process(dt: float) -> void:
 		point = Game.compass_point(world.key)
 	var p = world.get_tree().get_first_node_in_group("player")
 	_update_reliquary_egress(p, point)
+	local_escort_point = QarenGuide.local_point(p, point)
+	var display := point if local_escort_point.is_empty() else local_escort_point
+	_display_kind = str(display.get("kind", ""))
 	var want := 0.0
-	if p != null and p.world == world and not p.dead and not point.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
+	if p != null and p.world == world and not p.dead and not display.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
 		var c: Vector2 = p.global_position + Vector2(0, -HERO_ARROW_RISE)
-		var guide := guidance_position(world.key, p.global_position, point, _reliquary_egress)
+		var guide := guidance_position(world.key, p.global_position, display, _reliquary_egress)
+		if not local_escort_point.is_empty():
+			guide = QarenGuide.heading(p.global_position,local_escort_point["guide_goal"]) if bool(local_escort_point["guide_show"]) else c
 		var to: Vector2 = guide - c
 		var d := to.length()
 		var vp := get_viewport()
 		var ct := vp.get_canvas_transform()
 		var sp: Vector2 = ct * guide
 		var on_screen := Rect2(Vector2(40, 40), vp.get_visible_rect().size - Vector2(80, 80)).has_point(sp)
-		if point["exit"]:
-			want = 1.0 if guide != point["pos"] or d > 80.0 else 0.0
+		if not local_escort_point.is_empty():
+			want = 1.0 if bool(local_escort_point["guide_show"]) and d > 3.0 else 0.0
+		elif display["exit"]:
+			want = 1.0 if guide != display["pos"] or d > 80.0 else 0.0
 		else:
-			want = 1.0 if guide != point["pos"] or (d > 140.0 and not on_screen) else 0.0
+			want = 1.0 if guide != display["pos"] or (d > 140.0 and not on_screen) else 0.0
 		position = c
 		rotation = to.angle()
 	_a = move_toward(_a, want, dt * 3.0)
@@ -739,7 +749,7 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 220.0)
-	var col := Color(1, 0.55, 0.35) if point.get("kind", "") == "boss" else Color(1, 0.86, 0.45)
+	var col := Color(1, 0.55, 0.35) if _display_kind == "boss" else Color(1, 0.86, 0.45)
 	var r := 44.0 + 3.0 * sin(Time.get_ticks_msec() / 300.0)
 	var tip := Vector2(r + 9.0, 0)
 	var pts := PackedVector2Array([tip, Vector2(r - 3.0, -8.0), Vector2(r + 1.0, 0), Vector2(r - 3.0, 8.0)])

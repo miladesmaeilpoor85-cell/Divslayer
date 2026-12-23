@@ -2706,6 +2706,8 @@ func compass_point(map: String) -> Dictionary:
 		var point := {"pos": t["pos"], "kind": t["kind"], "exit": str(t.get("kind", "")) == "exit"}
 		if t.has("to"):
 			point["to"] = t["to"]
+		if bool(t.get("qaren_worker",false)):
+			point["qaren_worker"]=true
 		return point
 	var hop := next_hop(map, str(t["map"]))
 	for e in world_graph().get(map, {}).get("exits", []):

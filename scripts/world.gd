@@ -35,6 +35,8 @@ const RoadwardScene = preload("res://scenes/stages/controllers/roadward.tscn")
 var roadward: Node = null
 const ReliquaryScene = preload("res://scenes/stages/controllers/crypt_reliquary.tscn")
 var reliquary: Node = null
+const QarenEvacScene = preload("res://scenes/stages/controllers/qaren_evacuation.tscn")
+var qaren_evac: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -213,6 +215,11 @@ func build(map_key: String) -> void:
 				o["x"]=p.x
 				o["y"]=p.y
 				o["sort"]=p.y
+		if key=="damavand" and not rush and not Game.rehearsal and Game.Ch3.road_open() and str(o.get("sprite",""))=="deadtree_78" and Vector2(float(o["x"]),float(o["y"]))==Vector2(544,688):
+			o=o.duplicate()
+			o["x"]=520
+			o["y"]=625
+			o["sort"]=625
 		_object(o)
 	for w in data.get("walls", []):
 		_wall(Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"])))
@@ -268,6 +275,10 @@ func build(map_key: String) -> void:
 		_ch3_rubble()
 	if key == "damavand" and not rush:
 		_ch3_damavand()
+		if not Game.rehearsal and Game.Ch3.road_open():
+			qaren_evac=QarenEvacScene.instantiate()
+			add_child(qaren_evac)
+			qaren_evac.setup(self)
 	if key == "zahhakcave":
 		_ch3_cave()
 	for n in _arr(data.get("npcs")):
