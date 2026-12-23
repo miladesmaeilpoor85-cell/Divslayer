@@ -474,5 +474,37 @@
       "text_en": "Draw the armoured King near, then release the cold water once during this battle.",
       "text_fa": "شاه زره‌پوش را نزدیک کن؛ سپس یک بار در این نبرد آب سرد را رها کن."
     }
+  ],
+  "shadowfen": [
+    {
+      "id": "shadowfen_brood_west",
+      "kind": "shadowfen_brood",
+      "x": 340,
+      "y": 1530,
+      "title_en": "Western nest",
+      "title_fa": "آشیانهٔ غربی",
+      "text_en": "Break the eggs before they hatch, or defeat the brood.",
+      "text_fa": "تخم‌ها را پیش از گشودن بشکن یا زادگانشان را شکست بده."
+    },
+    {
+      "id": "shadowfen_brood_east",
+      "kind": "shadowfen_brood",
+      "x": 850,
+      "y": 1570,
+      "title_en": "Eastern nest",
+      "title_fa": "آشیانهٔ شرقی",
+      "text_en": "Break the eggs before they hatch, or defeat the brood.",
+      "text_fa": "تخم‌ها را پیش از گشودن بشکن یا زادگانشان را شکست بده."
+    },
+    {
+      "id": "shadowfen_brood_altar",
+      "kind": "shadowfen_brood",
+      "x": 600,
+      "y": 1925,
+      "title_en": "Lost feast",
+      "title_fa": "خوانِ فریب",
+      "text_en": "Recover both offerings to restore the boardwalk.",
+      "text_fa": "هر دو نذر را بازیاب تا گذرگاه چوبی بازسازی شود."
+    }
   ]
 }

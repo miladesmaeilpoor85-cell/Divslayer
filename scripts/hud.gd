@@ -20,6 +20,7 @@ const Minimap = preload("res://scripts/ui/minimap.gd")
 const AchCard = preload("res://scripts/ui/ach_card.gd")
 const HERO_STATUS_WIDTH := 208.0
 const QarenGuide = preload("res://scripts/fx/qaren_guidance.gd")
+const ShadowfenGuide = preload("res://scripts/fx/shadowfen_nursery_guidance.gd")
 const PeaksGuide = preload("res://scripts/fx/peaks_ridge_guidance.gd")
 const ZabolGuide = preload("res://scripts/fx/zabol_expansion_guidance.gd")
 
@@ -548,7 +549,10 @@ func _local_activity_text() -> String:
 	if not qaren.is_empty():
 		return qaren
 	var zabol := ZabolGuide.hud_text(player)
-	return PeaksGuide.hud_text(player) if zabol.is_empty() else zabol
+	if not zabol.is_empty():
+		return zabol
+	var peaks := PeaksGuide.hud_text(player)
+	return ShadowfenGuide.hud_text(player) if peaks.is_empty() else peaks
 
 func _resource_text(label: String, amount: float, capacity: float) -> String:
 	var value := Game.num("%d / %d" % [int(ceil(maxf(amount, 0.0))), int(capacity)])

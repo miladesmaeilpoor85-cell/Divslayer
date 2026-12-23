@@ -3,6 +3,10 @@ extends RefCounted
 ## gets its actual authored scene, without reloading the region or copying
 ## the global quest state. No scene is loaded for an unavailable point.
 const SCENES := {
+	"shadowfen/shadowfen_brood_west": "res://scenes/stages/shadowfen_brood/shadowfen_brood_west.tscn",
+	"shadowfen/shadowfen_brood_east": "res://scenes/stages/shadowfen_brood/shadowfen_brood_east.tscn",
+	"shadowfen/shadowfen_brood_altar": "res://scenes/stages/shadowfen_brood/shadowfen_brood_altar.tscn",
+
 	"peaks/peaks_quench_spring": "res://scenes/stages/peaks_quench/peaks_quench_spring.tscn",
 	"peaks/peaks_quench_valve": "res://scenes/stages/peaks_quench/peaks_quench_valve.tscn",
 	"village/measure_parcel_a": "res://scenes/stages/measures/measure_parcel_a.tscn",
@@ -60,6 +64,8 @@ static func stage_id(point: Dictionary) -> String:
 	match str(point.get("id", "")):
 		"peaks_quench_spring": return "peaks_quench/spring"
 		"peaks_quench_valve": return "peaks_quench/valve"
+		"shadowfen_brood_west", "shadowfen_brood_east": return "shadowfen_brood/nests"
+		"shadowfen_brood_altar": return "shadowfen_brood/altar"
 		"glen_fork": return "glen/fork"
 		"glen_north", "glen_south": return "glen/choose"
 		"glen_refuge": return "glen/refuge"

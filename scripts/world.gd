@@ -37,6 +37,8 @@ const ReliquaryScene = preload("res://scenes/stages/controllers/crypt_reliquary.
 var reliquary: Node = null
 const QarenEvacScene = preload("res://scenes/stages/controllers/qaren_evacuation.tscn")
 var qaren_evac: Node = null
+const ShadowfenBroodScene = preload("res://scenes/stages/controllers/shadowfen_brood.tscn")
+var shadowfen_brood: Node = null
 const PeaksQuenchScene = preload("res://scenes/stages/controllers/peaks_quench.tscn")
 var peaks_quench: Node = null
 const MeasuresScene = preload("res://scenes/stages/controllers/zabol_measures.tscn")
@@ -134,6 +136,13 @@ func build(map_key: String) -> void:
 		for name_east: String in ["GroundEast","GroundEastApproach"]:
 			var east := get_node_or_null(name_east) as Sprite2D
 			if east: east.hide()
+	if key=="shadowfen" and (rush or Game.rehearsal):
+		data["h"]=1000
+		for field:String in ["walls","hazards","enemySpawns"]:
+			data[field]=_arr(data.get(field)).filter(func(entry):return not bool(entry.get("shadowfenSouth",false)))
+		for node_name:String in ["GroundSouth","GroundSouthApproach"]:
+			var ground_south:=get_node_or_null(node_name) as Sprite2D
+			if ground_south: ground_south.hide()
 	size = Vector2(float(data.get("w", 1000)), float(data.get("h", 800)))
 	configure_wind_zones(data.get("windGusts", []))
 	if not wind_zones.is_empty():
@@ -215,8 +224,12 @@ func build(map_key: String) -> void:
 	props.setup(self)
 
 	for g in _arr(md.get("grass")):
+		if key=="shadowfen" and (rush or Game.rehearsal) and bool(g.get("shadowfenSouth",false)):continue
 		grass.append(Rect2(float(g["x"]), float(g["y"]), float(g["w"]), float(g["h"])))
 	for o in md.get("objects", []):
+		if key=="shadowfen" and not rush and not Game.rehearsal and float(o.get("y",0))>990.0:
+			var ox:=float(o.get("x",0))
+			if (ox>340.0 and ox<485.0) or (ox>970.0 and ox<1170.0):continue
 		# The former map edge had non-solid decorative rocks across the new connections.
 		# Keep them unchanged in the isolated memory/practice arena.
 		if key=="peaks" and not rush and not Game.rehearsal and float(o.get("x",0))>1120.0:
@@ -242,6 +255,12 @@ func build(map_key: String) -> void:
 	for w in data.get("walls", []):
 		_wall(Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"])))
 	_edges()
+	if key=="shadowfen" and not rush and not Game.rehearsal:
+		shadowfen_brood=ShadowfenBroodScene.instantiate()
+		add_child(shadowfen_brood)
+		shadowfen_brood.setup(self)
+		if Game.shadowfen_brood_open() and not Game.shadowfen_brood_record()["restored"]:
+			tip("shadowfen_brood","Optional: follow the southern paths to the cursed nests. Recover both offerings to restore the boardwalk.","اختیاری: در مسیرهای جنوبی به آشیانه‌های نفرین‌شده برو؛ هر دو نذر را بازیاب تا گذرگاه چوبی بازسازی شود.")
 	if key=="dungeon" and not rush and Game.reliquary_open_available():
 		reliquary=ReliquaryScene.instantiate()
 		add_child(reliquary)
@@ -531,7 +550,7 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 	if to == "peaks" and Game.q(2) == "not_started":
 		message.emit(Game.t("A searing seal blocks the eastern path.\n(Zal may know more)", "مهری سوزان راه شرق را بسته است.\n(شاید زال چیزی بداند)"))
 		Sfx.play("latch")
-		var back: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, size.y * 0.5)).normalized()
+		var back: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, 500.0 if key=="shadowfen" else size.y * 0.5)).normalized()
 		b.global_position -= back * 40.0
 		return
 	if to == "emberforge" and not Game.brann_key():
@@ -550,7 +569,7 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 		message.emit(blk)
 		Sfx.play("latch")
 		Sfx.play("ice", -8.0)
-		var back2: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, size.y * 0.5)).normalized()
+		var back2: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, 500.0 if key=="shadowfen" else size.y * 0.5)).normalized()
 		b.global_position -= back2 * 40.0
 		return
 	# The north gallery is farther than the old local arena-radius guard.
@@ -581,7 +600,7 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 				and bo.center().distance_to(b.global_position) < 400.0:
 			message.emit(Game.t("%s bars the way — the fight is not over." % Game.boss_name(bo.type), "%s راه را بسته — نبرد تمام نشده." % Game.boss_name(bo.type)))
 			Sfx.play("latch")
-			var back3: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, size.y * 0.5)).normalized()
+			var back3: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, 500.0 if key=="shadowfen" else size.y * 0.5)).normalized()
 			b.global_position -= back3 * 40.0
 			return
 	exits_armed = false
@@ -623,6 +642,18 @@ func _draw_apron(ap: Node2D, tex: Texture2D, gs: float) -> void:
 						ap.draw_texture_rect_region(tile.texture,south,Rect2((south.position-Vector2(0,650))*sg,south.size*sg))
 					else:
 						ap.draw_rect(south,Color(0.13,0.10,0.08))
+			elif key=="shadowfen" and h>1000.0:
+				var north:=r.intersection(Rect2(0,0,w,1000))
+				var south:=r.intersection(Rect2(0,1000,w,h-1000))
+				if north.has_area():
+					ap.draw_texture_rect_region(tex,north,Rect2(north.position*g,north.size*g))
+				if south.has_area():
+					var tile:=get_node_or_null("GroundSouth") as Sprite2D
+					if is_instance_valid(tile) and tile.texture!=null:
+						var sg:=1.0/maxf(tile.scale.x,0.0001)
+						ap.draw_texture_rect_region(tile.texture,south,Rect2((south.position-Vector2(0,1000))*sg,south.size*sg))
+					else:
+						ap.draw_rect(south,Color(0.07,0.12,0.08))
 			elif key=="peaks" and w>1150.0:
 				var west:=r.intersection(Rect2(0,0,1150,h))
 				var east:=r.intersection(Rect2(1150,0,w-1150,h))
@@ -770,6 +801,7 @@ func _refresh_quest_points() -> void:
 	if rush or ysort == null or not is_instance_valid(ysort) or is_queued_for_deletion():
 		return
 	for point in Game.quest_points_for_map(key):
+		if point.get("kind")=="shadowfen_brood" and not is_instance_valid(shadowfen_brood):continue
 		if point.get("kind")=="peaks_quench" and not is_instance_valid(peaks_quench):continue
 		if point.get("kind")=="zabol_measures" and not is_instance_valid(measures):continue
 		var point_id := str(point.get("id", ""))
@@ -871,6 +903,8 @@ func resolve_arrival_feet(feet: Vector2, body_size: Vector2) -> Vector2:
 		return reliquary.recover_feet(feet,body_size)
 	var half_w := body_size.x * 0.5
 	var body := Rect2(feet - Vector2(half_w, body_size.y), body_size)
+	if key=="shadowfen" and is_instance_valid(shadowfen_brood) and not shadowfen_brood.bridge_open and body.intersects(shadowfen_brood.BRIDGE):
+		return Vector2(435,1065)
 	for w in _arr(data.get("walls")):
 		if not bool(w.get("recoverArrival", false)):
 			continue
@@ -1063,7 +1097,7 @@ func hazard_hits(body: Rect2, dt: float) -> Array:
 		h["tick"] = float(h.get("tick", 0.0)) - dt
 		if float(h["tick"]) <= 0.0 and body.intersects(h["rect"]):
 			h["tick"] = 0.8 if h["type"] == "ice" else 1.0
-			out.append(h["type"])
+			out.append("nursery_poison" if h["type"]=="poison" and bool(h.get("no_reward",false)) else h["type"])
 	if is_instance_valid(reedward):
 		out.append_array(reedward.hazard_hits(body, dt))
 	if is_instance_valid(roadward):
@@ -1221,7 +1255,7 @@ func remove_pickup(kind: String) -> void:
 
 ## A spotted hero alerts nearby allies; the Thornwood camp then applies its special parley rules.
 func on_notice(source: Node) -> void:
-	if is_instance_valid(source) and (bool(source.get("roadward_effigy")) or bool(source.get("reliquary_guardian"))):
+	if is_instance_valid(source) and (bool(source.get("roadward_effigy")) or bool(source.get("reliquary_guardian")) or bool(source.get("shadowfen_brood_foe"))):
 		return
 	var p = get_tree().get_first_node_in_group("player")
 	if p != null and p.world == self and not p.dead:

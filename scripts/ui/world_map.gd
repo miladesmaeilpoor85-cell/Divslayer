@@ -175,13 +175,18 @@ func _tile(k: String, t: Dictionary, goal_region: String) -> void:
 	var tex := _ground(k)
 	if tex:
 		var tint := Color(1,1,1) if seen else Color(0.28,0.26,0.24)
-		var md: Dictionary = Game.map_data(k) if k in ["village","peaks"] else {}
+		var md: Dictionary = Game.map_data(k) if k in ["village","peaks","shadowfen"] else {}
 		var data: Dictionary = md.get("data",{})
 		if k=="village" and float(data.get("h",650.0))>650.0:
 			var village_size := Vector2(float(data.get("w",900.0)),float(data.get("h",1350.0)))
 			if not _tex.has("village_south"):
 				_tex["village_south"] = load(Game.ART+"Maps/"+str(md.get("southGroundFile","zabol_south_ground.webp")))
 			LocalMap.draw_split_village_ground(self,tex,_tex["village_south"],village_size,r,tint,float(md.get("southGroundY",650.0)))
+		elif k=="shadowfen" and float(data.get("h",1000.0))>1000.0:
+			var fen_size := Vector2(float(data.get("w",1200.0)),float(data.get("h",2050.0)))
+			if not _tex.has("shadowfen_south"):
+				_tex["shadowfen_south"] = load(Game.ART+"Maps/"+str(md.get("southGroundFile","shadowfen_south_nursery_ground.webp")))
+			LocalMap.draw_split_village_ground(self,tex,_tex["shadowfen_south"],fen_size,r,tint,float(md.get("southGroundY",1000.0)))
 		elif k=="peaks" and float(data.get("w",1150.0))>1150.0:
 			var peaks_size := Vector2(float(data.get("w",2250.0)),float(data.get("h",920.0)))
 			if not _tex.has("peaks_east"):

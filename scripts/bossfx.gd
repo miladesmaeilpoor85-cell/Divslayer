@@ -156,7 +156,7 @@ func hit(en: Node, mult: float, status: Array = [], graze := false) -> bool:
 		return false
 	var h0: float = Game.hp
 	var raw: float = 10.0 if en == null else float(en.dmg)
-	p.take_hit(max(1.0, round(raw * mult)))
+	p.take_hit(max(1.0, round(raw * mult)),false,not (is_instance_valid(en) and bool(en.get("shadowfen_brood_foe"))))
 	var landed: bool = Game.hp < h0
 	_book(h0 - Game.hp)
 	if landed:
@@ -220,7 +220,8 @@ func roadward_bolt(from: Vector2, to: Vector2, token: int) -> void:
 func pool(center: Vector2, size: float, life: float, type := "poison", en: Node = null, mult := 0.0, status: Array = []) -> void:
 	var damaging := en != null and mult > 0.0
 	pools.append({"rect": Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size)), "life": life, "max": life,
-		"type": type, "tick": 0.8 if damaging else 0.0, "en": en, "mult": mult, "status": status})
+		"type": type, "tick": 0.8 if damaging else 0.0, "en": en, "mult": mult, "status": status,
+		"no_reward": is_instance_valid(en) and bool(en.get("shadowfen_brood_foe"))})
 
 func pool_at(feet: Vector2) -> String:
 	for p in pools:

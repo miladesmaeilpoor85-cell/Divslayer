@@ -589,8 +589,8 @@ func _hazards(_hz: String, dt: float) -> void:
 	var body := body_rect()
 	for t in world.hazard_hits(body, dt):
 		match t:
-			"poison":
-				take_hit(4.0)
+			"poison", "nursery_poison":
+				take_hit(4.0,false,t!="nursery_poison")
 				apply_status("poison", 3.0, 1.0)
 				world.burst(global_position + Vector2(0, -24), Color(0.37, 0.75, 0.35), 5, 70.0)
 			"ice":
@@ -863,7 +863,7 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		if box.intersects(e.hit_rect()):
 			var crit := randf() < Game.crit_chance()
 			var dmg: float = Game.atk() * multiplier * ((2.3 if Game.cls == "rogue" else 2.0) if crit else 1.0)
-			var effigy := bool(e.get("roadward_effigy")) or bool(e.get("reliquary_guardian"))
+			var effigy := bool(e.get("roadward_effigy")) or bool(e.get("reliquary_guardian")) or bool(e.get("shadowfen_brood_foe"))
 			if sneak_attack and not e.is_in_group("bosses") and not bool(e.get("alert")):
 				dmg *= 3.0
 				if not effigy:

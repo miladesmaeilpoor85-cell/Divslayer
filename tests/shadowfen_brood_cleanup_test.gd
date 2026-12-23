@@ -16,6 +16,17 @@ func check(name: String, ok: bool, detail: Variant = "") -> void:
 func living(nodes: Array) -> Array:
 	return nodes.filter(func(n): return is_instance_valid(n) and not n.dead and n.is_in_group("enemies"))
 
+
+func exact_shadowfen_hazards(world: Node) -> bool:
+	var original: Array[Rect2] = [Rect2(200,200,120,70), Rect2(520,220,120,70), Rect2(780,200,120,70), Rect2(280,560,140,80), Rect2(540,540,120,80), Rect2(820,600,140,80), Rect2(200,860,160,80), Rect2(480,880,160,80), Rect2(800,880,160,80)]
+	var extension: Array[Rect2] = [Rect2(120,1510,100,85), Rect2(500,1580,130,75), Rect2(1080,1520,90,90), Rect2(650,1840,100,80)]
+	var actual: Array[Rect2] = []
+	for h: Dictionary in world.hazards:
+		if str(h.get("type", "")) != "poison":
+			return false
+		actual.append(h["rect"])
+	return actual == original + extension
+
 func run(main: Node) -> void:
 	await frames(2)
 	Game.new_game("warrior")
@@ -82,5 +93,5 @@ func run(main: Node) -> void:
 	check("dismissal_does_not_award_extra_gold_or_xp", int(Game.state.get("gold", 0)) == purse
 		and int(Game.state.get("xp", 0)) == xp)
 	check("ordinary_mosquito_and_world_hazards_remain", is_instance_valid(resident) and not resident.dead
-		and resident.is_in_group("enemies") and world.hazards.size() == 9)
+		and resident.is_in_group("enemies") and exact_shadowfen_hazards(world))
 	get_tree().quit(1 if failures else 0)

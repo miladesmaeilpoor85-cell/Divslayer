@@ -714,6 +714,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key=="shadowfen" and point.get("kind")=="shadowfen_brood":
+		return shadowfen_brood_open() and not shadowfen_brood_record()["restored"]
 	if map_key=="peaks" and point.get("kind")=="peaks_quench":
 		return peaks_quench_available(point_id)
 	if map_key=="village" and point.get("kind")=="zabol_measures":
@@ -750,6 +752,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key=="shadowfen" and point.get("kind")=="shadowfen_brood":
+		return _shadowfen_brood_interact(point_id,title)
 	if map_key=="peaks" and point.get("kind")=="peaks_quench":
 		return _peaks_quench_interact(point_id,title)
 	if map_key=="village" and point.get("kind")=="zabol_measures":
@@ -1207,6 +1211,60 @@ func _roadward_interact(id: String,title: String,message: String) -> Dictionary:
 # Optional post-forge heat circuit, never a campaign/navigation objective.
 const BELLOWS_START := [4,2,0]
 const BELLOWS_TARGET := [2,2,2]
+
+func shadowfen_brood_open()->bool:
+	return rush.is_empty() and not bool(get("rehearsal")) and (q(3) in ["active","complete","done"] or is_defeated("matriarch"))
+
+func shadowfen_brood_record()->Dictionary:
+	var raw:Variant=state.get("shadowfen_brood",{})
+	if not raw is Dictionary: raw={}
+	return {"west":raw.get("west",false)==true,"east":raw.get("east",false)==true,"restored":raw.get("restored",false)==true}
+
+func _shadowfen_brood_interact(id:String,title:String)->Dictionary:
+	var hero:=get_tree().get_first_node_in_group("player")
+	var point:=quest_point_definition("shadowfen",id)
+	if not shadowfen_brood_open() or not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key!="shadowfen" or state.get("map","")!="shadowfen" or not is_instance_valid(hero.world.shadowfen_brood) or point.is_empty() or hero.global_position.distance_to(Vector2(float(point["x"]),float(point["y"])))>=52.0:
+		return {}
+	var ctl:Node=hero.world.shadowfen_brood
+	var record:=shadowfen_brood_record()
+	var result:Dictionary={"title":title,"shadowfen_brood_toast":true,"advanced":false}
+	if record["restored"]:return {}
+	var kind:=id.trim_prefix("shadowfen_brood_")
+	var claim:=kind=="altar"
+	if claim:
+		if not (record["west"] and record["east"]):
+			result["text"]=t("Recover both nursery offerings first.","ابتدا هر دو نذر آشیانه‌ها را بازیاب.")
+			return result
+		record["restored"]=true
+	elif kind in ["west","east"]:
+		if record[kind]:
+			result["text"]=t("This offering is already recovered.","این نذر پیش‌تر بازیابی شده است.")
+			return result
+		if not ctl.site_cleared(kind):
+			result["text"]=t("Break the eggs or defeat their brood first.","ابتدا تخم‌ها را بشکن یا زادگانشان را شکست بده.")
+			return result
+		record[kind]=true
+	else:return {}
+	var backup:Dictionary={}
+	for k:String in ["shadowfen_brood","herbs","essence","x","y"]:
+		if state.has(k):backup[k]=state[k]
+	state["shadowfen_brood"]=record
+	if claim:
+		state["herbs"]=herbs()+2
+		state["essence"]=essence()+1
+	state["x"]=hero.global_position.x
+	state["y"]=hero.global_position.y
+	if not try_save_game():
+		for k:String in ["shadowfen_brood","herbs","essence","x","y"]:
+			if backup.has(k):state[k]=backup[k]
+			else:state.erase(k)
+		result["text"]=t("Could not save. Try again.","ذخیره نشد؛ دوباره تلاش کن.")
+		return result
+	ctl.sync_record()
+	stats_changed.emit()
+	result["advanced"]=true
+	result["text"]=t("Boardwalk restored! +2 herbs, +1 essence.","گذرگاه بازسازی شد! ۲ گیاه، ۱ عصاره.") if claim else t("Offering recovered. Visit the ruined feast altar after both nests.","نذر بازیابی شد؛ پس از هر دو آشیانه به خوانِ ویران برو.")
+	return result
 
 func peaks_quench_open() -> bool:
 	return rush.is_empty() and not bool(get("rehearsal")) and q(2)=="active" and not is_defeated("boss2")

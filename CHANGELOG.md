@@ -4,6 +4,12 @@
 
 # Divslayer / دیوکش (Godot; formerly Ember & Iron) — changes
 
+## Unreleased — Shadowfen: the lost feast (خوانِ فریب مرداب سایه)
+- Extend the existing fen from 1200×1000 to 1200×2050 with the original north ground, arrival coordinates, permanent poison zones and three exits preserved. Two distinct nursery paths include real native eggs and hatched mosquito/toad encounters.
+- Recover two offerings through actual combat. Restore the blocked central boardwalk at the altar for a lasting physical shortcut and a one-time supply reward (+2 herbs, +1 essence), without repeatable brood XP, loot or ultimate charge. The optional activity is available after the original Matriarch battle and does not alter Q3 completion.
+- Preserve boss-owned egg cleanup and the original Rush/rehearsal arena; close only the southern seams during an engaged story Matriarch fight. Add separate nursery/altar/controller scenes and a map atlas with actual state-dependent route guidance.
+- Reuse verified free CC0 mud and timber textures with stylized original fen art; new imagery and rights recorded. Native tests cover all four classes, actual routes and combat, safety, save/return, legacy maps and restored shortcut. Android/GPU/audio performance is not claimed for this change.
+
 ## Unreleased — Ashen Peaks: the cold spring (چشمهٔ سرد قله‌های خاکستر)
 - Expand the existing story region from 1150×920 to 2250×920 while preserving the original arrival, encounters and seven exit anchors. The timed cinder bridge and wider quarry with three new opponents converge at the cold spring.
 - Optional preparation opens a channel to a real arena valve. Lure the engaged King near it to vent his armour once per fight, with no free damage, loot or quest completion. The original direct battle remains available.

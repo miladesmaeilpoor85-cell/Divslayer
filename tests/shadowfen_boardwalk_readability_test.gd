@@ -110,6 +110,17 @@ func walk_lane(points: Array[Vector2]) -> Array:
 	main.player.joy = Vector2.ZERO
 	return [true, slide_count, main.player.global_position]
 
+
+func exact_shadowfen_hazards(world: Node) -> bool:
+	var original: Array[Rect2] = [Rect2(200,200,120,70), Rect2(520,220,120,70), Rect2(780,200,120,70), Rect2(280,560,140,80), Rect2(540,540,120,80), Rect2(820,600,140,80), Rect2(200,860,160,80), Rect2(480,880,160,80), Rect2(800,880,160,80)]
+	var extension: Array[Rect2] = [Rect2(120,1510,100,85), Rect2(500,1580,130,75), Rect2(1080,1520,90,90), Rect2(650,1840,100,80)]
+	var actual: Array[Rect2] = []
+	for h: Dictionary in world.hazards:
+		if str(h.get("type", "")) != "poison":
+			return false
+		actual.append(h["rect"])
+	return actual == original + extension
+
 func run(m: Node) -> void:
 	main = m
 	Game.new_game("warrior")
@@ -132,7 +143,7 @@ func run(m: Node) -> void:
 		check("registered_ground_" + cls,
 			ground.visible and ground.texture.resource_path == "res://assets/art/Maps/shadowfen_boardwalk_ground.webp"
 			and ground.texture.get_size() == Vector2(2400, 2000) and ground.scale == Vector2(0.5, 0.5))
-		check("original_hazard_count_" + cls, main.world.hazards.size() == 9)
+		check("original_hazard_count_" + cls, exact_shadowfen_hazards(main.world))
 		main.player.global_position = Vector2(940, 610) # original planks at this exact point
 		clear_static_ticks()
 		check("legacy_plank_triggered_poison_" + cls, main.world.hazard_hits(main.player.body_rect(), 0.0).has("poison"))

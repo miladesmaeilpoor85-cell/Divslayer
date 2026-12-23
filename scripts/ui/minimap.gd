@@ -6,6 +6,7 @@ extends Control
 signal opened
 
 const PeaksGuide = preload("res://scripts/fx/peaks_ridge_guidance.gd")
+const ShadowfenGuide = preload("res://scripts/fx/shadowfen_nursery_guidance.gd")
 const ZabolGuide = preload("res://scripts/fx/zabol_expansion_guidance.gd")
 const VILLAGE_NORTH_HEIGHT := 650.0
 
@@ -87,6 +88,12 @@ static func draw_region(ci: CanvasItem, w: Node, box: Rect2, hero: Node) -> void
 		var south_image: Texture2D = south.texture if is_instance_valid(south) else null
 		var h: float = south.position.y if is_instance_valid(south) else VILLAGE_NORTH_HEIGHT
 		draw_split_village_ground(ci,north_image,south_image,w.size,box,Color(0.82,0.82,0.82),h)
+	elif ShadowfenGuide.expanded(w):
+		var south = w.get_node_or_null("GroundSouth")
+		var north_image: Texture2D = g.texture if is_instance_valid(g) else null
+		var south_image: Texture2D = south.texture if is_instance_valid(south) else null
+		# Same vertical fit as Zabol, but the old marsh is 1000px tall.
+		draw_split_village_ground(ci,north_image,south_image,w.size,box,Color(0.82,0.82,0.82),1000.0)
 	elif w.key=="peaks" and w.size.x>1150.0:
 		var east = w.get_node_or_null("GroundEast")
 		var west_image: Texture2D = g.texture if is_instance_valid(g) else null
@@ -117,6 +124,9 @@ static func draw_region(ci: CanvasItem, w: Node, box: Rect2, hero: Node) -> void
 			elif bool(vent["hot"]):color=Color(1.0,0.28,0.14,0.9)
 			ci.draw_rect(rect,color)
 			ci.draw_rect(rect,Color(0.91,0.82,0.68,0.9),false,0.8)
+	if ShadowfenGuide.bridge_open(w):
+		var bridge:Rect2=ShadowfenGuide.BRIDGE
+		ci.draw_rect(Rect2(o+bridge.position*k,bridge.size*k),Color(0.48,0.78,0.55,0.62))
 	var cp: Dictionary = Game.compass_point(w.key)
 	for a in w.get_tree().get_nodes_in_group("exits"):
 		if not a.is_inside_tree() or not w.is_ancestor_of(a):
@@ -161,7 +171,7 @@ static func draw_region(ci: CanvasItem, w: Node, box: Rect2, hero: Node) -> void
 		ci.draw_arc(lp,5.6,0,TAU,20,Color(0.48,0.95,0.91,0.95),1.4,true)
 	# Actual optional spring/valve actors receive a distinct cyan ring;
 	# the main boss/exit target still uses the canonical gold marker.
-	for station in PeaksGuide.stations(w):
+	for station in PeaksGuide.stations(w)+ShadowfenGuide.stations(w):
 		ci.draw_arc(o+station.global_position*k,5.6,0,TAU,20,Color(0.48,0.95,0.91,0.95),1.4,true)
 	if hero and is_instance_valid(hero) and hero.world == w:
 		var hp: Vector2 = o + (hero.global_position + Vector2(0, -17)) * k
