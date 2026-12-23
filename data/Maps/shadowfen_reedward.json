@@ -429,7 +429,7 @@
       "smoke": null
     },
     {
-      "sprite": "g_bush",
+      "sprite": "g_chenar",
       "x": 225,
       "y": 390,
       "sort": 390,
@@ -459,7 +459,7 @@
       "smoke": null
     },
     {
-      "sprite": "g_fern",
+      "sprite": "g_chenar",
       "x": 260,
       "y": 730,
       "sort": 730,
@@ -519,7 +519,7 @@
       "smoke": null
     },
     {
-      "sprite": "g_fern",
+      "sprite": "g_chenar",
       "x": 645,
       "y": 390,
       "sort": 390,
@@ -579,7 +579,7 @@
       "smoke": null
     },
     {
-      "sprite": "g_bush",
+      "sprite": "g_pomegranate",
       "x": 1100,
       "y": 190,
       "sort": 190,
@@ -609,7 +609,7 @@
       "smoke": null
     },
     {
-      "sprite": "g_fern",
+      "sprite": "g_chenar",
       "x": 930,
       "y": 395,
       "sort": 395,
@@ -639,7 +639,7 @@
       "smoke": null
     },
     {
-      "sprite": "g_fern",
+      "sprite": "g_pomegranate",
       "x": 1010,
       "y": 735,
       "sort": 735,

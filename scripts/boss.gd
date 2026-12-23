@@ -809,7 +809,7 @@ func _ai_colossus(dt: float, d: float, to: Vector2) -> void:
 			var offs := [-0.38, 0.0, 0.38]
 			for i in 3:
 				var aa: float = a + float(offs[i])
-				bfx.lane(o, o + Vector2.from_angle(aa) * 300.0, 34.0, 0.86 + i * 0.12, col, _fire_fissure.bind(v), self)
+				bfx.lane(o, o + Vector2.from_angle(aa) * 300.0, 34.0, 0.86 + i * 0.12, col, _fire_fissure.bind(v), self, true)
 			return
 		if d < 120.0 and _ready_move("stomp"):
 			_use("stomp", 3.4)
@@ -913,7 +913,7 @@ func _ai_matriarch(dt: float, d: float, to: Vector2) -> void:
 			var a := to.angle()
 			_use("tongue", 5.2)
 			busy = 0.88
-			bfx.lane(c, c + Vector2.from_angle(a) * 320.0, 30.0, 0.68, Color8(230, 90, 140), _fire_tongue.bind(a, c), self)
+			bfx.lane(c, c + Vector2.from_angle(a) * 320.0, 30.0, 0.68, Color8(230, 90, 140), _fire_tongue.bind(a, c), self, true)
 			return
 		if _ready_move("pool") and d < 400.0:
 			_use("pool", 7.0)
@@ -1221,7 +1221,7 @@ func _ai_wyrm(dt: float, d: float, to: Vector2) -> void:
 			var a2 := to.angle()
 			for k in [-0.4, 0.0, 0.4]:
 				var aa: float = a2 + k
-				bfx.lane(c, c + Vector2.from_angle(aa) * 430.0, 40.0, 0.7, col, _fire_gust.bind(aa), self)
+				bfx.lane(c, c + Vector2.from_angle(aa) * 430.0, 40.0, 0.7, col, _fire_gust.bind(aa), self, true)
 			return
 		if d > 160.0 and d < 440.0 and _ready_move("lunge"):
 			var a3 := to.angle()
@@ -1404,7 +1404,7 @@ func _zh_bite(side: float, sec: float, a := INF) -> void:
 	var from := center() + _zh_shoulder(side) + Vector2(0, box.y * 0.5)
 	var ang: float = a if a != INF else (bfx.pc() - from).angle() + side * 0.12
 	zh_strike[side] = {"a": ang, "t": 0.0, "hold": sec + 0.35, "fire": false}
-	bfx.lane(from, from + Vector2.from_angle(ang) * 270.0, 46.0, sec, ZH_COL, _fire_zh_bite.bind(side), self)
+	bfx.lane(from, from + Vector2.from_angle(ang) * 270.0, 46.0, sec, ZH_COL, _fire_zh_bite.bind(side), self, true)
 
 func _fire_zh_bite(t: Dictionary, side: float) -> void:
 	Sfx.play("whisper", 2.0)
@@ -1517,7 +1517,7 @@ func _ai_generic(dt: float, d: float, to: Vector2) -> void:
 				var shift: Vector2 = side * float(offset)
 				var lane_a: Vector2 = target - axis * 210.0 + shift
 				var lane_b: Vector2 = target + axis * 210.0 + shift
-				bfx.lane(lane_a, lane_b, 48.0, 0.9, Color8(255, 145, 54), _fire_anvil_furrow.bind(vol), self)
+				bfx.lane(lane_a, lane_b, 48.0, 0.9, Color8(255, 145, 54), _fire_anvil_furrow.bind(vol), self, true)
 			# The live story HUD owns this cue without the extra floating text and toast.
 			if not _is_story_pulad():
 				world.float_text(global_position + Vector2(0, -box.y - 20), Game.t("FORGE FURROWS!", "شیارهای آهنگری!"), Color(1.0, 0.62, 0.28), true)

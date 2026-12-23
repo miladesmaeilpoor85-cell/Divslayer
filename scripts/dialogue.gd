@@ -53,6 +53,10 @@ func _ready() -> void:
 	panel.anchor_right = 0.94
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
+	# The text's minimum height grows when a long localized prompt wraps.
+	# Keep the entire box above its bottom inset rather than extending below
+	# the display (including the irreversible New Game+ warning).
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.offset_top = -132
 	panel.offset_bottom = -12
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,6 +111,10 @@ func _ready() -> void:
 	arrow.size = Vector2(16, 12)
 	arrow.draw.connect(_draw_arrow)
 	add_child(arrow)
+	# Container minimum sizes settle after localization and a safe-area/scale
+	# change. Keep the name tab and scrollable choices attached to the actual
+	# grown panel, not the original 132-pixel anchor.
+	panel.item_rect_changed.connect(_place_tab)
 
 func open(who: String, ls: Array, sheet := "", page_ids := PackedInt32Array()) -> void:
 	if ls.is_empty():

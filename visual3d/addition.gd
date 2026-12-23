@@ -23,7 +23,18 @@ func _added(n):
 
 func _dress(ref):
  var p = ref.get_ref()
- if not is_instance_valid(p) or p.is_queued_for_deletion() or get_node("/root/Game").cls != "warrior": return
+ if not is_instance_valid(p) or p.is_queued_for_deletion() or not p.is_inside_tree(): return
+ # Main reparents the SAME hero on each map transition. node_added fires
+ # again on that re-entry, so reuse the already-live presentation instead
+ # of allocating another full SubViewport and 3D stage every time.
+ var existing = p.get_node_or_null("Pahlavan3D")
+ if get_node("/root/Game").cls != "warrior":
+  if is_instance_valid(existing):
+   p.remove_child(existing)
+   existing.queue_free()
+   if is_instance_valid(p.anim): p.anim.self_modulate.a=1
+  return
+ if is_instance_valid(existing): return
  var view = hero_view.new()
  view.name = "Pahlavan3D"
  view.figure = HERO.instantiate()

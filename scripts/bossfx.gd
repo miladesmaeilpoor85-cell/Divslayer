@@ -52,9 +52,13 @@ func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: 
 	counts["tele"] += 1
 	return t
 
-func lane(a: Vector2, b: Vector2, w: float, sec: float, rgb: Color, fire: Callable, en: Node = null) -> Dictionary:
+## Opt in for attacks whose impact calls in_lane(). Moving charges keep
+## their original motion-preview width, which is not the static hit shape.
+func lane(a: Vector2, b: Vector2, w: float, sec: float, rgb: Color, fire: Callable, en: Node = null, show_contact_pad := false) -> Dictionary:
 	var t := {"kind": "lane", "pos": a, "b": b, "w": w, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en, "done": false, "src": _src(en)}
-	if t["src"] == "crosswind":
+	if show_contact_pad:
+		t["show_contact_pad"] = true
+	if _uses_contact_lane_outline(t):
 		t["warning_outline"] = _crosswind_warning_outline(a.distance_to(b), _lane_warning_half_width(t))
 	tele.append(t)
 	counts["tele"] += 1
@@ -85,8 +89,13 @@ static func _lane_contact_radius(t: Dictionary) -> float:
 	return float(t["w"]) * 0.5 + 8.0
 
 
+static func _uses_contact_lane_outline(t: Dictionary) -> bool:
+	# Crosswind keeps its original exact outline even for legacy callers.
+	return bool(t.get("show_contact_pad", false)) or t.get("src") == "crosswind"
+
+
 static func _lane_warning_half_width(t: Dictionary) -> float:
-	if t.get("src") == "crosswind":
+	if _uses_contact_lane_outline(t):
 		return _lane_contact_radius(t)
 	return float(t["w"]) * 0.5
 
@@ -373,7 +382,7 @@ func _draw() -> void:
 				var w := radius * 2.0
 				var span := a.distance_to(b)
 				draw_set_transform(a, (b - a).angle())
-				if t.get("src") == "crosswind":
+				if _uses_contact_lane_outline(t):
 					# The hit shape also extends past the two lane endpoints.
 					var boundary: PackedVector2Array = t["warning_outline"]
 					var border := Color(c, 0.4 + 0.4 * k)
@@ -386,7 +395,7 @@ func _draw() -> void:
 						var x0 := span * i / steps
 						draw_rect(Rect2(x0, -radius, span / steps, w), Color(c, 0.30 - 0.22 * float(i) / steps))
 				draw_rect(Rect2(0, -radius, span * k, w), Color(c, 0.14))
-				if t.get("src") != "crosswind":
+				if not _uses_contact_lane_outline(t):
 					draw_rect(Rect2(0, -radius, span, w), Color(c, 0.4 + 0.4 * k), false, 1.5)
 				var off := fmod(clock * 166.0, 26.0)
 				var d := off
