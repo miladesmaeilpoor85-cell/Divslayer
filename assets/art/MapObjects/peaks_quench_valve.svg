@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+ <title>Old copper cooling valve</title>
+ <!-- Local project artwork: no water, state or collision is implied. -->
+ <path d="M22 76L36 66H68L83 75L83 87L65 95H25L12 87L12 81Z" fill="#262222" stroke="#171617" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M12 81L32 72H68L83 75L65 86H25Z" fill="#68635a" stroke="#322c29" stroke-width="2.5" stroke-linejoin="round"/>
+ <path d="M25 86H65L65 95H25Z" fill="#47433d"/>
+ <path d="M42 45H55V69H71V79H30V69H42Z" fill="#684633" stroke="#2e2221" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M45 51V72H68" fill="none" stroke="#e1a56a" stroke-width="3" stroke-linecap="round"/>
+ <path d="M34 69H61V79H34Z" fill="#806045" stroke="#322421" stroke-width="3"/>
+ <ellipse cx="48" cy="31" rx="26" ry="25" fill="#30231e" stroke="#161515" stroke-width="3"/>
+ <ellipse cx="48" cy="31" rx="22" ry="21" fill="#382922" stroke="#b87746" stroke-width="7"/>
+ <ellipse cx="48" cy="29" rx="22" ry="21" fill="none" stroke="#efaf6d" stroke-width="3"/>
+ <path d="M48 13V49M30 31H66M35 18L61 44M61 18L35 44" fill="none" stroke="#251d1c" stroke-width="7" stroke-linecap="round"/>
+ <path d="M48 13V49M30 31H66M35 18L61 44M61 18L35 44" fill="none" stroke="#c68e58" stroke-width="4" stroke-linecap="round"/>
+ <path d="M43 24L53 24L58 31L53 39H43L38 31Z" fill="#d3a66f" stroke="#403025" stroke-width="3"/>
+ <path d="M43 26H51" stroke="#fbe1aa" stroke-width="2.5" stroke-linecap="round"/>
+ <circle cx="31" cy="17" r="2" fill="#ffe1a0"/><circle cx="65" cy="18" r="2" fill="#ffe1a0"/>
+</svg>

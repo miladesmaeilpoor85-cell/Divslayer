@@ -1,7 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="Texture2D" path="res://assets/art/Maps/peaks_ground.svg" id="2_ground"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/peaks_east_ridge_ground.webp" id="3_east"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/peaks_east_approach.webp" id="4_east_apron"]
 
 [node name="World_peaks" type="Node2D"]
 script = ExtResource("1_world")
@@ -12,6 +14,18 @@ scene_data_path = "res://data/Maps/peaks.json"
 z_index = -10
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("2_ground")
+centered = false
+
+[node name="GroundEast" type="Sprite2D" parent="."]
+z_index = -9
+position = Vector2(1150, 0)
+texture = ExtResource("3_east")
+centered = false
+
+[node name="GroundEastApproach" type="Sprite2D" parent="."]
+z_index = -9
+position = Vector2(970, 215)
+texture = ExtResource("4_east_apron")
 centered = false
 
 [node name="EntryFeet" type="Marker2D" parent="."]

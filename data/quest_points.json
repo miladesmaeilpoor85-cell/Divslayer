@@ -452,5 +452,27 @@
       "text_en": "The House of Measures.",
       "text_fa": "خانهٔ ترازو."
     }
+  ],
+  "peaks": [
+    {
+      "id": "peaks_quench_spring",
+      "kind": "peaks_quench",
+      "x": 2080,
+      "y": 475,
+      "title_en": "Cold spring",
+      "title_fa": "چشمهٔ سرد",
+      "text_en": "Open the King's cold-water channel. Return to the arena valve.",
+      "text_fa": "آب سرد را در جوی شاه رها کن؛ سپس به شیر میدان نبرد بازگرد."
+    },
+    {
+      "id": "peaks_quench_valve",
+      "kind": "peaks_quench",
+      "x": 820,
+      "y": 190,
+      "title_en": "Cooling valve",
+      "title_fa": "شیر آب سرد",
+      "text_en": "Draw the armoured King near, then release the cold water once during this battle.",
+      "text_fa": "شاه زره‌پوش را نزدیک کن؛ سپس یک بار در این نبرد آب سرد را رها کن."
+    }
   ]
 }

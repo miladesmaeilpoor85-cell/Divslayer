@@ -584,7 +584,7 @@ func elite_chance() -> float:
 
 ## the story begins again: the hero keeps his level, gear, gold, skills, talents, sigils and forge; the quests, the
 ## bosses, the Toll, chapter 2 and the things lying about the maps come back. Achievements and looks are the profile's.
-const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "c4", "picked"]
+const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "c4", "picked", "peaks_quench"]
 
 func start_ng() -> void:
 	# Preserve previously earned finite stock before the old chapter keys reset.
@@ -714,6 +714,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key=="peaks" and point.get("kind")=="peaks_quench":
+		return peaks_quench_available(point_id)
 	if map_key=="village" and point.get("kind")=="zabol_measures":
 		return _measures_point_available(point_id)
 	if map_key == "dungeon" and point.get("kind") == "crypt_reliquary":
@@ -748,6 +750,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key=="peaks" and point.get("kind")=="peaks_quench":
+		return _peaks_quench_interact(point_id,title)
 	if map_key=="village" and point.get("kind")=="zabol_measures":
 		return _measures_interact(point_id,title,message)
 	if map_key == "dungeon" and point.get("kind") == "crypt_reliquary":
@@ -1203,6 +1207,46 @@ func _roadward_interact(id: String,title: String,message: String) -> Dictionary:
 # Optional post-forge heat circuit, never a campaign/navigation objective.
 const BELLOWS_START := [4,2,0]
 const BELLOWS_TARGET := [2,2,2]
+
+func peaks_quench_open() -> bool:
+	return rush.is_empty() and not bool(get("rehearsal")) and q(2)=="active" and not is_defeated("boss2")
+
+func peaks_quench_charged() -> bool:
+	return state.get("peaks_quench", false) == true
+
+func peaks_quench_available(id: String) -> bool:
+	if not peaks_quench_open():
+		return false
+	return id=="peaks_quench_spring" or (id=="peaks_quench_valve" and peaks_quench_charged())
+
+func _peaks_quench_interact(id: String, title: String) -> Dictionary:
+	var hero := get_tree().get_first_node_in_group("player")
+	var point := quest_point_definition("peaks",id)
+	if not peaks_quench_available(id) or not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key!="peaks" or state.get("map","")!="peaks" or not is_instance_valid(hero.world.peaks_quench) or point.is_empty() or hero.global_position.distance_to(Vector2(float(point["x"]),float(point["y"])))>=52.0:
+		return {}
+	var result: Dictionary={"title":title,"peaks_quench_toast":true,"advanced":false}
+	if id=="peaks_quench_valve":
+		result.merge(hero.world.peaks_quench.release_water(hero),true)
+		return result
+	if peaks_quench_charged():
+		result["text"]=t("The channel is flowing. Return to the arena valve.","آب در جوی روان است؛ به شیر میدان نبرد بازگرد.")
+		return result
+	var previous: Dictionary={}
+	for k: String in ["peaks_quench","x","y"]:
+		if state.has(k): previous[k]=state[k]
+	state["peaks_quench"]=true
+	state["x"]=hero.global_position.x
+	state["y"]=hero.global_position.y
+	if not try_save_game():
+		for k: String in ["peaks_quench","x","y"]:
+			if previous.has(k): state[k]=previous[k]
+			else: state.erase(k)
+		result["text"]=t("Could not save. Try the spring again.","ذخیره نشد؛ دوباره چشمه را فعال کن.")
+		return result
+	stats_changed.emit()
+	result["advanced"]=true
+	result["text"]=t("Channel opened! The arena valve can cool the King.","جوی گشوده شد! شیر میدان می‌تواند شاه را خنک کند.")
+	return result
 
 func bellows_open() -> bool:
 	return brann()=="done" and is_defeated("anvilward") and is_defeated("ignarok") and fight.is_empty() and rush.is_empty() and not bool(get("rehearsal"))

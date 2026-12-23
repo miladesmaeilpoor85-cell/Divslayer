@@ -561,6 +561,9 @@ func _on_interact(npc: Node) -> void:
 					hud.toast(str(result["text"]),"check" if bool(result.get("advanced",false)) else "lock")
 			elif bool(result.get("bellows_reset_choice", false)):
 				_open_bellows_reset(title, str(result.get("text", "")))
+			elif bool(result.get("peaks_quench_toast", false)):
+				hud.toast(str(result.get("text","")),"check" if bool(result.get("advanced",false)) else "lock")
+				if bool(result.get("advanced",false)): Sfx.play("quest",-6.0)
 			elif bool(result.get("bellows_toast", false)):
 				var advanced: bool=bool(result.get("advanced",false))
 				hud.toast(str(result.get("text","")),"check" if advanced else "lock")

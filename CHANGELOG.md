@@ -4,6 +4,13 @@
 
 # Divslayer / دیوکش (Godot; formerly Ember & Iron) — changes
 
+## Unreleased — Ashen Peaks: the cold spring (چشمهٔ سرد قله‌های خاکستر)
+- Expand the existing story region from 1150×920 to 2250×920 while preserving the original arrival, encounters and seven exit anchors. The timed cinder bridge and wider quarry with three new opponents converge at the cold spring.
+- Optional preparation opens a channel to a real arena valve. Lure the engaged King near it to vent his armour once per fight, with no free damage, loot or quest completion. The original direct battle remains available.
+- Keep the King at his original home until the story encounter is engaged; close only the two new ridge connections during the fight. Boss Rush and rehearsal retain the original arena dimensions and encounter contents.
+- Add separate spring, valve and controller scenes, reusable CC0-composite terrain, a dedicated valve illustration and live minimap vent phases. The main objective stays canonical and the compass offers a dry return route.
+- Native regression checks cover route geometry, actual touch interactions, persistence, original map/scene identity and the cooling opportunity. Android gameplay and rendered-phone performance are not yet verified for this change.
+
 ## Class ultimate visual polish
 - Add a grounded bronze ignition cue to Warrior Whirlwind and a lapis/amber ritual cue to Mage Arcane Tempest.
 - Give Rogue Shadow Dance a directional emerald afterimage and paired-dagger contact response; add a third solar pulse and upward sparks to Paladin Farr Smite.

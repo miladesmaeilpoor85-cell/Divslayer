@@ -28,6 +28,7 @@ const VALE_BANK_WEST := Vector2(294.0, 474.0)
 # The Wyrm Door remains the minimap target.
 const HERO_ARROW_RISE := 17.0
 const QarenGuide = preload("res://scripts/fx/qaren_guidance.gd")
+const PeaksGuide = preload("res://scripts/fx/peaks_ridge_guidance.gd")
 const ZabolGuide = preload("res://scripts/fx/zabol_expansion_guidance.gd")
 const SANCTUM_WYRM_LANE_X := 760.0
 const SANCTUM_WYRM_LANE_TOP := Vector2(760.0, 159.0)
@@ -46,6 +47,7 @@ var _reliquary_egress := false
 var _display_kind := ""
 var local_escort_point := {}
 var local_measures_point := {}
+var _peaks_returning := false
 var _zabol_returning := false
 var _zabol_return_target := ""
 
@@ -740,6 +742,13 @@ func _process(dt: float) -> void:
 		zabol_route = _zabol_returning or not local_measures_point.is_empty() or str(display.get("to",""))=="zabol_caravanserai"
 	else:
 		_zabol_returning = false
+	if PeaksGuide.expanded(world) and is_instance_valid(p) and p.world==world:
+		if p.global_position.x>=1180.0:
+			_peaks_returning=true
+		elif _peaks_returning and (display.is_empty() or p.global_position.distance_to(display.get("pos",p.global_position))<45.0):
+			_peaks_returning=false
+	else:
+		_peaks_returning=false
 	_display_kind = str(display.get("kind", ""))
 	var want := 0.0
 	if p != null and p.world == world and not p.dead and not display.is_empty() and Game.fight.is_empty() and int(Game.settings.get("compass", 1)) == 1:
@@ -749,6 +758,8 @@ func _process(dt: float) -> void:
 			guide = QarenGuide.heading(p.global_position,local_escort_point["guide_goal"]) if bool(local_escort_point["guide_show"]) else c
 		elif zabol_route:
 			guide = ZabolGuide.heading(p.global_position,display)
+		elif _peaks_returning:
+			guide = PeaksGuide.heading(p.global_position,display)
 		var to: Vector2 = guide - c
 		var d := to.length()
 		var vp := get_viewport()
@@ -757,7 +768,7 @@ func _process(dt: float) -> void:
 		var on_screen := Rect2(Vector2(40, 40), vp.get_visible_rect().size - Vector2(80, 80)).has_point(sp)
 		if not local_escort_point.is_empty():
 			want = 1.0 if bool(local_escort_point["guide_show"]) and d > 3.0 else 0.0
-		elif zabol_route:
+		elif zabol_route or _peaks_returning:
 			var distance: float = p.global_position.distance_to(display.get("guide_feet",display["pos"]))
 			want = 1.0 if d > 3.0 and (distance > 42.0 or bool(display["exit"])) else 0.0
 		elif display["exit"]:

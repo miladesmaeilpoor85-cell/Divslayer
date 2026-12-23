@@ -37,6 +37,8 @@ const ReliquaryScene = preload("res://scenes/stages/controllers/crypt_reliquary.
 var reliquary: Node = null
 const QarenEvacScene = preload("res://scenes/stages/controllers/qaren_evacuation.tscn")
 var qaren_evac: Node = null
+const PeaksQuenchScene = preload("res://scenes/stages/controllers/peaks_quench.tscn")
+var peaks_quench: Node = null
 const MeasuresScene = preload("res://scenes/stages/controllers/zabol_measures.tscn")
 var measures: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
@@ -124,6 +126,14 @@ func build(map_key: String) -> void:
 	name = "World_" + map_key
 	var md: Dictionary = Game.map_data(map_key) if scene_data_path.is_empty() else Game._json(scene_data_path)
 	data = md.get("data", {}).duplicate()
+	if key=="peaks" and (rush or Game.rehearsal):
+		# Memory and practice encounters retain the original arena, not the story ridge.
+		data["w"]=1150
+		for field: String in ["walls","hazards","chLava","enemySpawns"]:
+			data[field]=_arr(data.get(field)).filter(func(entry):return not bool(entry.get("peaksEast",false)))
+		for name_east: String in ["GroundEast","GroundEastApproach"]:
+			var east := get_node_or_null(name_east) as Sprite2D
+			if east: east.hide()
 	size = Vector2(float(data.get("w", 1000)), float(data.get("h", 800)))
 	configure_wind_zones(data.get("windGusts", []))
 	if not wind_zones.is_empty():
@@ -207,6 +217,12 @@ func build(map_key: String) -> void:
 	for g in _arr(md.get("grass")):
 		grass.append(Rect2(float(g["x"]), float(g["y"]), float(g["w"]), float(g["h"])))
 	for o in md.get("objects", []):
+		# The former map edge had non-solid decorative rocks across the new connections.
+		# Keep them unchanged in the isolated memory/practice arena.
+		if key=="peaks" and not rush and not Game.rehearsal and float(o.get("x",0))>1120.0:
+			var oy:=float(o.get("y",0))
+			if (oy>160.0 and oy<420.0) or (oy>720.0 and oy<850.0):
+				continue
 		# Two inherited non-solid barrels covered the actual old recess.
 		# Move only these to clear nearby feet when its real room is enabled.
 		if key=="dungeon" and not rush and Game.reliquary_open_available() and str(o.get("sprite",""))=="barrel_58":
@@ -275,6 +291,12 @@ func build(map_key: String) -> void:
 		_ch2_sanctum()
 	if key == "peaks" and not rush:
 		_ch3_rubble()
+		if not Game.rehearsal:
+			peaks_quench=PeaksQuenchScene.instantiate()
+			add_child(peaks_quench)
+			peaks_quench.setup(self)
+			if Game.peaks_quench_open() and not Game.peaks_quench_charged():
+				tip("peaks_quench","Optional: find the cold spring on the eastern ridge before approaching the King.","اختیاری: پیش از نزدیک شدن به شاه، چشمهٔ سرد را در یال شرقی پیدا کن.")
 	if key == "damavand" and not rush:
 		_ch3_damavand()
 		if not Game.rehearsal and Game.Ch3.road_open():
@@ -509,7 +531,7 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 	if to == "peaks" and Game.q(2) == "not_started":
 		message.emit(Game.t("A searing seal blocks the eastern path.\n(Zal may know more)", "مهری سوزان راه شرق را بسته است.\n(شاید زال چیزی بداند)"))
 		Sfx.play("latch")
-		var back: Vector2 = (b.global_position - Vector2(size.x * 0.5, size.y * 0.5)).normalized()
+		var back: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, size.y * 0.5)).normalized()
 		b.global_position -= back * 40.0
 		return
 	if to == "emberforge" and not Game.brann_key():
@@ -528,7 +550,7 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 		message.emit(blk)
 		Sfx.play("latch")
 		Sfx.play("ice", -8.0)
-		var back2: Vector2 = (b.global_position - Vector2(size.x * 0.5, size.y * 0.5)).normalized()
+		var back2: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, size.y * 0.5)).normalized()
 		b.global_position -= back2 * 40.0
 		return
 	# The north gallery is farther than the old local arena-radius guard.
@@ -559,7 +581,7 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 				and bo.center().distance_to(b.global_position) < 400.0:
 			message.emit(Game.t("%s bars the way — the fight is not over." % Game.boss_name(bo.type), "%s راه را بسته — نبرد تمام نشده." % Game.boss_name(bo.type)))
 			Sfx.play("latch")
-			var back3: Vector2 = (b.global_position - Vector2(size.x * 0.5, size.y * 0.5)).normalized()
+			var back3: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, size.y * 0.5)).normalized()
 			b.global_position -= back3 * 40.0
 			return
 	exits_armed = false
@@ -601,6 +623,18 @@ func _draw_apron(ap: Node2D, tex: Texture2D, gs: float) -> void:
 						ap.draw_texture_rect_region(tile.texture,south,Rect2((south.position-Vector2(0,650))*sg,south.size*sg))
 					else:
 						ap.draw_rect(south,Color(0.13,0.10,0.08))
+			elif key=="peaks" and w>1150.0:
+				var west:=r.intersection(Rect2(0,0,1150,h))
+				var east:=r.intersection(Rect2(1150,0,w-1150,h))
+				if west.has_area():
+					ap.draw_texture_rect_region(tex,west,Rect2(west.position*g,west.size*g))
+				if east.has_area():
+					var tile:=get_node_or_null("GroundEast") as Sprite2D
+					if is_instance_valid(tile) and tile.texture!=null:
+						var eg:=1.0/maxf(tile.scale.x,0.0001)
+						ap.draw_texture_rect_region(tile.texture,east,Rect2((east.position-Vector2(1150,0))*eg,east.size*eg))
+					else:
+						ap.draw_rect(east,Color(0.13,0.10,0.08))
 			else:
 				ap.draw_texture_rect_region(tex, r, Rect2(r.position * g, r.size * g))
 		ap.draw_set_transform(Vector2.ZERO)
@@ -736,6 +770,7 @@ func _refresh_quest_points() -> void:
 	if rush or ysort == null or not is_instance_valid(ysort) or is_queued_for_deletion():
 		return
 	for point in Game.quest_points_for_map(key):
+		if point.get("kind")=="peaks_quench" and not is_instance_valid(peaks_quench):continue
 		if point.get("kind")=="zabol_measures" and not is_instance_valid(measures):continue
 		var point_id := str(point.get("id", ""))
 		if point_id == "":

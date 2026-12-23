@@ -131,6 +131,7 @@ func _after_setup() -> void:
 	add_child(over)
 	if type == "boss2":
 		heat = 100.0
+		if _is_story_king(): armor = true
 		cd["erupt"] = 9.0
 	if type == "arbiter":
 		burn_bonus = 1.3
@@ -318,8 +319,23 @@ func _is_story_zahhak() -> bool:
 func _is_story_gale_warden() -> bool:
 	return type == "alborzwarden" and world.key == "alborz_eyrie" and not Game.rehearsal and Game.rush.is_empty()
 
+func _is_story_king() -> bool:
+	return type=="boss2" and world.key=="peaks" and not Game.rehearsal and Game.rush.is_empty()
+
+func release_cold_water() -> bool:
+	# The live King alone owns native heat, armour and eruption timing.
+	if not _is_story_king() or dead or not engaged or heat<=25.0 or vent>0.0:
+		return false
+	vent=5.0
+	heat=0.0
+	armor=false
+	over.queue_redraw()
+	return true
+
 func _wait_for_story_approach() -> bool:
 	match type:
+		"boss2":
+			return _is_story_king()
 		"arbiter":
 			return _is_story_arbiter()
 		"glaciertitan":
@@ -461,9 +477,10 @@ func _physics_process(dt: float) -> void:
 		var in_lair: bool = (not story_arzhang or p.global_position.y >= ARZHANG_ARENA_NORTH_EDGE) \
 			and (not story_wyrm or p.global_position.y >= WYRM_LAIR_NORTH_EDGE) \
 			and (not story_zahhak or p.global_position.y >= ZAHHAK_LAIR_NORTH_EDGE) \
-			and (not story_gale or p.global_position.x >= GALE_ARENA_WEST_EDGE)
+			and (not story_gale or p.global_position.x >= GALE_ARENA_WEST_EDGE) \
+			and (not _is_story_king() or p.global_position.x < 1120.0)
 		var in_range: bool = (p.global_position + Vector2(0, -17)).distance_to(center()) < radius
-		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale or story_puladvand)
+		var took_hit := hp < max_hp and (sanctum_arbiter or _is_story_akvan() or _is_story_kondrow() or story_wyrm or story_zahhak or story_gale or story_puladvand or _is_story_king())
 		if in_lair and (in_range or took_hit):
 			_engage()
 			if (story_arzhang or story_wyrm or story_zahhak or story_puladvand) and get_tree().paused:
