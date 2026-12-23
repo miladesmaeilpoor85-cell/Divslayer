@@ -182,7 +182,9 @@ func track_key() -> String:
 		return "boss_" + boss_type if boss_type != "" and has_track("boss_" + boss_type) else "boss"
 	if region.begins_with("shrine_"):
 		return "shrine"
-	return region
+	# Regions sharing one available recording also share its deck and resume state.
+	var shared_key := str(TRACK_ALIAS.get(region, region))
+	return shared_key if shared_key != region and has_track(shared_key) else region
 
 func has_track(k: String) -> bool:
 	return _track(k) != null

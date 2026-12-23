@@ -257,6 +257,17 @@ func _v017(mus, sfx) -> void:
 	check("region_change_crossfades", mus.playing == "shrine" and playing_decks(mus) == 2, playing_decks(mus))
 	await frames(200)
 	check("region_change_done", playing_decks(mus) == 1)
+	# Alborz maps borrow Peaks: changing map must not restart the same recording.
+	mus.play_region("peaks")
+	await frames(200)
+	var peaks_deck: int = mus._active
+	var peaks_stream: AudioStream = mus.decks[peaks_deck].stream
+	for alias_region in ["alborz", "alborz_eyrie", "peaks"]:
+		mus.play_region(alias_region)
+		await frames(5)
+		check("shared_peaks_music_continues_" + alias_region,
+			mus.region == alias_region and mus.track_key() == "peaks" and mus.playing == "peaks"
+			and mus._active == peaks_deck and mus.decks[mus._active].stream == peaks_stream and playing_decks(mus) == 1)
 	# a resume is forgotten after a while
 	mus._resume["forest"] = [30.0, 0.05]
 	await frames(6)
