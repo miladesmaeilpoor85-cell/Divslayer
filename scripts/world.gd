@@ -16,6 +16,7 @@ signal lore(title: String, lines: Array)           # (v0.19) a text to read
 signal journal_page_found(index: int)
 signal lore_sheet(title: String, lines: Array, sheet: String)   # (v0.24) the same, with the speaker's portrait
 
+const QuestStageScenes = preload("res://scripts/quest_stage_scene_registry.gd")
 const Sheets = preload("res://scripts/sheets.gd")
 const Toll = preload("res://scripts/toll.gd")
 const Trial = preload("res://scripts/trial.gd")
@@ -678,7 +679,7 @@ func _update_markers() -> void:
 
 ## Spawn and refresh map-authored story points. They join the same proximity interaction system as NPCs.
 func _refresh_quest_points() -> void:
-	if rush or ysort == null or not is_instance_valid(ysort):
+	if rush or ysort == null or not is_instance_valid(ysort) or is_queued_for_deletion():
 		return
 	for point in Game.quest_points_for_map(key):
 		var point_id := str(point.get("id", ""))
@@ -700,47 +701,14 @@ func _refresh_quest_points() -> void:
 				node.remove_from_group("npcs")
 
 func _spawn_quest_point(point: Dictionary) -> Node2D:
-	var point_id := str(point.get("id", ""))
-	var node := Node2D.new()
-	node.name = "QuestPoint_" + point_id
-	node.position = Vector2(float(point.get("x", 0)), float(point.get("y", 0)))
-	node.add_to_group("quest_points")
-	node.add_to_group("npcs")
-	node.set_meta("id", "quest_point")
-	node.set_meta("point_id", point_id)
-	node.set_meta("name_en", str(point.get("title_en", "Story clue")))
-	node.set_meta("title_fa", str(point.get("title_fa", "نشانهٔ داستانی")))
-	node.set_meta("map_key", key)
-	var glyph := Node2D.new()
-	glyph.name = "QuestGlyph"
-	glyph.position = Vector2(0, -18)
-	glyph.z_index = 4
-	glyph.draw.connect(_draw_wolf_trail_point.bind(glyph, point_id) if point.get("kind") == "hom_wolf_trail" else _draw_quest_point.bind(glyph))
-	node.add_child(glyph)
-	var label := Label.new()
-	label.name = "NamePlate"
-	label.text = Game.t(str(point.get("title_en", point_id)), str(point.get("title_fa", point_id)))
-	label.add_theme_font_override("font", UI.font_bold)
-	label.add_theme_font_size_override("font_size", 11)
-	label.add_theme_color_override("font_color", Color(1, 0.9, 0.64))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	label.add_theme_constant_override("outline_size", 3)
-	label.add_theme_stylebox_override("normal", UI.box(Color(0.06, 0.04, 0.03, 0.55), Color(UI.GOLD, 0.35), 1, 7, 6))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	node.add_child(label)
-	label.reset_size()
-	label.position = Vector2(-label.size.x * 0.5, -62)
-	var hint := Node2D.new()
-	hint.name = "TalkHint"
-	hint.position = Vector2(0, -48)
-	hint.z_index = 5
-	hint.visible = false
-	hint.draw.connect(_draw_talk_hint.bind(hint))
-	node.add_child(hint)
-	_talk_hints.append(hint)
-	Fx.shadow_for(node, 22, 12, 0.28)
+	var node := QuestStageScenes.instantiate_point(key, point)
+	if node == null:
+		return null
+	_talk_hints.append(node.get_node("TalkHint"))
 	if not Game.lang_changed.is_connected(_relabel_all):
 		Game.lang_changed.connect(_relabel_all)
+	# Individual scenes stay direct children of the shared YSort. Grouping
+	# them into a nested map scene would change actor depth and label layout.
 	ysort.add_child(node)
 	stats["quest_points"] += 1
 	stats["npcs"] += 1
@@ -780,29 +748,6 @@ func layout_quest_point_labels(pad: Control) -> void:
 				found = true
 				break
 		plate.visible = found
-
-func _draw_quest_point(glyph: Node2D) -> void:
-	var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 280.0)
-	glyph.draw_circle(Vector2(0, 1.5), 12.0, Color(0, 0, 0, 0.4))
-	glyph.draw_circle(Vector2.ZERO, 10.5, Color(0.14, 0.09, 0.05, 0.95))
-	glyph.draw_arc(Vector2.ZERO, 10.5, 0.0, TAU, 32, Color(UI.GOLD, pulse), 2.0, true)
-	glyph.draw_colored_polygon(PackedVector2Array([Vector2(0, -6), Vector2(5, 0), Vector2(0, 6), Vector2(-5, 0)]), Color(UI.GOLD_HI, pulse))
-
-## The choice reads in shape and text even in reduced FX or monochrome.
-func _draw_wolf_trail_point(glyph: Node2D, id: String) -> void:
-	var ink := Color8(235, 238, 222)
-	glyph.draw_circle(Vector2.ZERO, 12.0, Color8(35, 41, 46, 235))
-	if id == "hom_bank_cairn":
-		for row in 3:
-			var width := 15.0 - 4.0 * float(row)
-			glyph.draw_rect(Rect2(-width * 0.5, 6.0 - 5.0 * row, width, 3.0), ink)
-		return
-	glyph.draw_circle(Vector2(0, 3), 4.8, ink, true, -1.0, true)
-	for x in [-6.0, -2.0, 2.0, 6.0]:
-		var y := -3.0 - (1.0 if absf(x) < 3.0 else 0.0)
-		glyph.draw_circle(Vector2(x, y), 1.75, ink, true, -1.0, true)
-		if id == "hom_tracks_fresh":
-			glyph.draw_line(Vector2(x, y - 1.0), Vector2(x, y - 4.0), ink, 1.1, true)
 
 ## Once an inscription unlocks the encounter, create the existing boss at its authored map spawn.
 func _ensure_q1_boss() -> void:

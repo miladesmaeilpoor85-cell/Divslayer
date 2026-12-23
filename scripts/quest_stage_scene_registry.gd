@@ -1,0 +1,63 @@
+extends RefCounted
+## Only for data-defined shared-location stages. Each available story point
+## gets its actual authored scene, without reloading the region or copying
+## the global quest state. No scene is loaded for an unavailable point.
+const SCENES := {
+	"forest/forest_wagon": "res://scenes/stages/q1_forest_clues/forest_wagon.tscn",
+	"forest/forest_banner": "res://scenes/stages/q1_forest_clues/forest_banner.tscn",
+	"forest/forest_stone": "res://scenes/stages/q1_forest_clues/forest_stone.tscn",
+	"dungeon/crypt_inscription": "res://scenes/stages/q1_crypt_inscription/crypt_inscription.tscn",
+	"frostvale/hom_tracks_old": "res://scenes/stages/hom_wolf_trail/hom_tracks_old.tscn",
+	"frostvale/hom_tracks_fresh": "res://scenes/stages/hom_wolf_trail/hom_tracks_fresh.tscn",
+	"frostvale/hom_bank_cairn": "res://scenes/stages/hom_wolf_trail/hom_bank_cairn.tscn",
+	"forest_glen/glen_fork": "res://scenes/stages/deep_grove/glen_fork.tscn",
+	"forest_glen/glen_north": "res://scenes/stages/deep_grove/glen_north.tscn",
+	"forest_glen/glen_south": "res://scenes/stages/deep_grove/glen_south.tscn",
+	"forest_glen/glen_refuge": "res://scenes/stages/deep_grove/glen_refuge.tscn",
+	"zabol_caravanserai/caravan_merchant": "res://scenes/stages/caravan_fund/caravan_merchant.tscn",
+	"zabol_caravanserai/caravan_porter": "res://scenes/stages/caravan_fund/caravan_porter.tscn",
+	"zabol_caravanserai/caravan_steward": "res://scenes/stages/caravan_fund/caravan_steward.tscn",
+	"zabol_caravanserai/caravan_provisions": "res://scenes/stages/caravan_fund/caravan_provisions.tscn",
+	"zabol_caravanserai/caravan_contract": "res://scenes/stages/caravan_fund/caravan_contract.tscn",
+}
+
+## Stable presentation grouping only; these strings are not new save keys.
+static func stage_id(point: Dictionary) -> String:
+	var quest_id := str(point.get("quest_id", ""))
+	if not quest_id.is_empty():
+		return quest_id + "/" + str(point.get("step", ""))
+	if point.get("kind") == "hom_wolf_trail":
+		return "hom/" + str(point.get("step", ""))
+	match str(point.get("id", "")):
+		"glen_fork": return "glen/fork"
+		"glen_north", "glen_south": return "glen/choose"
+		"glen_refuge": return "glen/refuge"
+		"caravan_merchant", "caravan_porter": return "caravan/listen"
+		"caravan_steward": return "caravan/decision"
+		"caravan_provisions", "caravan_contract": return "caravan/settlement"
+	return ""
+
+static func scene_path(map_key: String, point_id: String) -> String:
+	return str(SCENES.get(map_key + "/" + point_id, ""))
+
+## Factory also enforces exact data/scene alignment. New story points must
+## supply real scenes; silently spawning a generic marker would hide drift.
+static func instantiate_point(map_key: String, point: Dictionary) -> Node2D:
+	var point_id := str(point.get("id", ""))
+	var path := scene_path(map_key, point_id)
+	if path.is_empty():
+		push_error("Missing stage scene: " + map_key + "/" + point_id)
+		return null
+	var packed := ResourceLoader.load(path, "PackedScene") as PackedScene
+	if packed == null:
+		push_error("Could not load stage scene: " + path)
+		return null
+	var node := packed.instantiate() as Node2D
+	if node == null:
+		push_error("Invalid stage scene root: " + path)
+		return null
+	if not node.has_method("prepare_stage") or node.get("stage_key") != stage_id(point) or not node.prepare_stage(map_key, point):
+		push_error("Stage scene disagrees with quest point data: " + path)
+		node.free()
+		return null
+	return node
