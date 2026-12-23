@@ -212,5 +212,17 @@
       "text_en": "Help the porters carry a crate via the weighing pad. Leaving the district or talking here again returns the cargo to its starting place.",
       "text_fa": "به باربران کمک کن صندوق را از روی جایگاه توزین ببرند. خروج از کاروانسرا یا گفت‌وگوی دوباره با این تابلو، بار را به جای آغاز برمی‌گرداند."
     }
+  ],
+  "shadowfen_reedward": [
+    {
+      "id": "reedward_seal",
+      "kind": "reedward_seal",
+      "x": 1080,
+      "y": 500,
+      "title_en": "Reedward Seal",
+      "title_fa": "مهر نی‌زار",
+      "text_en": "The poison channels have fallen quiet. Return safely to Shadowfen. Reward: 10 gold and a healing potion.",
+      "text_fa": "آبراه‌های زهرآگین آرام شدند. ایمن به مرداب بازگرد. پاداش: ده سکه و یک معجون درمانی."
+    }
   ]
 }

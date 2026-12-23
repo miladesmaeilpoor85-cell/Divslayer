@@ -708,6 +708,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "shadowfen_reedward" and point_id == "reedward_seal":
+		return not reedward_sealed()
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_relay":
 		return caravan_fund()["claimed"] and caravan_relay_state() != "done"
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_fund":
@@ -730,6 +732,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "shadowfen_reedward" and point_id == "reedward_seal":
+		return _reedward_interact(title, message)
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_relay":
 		return _caravan_relay_interact(point_id, title, message)
 	if map_key == "zabol_caravanserai" and point.get("kind") == "caravan_fund":
@@ -889,6 +893,61 @@ func caravan_commit_choice(choice: String) -> bool:
 	var fund := caravan_fund()
 	fund["choice"] = choice
 	return _caravan_save(fund)
+
+# Optional timed traversal. No migration or campaign dependency.
+func reedward_sealed() -> bool:
+	return state.get("reedward_sealed", false) == true
+
+func _reedward_controller() -> Node:
+	var hero := get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(hero) or hero.dead or not is_instance_valid(hero.world) or hero.world.key != "shadowfen_reedward" or not rush.is_empty() or str(state.get("map", "")) != "shadowfen_reedward":
+		return null
+	return hero.world.reedward
+
+func _reedward_interact(title: String, message: String) -> Dictionary:
+	var relay := _reedward_controller()
+	var hero := get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(relay) or reedward_sealed() or hero.global_position.distance_to(Vector2(1080,500)) >= 52.0:
+		return {}
+	if not relay.can_seal(hero):
+		message = t("Cross both poison channels from west to east first. Wait for CROSS at each bank.", "اول هر دو گذر زهرآگین را از غرب به شرق طی کن؛ کنار هر آبراه منتظر نشانِ عبور بمان.")
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	var had := state.has("reedward_sealed")
+	var old: Variant = state.get("reedward_sealed")
+	var gold := int(state.get("gold",0))
+	var potions := int(state.get("potions",0))
+	var feet := Vector2(float(state.get("x",100)),float(state.get("y",500)))
+	state["reedward_sealed"] = true
+	state["gold"] = gold + 10
+	state["potions"] = potions + 1
+	state["x"] = hero.global_position.x
+	state["y"] = hero.global_position.y
+	if not try_save_game():
+		if had: state["reedward_sealed"] = old
+		else: state.erase("reedward_sealed")
+		state["gold"] = gold
+		state["potions"] = potions
+		state["x"] = feet.x
+		state["y"] = feet.y
+		message = t("Could not save the seal. Try again.", "مهر ثبت نشد؛ دوباره تلاش کن.")
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	relay.refresh_seal()
+	stats_changed.emit()
+	return {"title":title,"text":message,"pages":[message],"advanced":true}
+
+func _reedward_target() -> Dictionary:
+	if reedward_sealed():
+		return {"map":"shadowfen_reedward","pos":Vector2(15,500),"kind":"exit"}
+	var relay := _reedward_controller()
+	# A save loaded east of a channel must be able to return and witness it.
+	if is_instance_valid(relay):
+		var hero := get_tree().get_first_node_in_group("player")
+		for i in 2:
+			if not relay.crossed[i]:
+				var r: Rect2 = relay.LANES[i]
+				var x := r.position.x - 26.0 if not relay.has_west_approach(i) and hero.global_position.x > r.position.x - 13.0 else r.end.x + 26.0
+				return {"map":"shadowfen_reedward","pos":Vector2(x,500),"kind":"quest_point"}
+	return {"map":"shadowfen_reedward","pos":Vector2(1080,500),"kind":"quest_point"}
 
 # Optional post-fund work. Missing state is an untouched old save.
 func caravan_relay_state() -> String:
@@ -1296,6 +1355,13 @@ func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
 ## the current objective for the HUD
 func objective() -> String:
 	var current_map := str(state.get("map", ""))
+	if current_map == "shadowfen_reedward" and rush.is_empty():
+		if reedward_sealed():
+			return t("Channels sealed. Return west to Shadowfen", "آبراه‌ها مهر شدند؛ از غرب به مرداب بازگرد")
+		var relay := _reedward_controller()
+		if is_instance_valid(relay) and relay.crossed[0] and relay.crossed[1]:
+			return t("Seal the ward on the eastern bank", "مهرِ کرانهٔ شرقی را فعال کن")
+		return t("Wait for CROSS, then cross both channels west to east", "منتظر نشان عبور بمان؛ هر دو آبراه را از غرب به شرق طی کن")
 	# Canonical side rooms temporarily own guidance, not the campaign state.
 	if rush.is_empty() and current_map in SHRINE_ORDER:
 		return _canonical_shrine_objective(current_map)
@@ -2120,6 +2186,8 @@ func world_graph() -> Dictionary:
 
 ## the place the current objective points at: {"map", "pos", "kind": "npc" | "boss"} or {} when free to explore
 func quest_target() -> Dictionary:
+	if str(state.get("map", "")) == "shadowfen_reedward" and rush.is_empty():
+		return _reedward_target()
 	if str(state.get("map", "")) == "zabol_caravanserai" and rush.is_empty():
 		return _caravan_target()
 	if rush.is_empty() and (optional_shrine(str(state.get("map", ""))) or str(state.get("map", "")) in SHRINE_ORDER):

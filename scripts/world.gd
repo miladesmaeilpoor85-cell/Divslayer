@@ -25,6 +25,8 @@ const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
 const CaravanRelayScene = preload("res://scenes/stages/caravan_relay/caravan_relay.tscn")
 var caravan_relay: Node = null
+const ReedwardScene = preload("res://scenes/stages/controllers/reedward_basin.tscn")
+var reedward: Node = null
 const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
@@ -253,6 +255,12 @@ func build(map_key: String) -> void:
 			caravan_relay = CaravanRelayScene.instantiate()
 			add_child(caravan_relay)
 			caravan_relay.setup(self)
+		if key == "shadowfen_reedward":
+			reedward = ReedwardScene.instantiate()
+			add_child(reedward)
+			reedward.setup(self)
+			if not Game.reedward_sealed():
+				tip("reedward_pulses", "Wait at each bank while bars warn or poison crosses appear. Walk during CROSS. Return west anytime.", "کنار هر آبراه در زمان هشدار یا نقش‌های ضربدری زهر صبر کن؛ با نشان عبور راه برو. هر زمان خواستی از غرب بازگرد.")
 		_refresh_quest_points()
 	if rush and not scene_rush_type.is_empty():
 		var boss_marker := get_node("MemoryBossFeet") as Marker2D
@@ -927,6 +935,8 @@ func hazard_hits(body: Rect2, dt: float) -> Array:
 		if float(h["tick"]) <= 0.0 and body.intersects(h["rect"]):
 			h["tick"] = 0.8 if h["type"] == "ice" else 1.0
 			out.append(h["type"])
+	if is_instance_valid(reedward):
+		out.append_array(reedward.hazard_hits(body, dt))
 	return out
 
 func in_grass(feet: Vector2) -> bool:
@@ -942,6 +952,8 @@ func on_ice(body: Rect2) -> bool:
 	return false
 
 func hazard_at(feet: Vector2) -> String:
+	if is_instance_valid(reedward) and reedward.hazard_at(feet) != "":
+		return "poison"
 	for h in hazards:
 		if h["rect"].has_point(feet):
 			return h["type"]
@@ -990,6 +1002,8 @@ func punch(dir: Vector2, amount := 6.0) -> void:
 		c.punch(dir, amount)
 
 func _physics_process(dt: float) -> void:
+	if is_instance_valid(reedward):
+		reedward.advance(dt)
 	for zone in wind_zones:
 		zone["controller"].advance(dt)
 

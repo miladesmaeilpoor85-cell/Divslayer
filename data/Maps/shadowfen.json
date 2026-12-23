@@ -119,6 +119,16 @@
     "spawnX": 327,
     "spawnY": 443,
     "dir": "up"
+   },
+   {
+    "x": 1160,
+    "y": 70,
+    "w": 30,
+    "h": 130,
+    "to": "shadowfen_reedward",
+    "spawnX": 87,
+    "spawnY": 466,
+    "dir": "right"
    }
   ],
   "hazards": [
@@ -1399,6 +1409,36 @@
    "y": 490.55172683671117,
    "sort": 490.55172683671117,
    "kind": "reeds",
+   "isWall": false,
+   "animated": false,
+   "smoke": null
+  },
+  {
+   "sprite": "g_sign",
+   "x": 1128,
+   "y": 95,
+   "sort": 95,
+   "kind": "landmark",
+   "isWall": false,
+   "animated": false,
+   "smoke": null
+  },
+  {
+   "sprite": "glowshroom_107",
+   "x": 1138,
+   "y": 65,
+   "sort": 65,
+   "kind": "landmark",
+   "isWall": false,
+   "animated": false,
+   "smoke": null
+  },
+  {
+   "sprite": "glowshroom_107",
+   "x": 1151,
+   "y": 209,
+   "sort": 209,
+   "kind": "landmark",
    "isWall": false,
    "animated": false,
    "smoke": null

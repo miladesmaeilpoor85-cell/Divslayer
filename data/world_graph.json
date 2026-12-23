@@ -373,6 +373,15 @@
           44,
           16
         ]
+      },
+      {
+        "to": "shadowfen_reedward",
+        "r": [
+          1160,
+          70,
+          30,
+          130
+        ]
       }
     ],
     "npcs": {},
@@ -386,6 +395,23 @@
         200
       ]
     }
+  },
+  "shadowfen_reedward": {
+    "w": 1200,
+    "h": 1000,
+    "exits": [
+      {
+        "to": "shadowfen",
+        "r": [
+          0,
+          440,
+          24,
+          120
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
   },
   "shrine_echoes": {
     "w": 680,

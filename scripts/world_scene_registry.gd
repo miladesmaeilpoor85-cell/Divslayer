@@ -16,6 +16,7 @@ const SCENES := {
 	"peaks": "res://scenes/maps/peaks.tscn",
 	"sanctum": "res://scenes/maps/sanctum.tscn",
 	"shadowfen": "res://scenes/maps/shadowfen.tscn",
+	"shadowfen_reedward": "res://scenes/maps/shadowfen_reedward.tscn",
 	"shrine_crypt_lightgallery": "res://scenes/maps/shrine_crypt_lightgallery.tscn",
 	"shrine_echoes": "res://scenes/maps/shrine_echoes.tscn",
 	"shrine_embers": "res://scenes/maps/shrine_embers.tscn",
