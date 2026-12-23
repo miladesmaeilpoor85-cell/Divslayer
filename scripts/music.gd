@@ -26,6 +26,7 @@ const TRACK_DB := {"boss": 0.5, "dungeon": 0.0, "shrine": 0.0}
 ## (v0.23) regions without a track of their own borrow one: Damavand's ash slopes the Peaks', the Cave of Chains the
 ## crypt's, Zahhak the Dragon's battle theme
 const TRACK_ALIAS := {
+	"forest_glen": "forest",
 	# (v0.31) the second take of the battle theme for the bosses of chapters 2 and 3 (the first take stays with chapter 1)
 	"boss_arbiter": "boss_b", "boss_glaciertitan": "boss_b", "boss_ignarok": "boss_b", "boss_anvilward": "boss_b", "boss_kondrow": "boss_b", "alborz": "peaks", "alborz_eyrie": "peaks"}
 const AMB_KEYS := ["rain", "wind", "alborz_wind", "crickets", "birds", "fire", "cave", "crypt_cave", "water"]
@@ -182,7 +183,7 @@ func track_key() -> String:
 		return "boss_" + boss_type if boss_type != "" and has_track("boss_" + boss_type) else "boss"
 	if region.begins_with("shrine_"):
 		return "shrine"
-	return region
+	return "forest" if region == "forest_glen" else region
 
 func has_track(k: String) -> bool:
 	return _track(k) != null

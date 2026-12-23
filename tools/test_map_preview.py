@@ -35,7 +35,7 @@ class MapPreviewGroundPathTests(unittest.TestCase):
             )
             ground_path = Path(ground_image_path(str(root), key, definition))
             self.assertTrue(ground_path.is_file(), f"{key} ground image is missing")
-            self.assertEqual(ground_path.suffix.lower(), ".svg")
+            self.assertEqual(ground_path.suffix.lower(), ".webp" if key == "forest" else ".svg")
             self.assertNotIn(
                 key,
                 tiled_maps,
@@ -57,7 +57,7 @@ class MapPreviewGroundPathTests(unittest.TestCase):
                 (root / "data/Maps" / f"{key}.json").read_text(encoding="utf-8")
             )
             data = definition["data"]
-            svg_path = root / "assets/art/Maps" / definition["groundFile"]
+            svg_path = root / "assets/art/Maps" / (f"{key}_ground.svg" if key == "forest" else definition["groundFile"])
             svg_root = ET.parse(svg_path).getroot()
             width = int(float(svg_root.attrib["width"].removesuffix("px")))
             height = int(float(svg_root.attrib["height"].removesuffix("px")))
@@ -65,6 +65,17 @@ class MapPreviewGroundPathTests(unittest.TestCase):
             self.assertEqual(view_box, [0.0, 0.0, float(data["w"]), float(data["h"])])
             self.assertEqual((width, height), (int(data["w"]) * 2, int(data["h"]) * 2))
             self.assertGreaterEqual(len(list(svg_root.iter("{http://www.w3.org/2000/svg}path"))), 20)
+
+    def test_forest_material_matches_reference_geometry_dimensions(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        definition = json.loads((root / "data/Maps/forest.json").read_text(encoding="utf-8"))
+        self.assertEqual(definition["groundFile"], "forest_ground_material.webp")
+        self.assertEqual(definition["groundScale"], 2)
+        d = definition["data"]
+        with Image.open(ground_image_path(str(root), "forest", definition)) as ground:
+            self.assertEqual(ground.format, "WEBP")
+            self.assertEqual(ground.size, (int(d["w"]) * 2, int(d["h"]) * 2))
+            self.assertGreater(len(ground.getcolors(maxcolors=1_000_000) or []), 1024)
 
     def test_clean_preview_renders_a_native_logical_size_region(self) -> None:
         root = Path(__file__).resolve().parents[1]

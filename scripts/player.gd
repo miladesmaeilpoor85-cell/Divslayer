@@ -569,7 +569,7 @@ func _footstep_dust_color() -> Color:
 			return Color(0.95, 0.48, 0.22, 0.62)
 		"dungeon", "zahhakcave", "trial":
 			return Color(0.58, 0.56, 0.62, 0.5)
-		"forest", "camp":
+		"forest", "forest_glen", "camp":
 			return Color(0.52, 0.62, 0.39, 0.52)
 		_:
 			return Color(0.72, 0.62, 0.48, 0.55)

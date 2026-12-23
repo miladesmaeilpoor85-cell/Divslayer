@@ -705,6 +705,8 @@ func quest_point_available(map_key: String, point_id: String) -> bool:
 		return false
 	if point.get("kind") == "hom_wolf_trail":
 		return Ch2.wolf_trail_point_available(map_key, point)
+	if map_key == "forest_glen" and point.get("kind") == "glen_waymark":
+		return _glen_point_available(point_id)
 	var quest_id := str(point.get("quest_id", ""))
 	if quest_id == "" or not quest_is_active(quest_id):
 		return false
@@ -721,6 +723,8 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	var point := quest_point_definition(map_key, point_id)
 	var title := t(str(point.get("title_en", "Story clue")), str(point.get("title_fa", "نشانهٔ داستانی")))
 	var message := t(str(point.get("text_en", "")), str(point.get("text_fa", "")))
+	if map_key == "forest_glen" and point.get("kind") == "glen_waymark":
+		return _glen_interact(point_id, title, message)
 	if point.get("kind") == "hom_wolf_trail":
 		var advanced_trail := Ch2.wolf_trail_interact(point)
 		if advanced_trail:
@@ -745,6 +749,15 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 		var required := maxi(1, int(point.get("required_count", 1)))
 		var count: int = found.size()
 		message += "\n" + t("Signs found: %d/%d" % [count, required], "نشانه‌های پیدا‌شده: %s/%s" % [num(count), num(required)])
+		if quest_id == "q1" and collection_id == "forest_clues" and count == 1 and required == 2:
+			# Each remaining sign is a real alternative, not a mandatory ordered checklist.
+			match collect_id:
+				"wagon":
+					message += "\n" + t("Choose ONE trail: northwest to the torn banner through the grass, or southeast to the ash-marked stone. Beware the sorcerer near the stone.", "یکی از دو مسیر: شمال‌غرب، بیرق پاره میان علف‌ها؛ یا جنوب‌شرق، سنگ خاکسترنشان. مراقب جادوگر نزدیک سنگ باش.")
+				"banner":
+					message += "\n" + t("Choose ONE trail: southeast to the broken caravan, or farther southeast to the ash-marked stone. Beware the sorcerer near the stone.", "یکی از دو مسیر: جنوب‌شرق، کاروان شکسته؛ یا دورتر، سنگ خاکسترنشان. مراقب جادوگر نزدیک سنگ باش.")
+				"stone":
+					message += "\n" + t("Choose ONE trail: northwest to the broken caravan, or farther northwest to the torn banner through the grass.", "یکی از دو مسیر: شمال‌غرب، کاروان شکسته؛ یا دورتر، بیرق پاره میان علف‌ها.")
 		if count >= required:
 			var next_step := str(point.get("next_step", ""))
 			if next_step != "":
@@ -772,6 +785,59 @@ func quest_point_interact(map_key: String, point_id: String) -> Dictionary:
 	save_game()
 	stats_changed.emit()
 	return {"title": title, "text": message, "pages": pages, "advanced": advanced}
+
+# Optional Deep Grove trail. Lazy state preserves every pre-expansion save.
+func glen_stage() -> String:
+	return str(state.get("glen_stage", ""))
+
+func _glen_point_available(id: String) -> bool:
+	match glen_stage():
+		"": return id == "glen_fork"
+		"choose": return id in ["glen_north", "glen_south"]
+		"north", "south": return id == "glen_refuge"
+	return false
+
+func _glen_interact(id: String, title: String, message: String) -> Dictionary:
+	if not _glen_point_available(id):
+		return {}
+	var before := glen_stage()
+	var old_gold := int(state.get("gold", 0))
+	var old_potions := int(state.get("potions", 0))
+	match id:
+		"glen_fork": state["glen_stage"] = "choose"
+		"glen_north": state["glen_stage"] = "north"
+		"glen_south": state["glen_stage"] = "south"
+		"glen_refuge":
+			state["glen_stage"] = "done"
+			state["glen_route"] = before
+			if before == "north":
+				state["potions"] = old_potions + 1
+				message = t("Your witness guides travelers through the quiet grove. They left one healing potion in thanks.", "گواه تو مسافران را از بیشهٔ آرام می‌گذراند. به سپاس، یک معجون درمانی گذاشته‌اند.") + "\n" + message
+			else:
+				state["gold"] = old_gold + 10
+				message = t("Your news of the stored waystation supplies will help the travelers. They left ten gold in thanks.", "خبر تو از توشهٔ ایستگاه به رهگذران کمک می‌کند. به سپاس، ده سکهٔ زر گذاشته‌اند.") + "\n" + message
+	if not try_save_game():
+		if before == "": state.erase("glen_stage")
+		else: state["glen_stage"] = before
+		if id == "glen_refuge":
+			state.erase("glen_route")
+			state["gold"] = old_gold
+			state["potions"] = old_potions
+		message = t("The record could not be saved. Try again.", "ثبت نشانه ممکن نشد. دوباره تلاش کن.")
+		stats_changed.emit()
+		return {"title":title,"text":message,"pages":[message],"advanced":false}
+	stats_changed.emit()
+	return {"title":title,"text":message,"pages":[message],"advanced":true}
+
+func _glen_target() -> Dictionary:
+	var pos := Vector2(350,725)
+	match glen_stage():
+		"choose":
+			# Both trail markers remain visible. Suppress the forced compass bearing.
+			return {}
+		"north", "south": pos = Vector2(1740,725)
+		"done": return {"map":"forest_glen","pos":Vector2(10,725),"kind":"exit"}
+	return {"map":"forest_glen","pos":pos,"kind":"quest_point"}
 
 func quest_point_target(quest_id: String, step: String) -> Dictionary:
 	for map_key in quest_point_database().keys():
@@ -812,10 +878,33 @@ func _q1_objective() -> String:
 			return t("Defeat the echo of Arzhang the Div in the Sunken Crypt", "پژواک ارژنگ دیو را در سرداب فرورفته شکست بده")
 	return t("Return to Zal", "نزد زال برگرد")
 
+## Keep the authored first caravan lead. After any one sign is collected, the
+## nearest remaining clue is a suggestion, not a new progression requirement.
+func _forest_clue_target() -> Dictionary:
+	var fallback := quest_point_target("q1", "forest_clues")
+	if quest_collection("q1", "forest_clues").size() != 1:
+		return fallback
+	var hero = get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(hero) or not is_instance_valid(hero.world) or hero.world.key != "forest":
+		return fallback
+	var nearest := fallback
+	var best := INF
+	for point in quest_points_for_map("forest"):
+		if str(point.get("quest_id", "")) != "q1" or str(point.get("step", "")) != "forest_clues":
+			continue
+		if not quest_point_available("forest", str(point.get("id", ""))):
+			continue
+		var pos := Vector2(float(point["x"]), float(point["y"]))
+		var distance: float = hero.global_position.distance_squared_to(pos)
+		if distance < best:
+			best = distance
+			nearest = {"map": "forest", "pos": pos, "kind": "quest_point"}
+	return nearest
+
 func _q1_target(g: Dictionary) -> Dictionary:
 	match quest_step("q1"):
 		"forest_clues":
-			return quest_point_target("q1", "forest_clues")
+			return _forest_clue_target()
 		"crypt_entry":
 			for exit_data in g.get("forest", {}).get("exits", []):
 				if str(exit_data.get("to", "")) == "dungeon":
@@ -1006,6 +1095,18 @@ func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
 
 ## the current objective for the HUD
 func objective() -> String:
+	if str(state.get("map", "")) == "shrine_glen_storehouse" and rush.is_empty():
+		if shrine_done("shrine_glen_storehouse"):
+			return t("Return south to the Deep Grove", "از راه جنوب به بیشهٔ ژرف بازگرد")
+		if bool(shrine("shrine_glen_storehouse").get("door", false)):
+			return t("Open the storehouse cache in the north", "گنجینهٔ انبار در شمال را بردار")
+		return t("Push the heavy stone onto the plate; talk to the reset lever if stuck", "سنگ سنگین را روی صفحهٔ فشاری ببر؛ اگر گیر کردی با اهرم بازنشانی تعامل کن")
+	if str(state.get("map", "")) == "forest_glen" and rush.is_empty():
+		match glen_stage():
+			"": return t("Inspect the wayfarer’s cairn east of the entrance", "سنگ‌چین رهگذر را در شرق ورودی بررسی کن")
+			"choose": return t("Choose: northern witness trail or southern waystation", "انتخاب کن: مسیر شاهد در شمال یا ایستگاه در جنوب")
+			"north", "south": return t("Reach the travelers’ refuge in the east", "به پناهگاه رهگذران در شرق برس")
+			"done": return t("Explore, or return west along the middle trail", "کاوش کن یا از مسیر میانی به غرب بازگرد")
 	if not rush.is_empty():
 		return Rush.objective()
 	var tut := Tut.objective()          # (v0.24) Rostam's training, while it is offered or under way
@@ -1067,6 +1168,8 @@ const SIGILS := {
 }
 
 func shrine_def(map_key: String) -> Dictionary:
+	if map_key == "shrine_glen_storehouse":
+		return map_data(map_key).get("optionalShrine", {})
 	for s in table("V16_SHRINE_LIST"):
 		if str(s.get("key", "")) == map_key:
 			return s
@@ -1082,6 +1185,8 @@ func shrine(map_key: String) -> Dictionary:
 	return all[map_key]
 
 func shrine_done(map_key: String) -> bool:
+	if map_key == "shrine_glen_storehouse":
+		return bool(state.get("shrines", {}).get(map_key, {}).get("claimed", false))
 	var all = state.get("shrines", {})
 	return typeof(all) == TYPE_DICTIONARY and all.has(map_key) and str(all[map_key].get("gift", "")) != ""
 
@@ -1102,7 +1207,7 @@ func sigil_bonus(id: String) -> float:
 
 ## the altar's sigil: the gift is kept for good; the shrine is done
 func take_sigil(map_key: String, id: String) -> String:
-	if not SIGILS.has(id):
+	if not SIGILS.has(id) or map_key not in SHRINE_ORDER:
 		return ""
 	var sh := shrine(map_key)
 	if str(sh.get("gift", "")) != "":
@@ -1138,6 +1243,10 @@ func region_open(map_key: String) -> bool:
 ## shrine whose region is open (fewest regions away)
 func shrine_target() -> Dictionary:
 	var here := str(state.get("map", "village"))
+	if here == "shrine_glen_storehouse":
+		var complete := shrine_done(here)
+		var opened := bool(shrine(here).get("door", false))
+		return {"map": here, "pos": Vector2(340, 500) if complete else (Vector2(340, 80) if opened else Vector2(260, 180)), "kind": "exit" if complete else "npc"}
 	if here.begins_with("shrine_") and not shrine_done(here):
 		return {"map": here, "pos": Vector2(340, 70), "kind": "npc"}
 	var best := {}
@@ -1215,7 +1324,7 @@ func elite_name(id: String) -> String:
 # ---------------------------------------------------------------- the Bounty Board (v0.15): three contracts, finish one and another appears
 ## state.contracts = {list: [{type, need, have, gold, xp}], claimed: n}. The pool of foes is the HTML game's (CH_HUNT_POOL);
 ## the amounts and the level gates are mine.
-const MAP_LEVEL := {"forest": 1, "dungeon": 1, "peaks": 3, "shadowfen": 5, "sanctum": 7}
+const MAP_LEVEL := {"forest": 1, "forest_glen": 1, "dungeon": 1, "peaks": 3, "shadowfen": 5, "sanctum": 7}
 
 func contracts() -> Dictionary:
 	var d = state.get("contracts", null)
@@ -1605,7 +1714,7 @@ func spend_scroll(id: String) -> bool:
 
 ## swamp and forest creatures sometimes leave a herb behind
 func herb_drop(map_key: String) -> bool:
-	var chance: float = {"shadowfen": 0.12, "forest": 0.05}.get(map_key, 0.02)
+	var chance: float = {"shadowfen": 0.12, "forest": 0.05, "forest_glen": 0.05}.get(map_key, 0.02)
 	if randf() < chance:
 		state["herbs"] = herbs() + 1
 		return true
@@ -1696,6 +1805,10 @@ func world_graph() -> Dictionary:
 
 ## the place the current objective points at: {"map", "pos", "kind": "npc" | "boss"} or {} when free to explore
 func quest_target() -> Dictionary:
+	if str(state.get("map", "")) == "shrine_glen_storehouse" and rush.is_empty():
+		return shrine_target()
+	if str(state.get("map", "")) == "forest_glen" and rush.is_empty():
+		return _glen_target()
 	var tt: Dictionary = Tut.target()      # (v0.24) Rostam's yard first, while the training is offered or under way
 	if not tt.is_empty():
 		return tt

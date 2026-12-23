@@ -127,3 +127,10 @@ path = ["assets/third_party/cc_by_3/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Third-party CC-BY-3.0 asset authors (see respective asset attribution/CREDITS)"
 SPDX-License-Identifier = "CC-BY-3.0"
+
+# Third-party CC BY art — overrides proprietary game assets for the exact licensed cart derivative.
+[[annotations]]
+path = ["assets/art/MapObjects/forest_caravan_wreck_preview.png"]
+precedence = "override"
+SPDX-FileCopyrightText = "Bleed's Game Art - patreon.com/bleed"
+SPDX-License-Identifier = "CC-BY-4.0"

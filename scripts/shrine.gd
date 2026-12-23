@@ -227,7 +227,7 @@ func _piece(src: Dictionary) -> void:
 			var n := _tall(feet)
 			n.add_to_group("npcs")
 			n.set_meta("id", "altar")
-			n.set_meta("name_en", "Shrine Altar")
+			n.set_meta("name_en", Game.t("Storehouse Cache", "گنجینهٔ انبار") if key == "shrine_glen_storehouse" else "Shrine Altar")
 			n.draw.connect(func(): Art.altar(n, base, altar_ready(), clock))
 			_hint(n, -70.0)
 			o["node"] = n
@@ -301,6 +301,11 @@ func _piece(src: Dictionary) -> void:
 			var n9 := _tall(feet)
 			o["flip"] = 0.0
 			n9.draw.connect(func(): Art.lever(n9, base, float(o["flip"])))
+			if key == "shrine_glen_storehouse":
+				n9.add_to_group("npcs")
+				n9.set_meta("id", "storehouse_reset")
+				n9.set_meta("name_en", Game.t("Reset Lever", "اهرم بازنشانی"))
+				_hint(n9, -38.0)
 			o["node"] = n9
 		"frost", "storm":
 			var n10 := _tall(feet)
@@ -396,7 +401,7 @@ func _off(o: Dictionary) -> void:
 
 # ---------------------------------------------------------------- state queries
 func altar_ready() -> bool:
-	return door_open and str(st.get("gift", "")) == ""
+	return door_open and (not bool(st.get("claimed", false)) if key == "shrine_glen_storehouse" else str(st.get("gift", "")) == "")
 
 ## the door's carved sigil: dark while shut, gold once it opens, and half-lit as the conditions come together
 func _door_lit() -> float:
@@ -660,6 +665,8 @@ func zap() -> void:
 	world.shake(3.0)
 
 func reset_stones() -> void:
+	if key == "shrine_glen_storehouse" and door_open:
+		return
 	for o in objs:
 		if o["t"] == "lever":
 			o["flip"] = 1.0
@@ -1047,6 +1054,18 @@ func _beam() -> void:
 func claim() -> Array:
 	if not door_open or bool(st.get("claimed", false)):
 		return []
+	if key == "shrine_glen_storehouse":
+		var old_gold := int(Game.state.get("gold", 0))
+		st["claimed"] = true
+		Game.state["gold"] = old_gold + 15
+		if not Game.try_save_game():
+			st["claimed"] = false
+			Game.state["gold"] = old_gold
+			return [Game.t("Could not save. Try again.", "ذخیره نشد. دوباره تلاش کن.")]
+		Game.stats_changed.emit()
+		Sfx.play("found")
+		Sfx.play("coin", -2.0)
+		return [Game.t("+15 gold", "+۱۵ سکه")]
 	st["claimed"] = true
 	var g := int(round(float(def.get("gold", 100)) * Game.gold_mul()))
 	Game.state["gold"] = int(Game.state.get("gold", 0)) + g

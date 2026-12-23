@@ -138,6 +138,9 @@ func run(m: Node) -> void:
 				var ground_texture := load(ground_path) as Texture2D
 				if ground_texture == null or ground_texture.get_width() < 128 or ground_texture.get_height() < 128:
 					bad_land.append("%s: invalid ground texture %s" % [mk, ground_file])
+				elif mk == "forest":
+					if ground_file != "forest_ground_material.webp" or ground_texture.get_size() != Vector2(2200, 1700) or float(map_record.get("groundScale", 0)) != 2.0:
+						bad_land.append("forest: material must preserve 2x logical map dimensions")
 		elif not TerrainT.has_terrain(mk):
 			bad_land.append("%s: no terrain or ground file" % mk)
 	check("green_region_painted", bad_land.is_empty(), bad_land)

@@ -33,7 +33,7 @@ const ALIAS := {"dash": "dodge"}
 const COOLDOWN := {"growl": 0.6, "bug": 0.35, "slime": 0.3, "die": 0.15, "roar": 0.4, "found": 0.5, "levelup": 0.5,
 	"quest": 0.25, "victory": 1.0, "defeat": 1.0, "coin": 0.05, "talk": 0.08, "achieve": 0.6}
 ## the ground underfoot, by map
-const GROUND := {"village": "grass", "forest": "grass", "camp": "grass", "shadowfen": "grass", "peaks": "snow",
+const GROUND := {"village": "grass", "forest": "grass", "forest_glen": "grass", "camp": "grass", "shadowfen": "grass", "peaks": "snow",
 	"dungeon": "stone", "sanctum": "stone", "emberforge": "stone", "trial": "stone", "frostvale": "snow", "wyrmhollow": "stone",
 	"damavand": "stone", "zahhakcave": "stone"}
 ## the bus volume for each "Sound volume" setting: quiet, normal, loud

@@ -8,11 +8,11 @@ extends CanvasLayer
 
 const Tex = preload("res://scripts/fx/tex.gd")
 
-const WEATHER := {"village": "rain", "forest": "fog", "peaks": "ash", "shadowfen": "fog", "sanctum": "snow", "frostvale": "snow",
+const WEATHER := {"village": "rain", "forest": "fog", "forest_glen": "fog", "peaks": "ash", "shadowfen": "fog", "sanctum": "snow", "frostvale": "snow",
 	"damavand": "ash", "alborz": "ash", "alborz_eyrie": "ash"}
 ## ambient particle sets per region: names of the presets below
 const AIR := {
-	"village": ["leaves_few", "fireflies"], "forest": ["leaves", "fireflies", "pollen"], "camp": ["leaves_few", "fireflies"],
+	"village": ["leaves_few", "fireflies"], "forest": ["leaves", "fireflies", "pollen"], "forest_glen": ["leaves", "fireflies", "pollen"], "camp": ["leaves_few", "fireflies"],
 	"dungeon": ["motes"], "peaks": ["embers", "ash_flecks"], "shadowfen": ["spores", "fireflies"],
 	"sanctum": ["glints"], "emberforge": ["embers", "heat"], "trial": ["motes", "embers_few"],
 	"frostvale": ["glints"], "wyrmhollow": ["motes", "glints"],
@@ -25,8 +25,8 @@ const AIR := {
 const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["crypt_cave"], "sanctum": ["cave"], "trial": ["cave"],
 	"shadowfen": ["water"], "shrine_tides": ["water", "cave"], "wyrmhollow": ["cave"],
 	"damavand": ["fire"], "zahhakcave": ["cave"]}
-const AMB_BIRDS := ["village", "forest", "camp", "shadowfen"]
-const AMB_CRICKETS := ["village", "forest", "camp", "shadowfen"]
+const AMB_BIRDS := ["village", "forest", "forest_glen", "camp", "shadowfen"]
+const AMB_CRICKETS := ["village", "forest", "forest_glen", "camp", "shadowfen"]
 
 var world: Node = null
 var weather := ""

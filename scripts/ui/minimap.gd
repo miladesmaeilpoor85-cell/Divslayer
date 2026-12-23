@@ -71,6 +71,11 @@ static func draw_region(ci: CanvasItem, w: Node, box: Rect2, hero: Node) -> void
 	for n in w.get_tree().get_nodes_in_group("npcs"):
 		if w.is_ancestor_of(n):
 			ci.draw_circle(o + n.global_position * k, 2.6, Color(1, 0.86, 0.45))
+			# Both alternative clues remain visible after the first sign. The
+			# ordinary pulsing ring below still indicates the suggested one.
+			if w.key == "forest" and Game.quest_step("q1") == "forest_clues" \
+				and Game.quest_collection("q1", "forest_clues").size() == 1 and n.is_in_group("quest_points"):
+				ci.draw_arc(o + n.global_position * k, 5.2, 0.0, TAU, 16, Color(0.95, 0.83, 0.53, 0.85), 1.0, true)
 	for e in w.get_tree().get_nodes_in_group("enemies"):
 		if e.dead or not w.is_ancestor_of(e):
 			continue

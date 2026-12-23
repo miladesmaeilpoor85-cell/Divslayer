@@ -166,6 +166,9 @@ func goto_map(key: String, feet: Vector2) -> void:
 	world.level_up.connect(_on_level_up)
 	if not Game.fight.is_empty() and Game.fight.get("map", "") != key:
 		Game.fight = {}
+	var recovered_feet: Vector2 = world.resolve_arrival_feet(feet, player.body_rect().size)
+	var recovered := recovered_feet != feet
+	feet = recovered_feet
 	world.ysort.add_child(player)
 	player.enter_world(world, feet)
 	world._arrived_at = player.global_position
@@ -178,6 +181,9 @@ func goto_map(key: String, feet: Vector2) -> void:
 	Game.save_game()
 	hud.clear_msgs()
 	hud.show_title(Game.map_title(key))
+	if recovered:
+		hud.toast(Game.t("Your old position was blocked by the wreck. You are on nearby clear ground.",
+			"جای پیشینت با لاشهٔ کاروان مسدود بود. به زمین بازِ نزدیک رسیدی."), "info")
 	hud.refresh()
 	if quest_log_hud and is_instance_valid(quest_log_hud):
 		quest_log_hud.refresh()
@@ -538,6 +544,9 @@ func _on_interact(npc: Node) -> void:
 			_talk_miri(who)
 		"board":
 			_open_board()
+		"storehouse_reset":
+			if world.key == "shrine_glen_storehouse" and world.shrine != null:
+				world.shrine.reset_stones()
 		"altar":
 			_shrine_altar()
 		"tablet":
@@ -617,6 +626,16 @@ func _shrine_altar() -> void:
 	if not sh.door_open:
 		return
 	var s: Dictionary = Game.shrine(world.key)
+	if world.key == "shrine_glen_storehouse":
+		if bool(s.get("claimed", false)):
+			hud.toast(Game.t("The cache is empty.", "انبار خالی است."), "check")
+			return
+		Game.state["x"] = player.global_position.x
+		Game.state["y"] = player.global_position.y
+		for line in sh.claim():
+			hud.toast(line, "coins", UI.GOLD_HI)
+		hud.refresh()
+		return
 	if str(s.get("gift", "")) != "":
 		hud.toast(Game.t("The altar is silent. Its gift is yours.", "محراب خاموش است. هدیه‌اش از آنِ توست."), "check")
 		return

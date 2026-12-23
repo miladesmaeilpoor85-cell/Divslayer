@@ -721,6 +721,20 @@ func _ensure_q1_boss() -> void:
 		spawn_enemy("boss", feet)
 		return
 
+## On entry, recover a legacy player position only when its real body intersects
+## an explicitly marked newly-solid obstacle. Leave every already-clear save and
+## all unrelated walls alone; reuse the existing nearest clear ground search.
+func resolve_arrival_feet(feet: Vector2, body_size: Vector2) -> Vector2:
+	var half_w := body_size.x * 0.5
+	var body := Rect2(feet - Vector2(half_w, body_size.y), body_size)
+	for w in _arr(data.get("walls")):
+		if not bool(w.get("recoverArrival", false)):
+			continue
+		var obstacle := Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"]))
+		if body.intersects(obstacle):
+			return _clear_feet(feet, half_w, body_size.y)
+	return feet
+
 ## (v0.27, level design: "16 foes are spawned inside a wall; one cannot be reached") a common foe whose place in the map
 ## data lies in a wall stands on the nearest clear ground instead
 func _clear_feet(feet: Vector2, hw: float, collision_h: float = 18.0) -> Vector2:
@@ -1282,7 +1296,10 @@ func _shrine_gate(ex: Dictionary) -> void:
 	if lighting:
 		lighting.map_lights.append({"pos": feet + Vector2(0, -20), "r": 150.0, "i": 0.75,
 			"c": Color(1, 0.84, 0.45) if Game.shrine_done(to) else Color(0.7, 0.9, 1.0), "fire": false, "seed": 0.0})
-	tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
+	if to == "shrine_glen_storehouse":
+		tip("storehouse", "Optional: Stone Sluice Storehouse", "اختیاری: انبار آب‌بند سنگی")
+	else:
+		tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
 
 ## the stone door in the Ashen Peaks: dark while sealed, ember-bright once Jamshid's key is yours
 func _door_visual(ex: Dictionary) -> void:

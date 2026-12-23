@@ -68,8 +68,10 @@ static func lines() -> Array:
 		out.append([Game.t("Sound effects: ", "جلوه‌های صوتی: ") + ", ".join(fx), 11, UI.MUTED])
 	# (v0.27, publishing: the store page names the makers, so the game must too; ISC and OFL want their notices kept)
 	# (v0.35) the green region's ground and objects are painted now; the other regions follow
-	out.append([Game.t("The maps: laid out and drawn for this game; the ground and the objects of Zabol, the Whispering Forest and the Thornwood camp are made with AI image generation (ChatGPT Images).",
-		"نقشه‌ها: برای همین بازی چیده و کشیده شده‌اند؛ زمین و اشیای زابل، جنگل نجواگر و اردوگاه خارزار با هوش مصنوعیِ تصویرساز (ChatGPT Images) ساخته شده‌اند."), 11, UI.MUTED])
+	out.append([Game.t("The maps: laid out for this game. The ground and objects of Zabol and Thornwood camp, and many Whispering Forest objects, use AI-generated artwork made for Divslayer.",
+		"نقشه‌ها برای این بازی طراحی شده‌اند؛ زمین و اشیای زابل و اردوگاه خارزار و بسیاری از اشیای جنگل نجواگر با تصویرسازی هوش مصنوعی برای دیوسلیر ساخته شده‌اند."), 11, UI.MUTED])
+	out.append([Game.t("Whispering Forest and Deep Grove ground: adapted from four Poly Haven textures (CC0 1.0; polyhaven.com/license).", "زمین جنگل نجواگر و بیشهٔ ژرف: اقتباس از چهار بافت Poly Haven با مجوز CC0 1.0.") + " " + ltr("Charlotte Baglioni; eye-candy.xyz; Rob Tuytel"), 11, UI.MUTED])
+	out.append([Game.t("Broken caravan sprite: adapted (cropped, broken wheel/shaft and color graded) from Medieval Cart (CC BY 4.0).", "ارابهٔ کاروان شکسته: اقتباس از Medieval Cart؛ برش، تغییر چرخ و دسته و رنگ‌پردازی، با مجوز CC BY 4.0.") + " " + ltr("Bleed's Game Art - patreon.com/bleed; remos.itch.io/medieval-cart-isometric-top-down; creativecommons.org/licenses/by/4.0/"), 11, UI.MUTED])
 	# (v0.28) said openly, as Steam asks of AI-made content
 	# (v0.34) the common foes are painted too, so they join this line
 	out.append([Game.t("The hero, the people of the tale, the bosses, the foes, dialogue portraits and the app icon: made with AI image generation (ChatGPT Images), directed, chosen and retouched for this game; their motion is made by the game.",

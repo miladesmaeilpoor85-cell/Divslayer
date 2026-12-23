@@ -108,5 +108,47 @@
       "text_en": "Firm stone beneath the snow: the back of the camp skirts both the ice and the den. Return to Hom and tell him where the route bends.",
       "text_fa": "زیر برف سنگ سفت است؛ راه پشت اردوگاه هم از یخ دور می‌ماند هم از لانه. نزد هوم برگرد و بگو راه از کجا می‌پیچد."
     }
+  ],
+  "forest_glen": [
+    {
+      "id": "glen_fork",
+      "kind": "glen_waymark",
+      "x": 350,
+      "y": 725,
+      "title_en": "Wayfarer’s cairn",
+      "title_fa": "سنگ‌چین رهگذر",
+      "text_en": "Travelers left two trails and a refuge to the east. Take the northern witness trail with grass cover or recover supplies at the southern waystation. Either sign will open the refuge cache. The middle trail returns west.",
+      "text_fa": "رهگذران دو مسیر و پناهگاهی در شرق بر جا گذاشته‌اند. در مسیر شمال از پوشش علف‌ها برای خواندن نشانه بهره ببر یا در ایستگاه جنوبی توشه را پیدا کن. هر کدام برای گشودن توشه‌دان پناهگاه کافی است. مسیر میانی به غرب بازمی‌گردد."
+    },
+    {
+      "id": "glen_north",
+      "kind": "glen_waymark",
+      "x": 1040,
+      "y": 260,
+      "title_en": "Witness banner",
+      "title_fa": "بیرق شاهد",
+      "text_en": "The northern trail offers grass cover. Carry this witness to the eastern refuge to guide travelers when the danger has passed.",
+      "text_fa": "مسیر شمالی پوشش علف‌ها را دارد. این گواه را به پناهگاه شرق برسان تا پس از رفع خطر راهنمای رهگذران شود."
+    },
+    {
+      "id": "glen_south",
+      "kind": "glen_waymark",
+      "x": 1050,
+      "y": 1200,
+      "title_en": "Abandoned supplies",
+      "title_fa": "توشهٔ جامانده",
+      "text_en": "The waystation’s supplies are still dry. Carry news of the cache to the refuge in the east.",
+      "text_fa": "توشهٔ ایستگاه هنوز خشک مانده است. خبر آن را به پناهگاه شرق برسان."
+    },
+    {
+      "id": "glen_refuge",
+      "kind": "glen_waymark",
+      "x": 1740,
+      "y": 725,
+      "title_en": "Travelers’ refuge",
+      "title_fa": "پناهگاه رهگذران",
+      "text_en": "The refuge remembers your choice. Follow the marked middle trail west to return to the forest.",
+      "text_fa": "پناهگاه انتخابت را به یاد دارد. از مسیر میانی نشانه‌گذاری‌شده به غرب و جنگل بازگرد."
+    }
   ]
 }

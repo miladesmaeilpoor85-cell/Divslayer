@@ -46,6 +46,16 @@ func setup(w: Node, parent: Node) -> void:
 	parent.add_child(self)
 
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	if map_key == "forest_glen" and target.get("pos") == Vector2(1740,725):
+		if feet.y < 440 and feet.x < 1380:
+			return Vector2(1430,300)
+		if feet.y > 1030 and feet.x < 1380:
+			return Vector2(1430,1150)
+	if map_key == "forest_glen" and target.get("kind") == "exit":
+		if feet.x > 660 and feet.x < 1380 and feet.y < 445:
+			return Vector2(650,400)
+		if feet.x > 660 and feet.x < 1380 and feet.y > 1015:
+			return Vector2(650,1070)
 	# The Weight Shrine returns west of the long wall. Lead along its
 	# southern edge before pointing up to the inscription.
 	if map_key == "dungeon" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 540):
@@ -63,6 +73,20 @@ static func guidance_position(map_key: String, feet: Vector2, target: Dictionary
 	if map_key == "forest" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 560):
 		if Rect2(42, 300, 253, 153).has_point(feet):
 			return Vector2(286, 443)
+	# A saved hero may recover on the north/east side of the solid wagon.
+	# Lead outside the chassis, then through the gap above the southeast oak.
+	if map_key == "forest" and target.get("kind") == "quest_point" and target.get("pos") == Vector2(760, 560):
+		if Rect2(800, 425, 43.5, 35).has_point(feet):
+			return Vector2(844.0, feet.y - HERO_ARROW_RISE)
+		if Rect2(843, 420, 35, 123.5).has_point(feet):
+			return Vector2(844.0, 545.0 - HERO_ARROW_RISE)
+	# The new nearby-stone suggestion from the caravan must skirt the
+	# southeast oak rather than taking the direct bearing through its trunk.
+	if map_key == "forest" and target.get("kind") == "quest_point":
+		if target.get("pos") == Vector2(950, 730) and Rect2(720, 520, 113, 140).has_point(feet):
+			return Vector2(805.0, 665.0 - HERO_ARROW_RISE)
+		if target.get("pos") == Vector2(760, 560) and Rect2(832, 640, 175, 151).has_point(feet):
+			return Vector2(805.0, maxf(feet.y, 665.0) - HERO_ARROW_RISE)
 	# After the second clue, take the clear central Forest lane from the
 	# wagon or the south-east stone. A direct arrow drives into tree trunks.
 	# Leave the minimap marker on the real north gate.
