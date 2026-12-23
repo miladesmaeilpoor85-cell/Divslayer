@@ -550,6 +550,8 @@ func _on_interact(npc: Node) -> void:
 		"altar":
 			_shrine_altar()
 		"tablet":
+			if world.key == "shrine_crypt_lightgallery":
+				Game.shrine(world.key)["tablet_read"] = true
 			var tabs: Array = Game.shrine_def(world.key).get("tablets", [])
 			if not tabs.is_empty():
 				hud.dialogue.open(Game.t("Ancient Tablet", "لوح کهن"), [Game.t(str(tabs[0][0]), str(tabs[0][1]))], "")
@@ -626,14 +628,18 @@ func _shrine_altar() -> void:
 	if not sh.door_open:
 		return
 	var s: Dictionary = Game.shrine(world.key)
-	if world.key == "shrine_glen_storehouse":
+	if Game.optional_shrine(world.key):
 		if bool(s.get("claimed", false)):
-			hud.toast(Game.t("The cache is empty.", "انبار خالی است."), "check")
+			hud.toast(Game.t("The cache is empty.", "گنجینه خالی است." if world.key == "shrine_crypt_lightgallery" else "انبار خالی است."), "check")
 			return
+		var last_feet := Vector2(float(Game.state.get("x", 0)), float(Game.state.get("y", 0)))
 		Game.state["x"] = player.global_position.x
 		Game.state["y"] = player.global_position.y
 		for line in sh.claim():
 			hud.toast(line, "coins", UI.GOLD_HI)
+		if world.key == "shrine_crypt_lightgallery" and not bool(s.get("claimed", false)):
+			Game.state["x"] = last_feet.x
+			Game.state["y"] = last_feet.y
 		hud.refresh()
 		return
 	if str(s.get("gift", "")) != "":

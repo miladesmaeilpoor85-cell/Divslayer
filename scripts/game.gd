@@ -1101,6 +1101,12 @@ func _prefer_peaks_king_to_pending_core(jamshid_stage: String) -> bool:
 
 ## the current objective for the HUD
 func objective() -> String:
+	if str(state.get("map", "")) == "shrine_crypt_lightgallery" and rush.is_empty():
+		if shrine_done("shrine_crypt_lightgallery"):
+			return t("Return via the southwestern gallery", "از دالان جنوب‌غربی به سرداب بازگرد")
+		if bool(shrine("shrine_crypt_lightgallery").get("door", false)):
+			return t("Collect the cache in the northeastern vault", "گنجینهٔ اتاق مهرشدهٔ شمال‌شرقی را بردار")
+		return t("Follow the light; strike mirrors to reach the crystal", "نور را دنبال کن؛ با ضربه آینه‌ها را به سوی بلور بچرخان")
 	if str(state.get("map", "")) == "shrine_glen_storehouse" and rush.is_empty():
 		if shrine_done("shrine_glen_storehouse"):
 			return t("Return south to the Deep Grove", "از راه جنوب به بیشهٔ ژرف بازگرد")
@@ -1174,8 +1180,12 @@ const SIGILS := {
 	"guard": {"name": ["Guard", "پایداری"], "label": ["+1 DEF", "+۱ دفاع"], "val": 1.0, "icon": "shield"},
 }
 
+## Optional rooms use the shrine interaction code but never contribute to the seven canonical sigils.
+static func optional_shrine(map_key: String) -> bool:
+	return map_key in ["shrine_glen_storehouse", "shrine_crypt_lightgallery"]
+
 func shrine_def(map_key: String) -> Dictionary:
-	if map_key == "shrine_glen_storehouse":
+	if optional_shrine(map_key):
 		return map_data(map_key).get("optionalShrine", {})
 	for s in table("V16_SHRINE_LIST"):
 		if str(s.get("key", "")) == map_key:
@@ -1192,7 +1202,7 @@ func shrine(map_key: String) -> Dictionary:
 	return all[map_key]
 
 func shrine_done(map_key: String) -> bool:
-	if map_key == "shrine_glen_storehouse":
+	if optional_shrine(map_key):
 		return bool(state.get("shrines", {}).get(map_key, {}).get("claimed", false))
 	var all = state.get("shrines", {})
 	return typeof(all) == TYPE_DICTIONARY and all.has(map_key) and str(all[map_key].get("gift", "")) != ""
@@ -1250,6 +1260,16 @@ func region_open(map_key: String) -> bool:
 ## shrine whose region is open (fewest regions away)
 func shrine_target() -> Dictionary:
 	var here := str(state.get("map", "village"))
+	if here == "shrine_crypt_lightgallery":
+		if shrine_done(here):
+			return {"map": here, "pos": Vector2(10, 900), "kind": "exit", "to": "dungeon"}
+		if bool(shrine(here).get("door", false)):
+			return {"map": here, "pos": Vector2(1340, 155), "kind": "npc"}
+		if not bool(shrine(here).get("tablet_read", false)):
+			return {"map": here, "pos": Vector2(180, 915), "kind": "npc"}
+		# The golden beam itself is the navigation cue. Do not spoil the puzzle
+		# or point the compass through the masonry while the door is shut.
+		return {}
 	if here == "shrine_glen_storehouse":
 		var complete := shrine_done(here)
 		var opened := bool(shrine(here).get("door", false))
@@ -1831,7 +1851,7 @@ func world_graph() -> Dictionary:
 
 ## the place the current objective points at: {"map", "pos", "kind": "npc" | "boss"} or {} when free to explore
 func quest_target() -> Dictionary:
-	if str(state.get("map", "")) == "shrine_glen_storehouse" and rush.is_empty():
+	if optional_shrine(str(state.get("map", ""))) and rush.is_empty():
 		return shrine_target()
 	if str(state.get("map", "")) == "forest_glen" and rush.is_empty():
 		return _glen_target()

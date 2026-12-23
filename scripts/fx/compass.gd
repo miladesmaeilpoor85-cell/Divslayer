@@ -45,7 +45,63 @@ func setup(w: Node, parent: Node) -> void:
 	name = "Compass"
 	parent.add_child(self)
 
+## The gallery has several connected corridors. Cache three small reverse
+## route fields once from the authored shrine grid so a large-room compass
+## never directs the hero through the vault walls or overshoots a doorway.
+static var _gallery_routes := {}
+
+static func _lightgallery_guidance(feet: Vector2, target: Dictionary) -> Vector2:
+	var destination: Vector2 = target.get("pos", feet)
+	var goal := Vector2i(3, 22) # clear cell beside tablet
+	match destination:
+		Vector2(1340, 155): goal = Vector2i(33, 4)
+		Vector2(10, 900): goal = Vector2i(0, 22)
+		Vector2(180, 915): pass
+		_: return destination
+	if not _gallery_routes.has(goal):
+		var map := Game.map_data("shrine_crypt_lightgallery")
+		var layout: Array = map.get("optionalShrine", {}).get("layout", [])
+		if layout.is_empty():
+			return destination
+		var blocked := {}
+		for o in map.get("v16objs", []):
+			if o.get("t") != "door" or goal == Vector2i(3, 22):
+				blocked[Vector2i(int(o["cx"]), int(o["cy"]))] = true
+		var next := {goal: goal}
+		var queue: Array[Vector2i] = [goal]
+		var head := 0
+		while head < queue.size():
+			var c := queue[head]
+			head += 1
+			for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var n: Vector2i = c + dir
+				if n.y < 0 or n.y >= layout.size() or n.x < 0 or n.x >= str(layout[n.y]).length():
+					continue
+				if next.has(n) or blocked.has(n) or str(layout[n.y])[n.x] == "#":
+					continue
+				next[n] = c
+				queue.append(n)
+		_gallery_routes[goal] = next
+	var route: Dictionary = _gallery_routes[goal]
+	# Feet are bottom-pivoted (26x34 body). Aim at y+35, never tile center,
+	# so a 40px-high passage clears both sides of the actual collider.
+	var c := Vector2i(floori(feet.x / 40.0), floori((feet.y - 0.1) / 40.0))
+	if not route.has(c):
+		return destination
+	if c == goal:
+		return destination
+	var n: Vector2i = route[c]
+	var center := Vector2(c) * 40 + Vector2(20, 35)
+	var waypoint := Vector2(n) * 40 + Vector2(20, 35)
+	if c.x != n.x and absf(feet.y - center.y) > 2.0:
+		waypoint = Vector2(feet.x, center.y)
+	elif c.y != n.y and absf(feet.x - center.x) > 4.0:
+		waypoint = Vector2(center.x, feet.y)
+	return waypoint - Vector2(0, HERO_ARROW_RISE)
+
 static func guidance_position(map_key: String, feet: Vector2, target: Dictionary) -> Vector2:
+	if map_key == "shrine_crypt_lightgallery":
+		return _lightgallery_guidance(feet, target)
 	# Return to the southern supplies after leaving the grove or detouring.
 	# Avoid leading the hero through the two massive tree walls.
 	if map_key == "forest_glen" and target.get("kind") == "pickup" and feet.y < 1040:

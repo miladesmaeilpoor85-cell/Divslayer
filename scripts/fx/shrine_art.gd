@@ -17,7 +17,7 @@ const EMBER := Color(1.0, 0.56, 0.2)
 const STONE := {
 	"shrine_embers": Color(0.47, 0.52, 0.42), "shrine_weight": Color(0.47, 0.45, 0.52), "shrine_fuse": Color(0.5, 0.42, 0.38),
 	"shrine_tides": Color(0.4, 0.5, 0.48), "shrine_light": Color(0.5, 0.56, 0.66), "shrine_echoes": Color(0.52, 0.44, 0.4),
-	"shrine_shadows": Color(0.42, 0.4, 0.5),
+	"shrine_shadows": Color(0.42, 0.4, 0.5), "shrine_crypt_lightgallery": Color(0.43, 0.45, 0.56),
 }
 
 static func stone(key: String) -> Color:

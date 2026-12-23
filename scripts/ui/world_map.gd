@@ -107,7 +107,7 @@ static func region_of(k: String) -> String:
 static func marker_region(target: Dictionary) -> String:
 	var key := str(target.get("map", ""))
 	# The eyrie shares Alborz’s tile; other existing quest projections stay unchanged.
-	return region_of(key) if key in ["alborz_eyrie", "forest_glen", "shrine_glen_storehouse"] else key
+	return region_of(key) if key in ["alborz_eyrie", "forest_glen", "shrine_glen_storehouse", "shrine_crypt_lightgallery"] else key
 
 static func visited(k: String) -> bool:
 	return Game.state.get("visited", {}).has(k) or k == marker_region({"map": Game.state.get("map", "")})

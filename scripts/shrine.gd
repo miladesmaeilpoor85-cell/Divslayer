@@ -72,6 +72,7 @@ var _ember_t := 0.0
 var _zap_t := 0.0
 var _alarm := 0.0
 var _harmony_t := 0.0
+var _gallery_save_blocked := false
 
 func setup(w: Node) -> void:
 	world = w
@@ -127,6 +128,14 @@ func setup(w: Node) -> void:
 		oil = {"pts": pts, "len": ln, "burned": 0.0, "lit": false, "done": false}
 	if door_open:
 		_solved_look()
+	elif key == "shrine_crypt_lightgallery":
+		# A map transition or ordinary save retains partial mirror exploration.
+		var saved: Variant = st.get("mirrors", {})
+		if saved is Dictionary:
+			for o in objs:
+				var id := str(o["id"])
+				if o["t"] == "mirror" and saved.has(id) and typeof(saved[id]) in [TYPE_INT, TYPE_FLOAT] and (float(saved[id]) == 0.0 or float(saved[id]) == 1.0):
+					o["o"] = int(saved[id])
 	# the tablet's words the first time you come in
 	var tabs: Array = def.get("tablets", [])
 	if not tabs.is_empty():
@@ -227,7 +236,11 @@ func _piece(src: Dictionary) -> void:
 			var n := _tall(feet)
 			n.add_to_group("npcs")
 			n.set_meta("id", "altar")
-			n.set_meta("name_en", Game.t("Storehouse Cache", "گنجینهٔ انبار") if key == "shrine_glen_storehouse" else "Shrine Altar")
+			if key == "shrine_crypt_lightgallery":
+				n.set_meta("name_en", "Sealed Light Cache")
+				n.set_meta("title_fa", "گنجینهٔ نور مهرشده")
+			else:
+				n.set_meta("name_en", Game.t("Storehouse Cache", "گنجینهٔ انبار") if key == "shrine_glen_storehouse" else "Shrine Altar")
 			n.draw.connect(func(): Art.altar(n, base, altar_ready(), clock))
 			_hint(n, -70.0)
 			o["node"] = n
@@ -388,7 +401,13 @@ func _solved_look() -> void:
 	if not oil.is_empty():
 		oil["done"] = true
 		oil["burned"] = oil["len"]
-	if by_id.has("m0") or by_id.has("m1"):
+	if key == "shrine_crypt_lightgallery":
+		# Some mirrors start correctly aligned, so do not invert blindly.
+		var solution: Dictionary = def.get("mirrorSolution", {})
+		for o in objs:
+			if o["t"] == "mirror" and solution.has(o["id"]):
+				o["o"] = int(solution[o["id"]])
+	elif by_id.has("m0") or by_id.has("m1"):
 		# the mirrors as the solution leaves them
 		for o in objs:
 			if o["t"] == "mirror":
@@ -401,7 +420,7 @@ func _off(o: Dictionary) -> void:
 
 # ---------------------------------------------------------------- state queries
 func altar_ready() -> bool:
-	return door_open and (not bool(st.get("claimed", false)) if key == "shrine_glen_storehouse" else str(st.get("gift", "")) == "")
+	return door_open and (not bool(st.get("claimed", false)) if Game.optional_shrine(key) else str(st.get("gift", "")) == "")
 
 ## the door's carved sigil: dark while shut, gold once it opens, and half-lit as the conditions come together
 func _door_lit() -> float:
@@ -489,7 +508,7 @@ func _process(dt: float) -> void:
 	_oil(dt)
 	_lava_foes()
 	_beam()
-	if not door_open and door_k <= 0.0:
+	if not door_open and door_k <= 0.0 and not _gallery_save_blocked:
 		var nd := needs()
 		if not nd.is_empty() and nd.all(func(n): return need_met(n)):
 			open_door()
@@ -515,8 +534,20 @@ func _process(dt: float) -> void:
 func open_door() -> void:
 	if door_open:
 		return
-	door_open = true
 	st["door"] = true
+	if key == "shrine_crypt_lightgallery":
+		var last_feet := Vector2(float(Game.state.get("x", 80)), float(Game.state.get("y", 920)))
+		if is_instance_valid(hero) and hero.world == world:
+			Game.state["x"] = hero.global_position.x
+			Game.state["y"] = hero.global_position.y
+		if not Game.try_save_game():
+			st["door"] = false
+			Game.state["x"] = last_feet.x
+			Game.state["y"] = last_feet.y
+			_gallery_save_blocked = true
+			world.float_text(hero.global_position if is_instance_valid(hero) else Vector2(80, 920), Game.t("Could not save. Turn a mirror and retry.", "ذخیره نشد. آینه‌ای را بچرخان و دوباره تلاش کن."), Color(1, 0.55, 0.4), true)
+			return
+	door_open = true
 	for o in objs:
 		if o["t"] == "door" or o["t"] == "cracked":
 			_off(o)
@@ -528,7 +559,8 @@ func open_door() -> void:
 		world.fx.dust(c + Vector2(0, 16), 14, Vector2.ZERO, Color(0.6, 0.56, 0.5, 0.7))
 		world.fx.flash_light(c, 160.0, 0.9, Color(1, 0.85, 0.5), 0.8)
 	world.float_text(c + Vector2(0, -30), Game.t("The way is open", "راه باز شد"), Color(1, 0.88, 0.55), true)
-	Game.save_game()
+	if key != "shrine_crypt_lightgallery":
+		Game.save_game()
 
 # ---------------------------------------------------------------- the hero's blows, spells and steps
 ## a melee swing: box is the blow's reach (player.attack)
@@ -645,7 +677,14 @@ func melt(o: Dictionary) -> void:
 		world.fx.emit("shine", o["rect"].get_center(), 12, Color(0.7, 0.92, 1.0), Vector2.UP, 90.0, 90.0)
 
 func turn(o: Dictionary) -> void:
+	if key == "shrine_crypt_lightgallery" and door_open:
+		return # completion is permanent; leave the illuminated route readable
 	o["o"] = 1 - int(o["o"])
+	if key == "shrine_crypt_lightgallery":
+		_gallery_save_blocked = false
+		var orientations: Dictionary = st.get("mirrors", {}) if st.get("mirrors", {}) is Dictionary else {}
+		orientations[str(o["id"])] = int(o["o"])
+		st["mirrors"] = orientations
 	o["hit"] = 1.0
 	Sfx.play("clank", -2.0)
 
@@ -1054,10 +1093,11 @@ func _beam() -> void:
 func claim() -> Array:
 	if not door_open or bool(st.get("claimed", false)):
 		return []
-	if key == "shrine_glen_storehouse":
+	if Game.optional_shrine(key):
 		var old_gold := int(Game.state.get("gold", 0))
+		var reward := 20 if key == "shrine_crypt_lightgallery" else 15
 		st["claimed"] = true
-		Game.state["gold"] = old_gold + 15
+		Game.state["gold"] = old_gold + reward
 		if not Game.try_save_game():
 			st["claimed"] = false
 			Game.state["gold"] = old_gold
@@ -1065,7 +1105,7 @@ func claim() -> Array:
 		Game.stats_changed.emit()
 		Sfx.play("found")
 		Sfx.play("coin", -2.0)
-		return [Game.t("+15 gold", "+۱۵ سکه")]
+		return [Game.t("+%d gold" % reward, "+%s سکه" % Game.num(reward))]
 	st["claimed"] = true
 	var g := int(round(float(def.get("gold", 100)) * Game.gold_mul()))
 	Game.state["gold"] = int(Game.state.get("gold", 0)) + g

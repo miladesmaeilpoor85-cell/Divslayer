@@ -78,6 +78,15 @@
           44,
           16
         ]
+      },
+      {
+        "to": "shrine_crypt_lightgallery",
+        "r": [
+          820,
+          0,
+          100,
+          20
+        ]
       }
     ],
     "npcs": {},
@@ -707,6 +716,23 @@
           506,
           40,
           14
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
+  },
+  "shrine_crypt_lightgallery": {
+    "w": 1600,
+    "h": 1000,
+    "exits": [
+      {
+        "to": "dungeon",
+        "r": [
+          0,
+          840,
+          20,
+          120
         ]
       }
     ],

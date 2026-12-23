@@ -14,7 +14,7 @@ const LS := 0.34
 ## phones read in sunlight): the brightness setting lifts it back for anyone who needs it.
 const AMBIENT := {
 	"village": [0.10, Color(0.043, 0.063, 0.125)], "forest": [0.24, Color(0.031, 0.078, 0.047)], "forest_glen": [0.24, Color(0.031, 0.078, 0.047)],
-	"dungeon": [0.54, Color(0.02, 0.024, 0.055)], "peaks": [0.18, Color(0.078, 0.039, 0.031)],
+	"dungeon": [0.54, Color(0.02, 0.024, 0.055)], "shrine_crypt_lightgallery": [0.36, Color(0.025, 0.045, 0.085)], "peaks": [0.18, Color(0.078, 0.039, 0.031)],
 	"shadowfen": [0.40, Color(0.024, 0.063, 0.031)], "sanctum": [0.38, Color(0.016, 0.063, 0.118)],
 	"emberforge": [0.48, Color(0.086, 0.024, 0.012)], "trial": [0.30, Color(0.039, 0.031, 0.063)],
 	"camp": [0.16, Color(0.035, 0.05, 0.04)],

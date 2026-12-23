@@ -22,7 +22,7 @@ const AIR := {
 ## (v0.17) the ambience loops under each region (Music.ambience): fire in the bandit camp and the forge, the drip
 ## and hum of the crypt and the sanctum, water in the bog; birds by day and crickets by night outdoors, wind on the
 ## peaks and in snow or ash storms, rain with the rain
-const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["crypt_cave"], "sanctum": ["cave"], "trial": ["cave"],
+const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["crypt_cave"], "shrine_crypt_lightgallery": ["crypt_cave"], "sanctum": ["cave"], "trial": ["cave"],
 	"shadowfen": ["water"], "shrine_tides": ["water", "cave"], "wyrmhollow": ["cave"],
 	"damavand": ["fire"], "zahhakcave": ["cave"]}
 const AMB_BIRDS := ["village", "forest", "forest_glen", "camp", "shadowfen"]

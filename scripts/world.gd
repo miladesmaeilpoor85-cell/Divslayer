@@ -408,6 +408,15 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 		var back2: Vector2 = (b.global_position - Vector2(size.x * 0.5, size.y * 0.5)).normalized()
 		b.global_position -= back2 * 40.0
 		return
+	# The north gallery is farther than the old local arena-radius guard.
+	# It cannot create a new escape/reset route once Arzhang is engaged.
+	if key == "dungeon" and to == "shrine_crypt_lightgallery" and not rush:
+		for bo in get_tree().get_nodes_in_group("bosses"):
+			if is_instance_valid(bo) and bo.world == self and bo.type == "boss" and not bo.dead and bo.engaged:
+				message.emit(Game.t("Arzhang bars the way — the fight is not over.", "ارژنگ راه را بسته؛ نبرد تمام نشده."))
+				Sfx.play("latch")
+				b.global_position += Vector2.DOWN * 40.0
+				return
 	# (v0.23, playtest: a roll in Arzhang's arena carried the hero out through the shrine's door) no way out mid-fight
 	for bo in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(bo) and not bo.dead and bo.engaged and bo.world == self and not rush \
@@ -1318,7 +1327,9 @@ func _shrine_gate(ex: Dictionary) -> void:
 	if lighting:
 		lighting.map_lights.append({"pos": feet + Vector2(0, -20), "r": 150.0, "i": 0.75,
 			"c": Color(1, 0.84, 0.45) if Game.shrine_done(to) else Color(0.7, 0.9, 1.0), "fire": false, "seed": 0.0})
-	if to == "shrine_glen_storehouse":
+	if to == "shrine_crypt_lightgallery":
+		tip("crypt_lightgallery", "Optional: Hall of the Sealed Light", "اختیاری: تالار نور مهرشده")
+	elif to == "shrine_glen_storehouse":
 		tip("storehouse", "Optional: Stone Sluice Storehouse", "اختیاری: انبار آب‌بند سنگی")
 	else:
 		tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
