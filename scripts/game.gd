@@ -592,7 +592,14 @@ func elite_chance() -> float:
 ## bosses, the Toll, chapter 2 and the things lying about the maps come back. Achievements and looks are the profile's.
 const NG_RESET := ["q1", "q2", "q3", "defeated", "brann", "toll", "c2", "c3", "c4", "picked", "peaks_quench"]
 
-func start_ng() -> void:
+func start_ng() -> bool:
+	# The irreversible replay must not become live until its new hero
+	# checkpoint is durable. Work on a private candidate state so a failed
+	# write leaves even nested quest records and finite rewards untouched.
+	var previous_state := state
+	var previous_hp := hp
+	var previous_mp := mp
+	state = state.duplicate(true)
 	# Preserve previously earned finite stock before the old chapter keys reset.
 	var stock_record:=measures_record()
 	if state.has("zabol_measures") or not stock_record["milestones"].is_empty():
@@ -600,11 +607,6 @@ func start_ng() -> void:
 	state["ng"] = ng() + 1
 	for k in NG_RESET:
 		state.erase(k)
-	Ch2.told = "-"
-	Ch3.told = "-"
-	Ch3.e_told = "-"
-	fight = {}
-	rush = {}
 	state["map"] = "village"
 	state["x"] = 420.0
 	state["y"] = 490.0
@@ -613,9 +615,19 @@ func start_ng() -> void:
 	# The story gates reset, but completed bounties and reachable progress survive.
 	if state.has("contracts"):
 		contract_reconcile()
+	if not try_save_game():
+		state = previous_state
+		hp = previous_hp
+		mp = previous_mp
+		return false
+	Ch2.told = "-"
+	Ch3.told = "-"
+	Ch3.e_told = "-"
+	fight = {}
+	rush = {}
 	Ach.unlock("ng_start")
-	save_game()
 	stats_changed.emit()
+	return true
 
 func add_xp(n: int, restore_vitals := true) -> bool:
 	state["xp"] = int(state["xp"]) + n
@@ -2346,6 +2358,15 @@ func _hops(from: String, to: String) -> int:
 # ---------------------------------------------------------------- the Trial and elites (v0.16)
 var testing := false           # set by the test runner: no random elites on the maps
 var elite_rate := 0.07         # the share of ordinary foes that are elites (from level 3, outside the tests)
+
+## New heroes complete Zal's first chapter before the endless reward arena.
+## Never revoke access from a previously recorded Trial run, an existing
+## in-arena save, or a hero returning through New Game+.
+func trial_entry_open() -> bool:
+	if q(1) == "done" or ng() > 0 or str(state.get("map", "")) == "trial":
+		return true
+	var record = state.get("trial", {})
+	return typeof(record) == TYPE_DICTIONARY and (int(record.get("best", 0)) > 0 or int(record.get("runs", 0)) > 0)
 
 ## state.trial = {best: most waves cleared in one run, runs: how many runs}
 func trial() -> Dictionary:

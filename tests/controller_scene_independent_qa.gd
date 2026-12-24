@@ -192,6 +192,7 @@ func temple_case()->void:
 
 func trial_case()->void:
 	start_case("warrior")
+	Game.set_q(1,"done") # post-Chapter I fixture permits the real gate
 	main.goto_map("village",Vector2(433,524))
 	await frames(12)
 	var gate:Node

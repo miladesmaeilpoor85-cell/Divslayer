@@ -238,6 +238,7 @@ func run(m: Node) -> void:
 	await frames(2)
 	var dl = main.hud.dialogue
 	check("siavash_at_the_trial", dl.visible and dl.choosing() and str(dl.name_l.text) == "سیاوش" and str(dl.text_l.text).find("آتش") >= 0, dl.text_l.text)
+	check("fresh_chapter_trial_entry_locked", dl._choice_box.get_child(0).disabled and str(dl.text_l.text).contains("ارژنگ"))
 	await pick(dl._choice_box.get_child_count() - 1)
 	main._on_interact(npc("gordafarid"))
 	await frames(2)

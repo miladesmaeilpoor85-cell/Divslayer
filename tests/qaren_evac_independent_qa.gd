@@ -178,13 +178,21 @@ func pressure_case(cls:String)->void:
 	if not bind_escort() or not is_instance_valid(specimen):check(cls+"_pressure_native_guard_actor",false);return
 	if not await start_route(0):check(cls+"_pressure_start",false);return
 	var e:Node=specimen
-	for i in 200:
-		if e.alert and e.global_position.distance_to(worker.global_position)<105.0:break
+	var p:Node=main.player
+	# Stay with the moving worker as a real escort player would. Waiting at
+	# its starting point can hit GUIDE_RADIUS first (the native guard chases
+	# the hero, not the worker), which tests the wrong stop reason.
+	joystick_touch(true)
+	for i in 360:
+		if escort.reason=="guard" and escort.blocking_guard()==e:break
+		var to:Vector2=worker.global_position-p.global_position
+		joystick_drag(to if to.length()>46.0 else Vector2.ZERO)
 		await frames(1)
+	joystick_touch(false)
+	await frames(3)
 	var before:Vector2=worker.global_position
 	await frames(12)
-	check(cls+"_native_pressure_stops",e.alert and e.global_position.distance_to(worker.global_position)<110.0 and worker.global_position.distance_to(before)<1.0,[e.alert,e.global_position,worker.global_position,before])
-	var p:Node=main.player
+	check(cls+"_native_pressure_stops",escort.reason=="guard" and escort.blocking_guard()==e and e.alert and not e.has_status("stun") and not e.has_status("freeze") and e.center().distance_to(worker.body_rect().get_center())<escort.GUARD_RADIUS and p.global_position.distance_to(worker.global_position)<escort.GUIDE_RADIUS and worker.global_position.distance_to(before)<1.0,[escort.reason,e.alert,e.global_position,worker.global_position,before,p.global_position])
 	var initial_hp:float=e.hp
 	var initial_kills:=int(qaren()["kills"])
 	var saw:=false
@@ -209,8 +217,18 @@ func pressure_case(cls:String)->void:
 		if not is_instance_valid(e) or e.dead:break
 		if p.atk_cd<=0.0 and p._pending_attack.is_empty():await action_tap("attack",2)
 		await frames(1)
-	await frames(25)
-	check(cls+"_physical_resume",worker.global_position.distance_to(before)>2,[before,after,worker.global_position,int(qaren()["kills"])-initial_kills])
+	# The worker may validly wait for the guide after a lasso/step/kill.
+	# Rejoin through actual joystick movement, while retaining the real live
+	# threat condition. Never remove the threat or set the worker position.
+	joystick_touch(true)
+	for i in 180:
+		if worker.global_position.distance_to(before)>2.0:break
+		var to:Vector2=worker.global_position-p.global_position
+		joystick_drag(to if to.length()>46.0 else Vector2.ZERO)
+		await frames(1)
+	joystick_touch(false)
+	await frames(3)
+	check(cls+"_physical_resume",worker.global_position.distance_to(before)>2,[before,after,worker.global_position,int(qaren()["kills"])-initial_kills,escort.reason,p.global_position])
 
 func legacy_cases()->void:
 	setup("warrior",10)

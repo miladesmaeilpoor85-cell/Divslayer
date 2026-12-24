@@ -29,10 +29,12 @@ func _probe(spec: Array, move: String) -> void:
 	var p: Node = main.player
 	p.joy = Vector2.UP
 	for i in 90:
-		if main.switching or main.world.key != "peaks":
+		if main.switching or main.world.key != "peaks" or (is_instance_valid(p.near_npc) and p.near_npc.get_meta("id","")=="forge_entrance"):
 			break
 		await frames(1)
 	p.joy = Vector2.ZERO
+	await frames(2)
+	await _tap_talk()
 	await frames(45)
 	check("puladvand_uses_the_real_forge_entrance_" + tag, main.world.key == "emberforge")
 	if main.world.key != "emberforge":

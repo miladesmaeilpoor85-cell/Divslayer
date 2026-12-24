@@ -57,7 +57,7 @@ static func hud_text(hero) -> String:
 		"balanced": state = Game.t("balanced","متعادل")
 		"empty": state = Game.t("empty","خالی")
 	return Game.t("Measures · Parcel %s\nWeights: %d · %s" % [parcel,count,state],
-		"سنجش · بستهٔ %s\nوزنه‌ها: %s · %s" % [parcel,Game.num(count),state])
+		"سنجش، بستهٔ %s\nوزنه‌ها: %s، %s" % [parcel,Game.num(count),state])
 
 static func _load_geometry() -> void:
 	if not _walls.is_empty():

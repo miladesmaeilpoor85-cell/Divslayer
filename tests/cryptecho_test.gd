@@ -38,7 +38,14 @@ func open_crypt() -> void:
 func count_enemies() -> int:
 	var total := 0
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy.world == main.world and not enemy.dead:
+		if enemy.world == main.world and not enemy.dead and not bool(enemy.get("reliquary_guardian")):
+			total += 1
+	return total
+
+func count_reliquary_guards() -> int:
+	var total := 0
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy.world == main.world and not enemy.dead and bool(enemy.get("reliquary_guardian")):
 			total += 1
 	return total
 
@@ -128,9 +135,11 @@ func run(m: Node) -> void:
 	Game.begin_quest_progress("q1", "crypt_inscription")
 	await open_crypt()
 	check("story_keeps_four_roamers_before_inscription", count_enemies() == 4, count_enemies())
+	check("optional_reliquary_guard_is_separate_before_inscription", count_reliquary_guards() == 1)
 	Game.quest_point_interact("dungeon", "crypt_inscription")
 	main.world._ensure_q1_boss()
 	await frames(3)
 	check("story_keeps_all_five_enemies_after_inscription", count_enemies() == 5, count_enemies())
+	check("optional_reliquary_guard_is_separate_after_inscription", count_reliquary_guards() == 1)
 	print("CRYPT_ECHO_TEST_FAILURES ", failures)
 	get_tree().quit(0 if failures == 0 else 1)

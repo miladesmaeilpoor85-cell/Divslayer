@@ -75,9 +75,9 @@ static func hud_text(hero: Node) -> String:
 		return Game.t("Worker safe\nTalk to finish","کارگر در امان است\nگفت‌وگو کن تا ثبت شود")
 	if ctl.phase != "escort":
 		return ""
-	var title := Game.t("Escort · Short route","همراهی · راه کوتاه") if ctl.route == "short" else Game.t("Escort · South route","همراهی · راه جنوبی")
+	var title := Game.t("Escort · Short route","همراهی، راه کوتاه") if ctl.route == "short" else Game.t("Escort · South route","همراهی، راه جنوبی")
 	if ctl.returning:
-		title = Game.t("Escort · Backtracking","همراهی · بازگشت به دوراهی")
+		title = Game.t("Escort · Backtracking","همراهی، بازگشت به دوراهی")
 	var status := Game.t("Stay with the worker","کنار کارگر بمان")
 	match str(ctl.reason):
 		"far": status = Game.t("Return to the worker","نزد کارگر برگرد")

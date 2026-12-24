@@ -150,15 +150,24 @@ func run(m: Node) -> void:
 	Game.new_game("warrior")
 	Game.Tut.skip()
 	Game.set_q(1, "active")
+	Game.begin_quest_progress("q1", "boss_ready")
 	Game.state["level"] = 9
-	main.goto_map("dungeon", Vector2(470, 700))
-	await frames(8)
+	# Start inside the authored southeast arena, rather than injecting
+	# damage into the now intentionally invulnerable dormant encounter.
+	main.goto_map("dungeon", Vector2(693, 685))
+	await frames(40)
 	var arz: Node = null
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.boss and e.type == "boss":
 			arz = e
 	check("arzhang_is_here", arz != null)
 	if arz:
+		check("arzhang_engaged_before_defeat_fixture", arz.engaged and arz.targetable())
+		if main.hud.intro.on:
+			main.hud.intro.finish()
+		await frames(3)
+		# Arrival hints are independently tested by arrival_tip_delivery_test.
+		main.hud.clear_msgs()
 		arz.hurt(1e9, false, Vector2.ZERO)
 		await frames(40)
 		var ui = main.hud.boss_ui

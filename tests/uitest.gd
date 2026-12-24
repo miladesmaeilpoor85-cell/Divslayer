@@ -240,6 +240,9 @@ func run(m: Node) -> void:
 	check("shop_close_button", not hud.shop.visible and not get_tree().paused)
 
 	# ---- messages queue instead of piling up; a new map clears them
+	# The arrival hint may still be visible after earlier fast UI steps.
+	# Isolate this queue test; arrival_hint_delivery has its own coverage.
+	hud.clear_msgs()
 	hud.toast("one")
 	hud.toast("two")
 	hud.toast("three")

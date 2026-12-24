@@ -966,7 +966,11 @@ func _ng_pick(i: int) -> void:
 func start_ng() -> void:
 	hud.pad.release_all()
 	await hud.fade_out()
-	Game.start_ng()
+	if not Game.start_ng():
+		hud.fade_in()
+		hud.toast(Game.t("Could not save New Game+. Your current tale is unchanged; try again.", "بازیِ نو+ ذخیره نشد. داستانِ کنونی دست‌نخورده است؛ دوباره تلاش کن."), "lock")
+		hud.refresh()
+		return
 	player.revive()
 	player.refresh_look()
 	goto_map("village", Vector2(420, 490))
@@ -1464,15 +1468,19 @@ func _rostam_pick(i: int) -> void:
 			Sfx.play("quest", -4.0)
 	hud.refresh()
 
+func _trial_entry_hint() -> String:
+	return Game.t("First defeat Arzhang and report back to Zal in Zabol. Then the Trial of Embers opens.", "نخست ارژنگ را شکست بده و نزدِ زال در زابل بازگرد. سپس آزمونِ اخگر گشوده می‌شود.")
+
 func _open_arena(who := "") -> void:
+	var can_enter: bool = Game.trial_entry_open()
 	_arena_opts = [
-		{"id": "enter", "label": Game.t("Enter the Arena", "ورود به میدان"), "ok": true},
+		{"id": "enter", "label": Game.t("Enter the Arena", "ورود به میدان"), "ok": can_enter, "note": _trial_entry_hint() if not can_enter else ""},
 		{"id": "leave", "label": Game.t("Leave", "برگشتن"), "ok": true},
 	]
 	if hud.dialogue.chosen.is_connected(_arena_pick):
 		hud.dialogue.chosen.disconnect(_arena_pick)
 	var best: int = int(Game.trial().get("best", 0))
-	var head := Game.t("Waves come one after another; leave by the southern gate whenever you wish.", "موج‌ها پیاپی می‌آیند؛ هر گاه خواستی از دروازهٔ جنوبی بیرون شو.")
+	var head := Game.t("Waves come one after another; leave by the southern gate whenever you wish.", "موج‌ها پیاپی می‌آیند؛ هر گاه خواستی از دروازهٔ جنوبی بیرون شو.") if can_enter else _trial_entry_hint()
 	if who != "":
 		# (v0.24) Siavash keeps the Trial: he walked through fire once
 		head = Game.t("Rostam raised me here in Zabol. I rode through fire once and came out whole — the Trial of Embers is a fire too, ember-bearer.", "رستم مرا در همین زابل پرورد. روزی از میانِ آتش گذشتم و بی‌گزند بیرون آمدم — آزمونِ اخگر هم آتش است، اخگردار.") + "\n" + head
@@ -1482,5 +1490,9 @@ func _open_arena(who := "") -> void:
 	hud.dialogue.chosen.connect(_arena_pick, CONNECT_ONE_SHOT)
 
 func _arena_pick(i: int) -> void:
-	if str(_arena_opts[i]["id"]) == "enter":
-		_travel.call_deferred("trial", Vector2(550, 690))
+	if i < 0 or i >= _arena_opts.size() or str(_arena_opts[i]["id"]) != "enter":
+		return
+	if not Game.trial_entry_open():
+		hud.toast(_trial_entry_hint(), "lock")
+		return
+	_travel.call_deferred("trial", Vector2(550, 690))

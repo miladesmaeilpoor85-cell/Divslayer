@@ -188,7 +188,7 @@ func interrupt_return(story:Dictionary,gold:int)->void:
 	if not is_instance_valid(b):check("native_continue_after_rush",false);return
 	check("continue_button_is_visible_and_enabled",b.is_visible_in_tree() and not b.disabled)
 	b.pressed.connect(func():continue_presses+=1)
-	
+
 	# Native GUI button click, same canvas-space path as title_scene_lifecycle_test.
 	# Full synthetic touch sequence is separately compared to pre-migration;
 	# this click exercises actual UI, not direct callback invocation.
