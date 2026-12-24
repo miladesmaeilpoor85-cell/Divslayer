@@ -127,7 +127,29 @@ func real_roundtrip(label:String)->bool:
 	check(label+"_real_west_exit",exited and main.player.global_position.distance_to(Vector2(935,854))<3,[main.world.key,main.player.global_position])
 	if not exited:return false
 	await freeze_roamers()
-	var entered:=await cross_exit(Vector2.UP,FORGE)
+	# The Forge is an interior door: walk to the authored target, then use
+	# the real contextual Enter control. Merely overlapping it must not travel.
+	var gate:Node2D=main.world.forge_entrance
+	var near_gate:=false
+	if is_instance_valid(gate):
+		near_gate=await walk_to(gate.global_position,"peaks",200)
+		await frames(6)
+	var pad:Control=main.hud.pad
+	var button:Dictionary=pad.buttons().get("talk",{})
+	check(label+"_real_contextual_peaks_gate",near_gate and main.world.key=="peaks" and not main.switching and main.player.near_npc==gate and button.get("label","")==Game.t("Enter","ورود"))
+	if not near_gate or main.world.key!="peaks" or main.player.near_npc!=gate or button.is_empty():return false
+	var touched:Array=[]
+	var observe:=func(n:Node):touched.append(n.get_meta("id",""))
+	main.player.interact.connect(observe)
+	var point:Vector2=pad.get_global_transform_with_canvas()*button["pos"]
+	for down in [true,false]:
+		var ev:=InputEventScreenTouch.new()
+		ev.index=5;ev.position=point;ev.pressed=down
+		get_viewport().push_input(ev,true)
+		await frames(2)
+	main.player.interact.disconnect(observe)
+	await frames(60)
+	var entered:bool=main.world.key==FORGE and touched==["forge_entrance"]
 	printerr("ROUTE_HP after enter ",label," ",Game.hp)
 	check(label+"_real_peaks_gate",entered and main.player.global_position.distance_to(Vector2(43,534))<3,[main.world.key,main.player.global_position])
 	if not entered:return false

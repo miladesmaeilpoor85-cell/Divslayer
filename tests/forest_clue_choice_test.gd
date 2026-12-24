@@ -78,12 +78,27 @@ func _route(cls: String,banner_route: bool) -> void:
 	await frames(45)
 	var boars := 0
 	var sorcerers := 0
+	# The forest expansion moved the wraith to the far southeast. Check
+	# the actual authored body-foot location and clearance, not the old
+	# hand-entered coordinates from the smaller map.
 	var right_home := false
+	var authored: Array = main.world.data.get("enemySpawns", []).filter(func(s): return str(s.get("type", "")) == "wraith")
+	var expected_home := Vector2.INF
+	if authored.size() == 1:
+		var def: Dictionary = Game.enemy_def("wraith")
+		var raw := Vector2(float(authored[0]["x"]), float(authored[0]["y"]))
+		if raw == Vector2(1050, 790):
+			expected_home = raw + Vector2(float(def.get("w", 24)) * 0.5, float(def.get("h", 24)))
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.world==main.world:
 			boars += int(e.type=="slime")
 			sorcerers += int(e.type=="wraith")
-			right_home = right_home or (e.type=="wraith" and e.home==Vector2(1000,690))
+			if e.type == "wraith":
+				var collision_height: float = minf(e.box.y, 18.0)
+				var spawn_body := Rect2(e.home - Vector2(e.box.x * 0.5, collision_height), Vector2(e.box.x, collision_height))
+				right_home = e.home == expected_home and Rect2(Vector2.ZERO, main.world.size).encloses(spawn_body) and not main.world.wall_hit(spawn_body)
+				if not right_home:
+					print("SORCERER_HOME expected=", expected_home, " actual=", e.home, " body=", spawn_body)
 			e.queue_free()
 	await frames(5)
 	check("story_population_" + key,boars==5 and sorcerers==1 and right_home,[boars,sorcerers,right_home])

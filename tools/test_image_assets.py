@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from image_assets import open_image
+from image_assets import open_hero_sheet, open_image
 from PIL import Image
 
 
@@ -31,6 +31,26 @@ class ImageAssetsTests(unittest.TestCase):
             self.assertEqual(image.mode, "RGBA")
             self.assertEqual(image.getpixel((4, 4)), (208, 224, 239, 255))
             self.assertEqual(image.getpixel((20, 12))[3], 0)
+
+    def test_pahlavan_runtime_uses_compact_cells_not_legacy_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            heroes = root / "assets/art/Heroes"
+            heroes.mkdir(parents=True)
+            small = Image.new("RGBA", (160, 93))
+            for row in range(3):
+                for col in range(5):
+                    small.paste((50 + col * 30, row * 50, 180, 255), (col * 32, row * 31, (col + 1) * 32, (row + 1) * 31))
+            small.save(heroes / "warrior_starter_source.webp", lossless=True)
+            fallback = heroes / "warrior_starter.png"
+            Image.new("RGBA", (800, 468), (255, 0, 0, 255)).save(fallback)
+            atlas, actual = open_hero_sheet(root, "warrior_starter", fallback)
+            self.assertEqual(actual.name, "warrior_starter_source.webp")
+            self.assertEqual(atlas.size, (800, 468))
+            for row in range(3):
+                for col in range(5):
+                    expected = small.crop((col * 32, row * 31, (col + 1) * 32, (row + 1) * 31)).resize((160, 156), Image.Resampling.NEAREST)
+                    self.assertEqual(atlas.crop((col * 160, row * 156, (col + 1) * 160, (row + 1) * 156)).tobytes(), expected.tobytes())
 
 
 if __name__ == "__main__":

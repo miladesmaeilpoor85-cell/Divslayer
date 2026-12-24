@@ -111,5 +111,13 @@ func _next() -> void:
 	_tw.chain().tween_property(panel, "modulate:a", 0.0, 0.3)
 	_tw.chain().tween_callback(_next)
 
+## Same visibility threshold as showing_text. Check actual transformed panel
+## bounds, not message length or a fixed screen-coordinate estimate.
+func obscures(canvas_rect: Rect2) -> bool:
+	if not is_instance_valid(panel) or not panel.is_visible_in_tree() or panel.modulate.a <= 0.01:
+		return false
+	var panel_rect := panel.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, panel.size)
+	return panel_rect.intersects(canvas_rect)
+
 func showing_text() -> String:
 	return text_l.text if panel.modulate.a > 0.01 else ""

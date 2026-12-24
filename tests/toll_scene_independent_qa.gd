@@ -151,9 +151,12 @@ func ghost_case()->void:
 	check("ghost_native_camp_entry",await enter_camp())
 	if main.world.key!="camp":return
 	var c:Node=scene_check("ghost_active",true,true)
+	var captain:Node=main.world.varga()
+	var post:Vector2=captain.global_position
 	check("ghost_actual_sneak_touch",await tap_native("sneak") and main.player.sneaking and Game.phase()==3)
 	if not await camp_route([Vector2(100,475),Vector2(195,475),Vector2(195,290),Vector2(205,282)],"ghost_west_grass"):return
 	check("ghost_actual_unnoticed_cover",main.player.sneaking and main.world.in_grass(main.player.global_position) and not main.world.camp_noticed and Game.toll_st()=="active")
+	check("ghost_captain_keeps_post",captain.global_position.distance_to(post)<1.0 and not captain.engaged and captain.moves.is_empty(),[post,captain.global_position])
 	var box:Node=npc_id("strongbox")
 	check("ghost_actual_box_touch",await talk_named("strongbox") and Game.toll_st()=="box" and Game.toll()["how"]=="ghost")
 	await frames(4)
@@ -161,6 +164,7 @@ func ghost_case()->void:
 	scene_check("ghost_box",false,true)
 	check("ghost_disk_state",Game.load_game() and Game.toll()["how"]=="ghost" and Game.toll_st()=="box")
 	if not await camp_route([Vector2(195,290),Vector2(195,475),Vector2(100,475),Vector2(100,75)],"ghost_return_grass"):return
+	check("ghost_return_remains_unseen",not main.world.camp_noticed and captain.global_position.distance_to(post)<1.0 and not captain.engaged and captain.moves.is_empty(),[post,captain.global_position])
 	check("ghost_actual_camp_return",await cross_exit(Vector2.UP,"forest") and not is_instance_valid(c))
 	await settle("ghost",150)
 

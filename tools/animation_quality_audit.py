@@ -11,7 +11,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from image_assets import open_image
+from image_assets import open_hero_sheet, open_image
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -260,7 +260,10 @@ def audit(root: Path, manifest_file: Path = Path("data/art_manifest.json")) -> d
                 else:
                     if not source.is_file():
                         raise ValueError(f"missing sprite sheet: {source.relative_to(root).as_posix()}")
-                    sheet = open_image(source)
+                    if kind == "heroes":
+                        sheet, source = open_hero_sheet(root, asset_id, source)
+                    else:
+                        sheet = open_image(source)
 
                 if kind == "heroes":
                     rows, columns = meta.get("rows"), meta.get("cols")

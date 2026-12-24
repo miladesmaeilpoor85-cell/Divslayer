@@ -639,7 +639,11 @@ func _process(_dt: float) -> void:
 			quest_l.text = Game.objective() if local_text.is_empty() else local_text
 			quest.reset_size()
 		_place_qaren_tracker()
-	quest.visible = not boss_ui.showing() and quest_l.text != ""
+	# A long teaching toast can physically cross the objective on scaled
+	# or mirrored layouts. Yield only during that visible intersection;
+	# the same tracker restores as soon as the toast fades or moves away.
+	var quest_rect := quest.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, quest.size)
+	quest.visible = not boss_ui.showing() and quest_l.text != "" and not notify.obscures(quest_rect)
 	_update_sky()
 
 ## time of day (sun, sunset, moon) and the weather under the minimap

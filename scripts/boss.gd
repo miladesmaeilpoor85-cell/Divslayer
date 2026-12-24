@@ -141,6 +141,30 @@ func _after_setup() -> void:
 func _awaiting_arzhang_arena() -> bool:
 	return not engaged and is_instance_valid(world) and _is_story_arzhang()
 
+## Only the actual Toll encounter owns the captain's pre-parley notice.
+## Generic miniboss pursuit otherwise tracks a hidden hero from across
+## the camp before a guard or the authored parley radius sees them.
+func _in_live_toll() -> bool:
+	return type == "captain" and is_instance_valid(world) and world.key == "camp" and not Game.rehearsal and Game.rush.is_empty() and is_instance_valid(world.toll_encounter)
+
+func _unresolved_toll_parley() -> bool:
+	return _in_live_toll() and Game.toll_st() == "active" and str(Game.toll().get("how", "")) == "" and not bool(Game.toll().get("fight_started", false))
+
+func _guarding_toll_post() -> bool:
+	return _unresolved_toll_parley() or (_in_live_toll() and Game.toll_st() == "box" and Game.toll().get("how", "") == "ghost" and not world.camp_noticed and not bool(Game.toll().get("fight_started", false)))
+
+## A deliberate hit or control effect may call the existing parley but
+## must not damage/stagger a still-neutral captain for free. After a ghost
+## pickup, attacking instead reveals the hero and allows the normal fight.
+func _toll_hit_starts_parley() -> bool:
+	if _unresolved_toll_parley():
+		if not world.parleying:
+			world.on_notice(self)
+		return true
+	if _guarding_toll_post():
+		world.on_notice(self)
+	return false
+
 func targetable() -> bool:
 	return not dead and not cloaked and not _awaiting_arzhang_arena()
 
@@ -149,7 +173,7 @@ func player() -> Node:
 
 # ================================================================ framework
 func add_stagger(amt: float) -> void:
-	if dead or staggered > 0.0 or inv > 0.0 or cloaked or _awaiting_arzhang_arena():
+	if dead or staggered > 0.0 or inv > 0.0 or cloaked or _awaiting_arzhang_arena() or _toll_hit_starts_parley():
 		return
 	stag = min(STAG_MAX, stag + amt / res)
 	last_gain = 2.5
@@ -182,7 +206,7 @@ func _cc_ready(kind: String) -> bool:
 
 ## ice and stun never lock a boss: they feed the stagger meter (fire too, if the boss is weak to it)
 func apply_status(kind: String, sec: float, potency := 1.0) -> void:
-	if dead or _awaiting_arzhang_arena():
+	if dead or _awaiting_arzhang_arena() or _toll_hit_starts_parley():
 		return
 	var weak: Dictionary = cfg.get("weak", {})
 	if kind == "freeze" or kind == "stun":
@@ -198,7 +222,7 @@ func apply_status(kind: String, sec: float, potency := 1.0) -> void:
 		add_stagger(14.0 * float(weak["burn"]))
 
 func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
-	if dead or _awaiting_arzhang_arena():
+	if dead or _awaiting_arzhang_arena() or _toll_hit_starts_parley():
 		return
 	if parley and world and world.has_method("truce_broken"):
 		world.truce_broken()
@@ -438,7 +462,7 @@ func _echo_look(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if dead:
 		return
-	if parley:
+	if parley or _guarding_toll_post():
 		_flash(dt)
 		velocity = Vector2.ZERO
 		move_and_slide()

@@ -239,6 +239,57 @@ class AnimationReviewTests(unittest.TestCase):
                 self.assertEqual(gif.n_frames, 4)
                 self.assertEqual(gif.info["duration"], 40)
 
+
+    def test_previews_runtime_directional_attack_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest_path, output = self._project(root)
+            payload = json.loads(manifest_path.read_text())
+            folder = root / "assets/art/Heroes"
+            rows = []
+            for direction in ("down", "up", "side"):
+                files = []
+                for i in range(4):
+                    name = f"{direction}_{i}.png"
+                    Image.new("RGBA", (16, 16), (20 + i * 50, 100, 200, 255)).save(folder / name)
+                    files.append(name)
+                rows.append(files)
+            payload["heroes"]["warrior_starter"].update({"attackFrameFiles": rows, "attackFrames": 4})
+            manifest_path.write_text(json.dumps(payload))
+            report = animation_review.review_sheets(root, manifest_path, output)
+            self.assertFalse(report["errors"])
+            self.assertEqual(report["hero_attack_audit"][0]["frame_count"], 4)
+            for direction in ("down", "up", "side"):
+                with Image.open(output / f"hero-warrior_starter-{direction}-attack.gif") as gif:
+                    self.assertEqual(gif.n_frames, 4)
+            payload["heroes"]["warrior_starter"]["attackFrameFiles"][1].pop()
+            manifest_path.write_text(json.dumps(payload))
+            self.assertTrue(animation_review.review_sheets(root, manifest_path, output)["errors"])
+
+    def test_previews_runtime_base64_attack_atlas(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest_path, output = self._project(root)
+            payload = json.loads(manifest_path.read_text())
+            atlas = Image.new("RGBA", (64, 48))
+            for i in range(4):
+                atlas.paste((30 + i * 40, 100, 200, 255), (i * 16, 0, (i + 1) * 16, 48))
+            stream = io.BytesIO()
+            atlas.save(stream, format="WEBP", lossless=True)
+            encoded = base64.b64encode(stream.getvalue()).decode("ascii")
+            folder = root / "assets/art/Heroes"
+            parts = ["part_00.b64", "part_01.b64"]
+            split = len(encoded) // 2
+            for name, value in zip(parts, (encoded[:split], encoded[split:]), strict=True):
+                (folder / name).write_text(value)
+            payload["heroes"]["warrior_starter"].update({"attackSheetBase64Parts": parts, "attackFrames": 4})
+            manifest_path.write_text(json.dumps(payload))
+            report = animation_review.review_sheets(root, manifest_path, output)
+            self.assertFalse(report["errors"])
+            self.assertEqual(report["hero_attack_audit"][0]["frame_count"], 4)
+            with Image.open(output / "hero-warrior_starter-side-attack.gif") as gif:
+                self.assertEqual(gif.n_frames, 4)
+
     def test_single_frame_attacks_are_explicitly_reported_as_placeholders(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
