@@ -42,6 +42,19 @@ func pick_first()->bool:
 
 func inspect_hud(tag:String,expected:String)->void:
 	var h:Node=main.hud
+	# A visible teaching/arrival toast may temporarily cover the local
+	# objective rectangle. Assert the live text still updates on the
+	# intended phase, then verify the tracker restores naturally without
+	# clearing the toast or changing puzzle state.
+	var canvas_bounds: Rect2 = h.quest.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, h.quest.size)
+	var obscured: bool = h.notify.obscures(canvas_bounds)
+	check(tag+"_visibility_matches_toast_geometry", h.quest.visible == (not obscured), [obscured,h.quest.visible])
+	check(tag+"_phase_text_even_during_toast", h.quest_l.text.contains(expected) and h.quest_l.text==Game.objective(),h.quest_l.text)
+	if obscured:
+		for i in 720:
+			if h.quest.visible:
+				break
+			await frames(1)
 	var bounds:Rect2=h.quest.get_global_rect()
 	var safe:Rect2=get_viewport().get_visible_rect()
 	check(tag+"_visible_local_text",h.quest.visible and h.quest_l.text.contains(expected) and h.quest_l.text==Game.objective(),h.quest_l.text)
@@ -91,7 +104,7 @@ func run(m:Node)->void:
 			Game.set_lang(lang);Game.set_setting("ui",2 if lang=="fa" else 0)
 			Game.set_setting("left_hand",lang=="fa")
 			await frames(5)
-			inspect_hud(k+"_closed_"+lang,EXPECTED[k][1 if lang=="fa" else 0])
+			await inspect_hud(k+"_closed_"+lang,EXPECTED[k][1 if lang=="fa" else 0])
 		# Suppress story arrow and locked altar indiscriminately for unsolved rooms.
 		check(k+"_closed_no_misleading_arrow",Game.quest_target().is_empty() and Game.compass_point(k).is_empty() and not main.world.fx.overlay.get_node("Compass").visible,Game.quest_target())
 		if k=="shrine_weight":
@@ -109,9 +122,9 @@ func run(m:Node)->void:
 			sh.open_door()
 		await frames(35)
 		check(k+"_open_state",sh.door_open and not Game.shrine_done(k))
-		inspect_hud(k+"_open_fa","راه باز")
+		await inspect_hud(k+"_open_fa","راه باز")
 		Game.set_lang("en");await frames(6)
-		inspect_hud(k+"_open_en","Door open")
+		await inspect_hud(k+"_open_en","Door open")
 		var cp:Dictionary=Game.compass_point(k)
 		check(k+"_open_points_to_local_altar",Game.quest_target().get("map")==k and cp.get("pos")==Vector2(340,70) and not cp.get("exit",true),cp)
 		# Actual Talk and sigil click in the real Weight room, others stage gift.
@@ -134,7 +147,7 @@ func run(m:Node)->void:
 		await frames(36)
 		for lang in ["en","fa"]:
 			Game.set_lang(lang);await frames(6)
-			inspect_hud(k+"_done_"+lang,Game.t("south","جنوب"))
+			await inspect_hud(k+"_done_"+lang,Game.t("south","جنوب"))
 		cp=Game.compass_point(k)
 		check(k+"_done_points_to_actual_exit",cp.get("pos")==Vector2(340,513) and cp.get("exit",false) and cp.get("to")==Game.shrine_def(k).get("parent"),cp)
 		check(k+"_campaign_projection_unchanged",Game.quest_step("q1")=="crypt_inscription" and Game.q(1)=="active")
