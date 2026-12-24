@@ -1,0 +1,32 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/shadowfen_boardwalk_ground.webp" id="2_ground"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/shadowfen_south_nursery_ground.webp" id="3_south"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/shadowfen_south_approach.webp" id="4_south_apron"]
+
+[node name="World_shadowfen" type="Node2D"]
+script = ExtResource("1_world")
+scene_map_key = "shadowfen"
+scene_data_path = "res://data/Maps/shadowfen.json"
+
+[node name="Ground" type="Sprite2D" parent="."]
+z_index = -10
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("2_ground")
+centered = false
+
+[node name="GroundSouth" type="Sprite2D" parent="."]
+z_index = -9
+position = Vector2(0, 1000)
+texture = ExtResource("3_south")
+centered = false
+
+[node name="GroundSouthApproach" type="Sprite2D" parent="."]
+z_index = -9
+position = Vector2(350, 870)
+texture = ExtResource("4_south_apron")
+centered = false
+
+[node name="EntryFeet" type="Marker2D" parent="."]
+position = Vector2(600, 500)

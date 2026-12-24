@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/boss.gd" id="1_boss"]
+
+[node name="Enemy_boss" type="CharacterBody2D"]
+position = Vector2(874, 708)
+script = ExtResource("1_boss")
+scene_encounter_map = "dungeon"
+scene_encounter_type = "boss"

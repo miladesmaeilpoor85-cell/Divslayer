@@ -52,9 +52,13 @@ func circle(pos: Vector2, r: float, sec: float, rgb: Color, fire: Callable, en: 
 	counts["tele"] += 1
 	return t
 
-func lane(a: Vector2, b: Vector2, w: float, sec: float, rgb: Color, fire: Callable, en: Node = null) -> Dictionary:
+## Opt in for attacks whose impact calls in_lane(). Moving charges keep
+## their original motion-preview width, which is not the static hit shape.
+func lane(a: Vector2, b: Vector2, w: float, sec: float, rgb: Color, fire: Callable, en: Node = null, show_contact_pad := false) -> Dictionary:
 	var t := {"kind": "lane", "pos": a, "b": b, "w": w, "t": sec, "total": sec, "rgb": rgb, "fire": fire, "en": en, "done": false, "src": _src(en)}
-	if t["src"] == "crosswind":
+	if show_contact_pad:
+		t["show_contact_pad"] = true
+	if _uses_contact_lane_outline(t):
 		t["warning_outline"] = _crosswind_warning_outline(a.distance_to(b), _lane_warning_half_width(t))
 	tele.append(t)
 	counts["tele"] += 1
@@ -85,8 +89,13 @@ static func _lane_contact_radius(t: Dictionary) -> float:
 	return float(t["w"]) * 0.5 + 8.0
 
 
+static func _uses_contact_lane_outline(t: Dictionary) -> bool:
+	# Crosswind keeps its original exact outline even for legacy callers.
+	return bool(t.get("show_contact_pad", false)) or t.get("src") == "crosswind"
+
+
 static func _lane_warning_half_width(t: Dictionary) -> float:
-	if t.get("src") == "crosswind":
+	if _uses_contact_lane_outline(t):
 		return _lane_contact_radius(t)
 	return float(t["w"]) * 0.5
 
@@ -147,7 +156,7 @@ func hit(en: Node, mult: float, status: Array = [], graze := false) -> bool:
 		return false
 	var h0: float = Game.hp
 	var raw: float = 10.0 if en == null else float(en.dmg)
-	p.take_hit(max(1.0, round(raw * mult)))
+	p.take_hit(max(1.0, round(raw * mult)),false,not (is_instance_valid(en) and bool(en.get("shadowfen_brood_foe"))))
 	var landed: bool = Game.hp < h0
 	_book(h0 - Game.hp)
 	if landed:
@@ -196,10 +205,23 @@ func shoot(en: Node, n: int, speed: float, mult: float, col: Color, applies := "
 		var a := float(i) / n * TAU + off
 		shots.append({"pos": c, "v": Vector2.from_angle(a) * speed * Game.PXS, "life": 1.8, "dmg": dmg, "col": col, "applies": applies, "src": _src(en) + ":bolt"})
 
+## Road-Ward practice bolt: ordinary visible projectile and real wall/body
+## collisions, but a stale attempt or unwarded hero must never suffer damage.
+func roadward_bolt(from: Vector2, to: Vector2, token: int) -> void:
+	var hero := player()
+	var roadward = world.get("roadward")
+	if not is_instance_valid(hero) or not is_instance_valid(roadward) or not roadward.accepts_ritual_bolt(hero, token):
+		return
+	if from.is_equal_approx(to):
+		return
+	shots.append({"pos": from, "v": from.direction_to(to) * 220.0, "life": 2.0, "dmg": 1.0,
+		"col": Color(1.0, 0.82, 0.42), "applies": "", "src": "roadward:ritual_bolt", "roadward_token": token})
+
 func pool(center: Vector2, size: float, life: float, type := "poison", en: Node = null, mult := 0.0, status: Array = []) -> void:
 	var damaging := en != null and mult > 0.0
 	pools.append({"rect": Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size)), "life": life, "max": life,
-		"type": type, "tick": 0.8 if damaging else 0.0, "en": en, "mult": mult, "status": status})
+		"type": type, "tick": 0.8 if damaging else 0.0, "en": en, "mult": mult, "status": status,
+		"no_reward": is_instance_valid(en) and bool(en.get("shadowfen_brood_foe"))})
 
 func pool_at(feet: Vector2) -> String:
 	for p in pools:
@@ -292,16 +314,38 @@ func _physics_process(dt: float) -> void:
 		var pl := player()
 		var body: Rect2 = pl.body_rect() if pl else Rect2()
 		for s in shots:
+			var roadward = null
+			if s.has("roadward_token"):
+				roadward = world.get("roadward")
+				if not is_instance_valid(pl) or not is_instance_valid(roadward) or not roadward.accepts_ritual_bolt(pl, int(s["roadward_token"])):
+					s["life"] = 0.0
+					continue
 			s["pos"] = s["pos"] + s["v"] * dt
 			s["life"] = float(s["life"]) - dt
 			if float(s["life"]) <= 0.0:
+				if is_instance_valid(roadward):
+					roadward.on_ritual_bolt_miss(int(s["roadward_token"]))
 				continue
 			var box := Rect2(s["pos"] - Vector2(3, 3), Vector2(6, 6))
 			if world.wall_hit(box):
 				s["life"] = 0.0
+				if is_instance_valid(roadward):
+					roadward.on_ritual_bolt_miss(int(s["roadward_token"]))
 				world.burst(s["pos"], s["col"], 3, 60.0)
 			elif pl and not pl.dead and box.intersects(body):
 				s["life"] = 0.0
+				if is_instance_valid(roadward):
+					# Let the actual Simorgh ward consume this hit, never bypass
+					# its native hit processing and never provoke real HP damage.
+					var ward_before: float = pl.ward_t
+					var hp_before: float = Game.hp
+					if ward_before > 0.0 and pl.invuln <= 0.0:
+						pl.take_hit(1.0)
+						roadward.on_ritual_bolt_hit(pl, int(s["roadward_token"]), ward_before, hp_before)
+					else:
+						roadward.on_ritual_bolt_miss(int(s["roadward_token"]))
+					world.burst(s["pos"], s["col"], 5, 80.0)
+					continue
 				var h0: float = Game.hp
 				pl.take_hit(float(s["dmg"]))
 				cur_src = s["src"]
@@ -373,7 +417,7 @@ func _draw() -> void:
 				var w := radius * 2.0
 				var span := a.distance_to(b)
 				draw_set_transform(a, (b - a).angle())
-				if t.get("src") == "crosswind":
+				if _uses_contact_lane_outline(t):
 					# The hit shape also extends past the two lane endpoints.
 					var boundary: PackedVector2Array = t["warning_outline"]
 					var border := Color(c, 0.4 + 0.4 * k)
@@ -386,7 +430,7 @@ func _draw() -> void:
 						var x0 := span * i / steps
 						draw_rect(Rect2(x0, -radius, span / steps, w), Color(c, 0.30 - 0.22 * float(i) / steps))
 				draw_rect(Rect2(0, -radius, span * k, w), Color(c, 0.14))
-				if t.get("src") != "crosswind":
+				if not _uses_contact_lane_outline(t):
 					draw_rect(Rect2(0, -radius, span, w), Color(c, 0.4 + 0.4 * k), false, 1.5)
 				var off := fmod(clock * 166.0, 26.0)
 				var d := off

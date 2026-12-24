@@ -20,19 +20,24 @@ func check(n: String, ok: bool, info = null) -> void:
 		fails.append(n)
 	printerr(("PASS " if ok else "FAIL ") + n + ("" if info == null else "  " + str(info)))
 
-func excludes(preset: String) -> Array:
-	var cfg := ConfigFile.new()
-	cfg.load("res://export_presets.cfg")
-	for sec in cfg.get_sections():
-		if sec.ends_with(".options") or not cfg.has_section_key(sec, "name"):
+func excludes() -> Array:
+	var out := []
+	for file in ["res://ci/android-qa-export-presets.cfg", "res://ci/android-release-export-presets.cfg", "res://ci/android-release-unsigned-split-presets.cfg"]:
+		var cfg := ConfigFile.new()
+		var loaded := cfg.load(file) == OK
+		check("portrait_export_preset_loads_" + file.get_file(), loaded)
+		if not loaded:
 			continue
-		if str(cfg.get_value(sec, "name")) == preset:
-			var out := []
-			for p in str(cfg.get_value(sec, "exclude_filter", "")).split(","):
-				if p.strip_edges() != "":
-					out.append(p.strip_edges())
-			return out
-	return []
+		var android_count := 0
+		for sec in cfg.get_sections():
+			if sec.ends_with(".options") or str(cfg.get_value(sec, "platform", "")) != "Android":
+				continue
+			android_count += 1
+			for pat in str(cfg.get_value(sec, "exclude_filter", "")).split(","):
+				if not pat.strip_edges().is_empty():
+					out.append(pat.strip_edges())
+		check("portrait_android_presets_present_" + file.get_file(), android_count > 0)
+	return out
 
 func run(m: Node) -> void:
 	main = m
@@ -44,7 +49,7 @@ func run(m: Node) -> void:
 	var left_out := []
 	var no_mip := []
 
-	var ex := excludes("Android")
+	var ex := excludes()
 	for k in Portrait.ART:
 		var path: String = Portrait.art_path(k)
 		if not ResourceLoader.exists(path):
@@ -82,10 +87,16 @@ func run(m: Node) -> void:
 		if not ok:
 			bad_sheets.append(k)
 	check("villager_sheets_ship", bad_sheets.is_empty() and Game.manifest["npcs"].size() >= 11, bad_sheets)
-	var W = load("res://scripts/world.gd")
+	# These three authored village NPCs have their own painted sheets.
+	# The old World.HERO_NPCS registry was removed when map scenes split.
 	var no_own := []
-	for id in W.HERO_NPCS:
+	for id in ["rostam", "siavash", "gordafarid"]:
 		if not Game.manifest["npcs"].has(id):
+			no_own.append(id)
+			continue
+		var own: Dictionary = Sheets.character("npcs", id)
+		var owned_frames: SpriteFrames = own.get("frames")
+		if owned_frames == null or not owned_frames.has_animation("idle_down") or owned_frames.get_frame_count("idle_down") < 1:
 			no_own.append(id)
 	check("heroes_of_the_tale_have_own_sheets", no_own.is_empty(), no_own)
 
@@ -93,7 +104,13 @@ func run(m: Node) -> void:
 	var bad_heroes := []
 	for k in Game.manifest.get("heroes", {}):
 		var hm: Dictionary = Game.manifest["heroes"][k]
-		var tx: Texture2D = load("res://assets/art/Heroes/%s.png" % k)
+		var actual: Dictionary = Sheets.character("heroes", k)
+		var actual_frames: SpriteFrames = actual.get("frames")
+		var tx: Texture2D = null
+		if actual_frames and actual_frames.has_animation("idle_down") and actual_frames.get_frame_count("idle_down") > 0:
+			var first := actual_frames.get_frame_texture("idle_down", 0) as AtlasTexture
+			if first:
+				tx = first.atlas
 		var ok: bool = int(hm.get("cellW", 0)) == 160 and tx != null and tx.get_width() == 800 and tx.get_height() == 468 \
 			and ResourceLoader.exists("res://assets/art/Heroes/%s_mask.png" % k)
 		if not ok:
@@ -138,6 +155,9 @@ func run(m: Node) -> void:
 				var ground_texture := load(ground_path) as Texture2D
 				if ground_texture == null or ground_texture.get_width() < 128 or ground_texture.get_height() < 128:
 					bad_land.append("%s: invalid ground texture %s" % [mk, ground_file])
+				elif mk == "forest":
+					if ground_file != "forest_ground_material.webp" or ground_texture.get_size() != Vector2(2200, 1700) or float(map_record.get("groundScale", 0)) != 2.0:
+						bad_land.append("forest: material must preserve 2x logical map dimensions")
 		elif not TerrainT.has_terrain(mk):
 			bad_land.append("%s: no terrain or ground file" % mk)
 	check("green_region_painted", bad_land.is_empty(), bad_land)

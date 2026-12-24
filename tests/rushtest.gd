@@ -6,6 +6,8 @@ extends Node
 ## what starts again, the stronger and richer foes, more elites, the HUD mark, the Wyrm in New Game+, Sorush's menu then.
 ##   godot --headless --fixed-fps 60 --path . -- --test res://tests/rushtest.gd
 
+const SceneRegistry = preload("res://scripts/world_scene_registry.gd")
+
 var main: Node
 var results := {}
 var fails: Array = []
@@ -94,6 +96,11 @@ func run(m: Node) -> void:
 	await frames(2)
 	check("run_begins", main.rush_run != null and not Game.rush.is_empty() and int(Game.state["potions"]) == R.POUCH
 		and int(Game.state["greater"]) == 0 and Game.state.has("rush_keep") and int(Game.state["rush_keep"]["potions"]) == 9)
+	var live_run: Node = main.rush_run
+	var live_hero: Node = main.player
+	check("rush_controller_scene", live_run.scene_file_path == "res://scenes/stages/controllers/boss_rush_run.tscn"
+		and live_run.get_node("WakeFeet").position == R.WAKE)
+	check("memory_registry_exact_count", SceneRegistry.MEMORIES.size() == R.ORDER.size())
 	await until(func(): return main.world.key == "dungeon" and boss() != null and not main.rush_run.busy)
 	main.player.invuln = 99999.0
 	var w = main.world
@@ -121,6 +128,23 @@ func run(m: Node) -> void:
 		if not ok:
 			break
 		maps.append(main.world.key)
+		var mem: Node2D = main.world
+		var expected_path := SceneRegistry.memory_scene_path(str(e[0]))
+		var live_boss: Node = boss()
+		var mem_bosses := get_tree().get_nodes_in_group("bosses").filter(func(b): return is_instance_valid(b) and b.world == mem and not b.dead)
+		var nonbattle := []
+		for group in ["npcs", "pickups", "exits", "quest_points"]:
+			for node in get_tree().get_nodes_in_group(group):
+				if is_instance_valid(node) and mem.is_ancestor_of(node):
+					nonbattle.append(group)
+		check("memory_scene_" + str(e[0]), mem.scene_file_path == expected_path and mem.scene_rush_type == str(e[0])
+			and mem.scene_map_key == str(e[1]) and mem.get_node("Memory") is CanvasModulate
+			and mem.get_node("Memory").color.is_equal_approx(Color(0.8,0.87,1.0)))
+		check("memory_markers_used_" + str(e[0]), mem.get_node("MemoryArrival").position == e[2]
+			and mem._arrived_at.is_equal_approx(mem.get_node("MemoryArrival").position)
+			and live_boss.home.is_equal_approx(mem.get_node("MemoryBossFeet").position))
+		check("memory_battle_only_" + str(e[0]), mem_bosses.size() == 1 and nonbattle.is_empty()
+			and not mem.exits_armed and main.rush_run == live_run and main.player == live_hero, nonbattle)
 		main.player.invuln = 99999.0
 		if i == 1:
 			check("health_back_between", Game.hp > Game.max_hp() * 0.85, Game.hp / Game.max_hp())
@@ -211,6 +235,21 @@ func run(m: Node) -> void:
 	Game.save_game()
 	Game.load_game()
 	check("ng_saved", Game.ng() == 1)
+
+	# A remembered Crypt visit during NG+ must not advance the real Q1 gate.
+	Game.set_q(1, "active")
+	Game.begin_quest_progress("q1", "crypt_entry")
+	Game.rush = {"i": 0, "type": "boss", "map": "dungeon", "hp": 11000.0, "dmg": 1.8}
+	main.goto_map("dungeon", Vector2(663, 764))
+	await frames(5)
+	check("ng_rush_does_not_visit_story_crypt", Game.quest_step("q1") == "crypt_entry"
+		and main.world.scene_rush_type == "boss" and not Game.quest_point_available("dungeon", "crypt_inscription"))
+	Game.rush = {}
+	main.goto_map("dungeon", Vector2(413, 764))
+	await frames(5)
+	check("ordinary_crypt_still_advances_story", Game.quest_step("q1") == "crypt_inscription"
+		and main.world.scene_file_path == "res://scenes/maps/dungeon.tscn"
+		and Game.quest_point_available("dungeon", "crypt_inscription"))
 
 	print("RUSHTEST_JSON " + JSON.stringify({"fails": fails, "results": results}))
 	get_tree().quit()

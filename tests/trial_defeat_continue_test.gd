@@ -51,6 +51,8 @@ func _write(loc: String, mode: String) -> void:
 	check("isolated_empty_" + loc, not Game.has_save())
 	Game.new_game("warrior")
 	Game.Tut.skip()
+	# Fixture starts after the Chapter I arena entry milestone.
+	Game.set_q(1, "done")
 	main.start_world()
 	await frames(8)
 	var gate: Node2D

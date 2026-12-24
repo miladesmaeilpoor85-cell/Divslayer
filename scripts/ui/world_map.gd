@@ -1,4 +1,5 @@
 extends Control
+const LocalMap = preload("res://scripts/ui/minimap.gd")
 ## The world map (pause menu → Map): the regions of the HTML game as illustrated tiles (each one's own
 ## ground in miniature) joined by the roads between them. Regions you have not set foot in stay veiled
 ## with a "?", the one you stand in has a gold ring and your face, and the quest's goal pulses (a skull for
@@ -93,11 +94,17 @@ func _ground(k: String) -> Texture2D:
 static func region_of(k: String) -> String:
 	if LAYOUT.has(k):
 		return k
-	if k == "wyrmhollow":
+	if k in ["wyrmhollow", "shrine_sanctum_icearchive"]:
 		return "sanctum"
 	if k == "zahhakcave":
 		return "damavand"
-	if k == "alborz_eyrie":
+	if k in ["forest_glen", "shrine_glen_storehouse"]:
+		return "forest"
+	if k == "zabol_caravanserai":
+		return "village"
+	if k == "shadowfen_reedward":
+		return "shadowfen"
+	if k in ["alborz_eyrie", "alborz_highland"]:
 		return "alborz"
 	var sd: Dictionary = Game.shrine_def(k)
 	return str(sd.get("parent", k)) if not sd.is_empty() else k
@@ -105,7 +112,7 @@ static func region_of(k: String) -> String:
 static func marker_region(target: Dictionary) -> String:
 	var key := str(target.get("map", ""))
 	# The eyrie shares Alborz’s tile; other existing quest projections stay unchanged.
-	return region_of(key) if key == "alborz_eyrie" else key
+	return region_of(key) if key in ["alborz_eyrie", "alborz_highland", "forest_glen", "shrine_glen_storehouse", "shrine_crypt_lightgallery", "shrine_sanctum_icearchive", "zabol_caravanserai", "shadowfen_reedward"] else key
 
 static func visited(k: String) -> bool:
 	return Game.state.get("visited", {}).has(k) or k == marker_region({"map": Game.state.get("map", "")})
@@ -167,7 +174,26 @@ func _tile(k: String, t: Dictionary, goal_region: String) -> void:
 	draw_rect(r.grow(2), Color(0, 0, 0, 0.45))
 	var tex := _ground(k)
 	if tex:
-		draw_texture_rect(tex, r, false, Color(1, 1, 1) if seen else Color(0.28, 0.26, 0.24))
+		var tint := Color(1,1,1) if seen else Color(0.28,0.26,0.24)
+		var md: Dictionary = Game.map_data(k) if k in ["village","peaks","shadowfen"] else {}
+		var data: Dictionary = md.get("data",{})
+		if k=="village" and float(data.get("h",650.0))>650.0:
+			var village_size := Vector2(float(data.get("w",900.0)),float(data.get("h",1350.0)))
+			if not _tex.has("village_south"):
+				_tex["village_south"] = load(Game.ART+"Maps/"+str(md.get("southGroundFile","zabol_south_ground.webp")))
+			LocalMap.draw_split_village_ground(self,tex,_tex["village_south"],village_size,r,tint,float(md.get("southGroundY",650.0)))
+		elif k=="shadowfen" and float(data.get("h",1000.0))>1000.0:
+			var fen_size := Vector2(float(data.get("w",1200.0)),float(data.get("h",2050.0)))
+			if not _tex.has("shadowfen_south"):
+				_tex["shadowfen_south"] = load(Game.ART+"Maps/"+str(md.get("southGroundFile","shadowfen_south_nursery_ground.webp")))
+			LocalMap.draw_split_village_ground(self,tex,_tex["shadowfen_south"],fen_size,r,tint,float(md.get("southGroundY",1000.0)))
+		elif k=="peaks" and float(data.get("w",1150.0))>1150.0:
+			var peaks_size := Vector2(float(data.get("w",2250.0)),float(data.get("h",920.0)))
+			if not _tex.has("peaks_east"):
+				_tex["peaks_east"] = load(Game.ART+"Maps/"+str(md.get("eastGroundFile","peaks_east_ridge_ground.webp")))
+			LocalMap.draw_split_peaks_ground(self,tex,_tex["peaks_east"],peaks_size,r,tint,float(md.get("eastGroundX",1150.0)))
+		else:
+			draw_texture_rect(tex,r,false,tint)
 	var border := UI.GOLD_HI if k == here else (Color(UI.GOLD, 0.8) if seen else Color(UI.GOLD_DIM, 0.6))
 	if k == picked:
 		border = Color(1, 1, 1)

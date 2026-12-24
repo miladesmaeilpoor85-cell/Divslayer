@@ -1,6 +1,12 @@
 extends CharacterBody2D
 
 signal normal_defeat_completed
+## Set only by the optional Highland patrol; its final beacon grants the reward.
+var highland_patrol := false
+## Stationary optional Road-Ward target; separate from Highland patrol.
+var roadward_effigy := false
+var reliquary_guardian := false
+var shadowfen_brood_foe := false
 
 const Gear = preload("res://scripts/gear.gd")
 ## A basic enemy: stats from ENEMY_TYPES with region/boss scaling, chases the hero when close,
@@ -230,7 +236,7 @@ func _cancel_contact_attack() -> void:
 ## Called when a nearby ally spots the hero. The short shared alert lets a pack react
 ## to a stealthy approach without granting the whole map permanent aggro.
 func hear_alarm(_where: Vector2) -> void:
-	if dead or parley:
+	if dead or parley or roadward_effigy or reliquary_guardian or shadowfen_brood_foe:
 		return
 	alert = true
 	squad_alert_t = maxf(squad_alert_t, 2.4)
@@ -325,6 +331,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if dead:
 		return
+	if roadward_effigy:
+		_roadward_effigy_step(dt)
+		return
 	if parley:
 		_cancel_contact_attack()
 		_alborz_bypass.clear()
@@ -355,6 +364,8 @@ func _physics_process(dt: float) -> void:
 		var chase_r: float = aggro if sm >= 1.0 else see * 1.8
 		var heard_call := squad_alert_t > 0.0 and d < aggro * 1.65
 		var chasing: bool = rally or heard_call or (calm <= 0.0 and d < (chase_r if alert else see))
+		if (reliquary_guardian or shadowfen_brood_foe) and (p.global_position.distance_to(home)>340.0 or global_position.distance_to(home)>320.0):
+			chasing=false
 		if chasing and not alert:
 			alert = true
 			_voice(false)
@@ -415,7 +426,7 @@ func _physics_process(dt: float) -> void:
 				v = (toward_hero * 0.9 + flank * 0.55).normalized() * spd * 1.12
 			else:
 				v = toward_hero * spd
-				if world.key == "alborz" and not boss and not miniboss and knock.length() <= 1.0:
+				if world.key in ["alborz", "alborz_highland"] and not boss and not miniboss and knock.length() <= 1.0:
 					keep_bypass = true
 					v = _alborz_walk_to(to)
 		elif not chasing:
@@ -439,6 +450,31 @@ func _physics_process(dt: float) -> void:
 	velocity = v
 	move_and_slide()
 	global_position = global_position.clamp(Vector2(box.x * 0.5, box.y), world.size - Vector2(box.x * 0.5, 0))
+
+## Practice targets use the real normal-enemy detection geometry and the
+## hero's native stealth multiplier, but never chase, attack or alarm Toll.
+func _roadward_effigy_step(dt: float) -> void:
+	_cancel_contact_attack()
+	_alborz_bypass.clear()
+	var p = get_tree().get_first_node_in_group("player")
+	if is_instance_valid(p) and not p.dead and p.world == world:
+		var to: Vector2 = p.global_position + Vector2(0, -17) - center()
+		var sm: float = p.stealth_mul() if p.has_method("stealth_mul") else 1.0
+		var see := 270.0 * sm
+		var chase_r := 270.0 if sm >= 1.0 else see * 1.8
+		var noticed := calm <= 0.0 and to.length() < (chase_r if alert else see)
+		if noticed and not alert and sm < 1.0:
+			world.float_text(global_position + Vector2(0, -box.y - 14), "!", Color(1, 0.4, 0.3))
+		alert = noticed
+		if anim and noticed and abs(to.x) > 2.0:
+			anim.flip_h = to.x < 0
+	else:
+		alert = false
+	# Lasso stun uses the ordinary hard-interrupt branch above. Retain the
+	# residual native collision-constrained knockback without autonomous motion.
+	velocity = knock * 0.3
+	knock = knock.move_toward(Vector2.ZERO, 900.0 * dt)
+	move_and_slide()
 
 # Use at most a two-corner detour around the authored wall we actually bumped.
 # These rectangles are physical obstacles, not the wind shelter trigger zones.
@@ -802,12 +838,17 @@ func _flash(dt: float) -> void:
 
 func _contact(p: Node) -> void:
 	var h0: float = Game.hp
-	p.take_hit(dmg)
+	p.take_hit(dmg,false,not (reliquary_guardian or shadowfen_brood_foe))
 	if Game.hp < h0:
 		for k in applies:
 			p.apply_status(str(k), 2.6, float(applies[k]))
 
 func _wander(dt: float) -> Vector2:
+	# The guardian holds the authored northwest watch position while idle,
+	# but uses the normal chase, wind-up, contact and knockback when provoked.
+	if reliquary_guardian or shadowfen_brood_foe:
+		var back:=home-global_position
+		return back.normalized()*minf(spd*0.4,back.length()*4.0) if back.length()>3.0 else Vector2.ZERO
 	wander_t -= dt
 	if wander_t <= 0.0:
 		wander_t = randf_range(1.2, 2.8)
@@ -911,7 +952,7 @@ func hurt(amount: float, crit: bool, from_dir: Vector2, heavy := false) -> void:
 	elite_attack_pending = false
 	if anim:
 		anim.position.y = 0.0
-	if parley and world and world.has_method("truce_broken"):
+	if parley and not roadward_effigy and world and world.has_method("truce_broken"):
 		world.truce_broken()
 	hp -= amount
 	_trigger_flash(0.11)
@@ -1007,18 +1048,25 @@ func die() -> void:
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0
-	Game.Ach.add("kills")
-	var g := int(round(gold * Game.gold_mul()))
-	var x := int(round(xp * Game.xp_mul()))
-	Game.state["gold"] = int(Game.state.get("gold", 0)) + g
-	var hero = get_tree().get_first_node_in_group("player")
-	if hero and hero.caster and not hero.caster.ult_active():
-		Game.add_ult(10.0 if boss else 5.0)
-	var up: bool = Game.add_xp(x)
-	world.float_text(global_position + Vector2(0, -box.y - 16), Game.t("+%d XP" % x, "+%s تجربه" % Game.num(x)), Color(0.6, 0.9, 1))
-	if up:
-		Sfx.play("levelup")
-		world.level_up.emit(Game.lvl())
+	# Retryable optional foes must not farm ordinary loot, XP or campaign
+	# kill counters. Their normal defeat signal still fires after visuals.
+	var g := 0
+	var x := 0
+	# Capture living status before a possible reflected-kill level-up.
+	var ordinary_reward_living := Game.hp > 0.0
+	if not highland_patrol and not roadward_effigy and not reliquary_guardian and not shadowfen_brood_foe:
+		Game.Ach.add("kills")
+		g = int(round(gold * Game.gold_mul()))
+		x = int(round(xp * Game.xp_mul()))
+		Game.state["gold"] = int(Game.state.get("gold", 0)) + g
+		var hero = get_tree().get_first_node_in_group("player")
+		if hero and hero.caster and not hero.caster.ult_active():
+			Game.add_ult(10.0 if boss else 5.0)
+		var up: bool = Game.add_xp(x)
+		world.float_text(global_position + Vector2(0, -box.y - 16), Game.t("+%d XP" % x, "+%s تجربه" % Game.num(x)), Color(0.6, 0.9, 1))
+		if up:
+			Sfx.play("levelup")
+			world.level_up.emit(Game.lvl())
 	Sfx.play("kill", -3.0)
 	Sfx.play("poof", -8.0)
 	_voice(true)
@@ -1029,42 +1077,47 @@ func die() -> void:
 		fx.burst(c, tint, 10 if not boss else 26, 150.0)
 		fx.emit("shine", c, 6, Color(0.85, 0.95, 1.0), Vector2.UP, 40.0, 70.0)
 		fx.flash_light(c, 110.0 if not boss else 260.0, 0.8, Color(1, 0.9, 0.7), 0.35 if not boss else 0.8)
-	Loot.spawn(world, c, g, x, boss)
-	# A lethal reflected kill can still drop gear before Player emits died.
-	# Let the Trial defeat checkpoint persist those rewards together, without
-	# rotating a temporary zero-HP arena save over the previous good backup.
-	var save_drop: bool = not (world.trial != null and world.trial.active and Game.hp <= 0.0)
-	if elite != "":
-		Game.state["elites"] = Game.elites_slain() + 1
-		Gear.grant(Gear.roll("rare"), save_drop)
-		world.float_text(global_position + Vector2(0, -66), Game.t("Elite slain!", "نخبه کشته شد!"), Color(1, 0.85, 0.45), true)
-	Gear.drop_from(type, boss, save_drop)
-	var c2k: String = Game.Ch2.on_kill(type)
-	if c2k != "":
-		world.float_text(global_position + Vector2(0, -40), c2k, Color(0.75, 0.9, 1.0), true)
-	var c3k: String = Game.Ch3.on_kill(type)        # (v0.23) Qaren's count of serpent guards
-	if c3k != "":
-		world.float_text(global_position + Vector2(0, -40), c3k, Color(0.7, 1.0, 0.6), true)
-		if c3k == Game.Ch3.line("t_guards_done"):
-			world.notice.emit(c3k, "check")
-			Sfx.play("quest", -2.0)
-	var ct := Game.contract_progress(type)
-	if ct != "":
-		world.float_text(global_position + Vector2(0, -52), ct, Color(1, 0.9, 0.5), true)
-		Sfx.play("quest", -4.0)
-	if not boss and Game.herb_drop(world.key):
-		world.float_text(global_position + Vector2(0, -34), Game.t("+1 Bogbloom", "+۱ گلِ مرداب"), Color(0.6, 0.95, 0.55))
-	if world.key == "alborz":
-		Game.Ch4.on_guard_defeat(world, type)
-	if type == "captain" or type == "anvilward":     # the mini bosses: Ashkbus (his men scatter) and Pulad of Ghandi
-		world.boss_down.emit(Game.boss_defeated(type))
-		if type == "captain":
-			world.scatter()
+	if not highland_patrol and not roadward_effigy and not reliquary_guardian and not shadowfen_brood_foe:
+		Loot.spawn(world, c, g, x, boss)
+		# A lethal reflected kill can still drop gear before Player emits died.
+		# Let the Trial defeat checkpoint persist those rewards together, without
+		# rotating a temporary zero-HP arena save over the previous good backup.
+		var save_drop: bool = not (world.trial != null and world.trial.active and Game.hp <= 0.0)
+		if elite != "":
+			Game.state["elites"] = Game.elites_slain() + 1
+			Gear.grant(Gear.roll("rare"), save_drop)
+			world.float_text(global_position + Vector2(0, -66), Game.t("Elite slain!", "نخبه کشته شد!"), Color(1, 0.85, 0.45), true)
+		Gear.drop_from(type, boss, save_drop)
+		var c2k: String = Game.Ch2.on_kill(type)
+		if c2k != "":
+			world.float_text(global_position + Vector2(0, -40), c2k, Color(0.75, 0.9, 1.0), true)
+		var c3k: String = Game.Ch3.on_kill(type)        # (v0.23) Qaren's count of serpent guards
+		if c3k != "":
+			world.float_text(global_position + Vector2(0, -40), c3k, Color(0.7, 1.0, 0.6), true)
+			if c3k == Game.Ch3.line("t_guards_done"):
+				world.notice.emit(c3k, "check")
+				Sfx.play("quest", -2.0)
+		var ct := Game.contract_progress(type)
+		if ct != "":
+			world.float_text(global_position + Vector2(0, -52), ct, Color(1, 0.9, 0.5), true)
+			Sfx.play("quest", -4.0)
+		if not boss and Game.herb_drop(world.key):
+			world.float_text(global_position + Vector2(0, -34), Game.t("+1 Bogbloom", "+۱ گلِ مرداب"), Color(0.6, 0.95, 0.55))
+		if world.key == "alborz":
+			Game.Ch4.on_guard_defeat(world, type)
+		if type == "captain" or type == "anvilward":     # the mini bosses: Ashkbus (his men scatter) and Pulad of Ghandi
+			world.boss_down.emit(Game.boss_defeated(type))
+			if type == "captain":
+				world.scatter()
+		elif ordinary_reward_living and not boss and not miniboss:
+			# Queue only after all ordinary reward/contract/herb hooks have run.
+			# Game rejects special worlds, active encounters, stale worlds and death.
+			Game.queue_ordinary_reward_checkpoint(world)
 	if bar_bg:
 		bar_bg.visible = false
 	if drop_shadow:
 		drop_shadow.visible = false
-	if boss:
+	if boss and not roadward_effigy:
 		Sfx.play("roar")
 		world.shake(10.0)
 		Game.vibrate(120, 1.0)
@@ -1076,4 +1129,5 @@ func die() -> void:
 	tw.tween_property(self, "scale", Vector2(1.18, 0.86), 0.08)
 	tw.tween_property(self, "modulate:a", 0.0, 0.3).set_delay(0.06)
 	tw.chain().tween_callback(queue_free)
-	normal_defeat_completed.emit()
+	if not roadward_effigy:
+		normal_defeat_completed.emit()

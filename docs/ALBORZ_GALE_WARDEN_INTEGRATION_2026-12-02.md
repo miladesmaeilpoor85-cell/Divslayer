@@ -43,3 +43,5 @@ Do not change any record to VERIFIED without evidence tied to the exact file: cr
 - The updated SVG and cleanup changes still require a fresh exact-head CI run.
 - Physical-device confirmation of Alborz Pass and High Eyrie gameplay, at-size map detail, Scout dialogue readability and Warden telegraph readability remains outstanding.
 - The rights evidence review remains outstanding; commercial release is not cleared by CI or by a successful APK launch.
+
+**Superseded asset notice (2026-12-23):** The historical user-supplied atlas described above was replaced in both SVG and four base64 payloads by fresh original project artwork. See [ALBORZ_GALE_WARDEN_ART_REPLACEMENT_2026-12-23.md](ALBORZ_GALE_WARDEN_ART_REPLACEMENT_2026-12-23.md) for the current exact assets and provenance. The older assets are not shipped.

@@ -1,0 +1,85 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/shrine.gd" id="1_shrine"]
+
+[node name="Shrine" type="Node2D"]
+script = ExtResource("1_shrine")
+scene_shrine_key = "shrine_light"
+
+[node name="ShrineFloor" type="Node2D" parent="."]
+z_index = -8
+
+[node name="Beam" type="Node2D" parent="."]
+z_index = 3
+
+[node name="PieceAnchors" type="Node2D" parent="."]
+
+[node name="Piece_00_altar" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(322, 46)
+metadata/piece_index = 0
+metadata/piece_kind = "altar"
+metadata/piece_id = "altar"
+metadata/piece_size = Vector2(36, 30)
+
+[node name="Piece_01_door" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(320, 120)
+metadata/piece_index = 1
+metadata/piece_kind = "door"
+metadata/piece_id = "door"
+metadata/piece_size = Vector2(40, 40)
+
+[node name="Piece_02_target" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(245, 166)
+metadata/piece_index = 2
+metadata/piece_kind = "target"
+metadata/piece_id = "target"
+metadata/piece_size = Vector2(30, 30)
+
+[node name="Piece_03_mirror" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(243, 243)
+metadata/piece_index = 3
+metadata/piece_kind = "mirror"
+metadata/piece_id = "m0"
+metadata/piece_size = Vector2(34, 34)
+
+[node name="Piece_04_icewall" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(360, 240)
+metadata/piece_index = 4
+metadata/piece_kind = "icewall"
+metadata/piece_id = "iw0"
+metadata/piece_size = Vector2(40, 40)
+
+[node name="Piece_05_mirror" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(483, 243)
+metadata/piece_index = 5
+metadata/piece_kind = "mirror"
+metadata/piece_id = "m1"
+metadata/piece_size = Vector2(34, 34)
+
+[node name="Piece_06_source" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(565, 329)
+metadata/piece_index = 6
+metadata/piece_kind = "source"
+metadata/piece_id = ""
+metadata/piece_size = Vector2(30, 28)
+
+[node name="Piece_07_emitter" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(43, 403)
+metadata/piece_index = 7
+metadata/piece_kind = "emitter"
+metadata/piece_id = ""
+metadata/piece_size = Vector2(34, 34)
+
+[node name="Piece_08_mirror" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(483, 403)
+metadata/piece_index = 8
+metadata/piece_kind = "mirror"
+metadata/piece_id = "m2"
+metadata/piece_size = Vector2(34, 34)
+
+[node name="Piece_09_tablet" type="Marker2D" parent="PieceAnchors"]
+position = Vector2(285, 458)
+metadata/piece_index = 9
+metadata/piece_kind = "tablet"
+metadata/piece_id = ""
+metadata/piece_size = Vector2(30, 18)

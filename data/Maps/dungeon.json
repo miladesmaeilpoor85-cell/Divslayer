@@ -1,5 +1,6 @@
 {
  "groundScale": 2,
+ "groundFile": "dungeon_inscription_route.webp",
  "data": {
   "name": "Sunken Crypt",
   "w": 1000,
@@ -55,6 +56,17 @@
     "spawnX": 327,
     "spawnY": 443,
     "dir": "up"
+   },
+   {
+    "x": 820,
+    "y": 0,
+    "w": 100,
+    "h": 20,
+    "to": "shrine_crypt_lightgallery",
+    "spawnX": 67,
+    "spawnY": 886,
+    "dir": "up",
+    "hideInRush": true
    }
   ],
   "traps": [

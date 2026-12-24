@@ -8,6 +8,27 @@ This file separates verified engineering status from items that still require th
 
 این سند وضعیت فنیِ تأییدشده را از مواردی که به فایل‌های خصوصی مالک، مدارک، آزمایش روی دستگاه یا بررسی حقوقی نیاز دارند جدا می‌کند. موفقیت CI به‌معنای تأیید انتشار نیست.
 
+## Current release-preparation checkpoint — 23 December 2026
+
+**NO-GO for store submission.** This checkpoint supersedes the older status below for current release decisions; historical evidence is retained, not relabeled as current. Exact development source tree `49f7874fdeb73fc503d06b7df30bcda4c32908ec`, remote dev commit `848726e28d48b160665ac138ae1c8290743078ef`; default `main` was unchanged. Private prototypes were built from that same source tree. No store submission or production signing occurred.
+
+Prior private prototype audit recorded both unsigned ARM architectures below 150 MB and a separate test-certificate QA package, with no production signing. Exact artifact identities and detailed audit evidence are retained privately; these prototypes are not release downloads.
+
+The two unsigned prototypes used a provisional candidate package and version; the QA package used a test certificate, not a production key. Prior reports record zero permissions, minSDK 24 and targetSDK 36, identical 2266 runtime asset entries across all three, and 676 registered media paths with no unregistered or contradicted rows. These are historical structural reports, not a current final-build inspection. A rebuild may have different bytes/hashes; identify and audit any new package independently. Never represent a prior prototype as the final signed installable release.
+
+Current source contains four story chapters and recent verified original replacements for Pahlavan artwork, Warden artwork and six shaders; the previous missing CC0 cue metadata was reconciled. The current registry labels and packaging correspondence are not independent legal clearance of private commercial receipts. Keep the prior historical rights warnings below as context, not current row counts. Ordinary native play and WebGL captures are development evidence, not proof of final Android rendering, sound, touch, backup/restore or performance.
+
+Remaining publication gates:
+- Confirm one production package identity, version/code history and the owner-authorized securely managed production signing identity for both stores. Use the private split procedure [ANDROID_LOCAL_SPLIT_RELEASE.md](ANDROID_LOCAL_SPLIT_RELEASE.md); do not use retired test keys.
+- Retain and verify commercial-use evidence and permissions for the actual packaged assets, including AI-provider commercial-use terms/receipts. No fabricated evidence or external disclosure of private receipts.
+- Validate the exact final signed APKs (signature/identity, SDK/ABI, permissions, size, rights, alignment, integrity), then install and comprehensively playtest the same bytes on real Android, including offline flows, release saves, audio, graphics, touch and lifecycle. Do not use prior source/emulator/WebGL results as a substitute.
+- Confirm publisher identity/contact, store package reservation, age rating/ESRA status, current panel requirements, pricing and lawful approvals; complete [privacy_policy.md](privacy_policy.md) and [store_listing_fa.md](store_listing_fa.md) without placeholders; capture genuine final-build screenshots. No submission or public distribution until separately authorized.
+
+**وضعیت فعلی: غیرآماده برای ارسال.** خروجی‌های خصوصی گزارش‌شده، بیلدهای انتشار امضاشده نیستند و آزمایش واقعی همان APK نهایی، هویت ناشر/بسته، امضا، حقوق دارایی‌ها و الزامات فروشگاه هنوز شرط انتشارند.
+
+---
+## Historical record — 10 December 2026
+
 ## Verified engineering status | وضعیت فنی تأییدشده
 
 The current QA artifact and external testing steps are documented in [ANDROID_EXTERNAL_TESTING.md](ANDROID_EXTERNAL_TESTING.md). Production identity, signing continuity, and private export settings remain owner-only inputs.

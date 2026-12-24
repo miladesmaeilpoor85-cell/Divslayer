@@ -1,0 +1,100 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/story_actor.gd" id="1_actor"]
+[ext_resource type="Texture2D" path="res://assets/art/Npcs/merchant.png" id="2_sheet"]
+
+[sub_resource type="AtlasTexture" id="Atlas_0_0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 0, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_0_1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(120, 0, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_0_2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(240, 0, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_0_3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(360, 0, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_0_4"]
+atlas = ExtResource("2_sheet")
+region = Rect2(480, 0, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_1_0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 156, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_1_1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(120, 156, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_1_2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(240, 156, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_1_3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(360, 156, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_1_4"]
+atlas = ExtResource("2_sheet")
+region = Rect2(480, 156, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_2_0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 312, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_2_1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(120, 312, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_2_2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(240, 312, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_2_3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(360, 312, 120, 156)
+
+[sub_resource type="AtlasTexture" id="Atlas_2_4"]
+atlas = ExtResource("2_sheet")
+region = Rect2(480, 312, 120, 156)
+
+[sub_resource type="SpriteFrames" id="Frames"]
+animations = [{"frames": [], "loop": true, "name": &"default", "speed": 5.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_0_0")}, {"duration": 1.0, "texture": SubResource("Atlas_0_1")}, {"duration": 1.0, "texture": SubResource("Atlas_0_2")}, {"duration": 1.0, "texture": SubResource("Atlas_0_3")}], "loop": true, "name": &"walk_down", "speed": 9.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_0_0")}], "loop": true, "name": &"idle_down", "speed": 5.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_0_4")}], "loop": false, "name": &"attack_down", "speed": 24.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_1_0")}, {"duration": 1.0, "texture": SubResource("Atlas_1_1")}, {"duration": 1.0, "texture": SubResource("Atlas_1_2")}, {"duration": 1.0, "texture": SubResource("Atlas_1_3")}], "loop": true, "name": &"walk_up", "speed": 9.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_1_0")}], "loop": true, "name": &"idle_up", "speed": 5.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_1_4")}], "loop": false, "name": &"attack_up", "speed": 24.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_2_0")}, {"duration": 1.0, "texture": SubResource("Atlas_2_1")}, {"duration": 1.0, "texture": SubResource("Atlas_2_2")}, {"duration": 1.0, "texture": SubResource("Atlas_2_3")}], "loop": true, "name": &"walk_side", "speed": 9.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_2_0")}], "loop": true, "name": &"idle_side", "speed": 5.0}, {"frames": [{"duration": 1.0, "texture": SubResource("Atlas_2_4")}], "loop": false, "name": &"attack_side", "speed": 24.0}]
+
+[node name="Actor_merchant" type="Node2D"]
+position = Vector2(313, 214)
+script = ExtResource("1_actor")
+actor_map_key = "village"
+actor_id = "merchant"
+actor_look = "merchant"
+actor_name_en = "Sindokht of Kabul"
+metadata/id = "merchant"
+metadata/name_en = "Sindokht of Kabul"
+metadata/lift = 0
+
+[node name="CharacterSprite" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, 2)
+scale = Vector2(0.333333333, 0.333333333)
+sprite_frames = SubResource("Frames")
+animation = &"idle_down"
+centered = false
+offset = Vector2(-60, -150)
+
+[node name="NamePlate" type="Label" parent="."]
+offset_top = -66
+theme_override_colors/font_color = Color(1, 0.9, 0.64, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.75)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Sindokht of Kabul"
+horizontal_alignment = 1
+
+[node name="TalkHint" type="Node2D" parent="."]
+position = Vector2(0, -80)
+z_index = 5
+visible = false

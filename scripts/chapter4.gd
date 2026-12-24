@@ -5,7 +5,9 @@ extends RefCounted
 const ELDER_ID := "elder"
 const SCOUT_ID := "alborz_scout"
 const GUARDS := ["serpentguard", "serpentarcher"]
-static var _elder_told := ""
+## Empty is the actual introduction step; an unopened dialogue is distinct.
+const ELDER_NOT_ARMED := "-"
+static var _elder_told := ELDER_NOT_ARMED
 
 const L := {
 	"title": ["The Silent Wind", "بادِ خاموش"],
@@ -137,7 +139,7 @@ static func exit_block(to: String) -> String:
 	return ""
 
 static func elder_lines() -> Array:
-	_elder_told = ""
+	_elder_told = ELDER_NOT_ARMED
 	if not open():
 		return []
 	_elder_told = step()
@@ -153,10 +155,10 @@ static func elder_lines() -> Array:
 	return [line("e_done")]
 
 static func elder_done() -> String:
-	if not open() or _elder_told != step():
-		return ""
 	var spoken := _elder_told
-	_elder_told = ""
+	_elder_told = ELDER_NOT_ARMED
+	if not open() or spoken == ELDER_NOT_ARMED or spoken != step():
+		return ""
 	if spoken == "":
 		set_step("pass")
 		return line("t_open")

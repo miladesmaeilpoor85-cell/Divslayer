@@ -31,28 +31,19 @@ func setup(w: Node) -> void:
 				c["melt"] = 1.0
 			else:
 				c["body"] = _solid(r)
-			var n := Node2D.new()
-			n.name = "Rimeglass_" + id
-			n.position = Vector2(r.position.x + r.size.x * 0.5, r.end.y)
+			# These are the authored Memory Vault scene pieces. JSON remains
+			# authoritative for collision rectangles and saved broken-cell IDs.
+			var n := get_node("Rimeglass_" + id) as Node2D
+			assert(n.position.is_equal_approx(Vector2(r.position.x + r.size.x * 0.5, r.end.y)), "Rimeglass Scene/data mismatch")
 			n.draw.connect(_draw_cell.bind(n, c))
-			world.ysort.add_child(n)
+			n.reparent(world.ysort, false)
 			c["node"] = n
 			cells.append(c)
 		elif o["t"] == "chest" and id == "vault":
 			var cr := Rect2(float(o["x"]), float(o["y"]), float(o.get("w", 30)), float(o.get("h", 24)))
-			var cn := Node2D.new()
-			cn.name = "VaultChest"
-			cn.position = Vector2(cr.position.x + cr.size.x * 0.5, cr.end.y)
-			var tex = load(Game.ART + "Items/chest.png")
-			if tex:
-				var spr := Sprite2D.new()
-				spr.texture = tex
-				var sc: float = 34.0 / float(tex.get_width())
-				spr.scale = Vector2(sc, sc)
-				spr.centered = false
-				spr.position = Vector2(-tex.get_width() * sc * 0.5, -tex.get_height() * sc + 2)
-				cn.add_child(spr)
-			world.ysort.add_child(cn)
+			var cn := get_node("VaultChest") as Node2D
+			assert(cn.position.is_equal_approx(Vector2(cr.position.x + cr.size.x * 0.5, cr.end.y)), "Vault chest Scene/data mismatch")
+			cn.reparent(world.ysort, false)
 			chest = {"rect": cr, "node": cn, "open": bool(Game.Ch2.st()["vault_open"])}
 			_chest_look()
 	if world.lighting and not chest.is_empty():

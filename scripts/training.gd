@@ -14,6 +14,7 @@ const FIRST_MARK := 3.0      # the first blow of a drill waits for its words to 
 
 var world: Node = null
 var post: Node2D = null
+var _post_feet := POST
 var rect := Rect2()
 var clock := 0.0
 var _next := 0.0
@@ -25,12 +26,13 @@ var _rolls0 := 0                 # the hero's rolls when the blow was marked
 func setup(w: Node) -> void:
 	world = w
 	name = "Training"
-	post = Node2D.new()
-	post.name = "TrainingPost"
-	post.position = POST
+	# The Training scene owns the real strike post. Preserve the existing
+	# map-wide YSort position instead of creating a second anonymous node.
+	post = get_node("TrainingPost") as Node2D
+	_post_feet = post.position
 	post.draw.connect(_draw_post)
-	world.ysort.add_child(post)
-	rect = Rect2(POST - Vector2(16, 52), Vector2(32, 54))
+	post.reparent(world.ysort, false)
+	rect = Rect2(_post_feet - Vector2(16, 52), Vector2(32, 54))
 	# (v0.26, playtest: a roll with no direction beside the post ran into it and earned an "Again!") the post has no body:
 	# the hero strikes it, and rolls past it
 	Game.Tut.away = false
@@ -52,13 +54,13 @@ func strike(box: Rect2, _fv: Vector2, heavy: bool) -> void:
 	_shake = 0.25
 	Sfx.play("hit", -6.0, 0.1)
 	if world.fx:
-		world.fx.emit("debris", POST + Vector2(0, -30), 6, Color(0.85, 0.75, 0.45), Vector2.UP, 80.0, 90.0)
+		world.fx.emit("debris", _post_feet + Vector2(0, -30), 6, Color(0.85, 0.75, 0.45), Vector2.UP, 80.0, 90.0)
 	var T = Game.Tut
 	match T.step():
 		"strike":
 			T.st()["hits"] = int(T.st().get("hits", 0)) + 1
 			var n := int(T.st()["hits"])
-			world.float_text(POST + Vector2(0, -64), T.fmt("hit_post", [mini(n, T.STRIKES), T.STRIKES]), Color(1, 0.9, 0.6))
+			world.float_text(_post_feet + Vector2(0, -64), T.fmt("hit_post", [mini(n, T.STRIKES), T.STRIKES]), Color(1, 0.9, 0.6))
 			if n >= T.STRIKES:
 				T.set_step("heavy")
 				_say(T.line("good") + " " + T.line("t_heavy"))
@@ -76,7 +78,7 @@ func on_cast(_id: String) -> void:
 	if Game.Tut.step() != "spell":
 		return
 	var p := hero()
-	if p == null or p.global_position.distance_to(POST) > 320.0:
+	if p == null or p.global_position.distance_to(_post_feet) > 320.0:
 		return
 	world.float_text(p.global_position + Vector2(0, -60), Game.Tut.line("spelled"), Color(1, 0.85, 0.5), true)
 	Game.Tut.set_step("sig")
@@ -87,7 +89,7 @@ func on_sig() -> void:
 	if Game.Tut.step() != "sig":
 		return
 	var p := hero()
-	if p == null or p.global_position.distance_to(POST) > 320.0:
+	if p == null or p.global_position.distance_to(_post_feet) > 320.0:
 		return
 	_complete()
 
@@ -111,7 +113,7 @@ func _process(dt: float) -> void:
 		return
 	# the drill waits for the hero to be in the yard (v0.26: and says so, once, when he walks off; back in the yard,
 	# Rostam repeats what he asked for)
-	var d: float = p.global_position.distance_to(POST)
+	var d: float = p.global_position.distance_to(_post_feet)
 	var far: bool = d > (250.0 if _far else 300.0)
 	if far != _far:
 		_far = far
@@ -139,7 +141,7 @@ func _mark(p: Node, kind: String) -> void:
 	if kind == "roll" and Game.Tut.roll_lane_next():
 		# Same lane geometry as a boss charge, with a longer teaching
 		# window. A roll straight down the lane cannot outrun either end.
-		var aim: Vector2 = p.pc() - (POST + Vector2(0, -17))
+		var aim: Vector2 = p.pc() - (_post_feet + Vector2(0, -17))
 		var axis := aim.normalized() if aim.length() > 5.0 else Vector2.DOWN
 		var pc: Vector2 = p.pc()
 		world.bossfx.lane(pc - axis * LANE_HALF_LENGTH, pc + axis * LANE_HALF_LENGTH, LANE_WIDTH,
@@ -160,7 +162,7 @@ func _land(t: Dictionary, kind: String) -> void:
 	if p == null:
 		return
 	var T = Game.Tut
-	if T.step() != kind or _far or p.global_position.distance_to(POST) > 300.0:
+	if T.step() != kind or _far or p.global_position.distance_to(_post_feet) > 300.0:
 		return
 	var r := rostam()
 	if r:

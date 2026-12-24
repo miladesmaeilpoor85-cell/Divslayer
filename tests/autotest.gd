@@ -271,10 +271,21 @@ func run(m: Node) -> void:
 		if e.type == "boss":
 			guardian = e
 	var found: bool = guardian != null
+	var engaged := false
 	if guardian:
-		guardian.hurt(1e9, false, Vector2.RIGHT)
+		# Staged quest progression fixture: approach the actual authored
+		# arena before injecting the finishing hit. Dormant story Arzhang
+		# is intentionally immune outside the encounter.
+		main.player.global_position = Vector2(693, 685)
+		await frames(6)
+		engaged = guardian.engaged and guardian.targetable()
+		if main.hud.intro.on:
+			main.hud.intro.finish()
+		await frames(3)
+		if engaged:
+			guardian.hurt(1e9, false, Vector2.RIGHT)
 	await frames(30)
-	report["guardian"] = {"found": found, "q1": Game.q(1), "defeated": Game.is_defeated("boss")}
+	report["guardian"] = {"found": found, "engaged": engaged, "q1": Game.q(1), "defeated": Game.is_defeated("boss")}
 	main.goto_map("dungeon", Vector2(470, 700))
 	await frames(4)
 	var again := 0
@@ -382,7 +393,7 @@ func run(m: Node) -> void:
 		autotest_failures.append("heavy_attack_damage_exceeds_light")
 	if float(report.get("contact_damage", 0.0)) <= 0.0:
 		autotest_failures.append("enemy_contact_damage")
-	if not bool(report.get("guardian", {}).get("defeated", false)) or not bool(report.get("gate_open_after_q2", false)):
+	if not bool(report.get("guardian", {}).get("engaged", false)) or not bool(report.get("guardian", {}).get("defeated", false)) or not bool(report.get("gate_open_after_q2", false)):
 		autotest_failures.append("main_quest_progression")
 	if not bool(report.get("save_ok", false)):
 		autotest_failures.append("save_round_trip")

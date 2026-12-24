@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/maps/wyrmhollow.tscn" id="1_arena"]
+
+[node name="RushMemory_ancientwyrm" instance=ExtResource("1_arena")]
+scene_rush_type = "ancientwyrm"
+
+[node name="Memory" type="CanvasModulate" parent="."]
+color = Color(0.8, 0.87, 1, 1)
+
+[node name="MemoryArrival" type="Marker2D" parent="."]
+position = Vector2(428, 939)
+
+[node name="MemoryBossFeet" type="Marker2D" parent="."]
+position = Vector2(650, 905)

@@ -3,7 +3,7 @@
   "data": {
     "name": "Zabol",
     "w": 900,
-    "h": 650,
+    "h": 1350,
     "bg": "#4a6741",
     "walls": [
       {
@@ -33,6 +33,62 @@
         "w": 72,
         "h": 72,
         "color": "#6f695f"
+      },
+      {
+        "x": 0,
+        "y": 650,
+        "w": 220,
+        "h": 30,
+        "color": "#91744c"
+      },
+      {
+        "x": 360,
+        "y": 650,
+        "w": 120,
+        "h": 30,
+        "color": "#91744c"
+      },
+      {
+        "x": 600,
+        "y": 650,
+        "w": 300,
+        "h": 30,
+        "color": "#91744c"
+      },
+      {
+        "x": 45,
+        "y": 760,
+        "w": 180,
+        "h": 110,
+        "color": "#91744c"
+      },
+      {
+        "x": 675,
+        "y": 760,
+        "w": 180,
+        "h": 110,
+        "color": "#91744c"
+      },
+      {
+        "x": 45,
+        "y": 1060,
+        "w": 180,
+        "h": 110,
+        "color": "#91744c"
+      },
+      {
+        "x": 675,
+        "y": 1060,
+        "w": 180,
+        "h": 110,
+        "color": "#91744c"
+      },
+      {
+        "x": 405,
+        "y": 850,
+        "w": 90,
+        "h": 50,
+        "color": "#91744c"
       }
     ],
     "exits": [
@@ -55,6 +111,17 @@
         "spawnX": 327,
         "spawnY": 443,
         "dir": "up"
+      },
+      {
+        "x": 680,
+        "y": 630,
+        "w": 120,
+        "h": 20,
+        "to": "zabol_caravanserai",
+        "spawnX": 727,
+        "spawnY": 61,
+        "dir": "down",
+        "hideInRush": true
       }
     ],
     "npcs": [
@@ -377,16 +444,6 @@
       "smoke": null
     },
     {
-      "sprite": "g_jar",
-      "x": 236,
-      "y": 352,
-      "sort": 352,
-      "kind": "barrel",
-      "isWall": false,
-      "animated": false,
-      "smoke": null
-    },
-    {
       "sprite": "g_crate",
       "x": 92,
       "y": 356,
@@ -560,6 +617,306 @@
       "isWall": false,
       "animated": false,
       "smoke": null
+    },
+    {
+      "sprite": "g_house_badgir",
+      "x": 135,
+      "y": 870,
+      "sort": 870,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_dome",
+      "x": 765,
+      "y": 870,
+      "sort": 870,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_dome",
+      "x": 135,
+      "y": 1170,
+      "sort": 1170,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_house_badgir",
+      "x": 765,
+      "y": 1170,
+      "sort": 1170,
+      "kind": "cottage",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 245,
+      "y": 745,
+      "sort": 745,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": true,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 655,
+      "y": 745,
+      "sort": 745,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": true,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 228,
+      "y": 1035,
+      "sort": 1035,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": true,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 672,
+      "y": 1035,
+      "sort": 1035,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": true,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 365,
+      "y": 1105,
+      "sort": 1105,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": true,
+      "smoke": null
+    },
+    {
+      "sprite": "g_lamp",
+      "x": 535,
+      "y": 1105,
+      "sort": 1105,
+      "kind": "lamp",
+      "isWall": false,
+      "animated": true,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 200,
+      "y": 898,
+      "sort": 898,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar",
+      "x": 171,
+      "y": 909,
+      "sort": 909,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar_zabol_3d",
+      "x": 695,
+      "y": 899,
+      "sort": 899,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 724,
+      "y": 909,
+      "sort": 909,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_hay",
+      "x": 179,
+      "y": 1222,
+      "sort": 1222,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar",
+      "x": 204,
+      "y": 1248,
+      "sort": 1248,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rosebush",
+      "x": 212,
+      "y": 1211,
+      "sort": 1211,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 192,
+      "y": 1271,
+      "sort": 1271,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_jar_zabol_3d",
+      "x": 696,
+      "y": 1248,
+      "sort": 1248,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rosebush",
+      "x": 688,
+      "y": 1211,
+      "sort": 1211,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 708,
+      "y": 1271,
+      "sort": 1271,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_hay",
+      "x": 721,
+      "y": 1222,
+      "sort": 1222,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 95,
+      "y": 1290,
+      "sort": 1290,
+      "kind": "tree",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 805,
+      "y": 1290,
+      "sort": 1290,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 90,
+      "y": 1020,
+      "sort": 1020,
+      "kind": "tree",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_cypress",
+      "x": 810,
+      "y": 1020,
+      "sort": 1020,
+      "kind": "pine",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 204,
+      "y": 990,
+      "sort": 990,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rocks",
+      "x": 696,
+      "y": 994,
+      "sort": 994,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 195,
+      "y": 1287,
+      "sort": 1287,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 705,
+      "y": 1287,
+      "sort": 1287,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
     }
   ],
   "lights": [
@@ -611,6 +968,48 @@
       "r": 170,
       "i": 0.9,
       "c": "#ffa050"
+    },
+    {
+      "x": 245,
+      "y": 720,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 655,
+      "y": 720,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 228,
+      "y": 1010,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 672,
+      "y": 1010,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 365,
+      "y": 1080,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
+    },
+    {
+      "x": 535,
+      "y": 1080,
+      "r": 100,
+      "i": 0.7,
+      "c": "#ffcf80"
     }
   ],
   "grass": null,

@@ -68,10 +68,30 @@
       "title_fa": "سنگ‌نوشتهٔ مهرگاه",
       "text_en": "This is not Arzhang's grave; it is where the echo of his name was bound. What Rostam defeated has returned — not in flesh, but in memory and wrath. Your ember can send that memory back to dust.",
       "text_fa": "این‌جا گورِ ارژنگ نیست؛ جای دربندکردن پژواکِ نام اوست. آنچه رستم شکست بازگشته است؛ نه با تن، که با خاطره و خشم. اخگر تو می‌تواند این خاطره را دوباره به خاکستر بازگرداند.",
-      "completion_en": "The seal answers the ember. Something stirs in the hall to the southeast.",
-      "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالارِ جنوب‌شرقی به جنبش درآمد.",
+      "completion_en": "The seal answers the ember. Something stirs in the hall to the southeast. Enter that hall before attacking the echo.",
+      "completion_fa": "مُهر به اخگر پاسخ می‌دهد. چیزی در تالارِ جنوب‌شرقی به جنبش درآمد. پیش از حمله به پژواک وارد همان تالار شو.",
       "followup_en": "The pillars shield him. Break them, or draw his charge into one.",
       "followup_fa": "ستون‌ها سپرِ اویند. بشکنشان، یا یورشش را به یکی از آن‌ها بکشان."
+    },
+    {
+      "id": "reliquary_latch",
+      "kind": "crypt_reliquary",
+      "x": 150,
+      "y": 76,
+      "title_en": "Quiet latch",
+      "title_fa": "چفت بی‌صدا",
+      "text_en": "The old recess.",
+      "text_fa": "طاقچهٔ کهن."
+    },
+    {
+      "id": "reliquary_chest",
+      "kind": "crypt_reliquary",
+      "x": 60,
+      "y": 76,
+      "title_en": "Hidden reliquary",
+      "title_fa": "گنج‌خانهٔ پنهان",
+      "text_en": "The old recess.",
+      "text_fa": "طاقچهٔ کهن."
     }
   ],
   "frostvale": [
@@ -107,6 +127,384 @@
       "title_fa": "سنگ‌چینِ پناهگاه",
       "text_en": "Firm stone beneath the snow: the back of the camp skirts both the ice and the den. Return to Hom and tell him where the route bends.",
       "text_fa": "زیر برف سنگ سفت است؛ راه پشت اردوگاه هم از یخ دور می‌ماند هم از لانه. نزد هوم برگرد و بگو راه از کجا می‌پیچد."
+    }
+  ],
+  "forest_glen": [
+    {
+      "id": "glen_fork",
+      "kind": "glen_waymark",
+      "x": 350,
+      "y": 725,
+      "title_en": "Wayfarer’s cairn",
+      "title_fa": "سنگ‌چین رهگذر",
+      "text_en": "Travelers left two trails and a refuge to the east. Sneak in tall grass to read the northern witness banner, or collect the supply box beside the southern waystation. Either sign will open the refuge cache. The middle trail returns west.",
+      "text_fa": "رهگذران دو مسیر و پناهگاهی در شرق بر جا گذاشته‌اند. در شمال با پنهان‌روی در علف بلند گواه را بخوان یا توشه‌دان کنار ایستگاه جنوبی را بردار. هر کدام برای گشودن توشه‌دان پناهگاه کافی است. مسیر میانی به غرب بازمی‌گردد."
+    },
+    {
+      "id": "glen_north",
+      "kind": "glen_waymark",
+      "x": 1040,
+      "y": 260,
+      "title_en": "Witness banner",
+      "title_fa": "بیرق شاهد",
+      "text_en": "You read the witness from cover. Carry it to the eastern refuge to guide travelers when the danger has passed.",
+      "text_fa": "گواه را از پشت پوشش علف‌ها خواندی. آن را به پناهگاه شرق برسان تا پس از رفع خطر راهنمای رهگذران شود."
+    },
+    {
+      "id": "glen_south",
+      "kind": "glen_waymark",
+      "x": 1050,
+      "y": 1200,
+      "title_en": "Abandoned supplies",
+      "title_fa": "توشهٔ جامانده",
+      "text_en": "The supply box is east of this marker. Walk over the box to collect it, then take it to the travelers’ refuge.",
+      "text_fa": "توشه‌دان در شرق این نشانه است. روی آن برو تا توشه را برداری، سپس آن را به پناهگاه رهگذران برسان."
+    },
+    {
+      "id": "glen_refuge",
+      "kind": "glen_waymark",
+      "x": 1740,
+      "y": 725,
+      "title_en": "Travelers’ refuge",
+      "title_fa": "پناهگاه رهگذران",
+      "text_en": "The optional stone puzzle lies just east, in the Stone Sluice Storehouse. To return to the forest, take the middle trail west.",
+      "text_fa": "معمای سنگیِ اختیاری درست در شرق، در انبار آب‌بند سنگی است. برای بازگشت به جنگل، راه میانی را به غرب بگیر."
+    }
+  ],
+  "zabol_caravanserai": [
+    {
+      "id": "caravan_merchant",
+      "kind": "caravan_fund",
+      "x": 340,
+      "y": 385,
+      "title_en": "Grain Merchant",
+      "title_fa": "بازرگان غله",
+      "text_en": "We have grain, but travelers arrive hungry and injured. Fill the public supply chests now, before another caravan comes. We can share food and medicine without asking for payment.",
+      "text_fa": "غله داریم، اما رهگذران گرسنه و زخمی می‌رسند. پیش از ورود کاروان بعدی، صندوق‌های توشهٔ همگانی را پر کنیم. می‌توانیم رایگان خوراک و دارو بدهیم."
+    },
+    {
+      "id": "caravan_porter",
+      "kind": "caravan_fund",
+      "x": 1160,
+      "y": 385,
+      "title_en": "Caravan Porter",
+      "title_fa": "باربر کاروان",
+      "text_en": "Our cart is broken. If we repair it, we can carry cargo again and earn an honest wage. A good cart will bring supplies for many journeys, not just today.",
+      "text_fa": "ارابه‌مان شکسته است. اگر تعمیرش کنیم، دوباره بار می‌بریم و دستمزد می‌گیریم. ارابهٔ سالم برای سفرهای زیادی توشه می‌آورد، نه فقط امروز."
+    },
+    {
+      "id": "caravan_steward",
+      "kind": "caravan_fund",
+      "x": 750,
+      "y": 570,
+      "title_en": "Fund Steward",
+      "title_fa": "کارپرداز کاروانسرا",
+      "text_en": "The caravan fund can cover either food and medicine today or a cart repair for future trade. Which should we fund? It is the caravanserai’s money, not yours.",
+      "text_fa": "بودجهٔ کاروانسرا یا برای خوراک و داروی امروز کافی است یا برای تعمیر ارابه و دادوستد آینده. کدام را ترجیح می‌دهی؟ این پول کاروانسراست، نه پول تو."
+    },
+    {
+      "id": "caravan_provisions",
+      "kind": "caravan_fund",
+      "x": 340,
+      "y": 820,
+      "title_en": "Shared Supplies",
+      "title_fa": "توشهٔ همگانی",
+      "text_en": "The supply chest is open for travelers. The merchants thank you with three healing potions. Optional: help carry cargo at the central yard board.",
+      "text_fa": "صندوق توشه برای رهگذران آماده است. بازرگانان به سپاس سه معجون درمانی به تو می‌دهند. کار اختیاریِ حمل بار را از تابلوی وسط حیاط آغاز کن."
+    },
+    {
+      "id": "caravan_contract",
+      "kind": "caravan_fund",
+      "x": 1160,
+      "y": 820,
+      "title_en": "Restored Contract Board",
+      "title_fa": "تابلوی پیمان نو",
+      "text_en": "The repair contract is posted. The porters can work again; they thank you with twenty gold from their earnings. Optional: help carry cargo at the central yard board.",
+      "text_fa": "پیمان تعمیر ارابه روی تابلو ثبت شد. باربران دوباره کار می‌کنند و به سپاس بیست سکه از دستمزد خود به تو می‌دهند. کار اختیاریِ حمل بار را از تابلوی وسط حیاط آغاز کن."
+    },
+    {
+      "id": "caravan_relay_start",
+      "kind": "caravan_relay",
+      "x": 750,
+      "y": 780,
+      "title_en": "Cargo Relay Board",
+      "title_fa": "تابلوی حمل بار",
+      "text_en": "Help the porters carry a crate via the weighing pad. Leaving the district or talking here again returns the cargo to its starting place.",
+      "text_fa": "به باربران کمک کن صندوق را از روی جایگاه توزین ببرند. خروج از کاروانسرا یا گفت‌وگوی دوباره با این تابلو، بار را به جای آغاز برمی‌گرداند."
+    }
+  ],
+  "shadowfen_reedward": [
+    {
+      "id": "reedward_seal",
+      "kind": "reedward_seal",
+      "x": 1080,
+      "y": 500,
+      "title_en": "Reedward Seal",
+      "title_fa": "مهر نی‌زار",
+      "text_en": "The poison channels have fallen quiet. Return safely to Shadowfen. Reward: 10 gold and a healing potion.",
+      "text_fa": "آبراه‌های زهرآگین آرام شدند. ایمن به مرداب بازگرد. پاداش: ده سکه و یک معجون درمانی."
+    }
+  ],
+  "alborz_highland": [
+    {
+      "id": "highland_fork",
+      "kind": "highland_patrol",
+      "x": 1000,
+      "y": 1120,
+      "title_en": "Highland Crossroads",
+      "title_fa": "دوراهی بلندی‌های البرز",
+      "text_en": "Choose one patrol: western archers behind stone cover, or eastern guards in an open yard. Defeat your chosen patrol, watch for reinforcements at the northern beacon, then light it. Leaving resets the patrol but keeps your choice.",
+      "text_fa": "یک گشتی را انتخاب کن: کمانداران غرب پشت پوشش سنگی یا نگهبانان شرق در حیاط باز. گشتی را شکست بده، مراقب نیروی کمکی کنار فانوس شمال باش و سپس آن را روشن کن. خروج گشتی را بازنشانی می‌کند اما انتخابت می‌ماند."
+    },
+    {
+      "id": "highland_west",
+      "kind": "highland_patrol",
+      "x": 520,
+      "y": 740,
+      "title_en": "Western Archer Outpost",
+      "title_fa": "پایگاه کمانداران غرب",
+      "text_en": "Two archers and one guard. Use the stone cover to close the distance. The beacon holds the reward; you can retreat south and retry this patrol.",
+      "text_fa": "دو کماندار و یک نگهبان؛ از پوشش سنگی برای نزدیک‌شدن استفاده کن. پاداش در فانوس است؛ می‌توانی به جنوب بازگردی و دوباره تلاش کنی."
+    },
+    {
+      "id": "highland_east",
+      "kind": "highland_patrol",
+      "x": 1480,
+      "y": 740,
+      "title_en": "Eastern Guard Outpost",
+      "title_fa": "پایگاه نگهبانان شرق",
+      "text_en": "Two guards and one archer. Use the open yard to separate the guards and evade their strikes. The beacon holds the reward; you can retreat south and retry.",
+      "text_fa": "دو نگهبان و یک کماندار؛ از حیاط باز برای جداکردن نگهبانان و جاخالی استفاده کن. پاداش در فانوس است؛ می‌توانی به جنوب بازگردی و دوباره تلاش کنی."
+    },
+    {
+      "id": "highland_beacon",
+      "kind": "highland_patrol",
+      "x": 1000,
+      "y": 150,
+      "title_en": "Northern Signal Beacon",
+      "title_fa": "فانوس دیده‌بانی شمال",
+      "text_en": "The chosen outpost is secure, and the signal now burns. Reward: 15 gold and a healing potion. Return south whenever you are ready.",
+      "text_fa": "پایگاه انتخابی امن شد و اکنون فانوس روشن است. پاداش: پانزده سکه و یک معجون درمانی. هر زمان آماده بودی به جنوب بازگرد."
+    }
+  ],
+  "emberforge": [
+    {
+      "id": "bellows_a",
+      "kind": "three_bellows",
+      "x": 480,
+      "y": 800,
+      "title_en": "Valve A to B",
+      "title_fa": "شیر الف به ب",
+      "text_en": "Move one heat unit from A to B.",
+      "text_fa": "یک واحد گرما از الف به ب بفرست."
+    },
+    {
+      "id": "bellows_b",
+      "kind": "three_bellows",
+      "x": 620,
+      "y": 800,
+      "title_en": "Valve B to C",
+      "title_fa": "شیر ب به پ",
+      "text_en": "Move one heat unit from B to C.",
+      "text_fa": "یک واحد گرما از ب به پ بفرست."
+    },
+    {
+      "id": "bellows_c",
+      "kind": "three_bellows",
+      "x": 760,
+      "y": 800,
+      "title_en": "Valve C to A",
+      "title_fa": "شیر پ به الف",
+      "text_en": "Move one heat unit from C to A.",
+      "text_fa": "یک واحد گرما از پ به الف بفرست."
+    },
+    {
+      "id": "bellows_console",
+      "kind": "three_bellows",
+      "x": 660,
+      "y": 690,
+      "title_en": "Bellows Controller",
+      "title_fa": "میز کنترل دم‌ها",
+      "text_en": "Balance the three chambers or reset; claim only when all are at two.",
+      "text_fa": "سه مخزن را متعادل یا بازنشانی کن؛ پاداش تنها با دو واحد در هر مخزن."
+    }
+  ],
+  "camp": [
+    {
+      "id": "roadward_console",
+      "kind": "roadward",
+      "x": 600,
+      "y": 220,
+      "title_en": "Road-ward",
+      "title_fa": "نشان نگهبانی راه",
+      "text_en": "Secure the road.",
+      "text_fa": "راه را ایمن کن."
+    },
+    {
+      "id": "roadward_west",
+      "kind": "roadward",
+      "x": 270,
+      "y": 580,
+      "title_en": "West grounding stone",
+      "title_fa": "سنگ نگهبان غرب",
+      "text_en": "Secure the road.",
+      "text_fa": "راه را ایمن کن."
+    },
+    {
+      "id": "roadward_east",
+      "kind": "roadward",
+      "x": 950,
+      "y": 550,
+      "title_en": "East grounding stone",
+      "title_fa": "سنگ نگهبان شرق",
+      "text_en": "Secure the road.",
+      "text_fa": "راه را ایمن کن."
+    }
+  ],
+  "village": [
+    {
+      "id": "measure_parcel_a",
+      "kind": "zabol_measures",
+      "x": 300,
+      "y": 875,
+      "title_en": "Parcel A (4)",
+      "title_fa": "بستهٔ الف (۴)",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_parcel_b",
+      "kind": "zabol_measures",
+      "x": 450,
+      "y": 825,
+      "title_en": "Parcel B (6)",
+      "title_fa": "بستهٔ ب (۶)",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_parcel_c",
+      "kind": "zabol_measures",
+      "x": 600,
+      "y": 875,
+      "title_en": "Parcel C (8)",
+      "title_fa": "بستهٔ پ (۸)",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_weight_1",
+      "kind": "zabol_measures",
+      "x": 320,
+      "y": 970,
+      "title_en": "Weight 1",
+      "title_fa": "وزنهٔ ۱",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_weight_3",
+      "kind": "zabol_measures",
+      "x": 450,
+      "y": 995,
+      "title_en": "Weight 3",
+      "title_fa": "وزنهٔ ۳",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_weight_5",
+      "kind": "zabol_measures",
+      "x": 580,
+      "y": 970,
+      "title_en": "Weight 5",
+      "title_fa": "وزنهٔ ۵",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_inspector",
+      "kind": "zabol_measures",
+      "x": 450,
+      "y": 1150,
+      "title_en": "Inspector",
+      "title_fa": "بازرس",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_herb",
+      "kind": "zabol_measures",
+      "x": 285,
+      "y": 1180,
+      "title_en": "Herb exchange",
+      "title_fa": "مبادلهٔ گیاه",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    },
+    {
+      "id": "measure_essence",
+      "kind": "zabol_measures",
+      "x": 615,
+      "y": 1180,
+      "title_en": "Essence exchange",
+      "title_fa": "مبادلهٔ جوهر",
+      "text_en": "The House of Measures.",
+      "text_fa": "خانهٔ ترازو."
+    }
+  ],
+  "peaks": [
+    {
+      "id": "peaks_quench_spring",
+      "kind": "peaks_quench",
+      "x": 2080,
+      "y": 475,
+      "title_en": "Cold spring",
+      "title_fa": "چشمهٔ سرد",
+      "text_en": "Open the King's cold-water channel. Return to the arena valve.",
+      "text_fa": "آب سرد را در جوی شاه رها کن؛ سپس به شیر میدان نبرد بازگرد."
+    },
+    {
+      "id": "peaks_quench_valve",
+      "kind": "peaks_quench",
+      "x": 820,
+      "y": 190,
+      "title_en": "Cooling valve",
+      "title_fa": "شیر آب سرد",
+      "text_en": "Draw the armoured King near, then release the cold water once during this battle.",
+      "text_fa": "شاه زره‌پوش را نزدیک کن؛ سپس یک بار در این نبرد آب سرد را رها کن."
+    }
+  ],
+  "shadowfen": [
+    {
+      "id": "shadowfen_brood_west",
+      "kind": "shadowfen_brood",
+      "x": 340,
+      "y": 1530,
+      "title_en": "Western nest",
+      "title_fa": "آشیانهٔ غربی",
+      "text_en": "Break the eggs before they hatch, or defeat the brood.",
+      "text_fa": "تخم‌ها را پیش از گشودن بشکن یا زادگانشان را شکست بده."
+    },
+    {
+      "id": "shadowfen_brood_east",
+      "kind": "shadowfen_brood",
+      "x": 850,
+      "y": 1570,
+      "title_en": "Eastern nest",
+      "title_fa": "آشیانهٔ شرقی",
+      "text_en": "Break the eggs before they hatch, or defeat the brood.",
+      "text_fa": "تخم‌ها را پیش از گشودن بشکن یا زادگانشان را شکست بده."
+    },
+    {
+      "id": "shadowfen_brood_altar",
+      "kind": "shadowfen_brood",
+      "x": 600,
+      "y": 1925,
+      "title_en": "Lost feast",
+      "title_fa": "خوانِ فریب",
+      "text_en": "Recover both offerings to restore the boardwalk.",
+      "text_fa": "هر دو نذر را بازیاب تا گذرگاه چوبی بازسازی شود."
     }
   ]
 }

@@ -1,0 +1,714 @@
+{
+  "groundScale": 2,
+  "groundFile": "shrine_crypt_lightgallery_ground.webp",
+  "data": {
+    "name": "Hall of the Sealed Light",
+    "w": 1600,
+    "h": 1000,
+    "bg": "#413d45",
+    "walls": [
+      {
+        "x": 0,
+        "y": 0,
+        "w": 1600,
+        "h": 40,
+        "color": "#3a3640"
+      },
+      {
+        "x": 0,
+        "y": 40,
+        "w": 40,
+        "h": 200,
+        "color": "#3a3640"
+      },
+      {
+        "x": 1120,
+        "y": 40,
+        "w": 40,
+        "h": 240,
+        "color": "#3a3640"
+      },
+      {
+        "x": 1560,
+        "y": 40,
+        "w": 40,
+        "h": 240,
+        "color": "#3a3640"
+      },
+      {
+        "x": 240,
+        "y": 80,
+        "w": 40,
+        "h": 160,
+        "color": "#3a3640"
+      },
+      {
+        "x": 0,
+        "y": 240,
+        "w": 400,
+        "h": 40,
+        "color": "#3a3640"
+      },
+      {
+        "x": 600,
+        "y": 240,
+        "w": 240,
+        "h": 40,
+        "color": "#3a3640"
+      },
+      {
+        "x": 0,
+        "y": 280,
+        "w": 40,
+        "h": 280,
+        "color": "#3a3640"
+      },
+      {
+        "x": 1120,
+        "y": 280,
+        "w": 200,
+        "h": 40,
+        "color": "#3a3640"
+      },
+      {
+        "x": 1360,
+        "y": 280,
+        "w": 240,
+        "h": 40,
+        "color": "#3a3640"
+      },
+      {
+        "x": 1560,
+        "y": 320,
+        "w": 40,
+        "h": 640,
+        "color": "#3a3640"
+      },
+      {
+        "x": 840,
+        "y": 400,
+        "w": 40,
+        "h": 120,
+        "color": "#3a3640"
+      },
+      {
+        "x": 0,
+        "y": 560,
+        "w": 400,
+        "h": 40,
+        "color": "#3a3640"
+      },
+      {
+        "x": 640,
+        "y": 560,
+        "w": 560,
+        "h": 40,
+        "color": "#3a3640"
+      },
+      {
+        "x": 0,
+        "y": 600,
+        "w": 40,
+        "h": 240,
+        "color": "#3a3640"
+      },
+      {
+        "x": 720,
+        "y": 600,
+        "w": 40,
+        "h": 120,
+        "color": "#3a3640"
+      },
+      {
+        "x": 720,
+        "y": 840,
+        "w": 40,
+        "h": 120,
+        "color": "#3a3640"
+      },
+      {
+        "x": 0,
+        "y": 960,
+        "w": 1600,
+        "h": 40,
+        "color": "#3a3640"
+      }
+    ],
+    "exits": [
+      {
+        "x": 0,
+        "y": 840,
+        "w": 20,
+        "h": 120,
+        "to": "dungeon",
+        "spawnX": 857,
+        "spawnY": 61,
+        "dir": "left"
+      }
+    ],
+    "hazards": [],
+    "traps": [],
+    "npcs": [],
+    "enemySpawns": [],
+    "items": [],
+    "playerStart": {
+      "x": 67,
+      "y": 886
+    },
+    "v16shrine": true
+  },
+  "objects": [
+    {
+      "sprite": "torch_55",
+      "x": 60,
+      "y": 597,
+      "sort": 597,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 340,
+      "y": 597,
+      "sort": 597,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 660,
+      "y": 597,
+      "sort": 597,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 940,
+      "y": 597,
+      "sort": 597,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 1140,
+      "y": 597,
+      "sort": 597,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 60,
+      "y": 277,
+      "sort": 277,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 340,
+      "y": 277,
+      "sort": 277,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 660,
+      "y": 277,
+      "sort": 277,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 780,
+      "y": 277,
+      "sort": 277,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 1140,
+      "y": 317,
+      "sort": 317,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 1500,
+      "y": 317,
+      "sort": 317,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 1140,
+      "y": 117,
+      "sort": 117,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 1180,
+      "y": 37,
+      "sort": 37,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 1500,
+      "y": 37,
+      "sort": 37,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 60,
+      "y": 997,
+      "sort": 997,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "torch_55",
+      "x": 1580,
+      "y": 997,
+      "sort": 997,
+      "kind": "torch",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "bones_57",
+      "x": 20,
+      "y": 397,
+      "sort": 397,
+      "kind": "bones",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "bones_57",
+      "x": 20,
+      "y": 757,
+      "sort": 757,
+      "kind": "bones",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "bones_57",
+      "x": 1580,
+      "y": 437,
+      "sort": 437,
+      "kind": "bones",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "bones_57",
+      "x": 1580,
+      "y": 757,
+      "sort": 757,
+      "kind": "bones",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "bones_57",
+      "x": 260,
+      "y": 237,
+      "sort": 237,
+      "kind": "bones",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "bones_57",
+      "x": 740,
+      "y": 917,
+      "sort": 917,
+      "kind": "bones",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "bones_57",
+      "x": 860,
+      "y": 477,
+      "sort": 477,
+      "kind": "bones",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "brazier_61",
+      "x": 20,
+      "y": 837,
+      "sort": 837,
+      "kind": "brazier",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "brazier_61",
+      "x": 20,
+      "y": 997,
+      "sort": 997,
+      "kind": "brazier",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "brazier_61",
+      "x": 1300,
+      "y": 317,
+      "sort": 317,
+      "kind": "brazier",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "brazier_61",
+      "x": 1380,
+      "y": 317,
+      "sort": 317,
+      "kind": "brazier",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "coffin_56",
+      "x": 260,
+      "y": 157,
+      "sort": 157,
+      "kind": "coffin",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "coffin_56",
+      "x": 260,
+      "y": 237,
+      "sort": 237,
+      "kind": "coffin",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "coffin_56",
+      "x": 740,
+      "y": 957,
+      "sort": 957,
+      "kind": "coffin",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "coffin_56",
+      "x": 1140,
+      "y": 157,
+      "sort": 157,
+      "kind": "coffin",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "coffin_56",
+      "x": 1140,
+      "y": 237,
+      "sort": 237,
+      "kind": "coffin",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "coffin_56",
+      "x": 1580,
+      "y": 817,
+      "sort": 817,
+      "kind": "coffin",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    }
+  ],
+  "lights": [],
+  "grass": [],
+  "v16objs": [
+    {
+      "t": "emitter",
+      "id": "emitter",
+      "cx": 3,
+      "cy": 19,
+      "x": 123,
+      "y": 763,
+      "w": 34,
+      "h": 34,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 123,
+        "y": 763
+      },
+      "mapKey": "shrine_crypt_lightgallery",
+      "dir": [
+        1,
+        0
+      ]
+    },
+    {
+      "t": "mirror",
+      "id": "m0",
+      "cx": 32,
+      "cy": 19,
+      "x": 1283,
+      "y": 763,
+      "w": 34,
+      "h": 34,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 1283,
+        "y": 763
+      },
+      "mapKey": "shrine_crypt_lightgallery",
+      "o": 1
+    },
+    {
+      "t": "mirror",
+      "id": "m1",
+      "cx": 32,
+      "cy": 9,
+      "x": 1283,
+      "y": 363,
+      "w": 34,
+      "h": 34,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 1283,
+        "y": 363
+      },
+      "mapKey": "shrine_crypt_lightgallery",
+      "o": 1
+    },
+    {
+      "t": "mirror",
+      "id": "m2",
+      "cx": 24,
+      "cy": 9,
+      "x": 963,
+      "y": 363,
+      "w": 34,
+      "h": 34,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 963,
+        "y": 363
+      },
+      "mapKey": "shrine_crypt_lightgallery",
+      "o": 0
+    },
+    {
+      "t": "mirror",
+      "id": "m3",
+      "cx": 24,
+      "cy": 4,
+      "x": 963,
+      "y": 163,
+      "w": 34,
+      "h": 34,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 963,
+        "y": 163
+      },
+      "mapKey": "shrine_crypt_lightgallery",
+      "o": 0
+    },
+    {
+      "t": "target",
+      "id": "target",
+      "cx": 27,
+      "cy": 4,
+      "x": 1085,
+      "y": 166,
+      "w": 30,
+      "h": 30,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 1085,
+        "y": 166
+      },
+      "mapKey": "shrine_crypt_lightgallery"
+    },
+    {
+      "t": "door",
+      "id": "door",
+      "cx": 33,
+      "cy": 7,
+      "x": 1320,
+      "y": 280,
+      "w": 40,
+      "h": 40,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 1320,
+        "y": 280
+      },
+      "mapKey": "shrine_crypt_lightgallery",
+      "needs": [
+        "target"
+      ]
+    },
+    {
+      "t": "altar",
+      "id": "altar",
+      "cx": 33,
+      "cy": 3,
+      "x": 1322,
+      "y": 126,
+      "w": 36,
+      "h": 30,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 1322,
+        "y": 126
+      },
+      "mapKey": "shrine_crypt_lightgallery"
+    },
+    {
+      "t": "tablet",
+      "id": "tablet",
+      "cx": 4,
+      "cy": 22,
+      "x": 165,
+      "y": 898,
+      "w": 30,
+      "h": 18,
+      "invisible": true,
+      "_v16": true,
+      "home": {
+        "x": 165,
+        "y": 898
+      },
+      "mapKey": "shrine_crypt_lightgallery",
+      "en": "Strike a mirror to turn it. Follow the golden beam across the halls and lead it to the sealed crystal. Return freely; there are no foes or traps.",
+      "fa": "با ضربه آینه را بچرخان. پرتو زرین را در تالارها دنبال کن و به بلور مهرشده برسان. بازگشت آزاد است؛ دشمن و تله‌ای در کار نیست."
+    }
+  ],
+  "optionalShrine": {
+    "key": "shrine_crypt_lightgallery",
+    "parent": "dungeon",
+    "en": "Hall of the Sealed Light",
+    "fa": "تالار نور مهرشده",
+    "at": [
+      870,
+      10
+    ],
+    "layout": [
+      "########################################",
+      "#...........................#..........#",
+      "#.....#.....................#..........#",
+      "#.....#.....................#....A.....#",
+      "#.....#.................M..T#..........#",
+      "#.....#.....................#..........#",
+      "##########.....######.......#..........#",
+      "#...........................#####D######",
+      "#......................................#",
+      "#.......................M.......M......#",
+      "#....................#.................#",
+      "#....................#.................#",
+      "#....................#.................#",
+      "#......................................#",
+      "##########......##############.........#",
+      "#.................#....................#",
+      "#.................#....................#",
+      "#.................#....................#",
+      "#......................................#",
+      "#..E............................M......#",
+      "#......................................#",
+      "..................#....................#",
+      "....?.............#....................#",
+      "..^...............#....................#",
+      "########################################"
+    ],
+    "needs": "target",
+    "tablets": [
+      [
+        "Strike a mirror to turn it. Follow the golden beam across the halls and lead it to the sealed crystal. Return freely; there are no foes or traps.",
+        "با ضربه آینه را بچرخان. پرتو زرین را در تالارها دنبال کن و به بلور مهرشده برسان. بازگشت آزاد است؛ دشمن و تله‌ای در کار نیست."
+      ]
+    ],
+    "gold": 20,
+    "rewardGold": 20,
+    "mirrorSolution": {
+      "m0": 0,
+      "m1": 1,
+      "m2": 1,
+      "m3": 0
+    }
+  }
+}

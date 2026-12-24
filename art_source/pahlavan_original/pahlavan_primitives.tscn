@@ -1,0 +1,413 @@
+[gd_scene load_steps=38 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Material_TealArmor"]
+albedo_color = Color(0.065, 0.31, 0.32, 1)
+roughness = 0.72
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_DeepTeal"]
+albedo_color = Color(0.035, 0.16, 0.18, 1)
+roughness = 0.72
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Bronze"]
+albedo_color = Color(0.67, 0.41, 0.16, 1)
+roughness = 0.72
+metallic = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Material_Gold"]
+albedo_color = Color(0.93, 0.65, 0.25, 1)
+roughness = 0.72
+metallic = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Material_RedSash"]
+albedo_color = Color(0.65, 0.1, 0.12, 1)
+roughness = 0.72
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Leather"]
+albedo_color = Color(0.16, 0.095, 0.07, 1)
+roughness = 0.72
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Skin"]
+albedo_color = Color(0.68, 0.42, 0.26, 1)
+roughness = 0.72
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_DarkHair"]
+albedo_color = Color(0.11, 0.07, 0.045, 1)
+roughness = 0.72
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Eyes"]
+albedo_color = Color(0.055, 0.035, 0.025, 1)
+roughness = 0.72
+metallic = 0.0
+
+[sub_resource type="CylinderMesh" id="Mesh_1"]
+material = SubResource("Material_TealArmor")
+top_radius = 0.33
+bottom_radius = 0.25
+height = 0.58
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_2"]
+material = SubResource("Material_Bronze")
+size = Vector3(0.42, 0.28, 0.085)
+
+[sub_resource type="BoxMesh" id="Mesh_3"]
+material = SubResource("Material_DeepTeal")
+size = Vector3(0.28, 0.18, 0.036)
+
+[sub_resource type="BoxMesh" id="Mesh_4"]
+material = SubResource("Material_Gold")
+size = Vector3(0.115, 0.115, 0.029)
+
+[sub_resource type="BoxMesh" id="Mesh_5"]
+material = SubResource("Material_Bronze")
+size = Vector3(0.43, 0.055, 0.07)
+
+[sub_resource type="BoxMesh" id="Mesh_6"]
+material = SubResource("Material_RedSash")
+size = Vector3(0.51, 0.16, 0.4)
+
+[sub_resource type="BoxMesh" id="Mesh_7"]
+material = SubResource("Material_RedSash")
+size = Vector3(0.13, 0.28, 0.055)
+
+[sub_resource type="CylinderMesh" id="Mesh_8"]
+material = SubResource("Material_Gold")
+top_radius = 0.08
+bottom_radius = 0.08
+height = 0.07
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_9"]
+material = SubResource("Material_Gold")
+top_radius = 0.145
+bottom_radius = 0.19
+height = 0.12
+radial_segments = 12
+rings = 1
+
+[sub_resource type="SphereMesh" id="Mesh_10"]
+material = SubResource("Material_Skin")
+radius = 0.155
+height = 0.3
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxMesh" id="Mesh_11"]
+material = SubResource("Material_DarkHair")
+size = Vector3(0.17, 0.14, 0.065)
+
+[sub_resource type="BoxMesh" id="Mesh_12"]
+material = SubResource("Material_Eyes")
+size = Vector3(0.038, 0.019, 0.016)
+
+[sub_resource type="BoxMesh" id="Mesh_13"]
+material = SubResource("Material_Bronze")
+size = Vector3(0.034, 0.12, 0.038)
+
+[sub_resource type="CylinderMesh" id="Mesh_14"]
+material = SubResource("Material_Gold")
+top_radius = 0.177
+bottom_radius = 0.179
+height = 0.065
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_15"]
+material = SubResource("Material_Bronze")
+top_radius = 0.075
+bottom_radius = 0.174
+height = 0.18
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_16"]
+material = SubResource("Material_TealArmor")
+size = Vector3(0.085, 0.075, 0.22)
+
+[sub_resource type="SphereMesh" id="Mesh_17"]
+material = SubResource("Material_Bronze")
+radius = 0.17
+height = 0.23
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxMesh" id="Mesh_18"]
+material = SubResource("Material_TealArmor")
+size = Vector3(0.135, 0.115, 0.045)
+
+[sub_resource type="CylinderMesh" id="Mesh_19"]
+material = SubResource("Material_TealArmor")
+top_radius = 0.102
+bottom_radius = 0.085
+height = 0.29
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_20"]
+material = SubResource("Material_Bronze")
+top_radius = 0.092
+bottom_radius = 0.075
+height = 0.24
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_21"]
+material = SubResource("Material_DeepTeal")
+size = Vector3(0.11, 0.14, 0.045)
+
+[sub_resource type="SphereMesh" id="Mesh_22"]
+material = SubResource("Material_Leather")
+radius = 0.077
+height = 0.15
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CylinderMesh" id="Mesh_23"]
+material = SubResource("Material_DeepTeal")
+top_radius = 0.129
+bottom_radius = 0.105
+height = 0.36
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_24"]
+material = SubResource("Material_Bronze")
+size = Vector3(0.205, 0.17, 0.13)
+
+[sub_resource type="CylinderMesh" id="Mesh_25"]
+material = SubResource("Material_Bronze")
+top_radius = 0.101
+bottom_radius = 0.086
+height = 0.36
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_26"]
+material = SubResource("Material_TealArmor")
+size = Vector3(0.12, 0.22, 0.038)
+
+[sub_resource type="BoxMesh" id="Mesh_27"]
+material = SubResource("Material_Leather")
+size = Vector3(0.235, 0.18, 0.35)
+
+[sub_resource type="BoxMesh" id="Mesh_28"]
+material = SubResource("Material_Gold")
+size = Vector3(0.235, 0.11, 0.06)
+
+[node name="PahlavanOriginal" type="Node3D"]
+
+[node name="Torso" type="Node3D" parent="."]
+position = Vector3(0, 0, 0)
+
+[node name="Cuirass" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.22, 0)
+mesh = SubResource("Mesh_1")
+scale = Vector3(1, 1, 0.65)
+
+[node name="BronzeChestPlate" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.33, 0.204)
+mesh = SubResource("Mesh_2")
+
+[node name="TealChestInset" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.35, 0.258)
+mesh = SubResource("Mesh_3")
+
+[node name="CentralSunMotif" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.35, 0.286)
+mesh = SubResource("Mesh_4")
+rotation_degrees = Vector3(0, 0, 45)
+
+[node name="LamellarBand0" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.1, 0.19)
+mesh = SubResource("Mesh_5")
+
+[node name="LamellarBand1" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.02, 0.19)
+mesh = SubResource("Mesh_5")
+
+[node name="WaistSash" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 0.955, 0.03)
+mesh = SubResource("Mesh_6")
+
+[node name="SashTail" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0.16, 0.76, 0.207)
+mesh = SubResource("Mesh_7")
+rotation_degrees = Vector3(0, 0, -12)
+
+[node name="BeltBoss" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 0.955, 0.248)
+mesh = SubResource("Mesh_8")
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="Collar" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.55, 0)
+mesh = SubResource("Mesh_9")
+scale = Vector3(1, 1, 0.75)
+
+[node name="Face" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.7, 0.022)
+mesh = SubResource("Mesh_10")
+scale = Vector3(1, 1, 0.86)
+
+[node name="Beard" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.615, 0.125)
+mesh = SubResource("Mesh_11")
+
+[node name="EyeR" type="MeshInstance3D" parent="Torso"]
+position = Vector3(-0.051, 1.72, 0.158)
+mesh = SubResource("Mesh_12")
+
+[node name="EyeL" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0.051, 1.72, 0.158)
+mesh = SubResource("Mesh_12")
+
+[node name="NoseGuard" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.74, 0.178)
+mesh = SubResource("Mesh_13")
+
+[node name="HelmetRim" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.82, 0.012)
+mesh = SubResource("Mesh_14")
+scale = Vector3(1, 1, 0.88)
+
+[node name="HelmetCrown" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 1.925, 0.012)
+mesh = SubResource("Mesh_15")
+scale = Vector3(1, 1, 0.88)
+
+[node name="Crest" type="MeshInstance3D" parent="Torso"]
+position = Vector3(0, 2.035, 0.004)
+mesh = SubResource("Mesh_16")
+rotation_degrees = Vector3(0, 0, 0)
+
+[node name="ArmR" type="Node3D" parent="."]
+position = Vector3(-0.31, 1.44, 0)
+
+[node name="Pauldron" type="MeshInstance3D" parent="ArmR"]
+position = Vector3(-0.075, -0.02, 0)
+mesh = SubResource("Mesh_17")
+scale = Vector3(1, 1, 0.91)
+
+[node name="ShoulderInlay" type="MeshInstance3D" parent="ArmR"]
+position = Vector3(-0.115, -0.045, 0.129)
+mesh = SubResource("Mesh_18")
+
+[node name="UpperSleeve" type="MeshInstance3D" parent="ArmR"]
+position = Vector3(-0.092, -0.2, 0)
+mesh = SubResource("Mesh_19")
+rotation_degrees = Vector3(0, 0, 12)
+scale = Vector3(1, 1, 0.92)
+
+[node name="Bracer" type="MeshInstance3D" parent="ArmR"]
+position = Vector3(-0.145, -0.405, 0.027)
+mesh = SubResource("Mesh_20")
+rotation_degrees = Vector3(0, 0, 8)
+scale = Vector3(1, 1, 0.9)
+
+[node name="BracerInset" type="MeshInstance3D" parent="ArmR"]
+position = Vector3(-0.145, -0.4, 0.11)
+mesh = SubResource("Mesh_21")
+
+[node name="Hand" type="MeshInstance3D" parent="ArmR"]
+position = Vector3(-0.16, -0.545, 0.07)
+mesh = SubResource("Mesh_22")
+scale = Vector3(1, 1, 0.9)
+
+[node name="LegR" type="Node3D" parent="."]
+position = Vector3(-0.15, 0.89, 0)
+
+[node name="Thigh" type="MeshInstance3D" parent="LegR"]
+position = Vector3(0, -0.17, 0)
+mesh = SubResource("Mesh_23")
+scale = Vector3(1, 1, 0.9)
+
+[node name="KneePlate" type="MeshInstance3D" parent="LegR"]
+position = Vector3(0, -0.35, 0.085)
+mesh = SubResource("Mesh_24")
+
+[node name="Greave" type="MeshInstance3D" parent="LegR"]
+position = Vector3(0, -0.56, 0.002)
+mesh = SubResource("Mesh_25")
+scale = Vector3(1, 1, 0.9)
+
+[node name="GreaveInset" type="MeshInstance3D" parent="LegR"]
+position = Vector3(0, -0.55, 0.092)
+mesh = SubResource("Mesh_26")
+
+[node name="Boot" type="MeshInstance3D" parent="LegR"]
+position = Vector3(0, -0.78, 0.055)
+mesh = SubResource("Mesh_27")
+
+[node name="BootToeBand" type="MeshInstance3D" parent="LegR"]
+position = Vector3(0, -0.797, 0.2)
+mesh = SubResource("Mesh_28")
+
+[node name="ArmL" type="Node3D" parent="."]
+position = Vector3(0.31, 1.44, 0)
+
+[node name="Pauldron" type="MeshInstance3D" parent="ArmL"]
+position = Vector3(0.075, -0.02, 0)
+mesh = SubResource("Mesh_17")
+scale = Vector3(1, 1, 0.91)
+
+[node name="ShoulderInlay" type="MeshInstance3D" parent="ArmL"]
+position = Vector3(0.115, -0.045, 0.129)
+mesh = SubResource("Mesh_18")
+
+[node name="UpperSleeve" type="MeshInstance3D" parent="ArmL"]
+position = Vector3(0.092, -0.2, 0)
+mesh = SubResource("Mesh_19")
+rotation_degrees = Vector3(0, 0, -12)
+scale = Vector3(1, 1, 0.92)
+
+[node name="Bracer" type="MeshInstance3D" parent="ArmL"]
+position = Vector3(0.145, -0.405, 0.027)
+mesh = SubResource("Mesh_20")
+rotation_degrees = Vector3(0, 0, -8)
+scale = Vector3(1, 1, 0.9)
+
+[node name="BracerInset" type="MeshInstance3D" parent="ArmL"]
+position = Vector3(0.145, -0.4, 0.11)
+mesh = SubResource("Mesh_21")
+
+[node name="Hand" type="MeshInstance3D" parent="ArmL"]
+position = Vector3(0.16, -0.545, 0.07)
+mesh = SubResource("Mesh_22")
+scale = Vector3(1, 1, 0.9)
+
+[node name="LegL" type="Node3D" parent="."]
+position = Vector3(0.15, 0.89, 0)
+
+[node name="Thigh" type="MeshInstance3D" parent="LegL"]
+position = Vector3(0, -0.17, 0)
+mesh = SubResource("Mesh_23")
+scale = Vector3(1, 1, 0.9)
+
+[node name="KneePlate" type="MeshInstance3D" parent="LegL"]
+position = Vector3(0, -0.35, 0.085)
+mesh = SubResource("Mesh_24")
+
+[node name="Greave" type="MeshInstance3D" parent="LegL"]
+position = Vector3(0, -0.56, 0.002)
+mesh = SubResource("Mesh_25")
+scale = Vector3(1, 1, 0.9)
+
+[node name="GreaveInset" type="MeshInstance3D" parent="LegL"]
+position = Vector3(0, -0.55, 0.092)
+mesh = SubResource("Mesh_26")
+
+[node name="Boot" type="MeshInstance3D" parent="LegL"]
+position = Vector3(0, -0.78, 0.055)
+mesh = SubResource("Mesh_27")
+
+[node name="BootToeBand" type="MeshInstance3D" parent="LegL"]
+position = Vector3(0, -0.797, 0.2)
+mesh = SubResource("Mesh_28")

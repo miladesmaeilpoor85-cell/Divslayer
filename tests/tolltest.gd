@@ -131,6 +131,9 @@ func run(m: Node) -> void:
 	for n in [1, 2, 3]:
 		Game.state["q%d" % n] = "done"        # the main story is finished: the side quest owns the compass
 	Game.state["c2"] = {"step": "done"}       # (v0.19) chapter 2 included
+	Game.state["c3"]={"step":"done"}
+	Game.state["c4"]={"step":"done"}
+	Game.state["defeated"]={"alborzwarden":true}
 
 	# ---- Sindokht gives the quest, then the shop opens
 	Game.state.erase("toll")
@@ -155,8 +158,27 @@ func run(m: Node) -> void:
 	var q = await camp_ready("warrior", "none")
 	check("no_strongbox_before_quest", npc_named("strongbox") == null)
 	check("ledger_in_camp", npc_named("ledger") != null)
+	var encounter: Node = main.world.toll_encounter
+	check("actual_toll_controller_scene", encounter.scene_file_path == "res://scenes/stages/controllers/thornwood_toll.tscn"
+		and encounter.get_parent() == main.world and encounter.world == main.world and encounter.parley_radius == 190.0)
+	check("actual_ledger_scene", npc_named("ledger").scene_file_path == "res://scenes/stages/thornwood_toll/ledger.tscn"
+		and npc_named("ledger").get_parent() == main.world.ysort and npc_named("ledger").position == Vector2(900, 300))
+	check("ledger_painted_and_interactive", npc_named("ledger").get_node("PaintedItem").texture.resource_path == "res://assets/art/Items/ledger.png"
+		and npc_named("ledger").has_node("TalkHint") and npc_named("ledger").has_node("Shadow"))
+	var old_controller: WeakRef = weakref(encounter)
+
 	q = await camp_ready("warrior", "active")
 	check("strongbox_in_camp", npc_named("strongbox") != null)
+	check("controller_replaced_only_on_map_change", old_controller.get_ref() == null and main.world.toll_encounter.world == main.world
+		and main.world.get_node("ThornwoodToll") == main.world.toll_encounter)
+	check("actual_strongbox_scene", npc_named("strongbox").scene_file_path == "res://scenes/stages/thornwood_toll/strongbox.tscn"
+		and npc_named("strongbox").get_parent() == main.world.ysort and npc_named("strongbox").position == Vector2(251, 282))
+	check("strongbox_painted_and_interactive", npc_named("strongbox").get_node("PaintedItem").texture.resource_path == "res://assets/art/Items/strongbox.png"
+		and npc_named("strongbox").has_node("TalkHint") and npc_named("strongbox").has_node("Shadow"))
+	check("one_hero_and_unique_stage_nodes", get_tree().get_nodes_in_group("player").size() == 1
+		and get_tree().get_nodes_in_group("npcs").filter(func(n): return n.get_meta("id", "") == "strongbox").size() == 1
+		and get_tree().get_nodes_in_group("npcs").filter(func(n): return n.get_meta("id", "") == "ledger").size() == 1)
+
 	var sb: Vector2 = npc_named("strongbox").global_position
 	check("strongbox_clear_of_walls", not main.world.is_blocked(sb) if main.world.has_method("is_blocked") else true)
 
@@ -166,6 +188,7 @@ func run(m: Node) -> void:
 	await frames(2)
 	check("ghost_how", Game.toll()["how"] == "ghost" and Game.toll_st() == "box", Game.toll())
 	check("strongbox_gone", npc_named("strongbox") == null)
+	check("controller_survives_pickup", is_instance_valid(main.world.toll_encounter) and npc_named("ledger") != null)
 	check("objective_back", Game.objective().find("Sindokht") >= 0, Game.objective())
 	check("compass_points_at_village", Game.quest_target().get("map", "") == "village")
 	Game.state["gold"] = 0
@@ -177,6 +200,7 @@ func run(m: Node) -> void:
 	await frames(3)
 	check("ghost_reward", int(Game.state["gold"]) == 150, Game.state["gold"])
 	check("quest_done", Game.toll_st() == "done")
+	check("toll_scene_not_in_village", main.world.toll_encounter == null and main.world.get_node_or_null("ThornwoodToll") == null)
 	var pot := {}
 	for it in Game.shop_catalog("merchant"):
 		if str(it.get("id", "")) == "hp_potion":
@@ -314,6 +338,50 @@ func run(m: Node) -> void:
 	main.goto_map("camp", Vector2(120, 60))
 	await frames(5)
 	check("ledger_stays_gone", npc_named("ledger") == null)
+
+	# ---- Isolate the captain's native proximity trigger from ordinary patrol notices.
+	p = await camp_ready("mage", "active")
+	var post_guard: Node = main.world.varga()
+	var post: Vector2 = post_guard.global_position
+	for foe in main.world.camp_foes():
+		if foe != post_guard:
+			foe.queue_free()
+	await frames(2)
+	var proximity_starts := [0]
+	main.world.parley_started.connect(func(): proximity_starts[0] += 1)
+	# Normal movement with the same joystick vector used by the game. Walk through
+	# the north opening; only the authored radius can initiate this encounter.
+	for goal in [Vector2(420,75),Vector2(600,80),Vector2(600,250)]:
+		for i in 350:
+			if main.world.parleying: break
+			var d: Vector2 = goal - p.global_position
+			if d.length() < 5.0: break
+			p.joy = d.normalized()
+			await frames(1)
+		p.joy = Vector2.ZERO
+	check("captain_native_stationary_proximity_parley",main.world.parleying and proximity_starts[0]==1 and post_guard.global_position.distance_to(post)<1.0 and post_guard.global_position.distance_to(p.global_position)<190.0 and post_guard.moves.is_empty(),[post,post_guard.global_position,p.global_position])
+	await finish_dialogue()
+	main._parley_resolve("fight")
+	await finish_dialogue()
+	# A staged hostile hit outside ordinary notice should initiate parley, but
+	# must not award free damage or status/stagger before the decision.
+	p = await camp_ready("mage", "active")
+	var neutral: Node = main.world.varga()
+	var initial_hp: float = neutral.hp
+	var initial_stag: float = neutral.stag
+	var hit_starts := [0]
+	main.world.parley_started.connect(func(): hit_starts[0] += 1)
+	check("captain_hit_fixture_outside_radius",neutral.global_position.distance_to(p.global_position)>190.0 and not main.world.camp_noticed)
+	neutral.hurt(25.0,false,Vector2.RIGHT)
+	neutral.apply_status("burn",2.0)
+	neutral.add_stagger(20.0)
+	await frames(2)
+	check("captain_hit_opens_parley_without_free_damage",main.world.parleying and hit_starts[0]==1 and neutral.hp==initial_hp and neutral.stag==initial_stag and not neutral.has_status("burn") and not bool(Game.toll().get("fight_started",false)))
+	await finish_dialogue()
+	main._parley_resolve("fight")
+	await finish_dialogue()
+	neutral.hurt(1.0,false,Vector2.RIGHT)
+	check("captain_damage_allowed_after_fight_commit",bool(Game.toll().get("fight_started",false)) and neutral.hp<initial_hp and hit_starts[0]==1)
 
 	# ---- fight: choosing it must permanently resolve the parley, even while Ashkbus is nearby
 	p = await camp_ready("warrior", "active")

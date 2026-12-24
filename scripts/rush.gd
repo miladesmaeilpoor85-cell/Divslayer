@@ -72,10 +72,18 @@ static func restore_kept() -> void:
 	Game.state.erase("rush_keep")
 
 # ---------------------------------------------------------------- a run
+func _wake_feet() -> Vector2:
+	var marker := get_node_or_null("WakeFeet") as Marker2D
+	if marker == null:
+		return WAKE
+	assert(marker.position.is_equal_approx(WAKE), "Boss Rush wake Scene/order mismatch")
+	return marker.position
+
 func begin() -> void:
 	var st: Dictionary = Game.state
+	var wake := _wake_feet()
 	st["rush_keep"] = {"potions": int(st.get("potions", 0)), "mana_potions": int(st.get("mana_potions", 0)),
-		"greater": int(st.get("greater", 0)), "map": "sanctum", "x": WAKE.x, "y": WAKE.y}
+		"greater": int(st.get("greater", 0)), "map": "sanctum", "x": wake.x, "y": wake.y}
 	st["potions"] = POUCH
 	st["mana_potions"] = MANA_POUCH
 	st["greater"] = 0
@@ -108,7 +116,7 @@ func _go(i: int) -> void:
 	var e: Array = ORDER[i]
 	main.player.refresh_between()
 	Game.mp = Game.max_mp()
-	main.goto_map(str(e[1]), e[2])
+	main.goto_map(str(e[1]), e[2], true)
 	main.hud.fade_in()
 	busy = false
 	main.hud.banner(Game.t("Memory %d of %d" % [i + 1, ORDER.size()], "یادِ %s از %s" % [Game.num(i + 1), Game.num(ORDER.size())]),
@@ -180,7 +188,7 @@ func on_died() -> void:
 	await main.hud.fade_out()
 	_end()
 	main.player.revive()
-	main.goto_map("sanctum", WAKE)
+	main.goto_map("sanctum", _wake_feet())
 	main.hud.fade_in()
 	main.hud.banner(Game.t("The memory fades", "یاد محو شد"), Game.t("%d of %d battles · %s" % [reached, ORDER.size(), clock(sec)],
 		"%s از %s نبرد، %s" % [Game.num(reached), Game.num(ORDER.size()), clock(sec)]), Color(0.7, 0.85, 1.0), 2.6)
@@ -206,7 +214,7 @@ func _complete() -> void:
 		return # Save & quit already settled this clear during the fade.
 	_end()
 	main.player.revive()
-	main.goto_map("sanctum", WAKE)
+	main.goto_map("sanctum", _wake_feet())
 	main.hud.fade_in()
 	main.hud.toast(Game.t("+%d gold — Sorush's thanks. Your time: %s (best %s)" % [g, clock(sec), clock(best())],
 		"+%s سکه — سپاسِ سروش. زمانت: %s (بهترین %s)" % [Game.num(g), clock(sec), clock(best())]), "trophy", UI.GOLD_HI)

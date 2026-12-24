@@ -1,19 +1,31 @@
+// Divslayer original ember dissolve, authored for the project 2026-12-23.
 shader_type canvas_item;
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float edge_width : hint_range(0.0, 0.35) = 0.08;
 uniform vec4 edge_color : source_color = vec4(1.0, 0.38, 0.06, 1.0);
+varying vec4 sprite_modulation;
+
+void vertex() {
+	sprite_modulation = COLOR;
+}
 
 void fragment() {
-	vec4 tex_color = texture(TEXTURE, UV) * COLOR;
-	float noise_val = texture(noise_tex, UV).r;
-	float cutoff = progress * (1.0 + edge_width + 0.01);
-	float alpha_mask = step(cutoff, noise_val);
-	float edge_mask = step(cutoff - edge_width, noise_val) * (1.0 - alpha_mask);
-
-	vec3 final_rgb = mix(tex_color.rgb, edge_color.rgb, edge_mask);
-	float final_alpha = tex_color.a * max(alpha_mask, edge_mask * edge_color.a);
-
-	COLOR = vec4(final_rgb, final_alpha);
+	vec4 pixel = texture(TEXTURE, UV);
+	vec3 rgb = pixel.rgb;
+	float opacity = pixel.a;
+	if (progress >= 1.0) {
+		opacity = 0.0;
+	} else if (progress > 0.0) {
+		float grain = texture(noise_tex, UV).r;
+		float surviving = step(progress, grain);
+		float ember = 0.0;
+		if (edge_width > 0.0) {
+			ember = surviving * (1.0 - smoothstep(progress, progress + edge_width, grain));
+		}
+		rgb = mix(rgb, edge_color.rgb, ember * edge_color.a);
+		opacity *= surviving;
+	}
+	COLOR = vec4(rgb, opacity) * sprite_modulation;
 }

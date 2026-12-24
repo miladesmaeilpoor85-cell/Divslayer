@@ -114,9 +114,10 @@ func run(m: Node) -> void:
 	var label_dy: float = pool._labels[0].position.y - pool._labels[1].position.y
 	_check(
 		"anti_overlap_vertical_stagger",
-		is_equal_approx(y0 - y1, pool.stagger_step_y)
-			and is_equal_approx(label_dy, pool.stagger_step_y),
-		{"y0": y0, "y1": y1, "step": pool.stagger_step_y, "label_dy": label_dy},
+		y0 > y1
+			and y0 - y1 >= (pool._labels[0].get_minimum_size().y + 8.0) * pool._labels[0].scale.y
+			and is_equal_approx(label_dy, y0 - y1),
+		{"y0": y0, "y1": y1, "label_dy": label_dy},
 	)
 
 	_check("processing_active_before_clear", pool.is_processing())

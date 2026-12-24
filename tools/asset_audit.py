@@ -22,8 +22,17 @@ from typing import Any
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
 AUDIO_EXTENSIONS = {".ogg", ".wav", ".mp3", ".flac"}
 AUDIO_ROOT = Path("assets/audio")
+THIRD_PARTY_CC0_SFX_ROOT = Path("assets/third_party/cc0/sfx")
+AUDIO_ROOTS = (AUDIO_ROOT, THIRD_PARTY_CC0_SFX_ROOT)
 FONT_ROOT = Path("assets/fonts")
 FONT_EXTENSIONS = {".woff", ".woff2", ".ttf", ".otf"}
+# Explicit packaged non-media resources; provenance is tracked without executing them.
+PACKAGED_PROVENANCE_RESOURCES = {
+    "scripts/fx/hero_look.gdshader", "scripts/fx/terrain.gdshader",
+    "shaders/alborz_wind_parallax.gdshader", "shaders/divslayer_combat_sprite.gdshader",
+    "shaders/divslayer_dissolve_ember.gdshader", "shaders/divslayer_foliage_wind.gdshader",
+    "visual3d/pahlavan_original.tscn",
+}
 REGISTER = Path("docs/ASSET_RIGHTS_REGISTER.csv")
 ATLAS_PAYLOAD_ROOT = Path("assets/art/Heroes/attack_atlas_data")
 BASE64_ARTWORK_GROUPS = {
@@ -335,11 +344,11 @@ def audit_repository(root: Path) -> dict[str, Any]:
     base64_art_files, base64_art_assets_checked, base64_art_errors = audit_base64_artwork_payloads(root)
     errors.extend(atlas_payload_errors)
     errors.extend(base64_art_errors)
-    audio_dir = root / AUDIO_ROOT
     audio_files = sorted(
-        p for p in audio_dir.rglob("*")
+        p for relative_audio_root in AUDIO_ROOTS
+        for p in (root / relative_audio_root).rglob("*")
         if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS
-    ) if audio_dir.is_dir() else []
+    )
     font_dir = root / FONT_ROOT
     font_files = sorted(
         p for p in font_dir.rglob("*")
@@ -389,7 +398,11 @@ def audit_repository(root: Path) -> dict[str, Any]:
     payload_paths = atlas_payload_paths | base64_art_paths
     audio_paths = {p.relative_to(root).as_posix() for p in audio_files}
     font_paths = {p.relative_to(root).as_posix() for p in font_files}
-    actual = image_paths | payload_paths | audio_paths | font_paths
+    resource_paths = {rel for rel in PACKAGED_PROVENANCE_RESOURCES if (root / rel).is_file()}
+    for rel in sorted(resource_paths):
+        if (root / rel).stat().st_size == 0:
+            errors.append(f"packaged provenance resource is empty: {rel}")
+    actual = image_paths | payload_paths | audio_paths | font_paths | resource_paths
     for rel in sorted(actual - set(rows)):
         if rel in atlas_payload_paths:
             label = "atlas payload part"
@@ -399,6 +412,8 @@ def audit_repository(root: Path) -> dict[str, Any]:
             label = "audio file"
         elif rel in font_paths:
             label = "font file"
+        elif rel in resource_paths:
+            label = "packaged provenance resource"
         else:
             label = "artwork file"
         errors.append(f"{label} is not registered: {rel}")
@@ -407,8 +422,10 @@ def audit_repository(root: Path) -> dict[str, Any]:
             errors.append(f"registered atlas payload part is missing: {rel}")
         elif any(rel.startswith(directory.as_posix() + "/") for directory in BASE64_ARTWORK_GROUPS):
             errors.append(f"registered Base64 artwork part is missing: {rel}")
-        elif rel.startswith(AUDIO_ROOT.as_posix() + "/"):
+        elif any(rel.startswith(audio_root.as_posix() + "/") for audio_root in AUDIO_ROOTS):
             errors.append(f"registered audio file is missing or unsupported: {rel}")
+        elif rel in PACKAGED_PROVENANCE_RESOURCES:
+            errors.append(f"registered packaged provenance resource is missing: {rel}")
         elif rel.startswith(FONT_ROOT.as_posix() + "/"):
             errors.append(f"registered font file is missing or unsupported: {rel}")
         else:
@@ -472,6 +489,8 @@ def audit_repository(root: Path) -> dict[str, Any]:
         "registered_audio_files": len(set(rows) & audio_paths),
         "font_files_checked": len(font_files),
         "registered_font_files": len(set(rows) & font_paths),
+        "packaged_provenance_resources": len(resource_paths),
+        "registered_packaged_provenance_resources": len(set(rows) & resource_paths),
         "image_dimensions": dimensions,
         "identical_image_groups": duplicate_groups,
         "errors": errors,

@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/trial.gd" id="1_trial"]
+
+[node name="Trial" type="Node"]
+script = ExtResource("1_trial")
+start_delay = 3.0
+rest_delay = 5.0
+
+[node name="SpawnFallback" type="Marker2D" parent="."]
+position = Vector2(550, 360)

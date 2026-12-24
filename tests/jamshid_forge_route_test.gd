@@ -35,6 +35,9 @@ func _route(spec: Array) -> void:
 	for n in [1, 2, 3]:
 		Game.state["q%d" % n] = "done"
 	Game.state["c2"] = {"step": "done"}
+	Game.state["c3"]={"step":"done"}
+	Game.state["c4"]={"step":"done"}
+	Game.state["defeated"]["alborzwarden"]=true
 	Game.save_game()
 	check("tracked_forge_points_to_the_real_route_" + locale, Game.quest_target() == Game.brann_target()
 		and Game.quest_target().get("map") == "emberforge")
@@ -67,6 +70,10 @@ func _forge_walk(next: String, include_vents := false) -> Dictionary:
 	var compass: Node2D = w.fx.overlay.get_node("Compass")
 	for i in 560:
 		if main.switching or p.dead or main.world != w:
+			break
+		if next=="emberforge" and is_instance_valid(p.near_npc) and p.near_npc.get_meta("id","")=="forge_entrance":
+			p.joy=Vector2.ZERO
+			await _tap_talk()
 			break
 		p.joy = Vector2.from_angle(compass.rotation)
 		if p.get_slide_collision_count() > 0:

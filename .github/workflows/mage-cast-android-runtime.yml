@@ -27,6 +27,8 @@ concurrency:
 
 jobs:
   mage-cast-runtime:
+    # Keep installable game artifacts in explicitly private repositories only.
+    if: github.event.repository.private == true
     name: Godot 4.7.2 Mage cast-front runtime on Android
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -168,7 +170,7 @@ jobs:
             bash .github/scripts/mage-cast-android-emulator.sh
 
       - name: Upload Mage cast runtime evidence
-        if: always()
+        if: github.event.repository.private == true && always()
         uses: actions/upload-artifact@v4
         with:
           name: Divslayer-Mage-Cast-Android-Runtime

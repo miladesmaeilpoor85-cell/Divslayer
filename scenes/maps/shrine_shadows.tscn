@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/shrine_shadows_ground.jpg" id="2_ground"]
+
+[node name="World_shrine_shadows" type="Node2D"]
+script = ExtResource("1_world")
+scene_map_key = "shrine_shadows"
+scene_data_path = "res://data/Maps/shrine_shadows.json"
+
+[node name="Ground" type="Sprite2D" parent="."]
+z_index = -10
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("2_ground")
+centered = false
+
+[node name="EntryFeet" type="Marker2D" parent="."]
+position = Vector2(340, 477)

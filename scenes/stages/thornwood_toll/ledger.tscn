@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/Items/ledger.png" id="1_item"]
+
+[node name="Ledger" type="Node2D"]
+position = Vector2(900, 300)
+metadata/id = "ledger"
+
+[node name="PaintedItem" type="Sprite2D" parent="."]
+position = Vector2(-17, -29.16666667)
+scale = Vector2(0.47222222, 0.47222222)
+texture = ExtResource("1_item")
+centered = false
+
+[node name="TalkHint" type="Node2D" parent="."]
+visible = false
+position = Vector2(0, -50)
+z_index = 5

@@ -1,0 +1,68 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/glen_trail_marker.gd" id="1_marker"]
+[ext_resource type="Texture2D" path="res://assets/art/MapObjects/g_sign.png" id="2_sign"]
+
+[node name="StorehouseTrailMarker" type="Node2D"]
+script = ExtResource("1_marker")
+
+[node name="SignPost" type="Sprite2D" parent="."]
+position = Vector2(0, -22)
+scale = Vector2(0.44, 0.44)
+texture = ExtResource("2_sign")
+
+[node name="RoutePlaque" type="PanelContainer" parent="."]
+z_index = 5
+mouse_filter = 2
+layout_direction = 2
+offset_left = -103.0
+offset_top = -96.0
+offset_right = 103.0
+offset_bottom = -47.0
+
+[node name="Routes" type="VBoxContainer" parent="RoutePlaque"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 1
+
+[node name="East" type="HBoxContainer" parent="RoutePlaque/Routes"]
+layout_mode = 2
+mouse_filter = 2
+layout_direction = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="RoutePlaque/Routes/East"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.97, 0.83, 0.48, 1)
+text = "Stone Sluice Storehouse (optional)"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Arrow" type="Control" parent="RoutePlaque/Routes/East"]
+custom_minimum_size = Vector2(20, 19)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="West" type="HBoxContainer" parent="RoutePlaque/Routes"]
+layout_mode = 2
+mouse_filter = 2
+layout_direction = 2
+theme_override_constants/separation = 4
+
+[node name="Arrow" type="Control" parent="RoutePlaque/Routes/West"]
+custom_minimum_size = Vector2(20, 19)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="RoutePlaque/Routes/West"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.95, 0.91, 0.82, 1)
+text = "Forest return"
+horizontal_alignment = 1
+vertical_alignment = 1

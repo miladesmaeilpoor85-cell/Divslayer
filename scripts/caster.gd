@@ -292,9 +292,12 @@ func hit(e: Node, dmg: float, dir: Vector2, status := "", sec := 0.0) -> void:
 	e.hurt(dmg * (2.0 if crit else 1.0), crit, dir * 0.8, false)
 	if status != "" and is_instance_valid(e) and not e.dead:
 		e.apply_status(status, sec, 1.0)
-	spell_hits += 1
-	if not ult_active():
-		Game.add_ult(1.5)
+	# Optional trial targets accept actual damage/status, never charge a
+	# permanent meter or ordinary combat counters across retries.
+	if not bool(e.get("roadward_effigy")) and not bool(e.get("reliquary_guardian")) and not bool(e.get("shadowfen_brood_foe")):
+		spell_hits += 1
+		if not ult_active():
+			Game.add_ult(1.5)
 
 ## everything within r of p
 func aoe(p: Vector2, r: float, dmg: float, status := "", sec := 0.0, _col := Color.WHITE) -> int:

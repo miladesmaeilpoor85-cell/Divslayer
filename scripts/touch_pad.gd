@@ -15,6 +15,7 @@ var joy_knob := Vector2.ZERO
 var held := {}            # touch index -> button name
 var _press_t := {}        # button -> time of the last press (for the squash animation)
 var _talk_k := 0.0
+var _last_sneak_feedback := 0
 const JOY_R := 52.0
 
 const BTN := {
@@ -61,6 +62,9 @@ func buttons() -> Dictionary:
 			b.erase("skill1")
 		if drill == "sig":
 			b["shove"] = Vector2(s.x - 328, s.y - 88)
+			# Rogue must actually be able to practise the hidden arrow.
+			if Game.cls == "rogue":
+				b["sneak"] = Vector2(s.x - 394, s.y - 58)
 	if Game.scroll_sel() != "":
 		b["scroll"] = Vector2(s.x - 244, s.y - 252)
 	if player and player.near_npc:
@@ -81,6 +85,14 @@ func buttons() -> Dictionary:
 		elif k == "shove":
 			col = Skills.sig()["col"]        # (v0.26) the calling's own move
 			label = Skills.sig_name()
+		elif k == "sneak" and _sneak_feedback() == 2:
+			# Actual tall grass, not merely a dark-looking spot.
+			label = Game.t("Cover", "پوشش")
+			col = Color(0.62, 0.96, 0.68)
+		elif k=="talk" and is_instance_valid(player.near_npc) and player.near_npc.get_meta("id","")=="shrine_entrance":
+			label=Game.t("Enter","ورود")
+		elif k=="talk" and is_instance_valid(player.near_npc) and player.near_npc.get_meta("id","")=="forge_entrance":
+			label=Game.t("Enter","ورود") if Game.brann_key() else Game.t("Inspect","بررسی")
 		elif k == "scroll":
 			label = Game.scroll_name(Game.scroll_sel()) + " ×" + Game.num(Game.scroll_count(Game.scroll_sel()))
 		elif k == "ult":
@@ -282,10 +294,13 @@ func _process(dt: float) -> void:
 	_talk_k = move_toward(_talk_k, want, dt * 6.0)
 	_redraw_t -= dt
 	_odd = not _odd
+	var sneak_feedback := _sneak_feedback()
+	var sneak_changed := sneak_feedback != _last_sneak_feedback
+	_last_sneak_feedback = sneak_feedback
 	var charge_live := not _arzhang_charge().is_empty()
 	var charge_changed := charge_live != _arzhang_charge_was_live
 	_arzhang_charge_was_live = charge_live
-	if charge_changed or joy_id != -1 or not held.is_empty() or talk_moving or Game.Tut.teaches() != "" or _pressed_lately():
+	if sneak_changed or charge_changed or joy_id != -1 or not held.is_empty() or talk_moving or Game.Tut.teaches() != "" or _pressed_lately():
 		queue_redraw()
 	elif _ticking() and _odd:
 		queue_redraw()
@@ -347,6 +362,8 @@ func _draw() -> void:
 	var behind := _behind_spots()
 	var charge_focus := _arzhang_charge_focus(_arzhang_charge())
 	var teach: String = Game.Tut.teaches()      # (v0.24) the button Rostam's drill asks for: never faded, it glows
+	if teach == "shove" and Game.cls == "rogue" and not player.sneaking:
+		teach = "sneak"
 	for b_name in bs:
 		var b: Dictionary = bs[b_name]
 		var k := 1.0
@@ -403,7 +420,17 @@ func _used() -> Dictionary:
 		v["btn"] = {}
 	return v["btn"]
 
+## Same feet-in-grass predicate as Player.stealth_mul. This indicator
+## describes cover, not immunity to enemy detection.
+func _sneak_feedback() -> int:
+	if not is_instance_valid(player) or player.dead or not player.sneaking or not is_instance_valid(player.world):
+		return 0
+	return 2 if player.world.in_grass(player.global_position) else 1
+
 func needs_label(b_name: String) -> bool:
+	# Active stance feedback stays readable even after the control is learned.
+	if b_name == "sneak" and _sneak_feedback() != 0:
+		return true
 	if Game.lvl() >= 5 or b_name == "talk":
 		return false
 	return int(_used().get(b_name, 0)) < LEARN_USES

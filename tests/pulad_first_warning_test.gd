@@ -46,10 +46,12 @@ func _route(spec: Array) -> void:
 	var p: Node = main.player
 	p.joy = Vector2.UP
 	for i in 90:
-		if main.switching or main.world.key != "peaks":
+		if main.switching or main.world.key != "peaks" or (is_instance_valid(p.near_npc) and p.near_npc.get_meta("id","")=="forge_entrance"):
 			break
 		await frames(1)
 	p.joy = Vector2.ZERO
+	await frames(2)
+	await _tap_talk()
 	await frames(45)
 	check("pulad_uses_real_forge_entrance_" + locale, main.world.key == "emberforge", p.global_position)
 	if main.world.key != "emberforge":
@@ -161,3 +163,14 @@ func _shot(locale: String) -> void:
 	if not dir.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join(locale + ".png"))
+
+
+func _tap_talk()->void:
+	var button:Dictionary=main.hud.pad.buttons().get("talk",{})
+	if button.is_empty():return
+	var pos:Vector2=main.hud.pad.get_global_transform_with_canvas()*button["pos"]
+	for down in [true,false]:
+		var ev:=InputEventScreenTouch.new()
+		ev.index=8;ev.position=pos;ev.pressed=down
+		get_viewport().push_input(ev,true)
+		await frames(2)

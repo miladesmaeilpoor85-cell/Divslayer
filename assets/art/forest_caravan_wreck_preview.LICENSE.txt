@@ -1,0 +1,8 @@
+Medieval Cart (Isometric & Top-Down) — Bleed's Game Art - patreon.com/bleed (Remos)
+Creator/source: https://remos.itch.io/medieval-cart-isometric-top-down
+OpenGameArt listing: https://opengameart.org/content/medieval-cart-prop
+Original archive: https://opengameart.org/sites/default/files/cart_top-down_0.zip
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Copyright owner attribution requested by creator: Bleed's Game Art - patreon.com/bleed
+Modifications for Divslayer: source view td-cart_40000.png cropped and resized; front wheel segment detached, split and rotated; a shaft trimmed and its fragment rotated; color/brightness graded; original alpha retained. The creator does not endorse Divslayer.

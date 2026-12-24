@@ -20,7 +20,7 @@ const CARDS := {
 	"warrior": ["Pahlavan", "پهلوان", "The way of Rostam: the most health and the hardest blows.", "راهِ رستم: بیشترین جان و سنگین‌ترین ضربه‌ها.", "swords", Color(0.85, 0.36, 0.26)],
 	"mage": ["Sage", "فرزانه", "The way of Zal and the Simorgh: fragile; spells cost half and hit hardest.", "راهِ زال و دانشِ سیمرغ: تنی شکننده، جادوهایی ارزان و کاری.", "sparkles", Color(0.36, 0.55, 0.95)],
 	"rogue": ["Ayyar", "عیّار", "The way of Gordafarid: fast, the longest dodge, the most critical hits.", "راهِ گردآفرید: چابک، با بلندترین جاخالی و بیشترین ضربهٔ کاری.", "footprints", Color(0.3, 0.75, 0.55)],
-	"paladin": ["Oathbearer", "سوگندوَر", "The way of Siavash, who rode through fire unharmed: the strongest armour, steady and safe.", "راهِ سیاوش که بی‌گزند از آتش گذشت: قوی‌ترین زره، محکم و مطمئن.", "shield", Color(0.92, 0.75, 0.3)],
+	"paladin": ["Oathbearer", "سوگندوَر", "Siavash rode through fire unharmed: strongest armour, steady and safe.", "راهِ سیاوش که بی‌گزند از آتش گذشت: قوی‌ترین زره، محکم و مطمئن.", "shield", Color(0.92, 0.75, 0.3)],
 }
 
 var view := "title"
@@ -34,6 +34,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	Game.lang_changed.connect(_build)
+	get_viewport().size_changed.connect(_classes_viewport_changed)
+
+func _classes_viewport_changed() -> void:
+	if view=="classes":
+		_build.call_deferred()
 
 func _build() -> void:
 	_card_animations.clear()
@@ -197,16 +202,21 @@ func _orn(c: Control) -> void:
 
 # ---------------------------------------------------------------- choose your path
 func _classes() -> void:
+	# The 854x400 phone layout has less vertical room than the original
+	# desktop cards. Save space in the illustration and padding, not the
+	# readable descriptions or the two distinct class abilities.
+	var compact := get_viewport().get_visible_rect().size.y <= 440.0
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.offset_left = 20
 	v.offset_right = -20
-	v.offset_top = 14
-	v.offset_bottom = -12
-	v.add_theme_constant_override("separation", 10)
+	v.offset_top = 10 if compact else 14
+	v.offset_bottom = -8 if compact else -12
+	v.add_theme_constant_override("separation", 8 if compact else 10)
 	add_child(v)
 	v.add_child(UI.title(Game.t("You are no hero — choose your calling", "قهرمان نیستی؛ فقط اخگر به دستت افتاده — راهت را برگزین"), 24))
 	var row := HBoxContainer.new()
+	row.name = "ClassCardsRow"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -217,8 +227,9 @@ func _classes() -> void:
 		for k in mx:
 			mx[k] = max(float(mx[k]), float(d.get(k, 0)))
 	for c in ORDER:
-		row.add_child(_card(c, mx))
+		row.add_child(_card(c, mx, compact))
 	var foot := HBoxContainer.new()
+	foot.name = "ClassConfirmRow"
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 12)
 	v.add_child(foot)
@@ -233,7 +244,7 @@ func _classes() -> void:
 	go.pressed.connect(func(): start_game.emit(picked, false))
 	foot.add_child(go)
 
-func _card(c: String, mx: Dictionary) -> Control:
+func _card(c: String, mx: Dictionary, compact := false) -> Control:
 	var info: Array = CARDS[c]
 	var d: Dictionary = Game.table("CLASSES").get(c, {})
 	var sel := c == picked
@@ -248,19 +259,21 @@ func _card(c: String, mx: Dictionary) -> Control:
 	b.add_theme_stylebox_override("pressed", UI.box(Color(UI.INK2, 1), accent, 3, 14, 10))
 	b.pressed.connect(_pick.bind(c))
 	var v := VBoxContainer.new()
+	v.name = "ClassCardContent"
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.offset_left = 10
 	v.offset_right = -10
-	v.offset_top = 8
-	v.offset_bottom = -10
+	v.offset_top = 6 if compact else 8
+	v.offset_bottom = -8 if compact else -10
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 3)
+	v.add_theme_constant_override("separation", 2 if compact else 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var face := TextureRect.new()
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.custom_minimum_size = Vector2(0, 84)
+	face.custom_minimum_size = Vector2(0, 62 if compact else 84)
+	face.name = "ClassPortrait"
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(face)
 	face.texture = CLASS_CARD_ART[c]
@@ -283,6 +296,7 @@ func _card(c: String, mx: Dictionary) -> Control:
 	# (v0.27, UX: "the one screen with a permanent choice is the hardest to read") larger, lighter, the same height on
 	# every card so the names and bars line up
 	var desc := UI.label(info[3] if Game.lang == "fa" else info[2], 11, Color(UI.CREAM, 0.82))
+	desc.name = "ClassDescription"
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.custom_minimum_size = Vector2(160, 46)
@@ -307,6 +321,7 @@ func _card(c: String, mx: Dictionary) -> Control:
 	# (v0.26, the critic: "the cards name the final blows, not the four new moves") the calling's own move, from the first minute
 	var sg: Dictionary = preload("res://scripts/skills.gd").SIG[c]
 	var sh := HBoxContainer.new()
+	sh.name = "ClassSignature"
 	sh.alignment = BoxContainer.ALIGNMENT_CENTER
 	sh.add_theme_constant_override("separation", 5)
 	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -318,6 +333,7 @@ func _card(c: String, mx: Dictionary) -> Control:
 	# the class's ultimate (v0.6)
 	var u: Dictionary = preload("res://scripts/skills.gd").ult(c)
 	var uh := HBoxContainer.new()
+	uh.name = "ClassUltimate"
 	uh.alignment = BoxContainer.ALIGNMENT_CENTER
 	uh.add_theme_constant_override("separation", 5)
 	uh.mouse_filter = Control.MOUSE_FILTER_IGNORE

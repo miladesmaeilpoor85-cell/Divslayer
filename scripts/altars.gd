@@ -6,7 +6,6 @@ extends Node2D
 ## an epic accessory) can be opened. Saved in Game.state.c3: altars_lit, altars_done (the chest).
 
 const Art = preload("res://scripts/fx/shrine_art.gd")
-const Sheets = preload("res://scripts/sheets.gd")
 const SPARKS := 3.0
 const STRUCK_SEC := 6.0
 const FIRE_SEC := 14.0
@@ -26,26 +25,14 @@ func setup(w: Node) -> void:
 	var i := 0
 	for a in ch3.get("altars", []):
 		var feet := Game._v(a)
-		var n := Node2D.new()
-		n.name = "Altar_%d" % i
-		n.position = feet
-		world.ysort.add_child(n)
-		var m: Dictionary = Game.obj_sprites.get("brazier_61", {})
-		if not m.is_empty():
-			var spr := Sprite2D.new()
-			spr.texture = load(Game.ART + "MapObjects/" + str(m.get("file", "brazier_61")) + ".png")
-			spr.centered = false
-			spr.offset = Vector2(-float(m["w"]) * 0.5, -float(m["h"]))
-			spr.scale = Vector2.ONE * Sheets.SCALE * 1.45
-			n.add_child(spr)
-		# a ring of carved fire-signs on the floor round each altar: dim when cold, glowing when it burns
-		var ring := Node2D.new()
-		ring.position = feet
-		ring.z_index = -1
-		world.add_child(ring)
-		var f := Node2D.new()
-		f.z_index = 1
-		n.add_child(f)
+		# The altar, carved ring, brazier art and flame are real Scene
+		# children. Keep their old world/ysort ownership and depth after adoption.
+		var n := get_node("Altar_%d" % i) as Node2D
+		var ring := get_node("CarvedRing_%d" % i) as Node2D
+		assert(n.position.is_equal_approx(feet) and ring.position.is_equal_approx(feet), "Fire Temple Scene/data mismatch")
+		var f := n.get_node("Flame") as Node2D
+		n.reparent(world.ysort, false)
+		ring.reparent(world, false)
 		var al := {"pos": feet, "rect": Rect2(feet - Vector2(20, 46), Vector2(40, 48)), "heat": 0.0, "left": 0.0, "burn_display_sec": 0.0, "node": f, "seed": float(i) * 1.7, "light": null, "ring": ring}
 		f.draw.connect(_draw_altar.bind(al))
 		ring.draw.connect(_draw_ring.bind(al))
@@ -58,23 +45,11 @@ func setup(w: Node) -> void:
 	if ch3.has("chest"):
 		var cp := Game._v(ch3["chest"])
 		var cr := Rect2(cp - Vector2(15, 24), Vector2(30, 24))
-		var cn := Node2D.new()
-		cn.name = "TempleChest"
-		cn.position = cp
-		var tex = load(Game.ART + "Items/chest.png")
-		if tex:
-			var sp := Sprite2D.new()
-			sp.texture = tex
-			var sc: float = 34.0 / float(tex.get_width())
-			sp.scale = Vector2(sc, sc)
-			sp.centered = false
-			sp.position = Vector2(-tex.get_width() * sc * 0.5, -tex.get_height() * sc + 2)
-			cn.add_child(sp)
-		var seal := Node2D.new()
-		seal.z_index = 1
-		cn.add_child(seal)
+		var cn := get_node("TempleChest") as Node2D
+		assert(cn.position.is_equal_approx(cp), "Fire Temple chest Scene/data mismatch")
+		var seal := cn.get_node("Seal") as Node2D
 		seal.draw.connect(_draw_seal.bind(seal))
-		world.ysort.add_child(cn)
+		cn.reparent(world.ysort, false)
 		chest = {"rect": cr, "node": cn, "seal": seal}
 		_chest_look()
 

@@ -559,9 +559,9 @@ func _footstep_dust_color() -> Color:
 	if world == null:
 		return Color(0.62, 0.56, 0.47, 0.55)
 	match world.key:
-		"sanctum", "frostvale", "wyrmhollow":
+		"sanctum", "frostvale", "wyrmhollow", "alborz_highland":
 			return Color(0.72, 0.86, 1.0, 0.58)
-		"shadowfen":
+		"shadowfen", "shadowfen_reedward":
 			return Color(0.44, 0.68, 0.43, 0.52)
 		"peaks", "damavand":
 			return Color(0.72, 0.43, 0.28, 0.58)
@@ -569,7 +569,7 @@ func _footstep_dust_color() -> Color:
 			return Color(0.95, 0.48, 0.22, 0.62)
 		"dungeon", "zahhakcave", "trial":
 			return Color(0.58, 0.56, 0.62, 0.5)
-		"forest", "camp":
+		"forest", "forest_glen", "camp":
 			return Color(0.52, 0.62, 0.39, 0.52)
 		_:
 			return Color(0.72, 0.62, 0.48, 0.55)
@@ -589,8 +589,8 @@ func _hazards(_hz: String, dt: float) -> void:
 	var body := body_rect()
 	for t in world.hazard_hits(body, dt):
 		match t:
-			"poison":
-				take_hit(4.0)
+			"poison", "nursery_poison":
+				take_hit(4.0,false,t!="nursery_poison")
 				apply_status("poison", 3.0, 1.0)
 				world.burst(global_position + Vector2(0, -24), Color(0.37, 0.75, 0.35), 5, 70.0)
 			"ice":
@@ -666,6 +666,8 @@ func _find_npc() -> void:
 	var best: Node = null
 	var bd := 52.0
 	for n in get_tree().get_nodes_in_group("npcs"):
+		if n.get_meta("point_id","")=="reliquary_chest" and (not Rect2(0,0,80,80).encloses(body_rect()) or global_position.distance_to(n.global_position)>=34.0):
+			continue
 		var d: float = n.global_position.distance_to(global_position)
 		if d < bd:
 			bd = d
@@ -834,6 +836,8 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		sneak_end()
 	var body_c := global_position + Vector2(0, -17)
 	var box := swing_box_for(body_rect(), attack_facing, reach)
+	if is_instance_valid(world.get("reliquary")):
+		world.reliquary.strike(self,box,fv,heavy)
 	var tgt: Node = data.get("target")
 	if is_instance_valid(tgt) and not tgt.dead and tgt.targetable() and _gap(body_rect(), tgt.hit_rect()) <= reach + 6.0:
 		box = box.merge(tgt.hit_rect())
@@ -848,7 +852,9 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		world.training.strike(box, fv, heavy)
 
 	var landed := false
+	var real_landed := false
 	var any_crit := false
+	var real_crit := false
 	var stabbed := false
 	var impact_pos := body_c + fv * (reach * 0.72)
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -857,31 +863,38 @@ func _resolve_attack_impact(data: Dictionary) -> void:
 		if box.intersects(e.hit_rect()):
 			var crit := randf() < Game.crit_chance()
 			var dmg: float = Game.atk() * multiplier * ((2.3 if Game.cls == "rogue" else 2.0) if crit else 1.0)
+			var effigy := bool(e.get("roadward_effigy")) or bool(e.get("reliquary_guardian")) or bool(e.get("shadowfen_brood_foe"))
 			if sneak_attack and not e.is_in_group("bosses") and not bool(e.get("alert")):
 				dmg *= 3.0
-				backstabs += 1
-				Game.Ach.add("backstabs")
-				stabbed = true
+				if not effigy:
+					backstabs += 1
+					Game.Ach.add("backstabs")
+					stabbed = true
 				world.float_text(e.global_position + Vector2(0, -e.box.y - 22), Game.t("Backstab!", "ضربهٔ از پشت!"), Color(1, 0.55, 0.35), true)
 			e.hurt(dmg, crit, fv * (2.2 if heavy else 1.0), heavy)
 			impact_pos = e.center()
+			landed = true
+			any_crit = any_crit or crit
+			if effigy:
+				continue
+			real_landed = true
+			real_crit = real_crit or crit
 			if crit:
 				Game.Ach.add("crits")
 			var steal := Gear.sum("lifesteal")
 			if steal > 0.0:
 				Game.hp = min(Game.max_hp(), Game.hp + dmg * steal)
 			_procs(e)
-			landed = true
-			any_crit = any_crit or crit
 	swings += 1
 	if stabbed:
 		Game.add_ult(4.0)
 	if landed:
-		hits_landed += 1
+		if real_landed:
+			hits_landed += 1
+			Game.mp = min(Game.max_mp(), Game.mp + Game.Skills.MP_PER_HIT)
+			Game.add_ult(3.0 + (2.0 if heavy else 0.0) + (2.0 if real_crit else 0.0))
 		if world.fx:
 			world.fx.class_impact(impact_pos, fv, str(Game.cls), heavy)
-		Game.mp = min(Game.max_mp(), Game.mp + Game.Skills.MP_PER_HIT)
-		Game.add_ult(3.0 + (2.0 if heavy else 0.0) + (2.0 if any_crit else 0.0))
 		Sfx.play("crit" if any_crit else "hit")
 		world.hitstop(0.08 if heavy else (0.05 if any_crit else 0.028))
 		if heavy or any_crit:
@@ -1088,14 +1101,15 @@ var hits_landed := 0
 func _process(dt: float) -> void:
 	_hurt_t = max(0.0, _hurt_t - dt)
 
-func take_hit(raw: float, from_status := false) -> void:
+func take_hit(raw: float, from_status := false, reward_eligible := true) -> void:
 	if dead or (invuln > 0.0 and not from_status):
 		return
 	if ward_t > 0.0 and not from_status:
 		# the Simorgh's feather turns the blow, and feeds the ember
 		ward_t = 0.0
 		invuln = max(invuln, 0.6)
-		Game.mp = min(Game.max_mp(), Game.mp + 10.0)
+		if reward_eligible:
+			Game.mp = min(Game.max_mp(), Game.mp + 10.0)
 		# (v0.26, playtest: "against a common foe the feather is almost nothing") its light dazzles whoever stands near:
 		# the Sage wins the breath a spell needs
 		for e in get_tree().get_nodes_in_group("enemies"):
@@ -1120,15 +1134,15 @@ func take_hit(raw: float, from_status := false) -> void:
 	if sneaking and not from_status:
 		sneaking = false
 	if blocking and not from_status:
-		raw = _guard(raw)
+		raw = _guard(raw,reward_eligible)
 		if raw <= 0.0:
 			return
 		guarded = blocking      # false when the guard just broke: the blow lands in full
 	var dmg: int = Game.incoming(raw, world.key, from_status)
 	Game.hp = maxf(0.0, Game.hp - dmg)
-	if dmg > 0 and not Game.fight.is_empty():
+	if reward_eligible and dmg > 0 and not Game.fight.is_empty():
 		Game.fight["hurt"] = true        # (v0.20) "Untouched": a boss beaten without a scratch
-	if not from_status and caster and not caster.ult_active():
+	if reward_eligible and not from_status and caster and not caster.ult_active():
 		Game.add_ult(4.0)
 	damage_taken += dmg
 	if Gear.uniq("thorns") and not from_status:
@@ -1226,19 +1240,21 @@ func block_end() -> void:
 		block_fx.visible = false
 
 ## the shield takes the blow: returns what is left of it (0 = nothing, a perfect parry)
-func _guard(raw: float) -> float:
+func _guard(raw: float,reward_eligible := true) -> float:
 	var c := global_position + Vector2(0, -17)
 	if block_t <= PARRY_WIN:
 		parries += 1
-		Game.Ach.add("parries")
+		if reward_eligible:
+			Game.Ach.add("parries")
 		invuln = 0.3
 		Sfx.play("crit", -2.0, 0.1)
 		Sfx.play("clank", -3.0, 0.0)
 		world.hitstop(0.09)
 		world.shake(3.0)
 		Game.vibrate(24, 0.8)
-		Game.add_ult(8.0)
-		Game.mp = min(Game.max_mp(), Game.mp + 4.0)
+		if reward_eligible:
+			Game.add_ult(8.0)
+			Game.mp = min(Game.max_mp(), Game.mp + 4.0)
 		stamina = min(Game.max_stamina(), stamina + 10.0)
 		world.float_text(c + Vector2(0, -34), Game.t("Parry!", "دفاعِ بی‌نقص!"), Color(1, 0.9, 0.5), true)
 		if world.fx:
@@ -1360,12 +1376,22 @@ func signature() -> void:
 			var dir: Vector2 = caster.aim_dir(380.0) if steer == Vector2.ZERO else steer
 			facing = _dir_name(dir)
 			var hidden := sneaking
+			# Snapshot the active trial and hidden launch before sneak_end exposes
+			# the Rogue. Native projectile collision (not casting) proves the hit.
+			var shot_context: Dictionary = {}
+			var roadward = world.get("roadward")
+			if is_instance_valid(roadward):
+				shot_context = roadward.arrow_context(self, hidden)
 			var dmg: float = Game.atk() * Game.melee_mul() * 1.3 * (3.0 if hidden else 1.0)
 			if hidden:
 				sneak_end()
 				world.float_text(c + Vector2(0, -34), Game.t("From hiding!", "از نهان!"), Color(0.8, 1.0, 0.7))
 			if world.get("spells") and world.spells:
-				world.spells.shoot("arrow", c + dir * 14.0, dir, {"speed": 760.0, "range": 460.0, "col": col, "size": 0.9}, dmg)
+				var shot := {"speed": 760.0, "range": 460.0, "col": col, "size": 0.9}
+				if shot_context.has("roadward_token") and bool(shot_context.get("roadward_hidden", false)):
+					shot["roadward_token"] = int(shot_context["roadward_token"])
+					shot["roadward_hidden"] = true
+				world.spells.shoot("arrow", c + dir * 14.0, dir, shot, dmg)
 			Sfx.play("swing", -3.0, 0.15)
 		"fire":
 			fire_t = 4.0
@@ -1376,6 +1402,9 @@ func signature() -> void:
 	Game.vibrate(14, 0.6)
 	if world.get("training") and world.training:
 		world.training.on_sig()
+	var roadward = world.get("roadward")
+	if is_instance_valid(roadward):
+		roadward.on_signature(self, str(s["id"]))
 
 ## Rostam's lasso: the nearest foe ahead (within 230) is dragged to the hero's feet and stunned; a boss only staggers
 func _lasso(c: Vector2, col: Color) -> void:
@@ -1420,6 +1449,9 @@ func _lasso(c: Vector2, col: Color) -> void:
 		var pull: Vector2 = (c - best.center())
 		best.knock = pull.normalized() * clamp((pull.length() - 40.0) * 7.0, 0.0, 1100.0) * best.knock_mult
 		best.apply_status("stun", 1.2, 1.0)
+		var roadward = world.get("roadward")
+		if is_instance_valid(roadward):
+			roadward.on_lasso_contact(self, best)
 	Sfx.play("heavy", -5.0, 0.1)
 	world.shake(2.5)
 

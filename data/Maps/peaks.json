@@ -2,7 +2,7 @@
   "groundScale": 2,
   "data": {
     "name": "Ashen Peaks",
-    "w": 1150,
+    "w": 2250,
     "h": 920,
     "bg": "#32201c",
     "walls": [
@@ -68,6 +68,87 @@
         "w": 50,
         "h": 70,
         "color": "#33221c"
+      },
+      {
+        "x": 1150,
+        "y": 0,
+        "w": 30,
+        "h": 160,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 1150,
+        "y": 420,
+        "w": 30,
+        "h": 300,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 1150,
+        "y": 850,
+        "w": 30,
+        "h": 70,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 1450,
+        "y": 0,
+        "w": 330,
+        "h": 180,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 1450,
+        "y": 320,
+        "w": 330,
+        "h": 300,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 1280,
+        "y": 590,
+        "w": 100,
+        "h": 100,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 1860,
+        "y": 550,
+        "w": 90,
+        "h": 80,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 1810,
+        "y": 100,
+        "w": 100,
+        "h": 130,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
+      },
+      {
+        "x": 2030,
+        "y": 360,
+        "w": 100,
+        "h": 70,
+        "peaksEast": true,
+        "color": "#33221c",
+        "recoverArrival": true
       }
     ],
     "exits": [
@@ -171,6 +252,27 @@
         "w": 80,
         "h": 60,
         "tick": -66.59999999999945
+      },
+      {
+        "x": 1540,
+        "y": 690,
+        "w": 120,
+        "h": 55,
+        "peaksEast": true
+      },
+      {
+        "x": 1920,
+        "y": 730,
+        "w": 110,
+        "h": 65,
+        "peaksEast": true
+      },
+      {
+        "x": 1960,
+        "y": 270,
+        "w": 100,
+        "h": 70,
+        "peaksEast": true
       }
     ],
     "npcs": [],
@@ -214,6 +316,24 @@
         "type": "boss2",
         "x": 560,
         "y": 120
+      },
+      {
+        "type": "golem",
+        "x": 1392,
+        "y": 700,
+        "peaksEast": true
+      },
+      {
+        "type": "imp",
+        "x": 1760,
+        "y": 776,
+        "peaksEast": true
+      },
+      {
+        "type": "bat",
+        "x": 1989,
+        "y": 634,
+        "peaksEast": true
       }
     ],
     "items": [
@@ -232,7 +352,21 @@
         "type": "potion"
       }
     ],
-    "playerStart": null
+    "playerStart": {
+      "x": 562,
+      "y": 426
+    },
+    "chLava": [
+      {
+        "x": 1540,
+        "y": 180,
+        "w": 80,
+        "h": 140,
+        "peaksEast": true,
+        "period": 4800,
+        "offset": 0
+      }
+    ]
   },
   "objects": [
     {

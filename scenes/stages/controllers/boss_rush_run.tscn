@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rush.gd" id="1_run"]
+
+[node name="BossRushRun" type="Node"]
+script = ExtResource("1_run")
+
+[node name="WakeFeet" type="Marker2D" parent="."]
+position = Vector2(613, 590)

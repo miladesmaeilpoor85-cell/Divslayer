@@ -1,0 +1,27 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
+[ext_resource type="Texture2D" path="res://assets/art/Maps/village_ground.svg" id="2_ground"]
+
+[ext_resource type="Texture2D" path="res://assets/art/Maps/zabol_south_ground.webp" id="3_south"]
+
+[node name="World_village" type="Node2D"]
+script = ExtResource("1_world")
+scene_map_key = "village"
+scene_data_path = "res://data/Maps/village.json"
+
+[node name="Ground" type="Sprite2D" parent="."]
+z_index = -10
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("2_ground")
+centered = false
+
+[node name="EntryFeet" type="Marker2D" parent="."]
+position = Vector2(433, 524)
+
+
+[node name="SouthDistrictGround" type="Sprite2D" parent="."]
+position = Vector2(0, 650)
+z_index = -10
+texture = ExtResource("3_south")
+centered = false

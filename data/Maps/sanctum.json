@@ -138,6 +138,17 @@
     "spawnX": 637,
     "spawnY": 50,
     "dir": "up"
+   },
+   {
+    "x": 620,
+    "y": 980,
+    "w": 120,
+    "h": 20,
+    "to": "shrine_sanctum_icearchive",
+    "spawnX": 887,
+    "spawnY": 61,
+    "dir": "down",
+    "hideInRush": true
    }
   ],
   "hazards": [
@@ -671,9 +682,9 @@
   },
   {
    "sprite": "rock_124",
-   "x": 691.7922991141677,
-   "y": 999.2513482514769,
-   "sort": 999.2513482514769,
+   "x": 755,
+   "y": 965,
+   "sort": 965,
    "kind": "rock",
    "isWall": false,
    "animated": false,

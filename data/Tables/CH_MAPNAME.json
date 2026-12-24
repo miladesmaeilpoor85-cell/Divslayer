@@ -54,5 +54,25 @@
   "alborz_eyrie": [
     "The High Eyrie",
     "آشیانهٔ بلند"
+  ],
+  "forest_glen": [
+    "Deep Grove",
+    "بیشهٔ ژرف"
+  ],
+  "zabol_caravanserai": [
+    "Zabol Caravanserai",
+    "کاروانسرای زابل"
+  ],
+  "shadowfen_reedward": [
+    "Reedward Basin",
+    "آبگیر نی‌زار"
+  ],
+  "alborz_highland": [
+    "Alborz Highland Watch",
+    "دیده‌گاه بلند البرز"
+  ],
+  "shrine_sanctum_icearchive": [
+    "Ice Archive",
+    "بایگانی یخ"
   ]
 }

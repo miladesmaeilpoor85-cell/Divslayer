@@ -1,9 +1,10 @@
 {
  "groundScale": 2,
+ "groundFile": "shadowfen_boardwalk_ground.webp",
  "data": {
   "name": "Shadowfen Bog",
   "w": 1200,
-  "h": 1000,
+  "h": 2050,
   "bg": "#1c2c20",
   "walls": [
    {
@@ -96,6 +97,87 @@
     "w": 40,
     "h": 140,
     "color": "#1a2818"
+   },
+   {
+    "x": 0,
+    "y": 1000,
+    "w": 370,
+    "h": 26,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 465,
+    "y": 1000,
+    "w": 530,
+    "h": 26,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 1155,
+    "y": 1000,
+    "w": 45,
+    "h": 26,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 130,
+    "y": 1090,
+    "w": 290,
+    "h": 340,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 520,
+    "y": 1090,
+    "w": 230,
+    "h": 340,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 820,
+    "y": 1290,
+    "w": 380,
+    "h": 100,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 210,
+    "y": 1640,
+    "w": 180,
+    "h": 90,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 810,
+    "y": 1730,
+    "w": 240,
+    "h": 100,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
+   },
+   {
+    "x": 420,
+    "y": 1810,
+    "w": 110,
+    "h": 110,
+    "shadowfenSouth": true,
+    "color": "#1a2818",
+    "recoverArrival": true
    }
   ],
   "exits": [
@@ -118,6 +200,16 @@
     "spawnX": 327,
     "spawnY": 443,
     "dir": "up"
+   },
+   {
+    "x": 1160,
+    "y": 70,
+    "w": 30,
+    "h": 130,
+    "to": "shadowfen_reedward",
+    "spawnX": 87,
+    "spawnY": 466,
+    "dir": "right"
    }
   ],
   "hazards": [
@@ -192,6 +284,38 @@
     "h": 80,
     "type": "poison",
     "tick": -83.40000000000055
+   },
+   {
+    "x": 120,
+    "y": 1510,
+    "w": 100,
+    "h": 85,
+    "shadowfenSouth": true,
+    "type": "poison"
+   },
+   {
+    "x": 500,
+    "y": 1580,
+    "w": 130,
+    "h": 75,
+    "shadowfenSouth": true,
+    "type": "poison"
+   },
+   {
+    "x": 1080,
+    "y": 1520,
+    "w": 90,
+    "h": 90,
+    "shadowfenSouth": true,
+    "type": "poison"
+   },
+   {
+    "x": 650,
+    "y": 1840,
+    "w": 100,
+    "h": 80,
+    "shadowfenSouth": true,
+    "type": "poison"
    }
   ],
   "npcs": [],
@@ -260,6 +384,24 @@
     "type": "matriarch",
     "x": 660,
     "y": 120
+   },
+   {
+    "type": "wisp",
+    "x": 80,
+    "y": 1370,
+    "shadowfenSouth": true
+   },
+   {
+    "type": "lurker",
+    "x": 1024,
+    "y": 1138,
+    "shadowfenSouth": true
+   },
+   {
+    "type": "mosquito",
+    "x": 771,
+    "y": 1436,
+    "shadowfenSouth": true
    }
   ],
   "items": [
@@ -299,7 +441,10 @@
     "type": "relic_essence"
    }
   ],
-  "playerStart": null
+  "playerStart": {
+   "x": 587,
+   "y": 466
+  }
  },
  "objects": [
   {
@@ -1401,6 +1546,36 @@
    "isWall": false,
    "animated": false,
    "smoke": null
+  },
+  {
+   "sprite": "g_sign",
+   "x": 1128,
+   "y": 95,
+   "sort": 95,
+   "kind": "landmark",
+   "isWall": false,
+   "animated": false,
+   "smoke": null
+  },
+  {
+   "sprite": "glowshroom_107",
+   "x": 1138,
+   "y": 65,
+   "sort": 65,
+   "kind": "landmark",
+   "isWall": false,
+   "animated": false,
+   "smoke": null
+  },
+  {
+   "sprite": "glowshroom_107",
+   "x": 1151,
+   "y": 209,
+   "sort": 209,
+   "kind": "landmark",
+   "isWall": false,
+   "animated": false,
+   "smoke": null
   }
  ],
  "lights": [
@@ -1568,6 +1743,20 @@
    "y": 797,
    "w": 96,
    "h": 62
+  },
+  {
+   "x": 980,
+   "y": 1060,
+   "w": 150,
+   "h": 100,
+   "shadowfenSouth": true
+  },
+  {
+   "x": 40,
+   "y": 1160,
+   "w": 80,
+   "h": 120,
+   "shadowfenSouth": true
   }
  ],
  "v16objs": [

@@ -1,0 +1,996 @@
+{
+  "groundScale": 1,
+  "groundFile": "shadowfen_reedward_ground.webp",
+  "data": {
+    "name": "Reedward Basin",
+    "w": 1200,
+    "h": 1000,
+    "bg": "#253a2b",
+    "walls": [
+      {
+        "x": 380,
+        "y": 0,
+        "w": 100,
+        "h": 120,
+        "color": "#25372b"
+      },
+      {
+        "x": 380,
+        "y": 880,
+        "w": 100,
+        "h": 120,
+        "color": "#25372b"
+      },
+      {
+        "x": 720,
+        "y": 0,
+        "w": 100,
+        "h": 120,
+        "color": "#25372b"
+      },
+      {
+        "x": 720,
+        "y": 880,
+        "w": 100,
+        "h": 120,
+        "color": "#25372b"
+      }
+    ],
+    "exits": [
+      {
+        "x": 0,
+        "y": 440,
+        "w": 24,
+        "h": 120,
+        "to": "shadowfen",
+        "spawnX": 1087,
+        "spawnY": 101,
+        "dir": "left"
+      }
+    ],
+    "hazards": [],
+    "npcs": [],
+    "enemySpawns": [],
+    "items": [],
+    "playerStart": {
+      "x": 87,
+      "y": 466
+    }
+  },
+  "objects": [
+    {
+      "sprite": "reeds_95",
+      "x": 343,
+      "y": 177,
+      "sort": 177,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_96",
+      "x": 343,
+      "y": 234,
+      "sort": 234,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_102",
+      "x": 349,
+      "y": 321,
+      "sort": 321,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 342,
+      "y": 390,
+      "sort": 390,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 353,
+      "y": 630,
+      "sort": 630,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 344,
+      "y": 712,
+      "sort": 712,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 346,
+      "y": 788,
+      "sort": 788,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 346,
+      "y": 844,
+      "sort": 844,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 512,
+      "y": 179,
+      "sort": 179,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 513,
+      "y": 243,
+      "sort": 243,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_96",
+      "x": 508,
+      "y": 311,
+      "sort": 311,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 498,
+      "y": 391,
+      "sort": 391,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 509,
+      "y": 634,
+      "sort": 634,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 506,
+      "y": 707,
+      "sort": 707,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_102",
+      "x": 501,
+      "y": 784,
+      "sort": 784,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 510,
+      "y": 854,
+      "sort": 854,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 696,
+      "y": 175,
+      "sort": 175,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_96",
+      "x": 688,
+      "y": 240,
+      "sort": 240,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_102",
+      "x": 695,
+      "y": 325,
+      "sort": 325,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 683,
+      "y": 399,
+      "sort": 399,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 682,
+      "y": 623,
+      "sort": 623,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 688,
+      "y": 715,
+      "sort": 715,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 686,
+      "y": 782,
+      "sort": 782,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 684,
+      "y": 851,
+      "sort": 851,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 843,
+      "y": 163,
+      "sort": 163,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 838,
+      "y": 243,
+      "sort": 243,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_96",
+      "x": 845,
+      "y": 318,
+      "sort": 318,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 839,
+      "y": 383,
+      "sort": 383,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 840,
+      "y": 631,
+      "sort": 631,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 842,
+      "y": 707,
+      "sort": 707,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_102",
+      "x": 841,
+      "y": 784,
+      "sort": 784,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_104",
+      "x": 848,
+      "y": 856,
+      "sort": 856,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 75,
+      "y": 165,
+      "sort": 165,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 140,
+      "y": 200,
+      "sort": 200,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 210,
+      "y": 155,
+      "sort": 155,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 285,
+      "y": 260,
+      "sort": 260,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 110,
+      "y": 330,
+      "sort": 330,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_chenar",
+      "x": 225,
+      "y": 390,
+      "sort": 390,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 70,
+      "y": 700,
+      "sort": 700,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 145,
+      "y": 640,
+      "sort": 640,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_chenar",
+      "x": 260,
+      "y": 730,
+      "sort": 730,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 115,
+      "y": 860,
+      "sort": 860,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 260,
+      "y": 930,
+      "sort": 930,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 545,
+      "y": 190,
+      "sort": 190,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 630,
+      "y": 245,
+      "sort": 245,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 565,
+      "y": 340,
+      "sort": 340,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_chenar",
+      "x": 645,
+      "y": 390,
+      "sort": 390,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 545,
+      "y": 655,
+      "sort": 655,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 640,
+      "y": 700,
+      "sort": 700,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 565,
+      "y": 815,
+      "sort": 815,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 650,
+      "y": 945,
+      "sort": 945,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 930,
+      "y": 155,
+      "sort": 155,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 1100,
+      "y": 190,
+      "sort": 190,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 1020,
+      "y": 290,
+      "sort": 290,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1140,
+      "y": 360,
+      "sort": 360,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_chenar",
+      "x": 930,
+      "y": 395,
+      "sort": 395,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 925,
+      "y": 650,
+      "sort": 650,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "reeds_95",
+      "x": 1120,
+      "y": 650,
+      "sort": 650,
+      "kind": "reeds",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_pomegranate",
+      "x": 1010,
+      "y": 735,
+      "sort": 735,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1150,
+      "y": 830,
+      "sort": 830,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_bush",
+      "x": 935,
+      "y": 930,
+      "sort": 930,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_sign",
+      "x": 95,
+      "y": 410,
+      "sort": 410,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 125,
+      "y": 390,
+      "sort": 390,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 90,
+      "y": 610,
+      "sort": 610,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rocks",
+      "x": 600,
+      "y": 365,
+      "sort": 365,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 570,
+      "y": 365,
+      "sort": 365,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 632,
+      "y": 365,
+      "sort": 365,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rocks",
+      "x": 600,
+      "y": 665,
+      "sort": 665,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 570,
+      "y": 665,
+      "sort": 665,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 632,
+      "y": 665,
+      "sort": 665,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 1030,
+      "y": 415,
+      "sort": 415,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 1130,
+      "y": 415,
+      "sort": 415,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 1030,
+      "y": 628,
+      "sort": 628,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "glowshroom_107",
+      "x": 1130,
+      "y": 628,
+      "sort": 628,
+      "kind": "glowshroom",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 55,
+      "y": 70,
+      "sort": 70,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 300,
+      "y": 90,
+      "sort": 90,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 530,
+      "y": 65,
+      "sort": 65,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 675,
+      "y": 80,
+      "sort": 80,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 910,
+      "y": 75,
+      "sort": 75,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1160,
+      "y": 75,
+      "sort": 75,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 40,
+      "y": 960,
+      "sort": 960,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 290,
+      "y": 960,
+      "sort": 960,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 530,
+      "y": 960,
+      "sort": 960,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 675,
+      "y": 965,
+      "sort": 965,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 910,
+      "y": 970,
+      "sort": 970,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 1150,
+      "y": 950,
+      "sort": 950,
+      "kind": "decoration",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    }
+  ],
+  "lights": [
+    {
+      "x": 125,
+      "y": 390,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 90,
+      "y": 610,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 570,
+      "y": 365,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 632,
+      "y": 365,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 570,
+      "y": 665,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 632,
+      "y": 665,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 1030,
+      "y": 415,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 1130,
+      "y": 415,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 1030,
+      "y": 628,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    },
+    {
+      "x": 1130,
+      "y": 628,
+      "r": 70,
+      "i": 0.42,
+      "c": "#7affd0"
+    }
+  ],
+  "grass": [],
+  "v16objs": []
+}

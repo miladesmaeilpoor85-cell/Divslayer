@@ -103,8 +103,50 @@ func setup(key: String, map_size: Vector2, apron: float) -> bool:
 	# light graphics (older phones): half the texture reads
 	mat.set_shader_parameter("cheap", int(Game.settings.get("fx", 1)) == 0)
 	material = mat
+	if m.has("cover_atlas"):
+		_add_cover_atlas(key, m["cover_atlas"])
 	queue_redraw()
 	return true
+
+## Optional authored ground foliage cues exactly match the actual stealth-cover
+## rectangles (feet-point geometry); the atlas only supplies clipped art.
+## Validate the complete mapping first so stale authoring cannot mislabel cover.
+func _add_cover_atlas(key: String, cover: Dictionary) -> void:
+	var atlas: Texture2D = load(DIR + str(cover.get("file", "")))
+	var factor := float(cover.get("scale", 0))
+	var regions: Array = cover.get("regions", [])
+	var grass: Array = Game.map_data(key).get("grass", [])
+	if atlas == null or factor <= 0.0 or regions.size() != grass.size():
+		push_warning("Cover artwork does not match map: " + key)
+		return
+	var source_rects: Array[Rect2] = []
+	var destinations: Array[Rect2] = []
+	for i in grass.size():
+		var a: Array = regions[i]
+		var g: Dictionary = grass[i]
+		if a.size() != 4:
+			push_warning("Invalid cover atlas region: " + key)
+			return
+		var src := Rect2(float(a[0]), float(a[1]), float(a[2]), float(a[3]))
+		var dst := Rect2(float(g["x"]), float(g["y"]), float(g["w"]), float(g["h"]))
+		if src.size != dst.size * factor or not Rect2(Vector2.ZERO, atlas.get_size()).encloses(src):
+			push_warning("Cover atlas region does not match stealth cover: " + key)
+			return
+		source_rects.append(src)
+		destinations.append(dst)
+	for i in source_rects.size():
+		var patch := Sprite2D.new()
+		patch.name = "CoverPatch_%d" % i
+		patch.texture = atlas
+		patch.region_enabled = true
+		patch.region_rect = source_rects[i]
+		patch.region_filter_clip_enabled = true
+		patch.centered = false
+		patch.position = destinations[i].position
+		patch.scale = Vector2.ONE / factor
+		patch.z_index = 2  # absolute -8: above ground/apron, below hazards and actors
+		patch.use_parent_material = false
+		add_child(patch)
 
 func _draw() -> void:
 	draw_rect(Rect2(-Vector2.ONE * margin, size + Vector2.ONE * margin * 2.0), Color.WHITE)

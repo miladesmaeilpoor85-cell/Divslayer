@@ -3413,5 +3413,25 @@
       0.5,
       0.0714285714285714
     ]
+  },
+  "forest_caravan_wreck_preview": {
+    "w": 317,
+    "h": 197,
+    "logicalW": 105.66666666666667,
+    "logicalH": 65.66666666666667,
+    "pivot": [
+      0.5,
+      0.06
+    ]
+  },
+  "forest_ash_marked_rock_preview": {
+    "w": 110,
+    "h": 85,
+    "logicalW": 36.666666666666664,
+    "logicalH": 28.333333333333332,
+    "pivot": [
+      0.5,
+      0.06
+    ]
   }
 }

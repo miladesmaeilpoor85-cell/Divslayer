@@ -78,6 +78,15 @@
           44,
           16
         ]
+      },
+      {
+        "to": "shrine_crypt_lightgallery",
+        "r": [
+          820,
+          0,
+          100,
+          20
+        ]
       }
     ],
     "npcs": {},
@@ -171,6 +180,15 @@
           120,
           20
         ]
+      },
+      {
+        "to": "forest_glen",
+        "r": [
+          1080,
+          105,
+          20,
+          100
+        ]
       }
     ],
     "npcs": {},
@@ -204,7 +222,7 @@
     }
   },
   "peaks": {
-    "w": 1150,
+    "w": 2250,
     "h": 920,
     "exits": [
       {
@@ -319,6 +337,15 @@
           80,
           16
         ]
+      },
+      {
+        "to": "shrine_sanctum_icearchive",
+        "r": [
+          620,
+          980,
+          120,
+          20
+        ]
       }
     ],
     "npcs": {
@@ -336,7 +363,7 @@
   },
   "shadowfen": {
     "w": 1200,
-    "h": 1000,
+    "h": 2050,
     "exits": [
       {
         "to": "peaks",
@@ -355,6 +382,15 @@
           44,
           16
         ]
+      },
+      {
+        "to": "shadowfen_reedward",
+        "r": [
+          1160,
+          70,
+          30,
+          130
+        ]
       }
     ],
     "npcs": {},
@@ -368,6 +404,23 @@
         200
       ]
     }
+  },
+  "shadowfen_reedward": {
+    "w": 1200,
+    "h": 1000,
+    "exits": [
+      {
+        "to": "shadowfen",
+        "r": [
+          0,
+          440,
+          24,
+          120
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
   },
   "shrine_echoes": {
     "w": 680,
@@ -507,7 +560,7 @@
   },
   "village": {
     "w": 900,
-    "h": 650,
+    "h": 1350,
     "exits": [
       {
         "to": "forest",
@@ -525,6 +578,15 @@
           62,
           44,
           16
+        ]
+      },
+      {
+        "to": "zabol_caravanserai",
+        "r": [
+          680,
+          630,
+          120,
+          20
         ]
       }
     ],
@@ -629,6 +691,15 @@
           20,
           120
         ]
+      },
+      {
+        "to": "alborz_highland",
+        "r": [
+          560,
+          0,
+          120,
+          20
+        ]
       }
     ],
     "npcs": {
@@ -637,6 +708,23 @@
         554
       ]
     },
+    "bosses": {}
+  },
+  "alborz_highland": {
+    "w": 2000,
+    "h": 1500,
+    "exits": [
+      {
+        "to": "alborz",
+        "r": [
+          940,
+          1480,
+          120,
+          20
+        ]
+      }
+    ],
+    "npcs": {},
     "bosses": {}
   },
   "alborz_eyrie": {
@@ -660,5 +748,108 @@
         318
       ]
     }
+  },
+  "forest_glen": {
+    "w": 2000,
+    "h": 1450,
+    "exits": [
+      {
+        "to": "forest",
+        "r": [
+          0,
+          665,
+          20,
+          120
+        ]
+      },
+      {
+        "to": "shrine_glen_storehouse",
+        "r": [
+          1980,
+          675,
+          20,
+          100
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
+  },
+  "shrine_glen_storehouse": {
+    "w": 680,
+    "h": 520,
+    "exits": [
+      {
+        "to": "forest_glen",
+        "r": [
+          320,
+          506,
+          40,
+          14
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
+  },
+  "shrine_crypt_lightgallery": {
+    "w": 1600,
+    "h": 1000,
+    "exits": [
+      {
+        "to": "dungeon",
+        "r": [
+          0,
+          840,
+          20,
+          120
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
+  },
+  "zabol_caravanserai": {
+    "w": 1500,
+    "h": 1100,
+    "exits": [
+      {
+        "to": "village",
+        "r": [
+          680,
+          0,
+          120,
+          20
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
+  },
+  "shrine_sanctum_icearchive": {
+    "w": 1800,
+    "h": 1280,
+    "exits": [
+      {
+        "to": "sanctum",
+        "r": [
+          840,
+          0,
+          120,
+          20
+        ]
+      },
+      {
+        "to": "sanctum",
+        "r": [
+          1440,
+          1260,
+          120,
+          20
+        ]
+      }
+    ],
+    "npcs": {},
+    "bosses": {}
   }
 }

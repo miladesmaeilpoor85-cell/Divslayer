@@ -3,6 +3,8 @@ extends Node
 ## map dimensions, exit targets, instantiated exit nodes, and exit bounds.
 ## Run: godot --headless --fixed-fps 60 --path . -- --test res://tests/mapintegritytest.gd
 
+const SceneRegistry = preload("res://scripts/world_scene_registry.gd")
+
 var main: Node
 var results: Dictionary = {}
 var fails: Array[String] = []
@@ -30,6 +32,12 @@ func run(m: Node) -> void:
 	var map_keys: Array = graph.keys()
 	map_keys.sort()
 	check("map_registry_is_nonempty", not map_keys.is_empty(), {"registered_maps": map_keys.size()})
+	var scene_keys: Array = SceneRegistry.SCENES.keys()
+	scene_keys.sort()
+	check("scene_registry_exactly_matches_world_graph", scene_keys == map_keys, scene_keys)
+	var hero: Node = main.player
+	var scene_failures: Array[String] = []
+	var scene_paths: Array[String] = []
 
 	var missing_targets: Array[String] = []
 	for map_key in map_keys:
@@ -67,6 +75,21 @@ func run(m: Node) -> void:
 			load_failures.append("%s: Main.goto_map did not create the requested world" % map_key)
 			continue
 		loaded_maps.append(str(map_key))
+		var scene_path: String = SceneRegistry.scene_path(str(map_key))
+		if world.scene_file_path != scene_path or world.scene_map_key != str(map_key) or world.scene_data_path != "res://data/Maps/" + str(map_key) + ".json" or scene_path in scene_paths:
+			scene_failures.append("%s has wrong/non-distinct map scene identity: %s" % [map_key, world.scene_file_path])
+		scene_paths.append(scene_path)
+		var ground := world.get_node_or_null("Ground") as Sprite2D
+		var expected_ground := Game.ART + "Maps/" + str(md.get("groundFile", str(map_key) + "_ground.jpg"))
+		if ground == null or ground.texture == null or ground.texture.resource_path != expected_ground or not ground.scale.is_equal_approx(Vector2.ONE / float(md.get("groundScale", 2.0))):
+			scene_failures.append("%s scene ground does not match map" % map_key)
+		var anchor := world.get_node_or_null("EntryFeet") as Marker2D
+		var spawn: Variant = map_data.get("playerStart")
+		var expected_feet := Vector2(float(spawn["x"]) + 13.0, float(spawn["y"]) + 34.0) if spawn is Dictionary else expected_size * 0.5
+		if anchor == null or not anchor.position.is_equal_approx(expected_feet) or not world.start_feet().is_equal_approx(expected_feet):
+			scene_failures.append("%s scene arrival marker does not match map" % map_key)
+		if main.player != hero or main.player.get_parent() != world.ysort or get_tree().get_nodes_in_group("player").size() != 1:
+			scene_failures.append("%s changed or duplicated the persistent hero" % map_key)
 		if not world.size.is_equal_approx(expected_size):
 			dimension_failures.append("%s expected %s but World built %s" % [map_key, expected_size, world.size])
 
@@ -101,6 +124,7 @@ func run(m: Node) -> void:
 	check("all_registered_maps_loaded", loaded_maps.size() == map_keys.size(), {
 		"loaded": loaded_maps.size(), "registered": map_keys.size(), "failed": load_failures
 	})
+	check("all_maps_use_distinct_live_packed_scenes", scene_failures.is_empty() and scene_paths.size() == map_keys.size(), scene_failures)
 	check("world_dimensions_match_map_data", dimension_failures.is_empty(), dimension_failures)
 	check("all_instantiated_exits_have_valid_targets_and_counts", exit_failures.is_empty(), exit_failures)
 	check("all_instantiated_exit_rectangles_are_in_bounds", bounds_failures.is_empty(), bounds_failures)

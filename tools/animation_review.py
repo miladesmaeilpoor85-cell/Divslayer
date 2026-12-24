@@ -14,7 +14,7 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from image_assets import open_image
+from image_assets import open_hero_sheet, open_image
 from PIL import Image, ImageDraw
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
@@ -222,7 +222,11 @@ def review_sheets(
                 else:
                     if not source.is_file():
                         raise ValueError(f"missing sprite sheet: {relative.as_posix()}")
-                    sheet = open_image(source)
+                    if kind == "heroes":
+                        sheet, actual_source = open_hero_sheet(root, key, source)
+                        sheet_source = actual_source.relative_to(root).as_posix()
+                    else:
+                        sheet = open_image(source)
 
                 if kind == "heroes":
                     rows, cols = meta["rows"], meta["cols"]
@@ -239,28 +243,60 @@ def review_sheets(
                         raise ValueError(f"{key}.attackFps must be positive")
                     separate_attack = None
                     separate_attack_relative = ""
-                    if meta.get("attackSheet"):
-                        attack_name = str(meta["attackSheet"])
-                        if Path(attack_name).name != attack_name or "/" in attack_name or "\\" in attack_name:
-                            raise ValueError(f"{key}.attackSheet must be a filename inside Heroes")
-                        separate_attack_relative = (Path("assets") / "art" / folder / attack_name).as_posix()
-                        attack_path = root / separate_attack_relative
-                        if not attack_path.is_file():
-                            raise ValueError(f"missing separate attack atlas: {separate_attack_relative}")
-                        separate_attack = open_image(attack_path)
+                    frame_rows = None
+                    frame_files = meta.get("attackFrameFiles")
+                    attack_parts = meta.get("attackSheetBase64Parts")
+                    atlas_name = meta.get("attackSheet")
+                    if sum(value is not None for value in (frame_files, attack_parts, atlas_name)) > 1:
+                        raise ValueError(f"{key} declares conflicting attack sources")
+                    if frame_files is not None:
+                        attack_count = _positive_int(meta.get("attackFrames"), f"{key}.attackFrames")
+                        if not isinstance(frame_files, list) or len(frame_files) != len(rows):
+                            raise ValueError(f"{key}.attackFrameFiles must provide one row per direction")
+                        frame_rows = []
+                        safe_folder = (root / "assets/art" / folder).resolve()
+                        for row_files in frame_files:
+                            if not isinstance(row_files, list) or len(row_files) != attack_count:
+                                raise ValueError(f"{key}.attackFrameFiles row must have {attack_count} frames")
+                            row_images = []
+                            for relative_file in row_files:
+                                if not isinstance(relative_file, str) or not relative_file:
+                                    raise ValueError(f"{key}.attackFrameFiles has invalid path")
+                                resolved = (safe_folder / relative_file).resolve()
+                                if not resolved.is_relative_to(safe_folder) or not resolved.is_file():
+                                    raise ValueError(f"{key}: missing or unsafe attack frame {relative_file}")
+                                frame = open_image(resolved)
+                                if frame.size != (cell_w, cell_h):
+                                    raise ValueError(f"{key}: invalid attack frame dimensions {relative_file}")
+                                row_images.append(frame)
+                            frame_rows.append(row_images)
+                        separate_attack_relative = f"assets/art/{folder}/" + str(PurePosixPath(frame_files[0][0]).parent) + "/*"
+                    elif atlas_name is not None or attack_parts is not None:
+                        if attack_parts is not None:
+                            if not isinstance(attack_parts, list) or not attack_parts:
+                                raise ValueError(f"{key}.attackSheetBase64Parts must be nonempty")
+                            separate_attack = _open_base64_sheet(root, folder, attack_parts)
+                            directory = PurePosixPath(str(attack_parts[0])).parent
+                            separate_attack_relative = f"assets/art/{folder}/{directory.as_posix()}/*.b64"
+                        else:
+                            attack_name = str(atlas_name)
+                            if Path(attack_name).name != attack_name or "/" in attack_name or "\\" in attack_name:
+                                raise ValueError(f"{key}.attackSheet must be a filename inside Heroes")
+                            separate_attack_relative = (Path("assets") / "art" / folder / attack_name).as_posix()
+                            attack_path = root / separate_attack_relative
+                            if not attack_path.is_file():
+                                raise ValueError(f"missing separate attack atlas: {separate_attack_relative}")
+                            separate_attack = open_image(attack_path)
                         attack_count = _positive_int(meta.get("attackFrames"), f"{key}.attackFrames")
                         attack_expected = (cell_w * attack_count, cell_h * len(rows))
                         if separate_attack.size != attack_expected:
-                            raise ValueError(
-                                f"{separate_attack_relative} is {separate_attack.width}x{separate_attack.height}; "
-                                f"expected {attack_expected[0]}x{attack_expected[1]}"
-                            )
-                        if attack_count < 2:
-                            raise ValueError(f"{key}.attackFrames must contain at least two frames")
+                            raise ValueError(f"{separate_attack_relative} is {separate_attack.size}; expected {attack_expected}")
                     else:
                         attack_count = len(attack_indices)
                         if attack_count < 1:
                             raise ValueError(f"{key} has no attack columns or separate attack atlas")
+                    if (frame_rows is not None or separate_attack is not None) and attack_count < 2:
+                        raise ValueError(f"{key}.attackFrames must contain at least two frames")
                     if len(walk_indices) < 2:
                         raise ValueError(
                             f"{key} needs at least two walk columns for a loop preview"
@@ -307,7 +343,7 @@ def review_sheets(
                         previews_for_sheet.append(name)
                         attack_frames = [
                             _compose_frame(
-                                _cell(
+                                frame_rows[row_index][frame_index] if frame_rows is not None else _cell(
                                     separate_attack if separate_attack is not None else sheet,
                                     frame_index if separate_attack is not None else attack_indices[frame_index],
                                     row_index, cell_w, cell_h,
@@ -348,7 +384,7 @@ def review_sheets(
                 if kind == "heroes":
                     report["hero_attack_audit"].append({
                         "id": key,
-                        "source": separate_attack_relative if separate_attack is not None else relative.as_posix(),
+                        "source": separate_attack_relative or sheet_source,
                         "frame_count": attack_count,
                         "frame_rate": round(attack_fps, 3),
                         "status": "multi_frame_attack_preview" if attack_count > 1 else "single_frame_attack_placeholder",

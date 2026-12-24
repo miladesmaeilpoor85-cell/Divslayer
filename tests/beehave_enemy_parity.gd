@@ -51,6 +51,29 @@ func _make_observer(enemy: Node) -> BeehaveTree:
 	return tree
 
 
+## The forest expansion adds new solid scenery. Spawn the observer actors on
+## actual clear floor instead of injecting a body into a wagon/tree collider.
+## The first actor also has a straight, obstacle-free route to the player;
+## the other seven still exercise independent live alert/observer decisions.
+func _probe_feet(center: Vector2, box: Vector2, chosen: Array[Vector2], i: int) -> Vector2:
+	var base_angle := PI + TAU * float(i) / 8.0
+	for radius in [205.0, 185.0, 165.0]:
+		for turn in [0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0]:
+			var feet: Vector2 = center + Vector2.RIGHT.rotated(base_angle + deg_to_rad(float(turn))) * float(radius)
+			if not main.world.free_spot(feet, box) or chosen.any(func(p): return p.distance_to(feet) < 70.0):
+				continue
+			if i == 0:
+				var clear := true
+				for step in range(1, 21):
+					if not main.world.free_spot(feet.lerp(center, float(step) / 20.0), box):
+						clear = false
+						break
+				if not clear:
+					continue
+			return feet
+	return Vector2.INF
+
+
 func run(m: Node) -> void:
 	main = m
 	Game.new_game("warrior")
@@ -69,10 +92,18 @@ func run(m: Node) -> void:
 
 	var player: Node = main.player
 	var start_distance := -1.0
+	var stats: Dictionary = Game.enemy_stats("skeleton", "forest")
+	var box := Vector2(float(stats["w"]), float(stats["h"]))
+	var chosen: Array[Vector2] = []
 	for i in 8:
-		var angle := TAU * float(i) / 8.0
-		var offset := Vector2(cos(angle), sin(angle)) * 205.0
-		var enemy: Node = main.world.spawn_enemy("skeleton", player.global_position + offset)
+		var feet := _probe_feet(player.global_position, box, chosen, i)
+		if feet == Vector2.INF:
+			_check("clear_probe_spawn_%d" % i, false, "No suitable clear floor")
+			get_tree().quit(1)
+			return
+		chosen.append(feet)
+		var enemy: Node = main.world.spawn_enemy("skeleton", feet)
+		_check("clear_probe_spawn_%d" % i, main.world.free_spot(enemy.global_position, enemy.box) and not main.world.wall_hit(enemy.hit_rect()), enemy.global_position)
 		enemy.calm = 0.0
 		var tree := _make_observer(enemy)
 		enemies.append(enemy)

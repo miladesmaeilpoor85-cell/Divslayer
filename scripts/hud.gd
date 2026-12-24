@@ -19,6 +19,10 @@ const Notify = preload("res://scripts/ui/notify.gd")
 const Minimap = preload("res://scripts/ui/minimap.gd")
 const AchCard = preload("res://scripts/ui/ach_card.gd")
 const HERO_STATUS_WIDTH := 208.0
+const QarenGuide = preload("res://scripts/fx/qaren_guidance.gd")
+const ShadowfenGuide = preload("res://scripts/fx/shadowfen_nursery_guidance.gd")
+const PeaksGuide = preload("res://scripts/fx/peaks_ridge_guidance.gd")
+const ZabolGuide = preload("res://scripts/fx/zabol_expansion_guidance.gd")
 
 signal quit_to_title
 
@@ -37,8 +41,10 @@ var gold_chip: HBoxContainer
 var pot_chip: HBoxContainer
 var status_row: HBoxContainer
 var quest: PanelContainer
-var _hide_tides_external_tracker := false
 var quest_l: Label
+var _canonical_shrine_door_was_open := false
+var _qaren_text := ""
+var _qaren_refresh_t := 0.0
 var _roll_key_hint: HBoxContainer
 var _roll_key_text: Label
 var _keyboard_was_used := false
@@ -232,6 +238,45 @@ func _layout_inset(inset: Rect2, s: float) -> void:
 		minimap.offset_bottom = foot
 		sky.offset_top = foot + 2.0
 		sky.offset_bottom = foot + 20.0
+	_place_qaren_tracker()
+
+## Keep both ordinary objectives and local activity text clear of the actual
+## mirrored minimap, hero block, weather line and touch controls. Prefer
+## the familiar position; move sideways only where the current layout
+## requires it. This also handles long translated/keyboard-assisted hints.
+func _place_qaren_tracker() -> void:
+	if not is_instance_valid(quest):
+		return
+	var base := Vector2(10,110)
+	if not is_instance_valid(root) or not is_instance_valid(pad):
+		quest.position = base
+		return
+	var blockers: Array[Rect2] = pad.clue_label_blockers()
+	for control in [hero_status,minimap,sky,menu_btn]:
+		if is_instance_valid(control) and control.is_visible_in_tree():
+			blockers.append(control.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,control.size))
+	var xform := root.get_global_transform_with_canvas()
+	var screen := xform * Rect2(Vector2.ZERO,root.size)
+	var right := maxf(10.0,root.size.x-quest.size.x-10.0)
+	# Search the original row first (including the original EN position).
+	# Nearby higher/lower rows are a fallback for real safe-area geometry.
+	for y:float in [base.y,base.y-24.0,base.y+24.0,base.y-48.0,base.y+48.0]:
+		for x in range(10,floori(right)+1,8):
+			var candidate := Vector2(x,y)
+			var rect := xform * Rect2(candidate,quest.size)
+			if not screen.grow(0.1).encloses(rect):
+				continue
+			var blocked := false
+			for other: Rect2 in blockers:
+				if rect.intersects(other):
+					blocked=true
+					break
+			if not blocked:
+				quest.position=candidate
+				return
+	# On unusually constrained screens keep the instruction accessible
+	# rather than hide its content; standard landscape layouts fit above.
+	quest.position = base
 
 func _place_hero_status() -> void:
 	if not is_instance_valid(hero_status):
@@ -341,6 +386,7 @@ func _build_quest() -> void:
 	quest.position = Vector2(10, 110)
 	quest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(quest)
+	quest.resized.connect(_place_qaren_tracker)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -486,15 +532,13 @@ func refresh() -> void:
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	gold_chip.get_node("Value").text = Game.num(int(Game.state.get("gold", 0)))
 	pot_chip.get_node("Value").text = Game.num(int(Game.state.get("potions", 0)))
-	quest_l.text = Game.objective()
-	# Only the active Shadowfen boss tracker is unrelated to the Tides crossing.
-	_hide_tides_external_tracker = false
-	if is_instance_valid(player) and is_instance_valid(player.world) and player.world.key == "shrine_tides" and Game.q(3) == "active":
-		var target := Game.quest_target()
-		_hide_tides_external_tracker = target.get("map", "") == "shadowfen" and target.get("kind", "") == "boss"
+	_qaren_text = _local_activity_text()
+	quest_l.text = Game.objective() if _qaren_text.is_empty() else _qaren_text
+	_canonical_shrine_door_was_open = is_instance_valid(player) and is_instance_valid(player.world) and player.world.key in Game.SHRINE_ORDER and is_instance_valid(player.world.shrine) and player.world.shrine.door_open
 	quest_l.text_direction = Control.TEXT_DIRECTION_RTL if Game.lang == "fa" else Control.TEXT_DIRECTION_LTR
 	_refresh_roll_key_hint()
 	quest.reset_size()
+	_place_qaren_tracker()
 	if player and player.sheet != _sheet:
 		_sheet = player.sheet
 		portrait.show_sheet("heroes", _sheet)
@@ -504,6 +548,19 @@ func refresh() -> void:
 	menu_dot.visible = Game.talent_points() > 0 or not Game.Ach.unseen().is_empty()
 	if pad:
 		pad.queue_redraw()
+
+func _local_activity_text() -> String:
+	# HUD can outlive a disposed Player during title/shop transitions.
+	if not is_instance_valid(player):
+		return ""
+	var qaren := QarenGuide.hud_text(player)
+	if not qaren.is_empty():
+		return qaren
+	var zabol := ZabolGuide.hud_text(player)
+	if not zabol.is_empty():
+		return zabol
+	var peaks := PeaksGuide.hud_text(player)
+	return ShadowfenGuide.hud_text(player) if peaks.is_empty() else peaks
 
 func _resource_text(label: String, amount: float, capacity: float) -> String:
 	var value := Game.num("%d / %d" % [int(ceil(maxf(amount, 0.0))), int(capacity)])
@@ -520,7 +577,7 @@ func _refresh_live_resources() -> void:
 var _status_key := ""
 
 func _process(_dt: float) -> void:
-	if player == null or st_bar == null:
+	if not is_instance_valid(player) or st_bar == null:
 		return
 	if is_instance_valid(player.world) and is_instance_valid(pad):
 		player.world.layout_quest_point_labels(pad)
@@ -564,7 +621,29 @@ func _process(_dt: float) -> void:
 	else:
 		_heart_t = 0.0
 	hp_bar.glow = 1.0 if f < 0.3 else 0.0
-	quest.visible = not boss_ui.showing() and quest_l.text != "" and not _hide_tides_external_tracker
+	# Canonical shrine doors open without a stats_changed signal. Refresh just
+	# the local goal when that durable stage advances; no extra toast or overlay.
+	if is_instance_valid(player.world) and player.world.key in Game.SHRINE_ORDER and Game.rush.is_empty() and is_instance_valid(player.world.shrine):
+		if player.world.shrine.door_open != _canonical_shrine_door_was_open:
+			_canonical_shrine_door_was_open = player.world.shrine.door_open
+			quest_l.text = Game.objective()
+			quest.reset_size()
+	# Live escort status is not a separate overlay or an endlessly emitted
+	# toast. Update this compact tracker only when the status actually changes.
+	_qaren_refresh_t -= _dt
+	if _qaren_refresh_t <= 0.0:
+		_qaren_refresh_t = 0.15
+		var local_text := _local_activity_text()
+		if local_text != _qaren_text:
+			_qaren_text = local_text
+			quest_l.text = Game.objective() if local_text.is_empty() else local_text
+			quest.reset_size()
+		_place_qaren_tracker()
+	# A long teaching toast can physically cross the objective on scaled
+	# or mirrored layouts. Yield only during that visible intersection;
+	# the same tracker restores as soon as the toast fades or moves away.
+	var quest_rect := quest.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, quest.size)
+	quest.visible = not boss_ui.showing() and quest_l.text != "" and not notify.obscures(quest_rect)
 	_update_sky()
 
 ## time of day (sun, sunset, moon) and the weather under the minimap

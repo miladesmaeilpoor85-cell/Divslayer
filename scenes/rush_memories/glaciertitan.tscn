@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/maps/frostvale.tscn" id="1_arena"]
+
+[node name="RushMemory_glaciertitan" instance=ExtResource("1_arena")]
+scene_rush_type = "glaciertitan"
+
+[node name="Memory" type="CanvasModulate" parent="."]
+color = Color(0.8, 0.87, 1, 1)
+
+[node name="MemoryArrival" type="Marker2D" parent="."]
+position = Vector2(951, 602)
+
+[node name="MemoryBossFeet" type="Marker2D" parent="."]
+position = Vector2(1170, 558)

@@ -17,7 +17,8 @@ const EMBER := Color(1.0, 0.56, 0.2)
 const STONE := {
 	"shrine_embers": Color(0.47, 0.52, 0.42), "shrine_weight": Color(0.47, 0.45, 0.52), "shrine_fuse": Color(0.5, 0.42, 0.38),
 	"shrine_tides": Color(0.4, 0.5, 0.48), "shrine_light": Color(0.5, 0.56, 0.66), "shrine_echoes": Color(0.52, 0.44, 0.4),
-	"shrine_shadows": Color(0.42, 0.4, 0.5),
+	"shrine_shadows": Color(0.42, 0.4, 0.5), "shrine_crypt_lightgallery": Color(0.43, 0.45, 0.56),
+	"shrine_sanctum_icearchive": Color(0.38, 0.52, 0.63),
 }
 
 static func stone(key: String) -> Color:
@@ -292,6 +293,27 @@ static func ice(ci: CanvasItem, r: Rect2, warn: float, t: float) -> void:
 	ci.draw_line(r.position + Vector2(6, 8), r.position + Vector2(18, 20), Color(1, 1, 1, 0.8), 2.0)
 	if warn > 0.0:
 		ci.draw_polyline(PackedVector2Array([r.position + Vector2(8, 30), r.position + Vector2(20, 22), r.position + Vector2(26, 32), r.position + Vector2(34, 18)]), Color(0.2, 0.36, 0.48), 1.5, true)
+
+## The archive invites careful crossing. Its warning uses shape and a
+## steady remaining-time strip rather than the older fast blinking ice.
+## Only the archive calls this; canonical shrine art is unchanged.
+static func archive_ice_warning_fraction(remaining: float, warning_seconds: float) -> float:
+	return clampf(remaining / maxf(warning_seconds,0.001),0.0,1.0)
+
+static func archive_ice(ci: CanvasItem, r: Rect2, remaining: float, warning_seconds: float) -> void:
+	var warning := remaining <= warning_seconds
+	ci.draw_rect(r, Color8(182,217,236) if not warning else Color8(139,184,209))
+	ci.draw_rect(r.grow(-1.0), Color8(64,112,150), false, 1.5)
+	ci.draw_line(r.position+Vector2(5,7),r.position+Vector2(15,17),Color8(227,247,255),2.0,true)
+	ci.draw_line(r.position+Vector2(24,7),r.position+Vector2(35,18),Color8(213,239,250),1.0,true)
+	if not warning:
+		return
+	ci.draw_polyline(PackedVector2Array([r.position+Vector2(5,27),r.position+Vector2(14,18),r.position+Vector2(22,25),r.position+Vector2(28,16),r.position+Vector2(35,19)]),Color8(47,87,122),2.0,true)
+	ci.draw_polyline(PackedVector2Array([r.position+Vector2(14,18),r.position+Vector2(11,10),r.position+Vector2(18,5)]),Color8(47,87,122),1.2,true)
+	var meter:=Rect2(r.position+Vector2(4,32),Vector2(r.size.x-8,5))
+	ci.draw_rect(meter,Color8(28,45,63,230))
+	ci.draw_rect(Rect2(meter.position,Vector2(meter.size.x*archive_ice_warning_fraction(remaining,warning_seconds),meter.size.y)),Color8(255,215,132))
+	ci.draw_rect(meter,Color8(87,67,44),false,1.0)
 
 static func shallow(ci: CanvasItem, r: Rect2, t: float, seed: float) -> void:
 	ci.draw_rect(r.grow(-1.0), Color(0.2, 0.42, 0.4, 0.8))

@@ -8,25 +8,25 @@ extends CanvasLayer
 
 const Tex = preload("res://scripts/fx/tex.gd")
 
-const WEATHER := {"village": "rain", "forest": "fog", "peaks": "ash", "shadowfen": "fog", "sanctum": "snow", "frostvale": "snow",
-	"damavand": "ash", "alborz": "ash", "alborz_eyrie": "ash"}
+const WEATHER := {"village": "rain", "forest": "fog", "forest_glen": "fog", "peaks": "ash", "shadowfen": "fog", "sanctum": "snow", "frostvale": "snow",
+	"damavand": "ash", "alborz": "ash", "alborz_eyrie": "ash", "alborz_highland": "snow"}
 ## ambient particle sets per region: names of the presets below
 const AIR := {
-	"village": ["leaves_few", "fireflies"], "forest": ["leaves", "fireflies", "pollen"], "camp": ["leaves_few", "fireflies"],
-	"dungeon": ["motes"], "peaks": ["embers", "ash_flecks"], "shadowfen": ["spores", "fireflies"],
-	"sanctum": ["glints"], "emberforge": ["embers", "heat"], "trial": ["motes", "embers_few"],
+	"village": ["leaves_few", "fireflies"], "zabol_caravanserai": ["leaves_few", "fireflies"], "forest": ["leaves", "fireflies", "pollen"], "forest_glen": ["leaves", "fireflies", "pollen"], "camp": ["leaves_few", "fireflies"],
+	"dungeon": ["motes"], "peaks": ["embers", "ash_flecks"], "shadowfen": ["spores", "fireflies"], "shadowfen_reedward": ["spores", "fireflies"],
+	"sanctum": ["glints"], "shrine_sanctum_icearchive": ["glints"], "emberforge": ["embers", "heat"], "trial": ["motes", "embers_few"],
 	"frostvale": ["glints"], "wyrmhollow": ["motes", "glints"],
-	"damavand": ["embers", "ash_flecks"], "alborz": ["ash_flecks"], "alborz_eyrie": ["ash_flecks", "glints"], "zahhakcave": ["motes", "embers_few"],
+	"damavand": ["embers", "ash_flecks"], "alborz": ["ash_flecks"], "alborz_eyrie": ["ash_flecks", "glints"], "alborz_highland": ["glints"], "zahhakcave": ["motes", "embers_few"],
 }
 
 ## (v0.17) the ambience loops under each region (Music.ambience): fire in the bandit camp and the forge, the drip
 ## and hum of the crypt and the sanctum, water in the bog; birds by day and crickets by night outdoors, wind on the
 ## peaks and in snow or ash storms, rain with the rain
-const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["crypt_cave"], "sanctum": ["cave"], "trial": ["cave"],
-	"shadowfen": ["water"], "shrine_tides": ["water", "cave"], "wyrmhollow": ["cave"],
+const AMB_BASE := {"camp": ["fire"], "emberforge": ["fire"], "dungeon": ["crypt_cave"], "shrine_crypt_lightgallery": ["crypt_cave"], "sanctum": ["cave"], "trial": ["cave"],
+	"shadowfen": ["water"], "shadowfen_reedward": ["water"], "shrine_tides": ["water", "cave"], "shrine_sanctum_icearchive": ["water", "cave"], "wyrmhollow": ["cave"],
 	"damavand": ["fire"], "zahhakcave": ["cave"]}
-const AMB_BIRDS := ["village", "forest", "camp", "shadowfen"]
-const AMB_CRICKETS := ["village", "forest", "camp", "shadowfen"]
+const AMB_BIRDS := ["village", "zabol_caravanserai", "forest", "forest_glen", "camp", "shadowfen", "shadowfen_reedward"]
+const AMB_CRICKETS := ["village", "zabol_caravanserai", "forest", "forest_glen", "camp", "shadowfen", "shadowfen_reedward"]
 
 var world: Node = null
 var weather := ""
@@ -119,7 +119,7 @@ func sound() -> void:
 	for a in ["fire", "cave", "crypt_cave", "water"]:
 		mu.ambience(a, a in base)
 	mu.ambience("rain", weather == "rain")
-	var is_alborz := k == "alborz" or k == "alborz_eyrie"
+	var is_alborz := k in ["alborz", "alborz_eyrie", "alborz_highland"]
 	var use_alborz_wind: bool = is_alborz and mu.has_ambience_file("alborz_wind")
 	mu.ambience("alborz_wind", use_alborz_wind)
 	mu.ambience("wind", not use_alborz_wind and (is_alborz or weather == "ash" or weather == "snow" or k in ["peaks", "frostvale"]))
@@ -264,6 +264,23 @@ func _preset(k: String) -> CPUParticles2D:
 			e.scale_amount_max = 0.8
 			e.color = Color(0.8, 0.88, 1.0, 0.8)
 			e.color_ramp = Tex.fade_ramp(0.8)
+			# Weather rain has a fixed cool tint. Preserve the particle lifetime alpha,
+			# but do not depend on packed per-instance RGB values in the GL renderer.
+			var rain_shader := Shader.new()
+			rain_shader.code = """
+shader_type canvas_item;
+varying float drop_alpha;
+void vertex() {
+	drop_alpha = clamp(COLOR.a, 0.0, 0.8);
+}
+void fragment() {
+	float alpha = texture(TEXTURE, UV).a * drop_alpha;
+	COLOR = vec4(0.8, 0.88, 1.0, alpha);
+}
+"""
+			var rain_material := ShaderMaterial.new()
+			rain_material.shader = rain_shader
+			e.material = rain_material
 			add = false
 		"splash":
 			e.texture = Tex.pip()

@@ -111,7 +111,7 @@ func close() -> void:
 	closed.emit()
 
 static func desc_fa(d: String) -> String:
-	return d.replace("max HP", "بیشینهٔ جان").replace("ATK", "حمله").replace("DEF", "دفاع").replace("HP", "جان").replace("MP", "مانا").replace(",", "،")
+	return d.replace("Up to ", "تا ").replace("gear bonus", "پاداش تجهیزات").replace("max MP", "بیشینهٔ مانا").replace("max HP", "بیشینهٔ جان").replace("ATK", "حمله").replace("DEF", "دفاع").replace("HP", "جان").replace("MP", "مانا").replace(",", "،")
 
 func _render(flash_id := "") -> void:
 	for c in grid.get_children():
@@ -185,6 +185,7 @@ func _card(it: Dictionary, flash: bool) -> Control:
 	v.add_child(n)
 	var d := str(it.get("desc", ""))
 	var stat := UI.label(Game.num(desc_fa(d)) if Game.lang == "fa" else d, 12, UI.MUTED)
+	stat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if it.has("tier") and st != "owned":
 		var gain := _gain(it)
 		if gain > 0:

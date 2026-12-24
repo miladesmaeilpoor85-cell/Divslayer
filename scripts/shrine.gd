@@ -19,6 +19,8 @@ const Sheets = preload("res://scripts/sheets.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Tex = preload("res://scripts/fx/tex.gd")
 
+const ICE_ARCHIVE := "shrine_sanctum_icearchive"
+const ARCHIVE_WALL_IDS := ["icewall_0", "icewall_1", "icewall_2"]
 const CELL := 40.0
 const FIRE_SEC := 10.0        # the eternal flame's fire on the blade
 const FROST_SEC := 9.0        # the frost crystal's chill on the blade
@@ -35,6 +37,8 @@ const HEAR_R := 84.0
 const TIMED_SEC := 9.0
 const SOLID_TYPES := ["altar", "door", "cracked", "brazier", "source", "bramble", "tablet", "block", "lever", "barrel", "frost",
 	"storm", "target", "mirror", "icewall", "emitter"]
+
+@export var scene_shrine_key := ""
 
 var world: Node = null
 var key := ""
@@ -72,6 +76,33 @@ var _ember_t := 0.0
 var _zap_t := 0.0
 var _alarm := 0.0
 var _harmony_t := 0.0
+var _gallery_save_blocked := false
+var _archive_door_blocked := false
+var _archive_splash_cd := 0.0
+
+## Resolve each authored marker back to its existing immutable puzzle rule.
+## Marker positions/sizes are used in live piece creation, while cell and
+## puzzle-specific fields stay in the data. Fail closed on editor/data drift.
+func authored_piece_definitions(original: Array) -> Array:
+	var anchors := get_node_or_null("PieceAnchors") as Node2D
+	if anchors == null or anchors.get_child_count() != original.size():
+		return []
+	var result: Array = []
+	for i in original.size():
+		var marker := anchors.get_child(i) as Marker2D
+		var src: Dictionary = original[i]
+		var expected := Vector2(float(src["x"]), float(src["y"]))
+		var size := Vector2(float(src["w"]), float(src["h"]))
+		if marker == null or int(marker.get_meta("piece_index", -1)) != i or str(marker.get_meta("piece_kind", "")) != str(src["t"]) or str(marker.get_meta("piece_id", "")) != str(src.get("id", "")) or not marker.position.is_equal_approx(expected) or not (marker.get_meta("piece_size", Vector2.ZERO) as Vector2).is_equal_approx(size):
+			return []
+		var piece := src.duplicate(true)
+		piece["x"] = marker.position.x
+		piece["y"] = marker.position.y
+		var authored_size: Vector2 = marker.get_meta("piece_size")
+		piece["w"] = authored_size.x
+		piece["h"] = authored_size.y
+		result.append(piece)
+	return result
 
 func setup(w: Node) -> void:
 	world = w
@@ -83,17 +114,11 @@ func setup(w: Node) -> void:
 	st = Game.shrine(key)
 	door_open = bool(st.get("door", false))
 	door_k = 1.0 if door_open else 0.0
-	floor_node = Node2D.new()
-	floor_node.name = "ShrineFloor"
-	floor_node.z_index = -8
+	floor_node = get_node("ShrineFloor") as Node2D
+	beam_node = get_node("Beam") as Node2D
 	floor_node.draw.connect(_draw_floor)
-	add_child(floor_node)
-	beam_node = Node2D.new()
-	beam_node.name = "Beam"
-	beam_node.z_index = 3
 	beam_node.material = Tex.add_material()
 	beam_node.draw.connect(_draw_beam)
-	add_child(beam_node)
 	# water from the layout: deep (impassable until frozen) and shallow pools
 	for y in layout.size():
 		var row: String = layout[y]
@@ -103,7 +128,7 @@ func setup(w: Node) -> void:
 				water[Vector2i(x, y)] = {"kind": "deep", "ice": 0.0, "solid": _solid(cell_rect(Vector2i(x, y)))}
 			elif ch == "w":
 				water[Vector2i(x, y)] = {"kind": "shallow"}
-	for o in Game.map_data(key).get("v16objs", []):
+	for o in authored_piece_definitions(Game.map_data(key).get("v16objs", [])):
 		_piece(o)
 	for k in def.get("sentinels", {}):
 		var c: Array = str(k).split(",")
@@ -127,6 +152,21 @@ func setup(w: Node) -> void:
 		oil = {"pts": pts, "len": ln, "burned": 0.0, "lit": false, "done": false}
 	if door_open:
 		_solved_look()
+	elif key == ICE_ARCHIVE:
+		# Melted bars are real permanent progress; water remains temporary.
+		for id in _archive_melted_ids():
+			var bar: Dictionary=by_id.get(id,{})
+			if not bar.is_empty():
+				bar["melt"]=1.0
+				_off(bar)
+	elif key == "shrine_crypt_lightgallery":
+		# A map transition or ordinary save retains partial mirror exploration.
+		var saved: Variant = st.get("mirrors", {})
+		if saved is Dictionary:
+			for o in objs:
+				var id := str(o["id"])
+				if o["t"] == "mirror" and saved.has(id) and typeof(saved[id]) in [TYPE_INT, TYPE_FLOAT] and (float(saved[id]) == 0.0 or float(saved[id]) == 1.0):
+					o["o"] = int(saved[id])
 	# the tablet's words the first time you come in
 	var tabs: Array = def.get("tablets", [])
 	if not tabs.is_empty():
@@ -227,7 +267,14 @@ func _piece(src: Dictionary) -> void:
 			var n := _tall(feet)
 			n.add_to_group("npcs")
 			n.set_meta("id", "altar")
-			n.set_meta("name_en", "Shrine Altar")
+			if key == ICE_ARCHIVE:
+				n.set_meta("name_en","Ice Archive Cache")
+				n.set_meta("title_fa","گنجینهٔ بایگانی یخ")
+			elif key == "shrine_crypt_lightgallery":
+				n.set_meta("name_en", "Sealed Light Cache")
+				n.set_meta("title_fa", "گنجینهٔ نور مهرشده")
+			else:
+				n.set_meta("name_en", Game.t("Storehouse Cache", "گنجینهٔ انبار") if key == "shrine_glen_storehouse" else "Shrine Altar")
 			n.draw.connect(func(): Art.altar(n, base, altar_ready(), clock))
 			_hint(n, -70.0)
 			o["node"] = n
@@ -272,6 +319,8 @@ func _piece(src: Dictionary) -> void:
 			n6.set_meta("id", "tablet")
 			n6.set_meta("name_en", "Ancient Tablet")
 			n6.set_meta("title_fa", "لوح کهن")
+			if key == ICE_ARCHIVE:
+				n6.set_meta("archive_tablet_index",int(str(o["id"]).trim_prefix("tablet_"))-1)
 			n6.draw.connect(func(): Art.tablet(n6, base))
 			_hint(n6, -40.0)
 			o["node"] = n6
@@ -301,6 +350,11 @@ func _piece(src: Dictionary) -> void:
 			var n9 := _tall(feet)
 			o["flip"] = 0.0
 			n9.draw.connect(func(): Art.lever(n9, base, float(o["flip"])))
+			if key == "shrine_glen_storehouse":
+				n9.add_to_group("npcs")
+				n9.set_meta("id", "storehouse_reset")
+				n9.set_meta("name_en", Game.t("Reset Lever", "اهرم بازنشانی"))
+				_hint(n9, -38.0)
 			o["node"] = n9
 		"frost", "storm":
 			var n10 := _tall(feet)
@@ -383,7 +437,13 @@ func _solved_look() -> void:
 	if not oil.is_empty():
 		oil["done"] = true
 		oil["burned"] = oil["len"]
-	if by_id.has("m0") or by_id.has("m1"):
+	if key == "shrine_crypt_lightgallery":
+		# Some mirrors start correctly aligned, so do not invert blindly.
+		var solution: Dictionary = def.get("mirrorSolution", {})
+		for o in objs:
+			if o["t"] == "mirror" and solution.has(o["id"]):
+				o["o"] = int(solution[o["id"]])
+	elif by_id.has("m0") or by_id.has("m1"):
 		# the mirrors as the solution leaves them
 		for o in objs:
 			if o["t"] == "mirror":
@@ -396,7 +456,7 @@ func _off(o: Dictionary) -> void:
 
 # ---------------------------------------------------------------- state queries
 func altar_ready() -> bool:
-	return door_open and str(st.get("gift", "")) == ""
+	return door_open and (not bool(st.get("claimed", false)) if Game.optional_shrine(key) else str(st.get("gift", "")) == "")
 
 ## the door's carved sigil: dark while shut, gold once it opens, and half-lit as the conditions come together
 func _door_lit() -> float:
@@ -471,6 +531,7 @@ func _process(dt: float) -> void:
 	_caught_t = max(0.0, _caught_t - dt)
 	_alarm = max(0.0, _alarm - dt * 1.5)
 	_harmony_t = max(0.0, _harmony_t - dt)
+	_archive_splash_cd = maxf(0.0,_archive_splash_cd-dt)
 	if hero:
 		_push(dt)
 		_runes()
@@ -484,7 +545,9 @@ func _process(dt: float) -> void:
 	_oil(dt)
 	_lava_foes()
 	_beam()
-	if not door_open and door_k <= 0.0:
+	if key == ICE_ARCHIVE and _archive_door_blocked and not need_met("p0"):
+		_archive_door_blocked=false
+	if not door_open and door_k <= 0.0 and not _gallery_save_blocked and not _archive_door_blocked:
 		var nd := needs()
 		if not nd.is_empty() and nd.all(func(n): return need_met(n)):
 			open_door()
@@ -510,8 +573,27 @@ func _process(dt: float) -> void:
 func open_door() -> void:
 	if door_open:
 		return
-	door_open = true
+	if key == ICE_ARCHIVE and (_archive_actor()==null or _archive_door_blocked or not need_met("p0") or _archive_melted_ids().is_empty()):
+		return
 	st["door"] = true
+	if key in ["shrine_crypt_lightgallery",ICE_ARCHIVE]:
+		var last_feet := Vector2(float(Game.state.get("x", 80)), float(Game.state.get("y", 920)))
+		if is_instance_valid(hero) and hero.world == world:
+			Game.state["x"] = hero.global_position.x
+			Game.state["y"] = hero.global_position.y
+		if not Game.try_save_game():
+			st["door"] = false
+			Game.state["x"] = last_feet.x
+			Game.state["y"] = last_feet.y
+			var failure := Game.t("Could not save. Turn a mirror and retry.", "ذخیره نشد. آینه‌ای را بچرخان و دوباره تلاش کن.")
+			if key == ICE_ARCHIVE:
+				_archive_door_blocked=true
+				failure=Game.t("Could not save. Step off the plate and retry.","ذخیره نشد؛ از صفحه کنار برو و دوباره تلاش کن.")
+			else:
+				_gallery_save_blocked = true
+			world.float_text(hero.global_position if is_instance_valid(hero) else (world.start_feet() if key==ICE_ARCHIVE else Vector2(80,920)), failure, Color(1, 0.55, 0.4), true)
+			return
+	door_open = true
 	for o in objs:
 		if o["t"] == "door" or o["t"] == "cracked":
 			_off(o)
@@ -523,7 +605,8 @@ func open_door() -> void:
 		world.fx.dust(c + Vector2(0, 16), 14, Vector2.ZERO, Color(0.6, 0.56, 0.5, 0.7))
 		world.fx.flash_light(c, 160.0, 0.9, Color(1, 0.85, 0.5), 0.8)
 	world.float_text(c + Vector2(0, -30), Game.t("The way is open", "راه باز شد"), Color(1, 0.88, 0.55), true)
-	Game.save_game()
+	if key not in ["shrine_crypt_lightgallery",ICE_ARCHIVE]:
+		Game.save_game()
 
 # ---------------------------------------------------------------- the hero's blows, spells and steps
 ## a melee swing: box is the blow's reach (player.attack)
@@ -632,6 +715,8 @@ func burn(o: Dictionary) -> void:
 func melt(o: Dictionary) -> void:
 	if float(o["melt"]) > 0.0:
 		return
+	if key==ICE_ARCHIVE and not _archive_commit_melt(o):
+		return
 	o["melt"] = 0.01
 	_off(o)
 	Sfx.play("poof", -4.0)
@@ -640,7 +725,14 @@ func melt(o: Dictionary) -> void:
 		world.fx.emit("shine", o["rect"].get_center(), 12, Color(0.7, 0.92, 1.0), Vector2.UP, 90.0, 90.0)
 
 func turn(o: Dictionary) -> void:
+	if key == "shrine_crypt_lightgallery" and door_open:
+		return # completion is permanent; leave the illuminated route readable
 	o["o"] = 1 - int(o["o"])
+	if key == "shrine_crypt_lightgallery":
+		_gallery_save_blocked = false
+		var orientations: Dictionary = st.get("mirrors", {}) if st.get("mirrors", {}) is Dictionary else {}
+		orientations[str(o["id"])] = int(o["o"])
+		st["mirrors"] = orientations
 	o["hit"] = 1.0
 	Sfx.play("clank", -2.0)
 
@@ -660,6 +752,8 @@ func zap() -> void:
 	world.shake(3.0)
 
 func reset_stones() -> void:
+	if key == "shrine_glen_storehouse" and door_open:
+		return
 	for o in objs:
 		if o["t"] == "lever":
 			o["flip"] = 1.0
@@ -879,7 +973,7 @@ func _ice(dt: float) -> void:
 		w["ice"] = float(w["ice"]) - dt
 		if float(w["ice"]) <= 0.0:
 			w["ice"] = 0.0
-			if hero and cell_rect(c).has_point(hero.global_position + Vector2(0, -4)):
+			if hero and (cell_rect(c).intersects(hero.body_rect()) if key==ICE_ARCHIVE else cell_rect(c).has_point(hero.global_position + Vector2(0,-4))):
 				splash()
 			_solid_set(w["solid"], true, cell_rect(c))
 			if world.fx:
@@ -887,6 +981,9 @@ func _ice(dt: float) -> void:
 
 ## standing on thawing ice (or in the deep water some other way): out you climb where you last stood dry
 func _water_hero() -> void:
+	if key==ICE_ARCHIVE:
+		_archive_water_hero()
+		return
 	var feet: Vector2 = hero.global_position + Vector2(0, -4)
 	var c := cell_of(feet)
 	var wet: bool = water.has(c) and water[c]["kind"] == "deep"
@@ -898,12 +995,135 @@ func _water_hero() -> void:
 func splash() -> void:
 	if hero == null:
 		return
+	if key==ICE_ARCHIVE:
+		_archive_recover()
+		return
 	_say(hero.global_position + Vector2(0, -50), Game.t("SPLASH!", "شلپ!"), Color(0.6, 0.85, 1.0))
 	Sfx.play("slime", 0.0)
 	if world.fx:
 		world.fx.emit("shine", hero.global_position + Vector2(0, -10), 12, Color(0.6, 0.85, 1.0), Vector2.UP, 70.0, 140.0)
 	hero.global_position = _safe if _safe != Vector2.ZERO else world.start_feet()
 	hero.take_hit(8.0)
+
+# Ice Archive only: durable dry anchors, real melted bars, and harmless
+# full-body recovery. Canonical Tides still uses its original feet test,
+# splash damage and transient shrine state.
+func _archive_melted_ids() -> Array:
+	var raw: Variant=st.get("melted",[])
+	var ids: Array=[]
+	if raw is Array:
+		for id in ARCHIVE_WALL_IDS:
+			if id in raw:
+				ids.append(id)
+	return ids
+
+func _archive_actor() -> Node:
+	var p:=get_tree().get_first_node_in_group("player")
+	return p if is_instance_valid(p) and p.world==world and not p.dead and str(Game.state.get("map",""))==key and not Game.rehearsal and Game.rush.is_empty() else null
+
+func _archive_commit_melt(o: Dictionary) -> bool:
+	var p:=_archive_actor()
+	var id:=str(o.get("id",""))
+	if p==null or id not in ARCHIVE_WALL_IDS:
+		return false
+	var melted:=_archive_melted_ids()
+	if id in melted:
+		return true
+	var had:=st.has("melted")
+	var old: Variant=st.get("melted")
+	var feet:=Vector2(float(Game.state.get("x",900)),float(Game.state.get("y",95)))
+	melted.append(id)
+	st["melted"]=melted
+	Game.state["x"]=p.global_position.x
+	Game.state["y"]=p.global_position.y
+	if not Game.try_save_game():
+		if had: st["melted"]=old
+		else: st.erase("melted")
+		Game.state["x"]=feet.x
+		Game.state["y"]=feet.y
+		_say(p.global_position+Vector2(0,-50),Game.t("Could not save. Strike the ice again.","ذخیره نشد؛ دوباره به یخ ضربه بزن."),Color(1,0.65,0.4))
+		return false
+	return true
+
+func _archive_gate_valid(feet: Vector2) -> bool:
+	# The bottom chamber is beyond the three full-cell ice bars, and
+	# the east vault is beyond the final plate-operated door.
+	if feet.y>1040.0 and not door_open and _archive_melted_ids().is_empty():
+		return false
+	if feet.x>=1440.0 and feet.y>=1080.0 and not door_open:
+		return false
+	return true
+
+func archive_dry_feet(feet: Vector2, body_size := Vector2(26,34)) -> bool:
+	if not feet.is_finite() or not _archive_gate_valid(feet):
+		return false
+	var r:=Rect2(feet-Vector2(body_size.x*0.5,body_size.y),body_size)
+	if not Rect2(Vector2.ZERO,world.size).encloses(r) or world.wall_hit(r):
+		return false
+	for c in water:
+		if water[c]["kind"]=="deep" and cell_rect(c).intersects(r):
+			return false
+	return true
+
+func _archive_saved_safe(body_size := Vector2(26,34)) -> Vector2:
+	var raw: Variant=st.get("archive_safe",[])
+	if raw is Array and raw.size()==2 and typeof(raw[0]) in [TYPE_INT,TYPE_FLOAT] and typeof(raw[1]) in [TYPE_INT,TYPE_FLOAT]:
+		var p:=Vector2(float(raw[0]),float(raw[1]))
+		if archive_dry_feet(p,body_size):
+			return p
+	return Vector2.ZERO
+
+func _archive_remember(feet: Vector2) -> void:
+	_safe=feet
+	st["archive_safe"]=[feet.x,feet.y]
+
+## Called before the player enters the map/collision tree. A genuine
+## external entry always starts at its north stair. A Continue may restore
+## only a nearby valid dry checkpoint or the last actually witnessed bank.
+func archive_arrival_feet(requested: Vector2, body_size: Vector2) -> Vector2:
+	var entry: Vector2=world.start_feet()
+	var saved:=_archive_saved_safe(body_size)
+	var arrival:=entry
+	if str(Game.state.get("map",""))==key and saved!=Vector2.ZERO:
+		arrival=saved
+		if requested.distance_to(saved)<=48.0 and archive_dry_feet(requested,body_size):
+			arrival=requested
+	_archive_remember(arrival)
+	return arrival
+
+func _archive_water_hero() -> void:
+	var feet: Vector2=hero.global_position
+	if not _archive_gate_valid(feet):
+		_archive_recover()
+		return
+	var body: Rect2=hero.body_rect()
+	for c in water:
+		if water[c]["kind"]=="deep" and float(water[c]["ice"])<=0.0 and cell_rect(c).intersects(body):
+			_archive_recover()
+			return
+	if archive_dry_feet(feet,body.size) and feet!=_safe:
+		_archive_remember(feet)
+
+func _archive_recover() -> void:
+	if not is_instance_valid(hero):
+		return
+	var old: Vector2=hero.global_position
+	var safe:=_safe if archive_dry_feet(_safe,hero.body_rect().size) else _archive_saved_safe(hero.body_rect().size)
+	if safe==Vector2.ZERO:
+		safe=world.start_feet()
+	_archive_remember(safe)
+	hero.global_position=safe
+	hero.velocity=Vector2.ZERO
+	hero.dash_t=0.0
+	hero.roll_t=0.0
+	# Keep ordinary held movement/input; prevent repeated splash spam at
+	# a bank while the player decides to refreeze the next cells.
+	if _archive_splash_cd<=0.0:
+		_archive_splash_cd=0.6
+		_say(old+Vector2(0,-50),Game.t("Ice broke — back to dry ground.","یخ شکست؛ به زمین خشک بازگشتی."),Color(0.6,0.85,1.0))
+		Sfx.play("slime",-5.0)
+		if world.fx:
+			world.fx.emit("shine",old+Vector2(0,-10),8,Color(0.6,0.85,1.0),Vector2.UP,70.0,140.0)
 
 func _storm(dt: float) -> void:
 	if storm_t <= 0.0:
@@ -1047,6 +1267,33 @@ func _beam() -> void:
 func claim() -> Array:
 	if not door_open or bool(st.get("claimed", false)):
 		return []
+	if Game.optional_shrine(key):
+		var old_gold := int(Game.state.get("gold", 0))
+		var reward := 20 if key in ["shrine_crypt_lightgallery",ICE_ARCHIVE] else 15
+		var old_feet:=Vector2(float(Game.state.get("x",0)),float(Game.state.get("y",0)))
+		if key==ICE_ARCHIVE:
+			var p:=_archive_actor()
+			var altar: Dictionary=by_id.get("altar",{})
+			if p==null or altar.is_empty() or not bool(st.get("door",false)):
+				return []
+			var rect: Rect2=altar["rect"]
+			if p.global_position.distance_to(Vector2(rect.get_center().x,rect.end.y))>=52.0:
+				return []
+			Game.state["x"]=p.global_position.x
+			Game.state["y"]=p.global_position.y
+		st["claimed"] = true
+		Game.state["gold"] = old_gold + reward
+		if not Game.try_save_game():
+			st["claimed"] = false
+			Game.state["gold"] = old_gold
+			if key==ICE_ARCHIVE:
+				Game.state["x"]=old_feet.x
+				Game.state["y"]=old_feet.y
+			return [Game.t("Could not save. Try again.", "ذخیره نشد. دوباره تلاش کن.")]
+		Game.stats_changed.emit()
+		Sfx.play("found")
+		Sfx.play("coin", -2.0)
+		return [Game.t("+%d gold" % reward, "+%s سکه" % Game.num(reward))]
 	st["claimed"] = true
 	var g := int(round(float(def.get("gold", 100)) * Game.gold_mul()))
 	Game.state["gold"] = int(Game.state.get("gold", 0)) + g
@@ -1070,7 +1317,10 @@ func _draw_floor() -> void:
 		var r := cell_rect(c)
 		if w["kind"] == "deep":
 			if float(w["ice"]) > 0.0:
-				Art.ice(floor_node, r, 1.0 if float(w["ice"]) < ICE_WARN else 0.0, clock)
+				if key==ICE_ARCHIVE:
+					Art.archive_ice(floor_node,r,float(w["ice"]),ICE_WARN)
+				else:
+					Art.ice(floor_node, r, 1.0 if float(w["ice"]) < ICE_WARN else 0.0, clock)
 			else:
 				Art.water(floor_node, r, clock, float(c.x * 7 + c.y * 3))
 		else:

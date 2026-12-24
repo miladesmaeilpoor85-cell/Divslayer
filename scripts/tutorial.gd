@@ -52,9 +52,10 @@ const L := {
 	# (v0.26) the last drill is the calling's own move
 	"t_sig_warrior": ["Last, my own way: the lasso. Throw it — it drags a foe to your feet.", "و در پایان، راهِ خودِ من: کمند. بیندازش — دشمن را تا پیشِ پایت می‌کشد."],
 	"t_sig_mage": ["Last, my father's way: the Simorgh's feather. Lay it on the fire, and the Simorgh's shadow turns the next blow from you.", "و در پایان، راهِ پدرم: پرِ سیمرغ. بر آتشش بنه تا سایهٔ سیمرغ ضربهٔ بعدی را از تو بگرداند."],
-	"t_sig_rogue": ["Last, Gordafarid's way: the arrow. With it she stood before... a young man I will not name. Loosed from hiding it bites three times as deep.", "و در پایان، راهِ گردآفرید: تیر. با همین تیر پیشِ جوانی ایستاد که... نامش را نمی‌برم. از نهان که رها شود، سه‌برابر کاری‌تر است."],
+	"t_sig_rogue": ["Last, Gordafarid's way: the arrow. With it she stood before... a young man I will not name. Loosed from hiding it bites three times as deep. Tap Sneak, then Khadang Arrow.", "و در پایان، راهِ گردآفرید: تیر. با همین تیر پیشِ جوانی ایستاد که... نامش را نمی‌برم. از نهان که رها شود، سه‌برابر کاری‌تر است. دکمهٔ پنهان را بزن، سپس تیرِ خدنگ."],
 	"t_sig_paladin": ["Last, Siavash's way: the walk through fire. Fire does not burn the guiltless — and does not spare the guilty.", "و در پایان، راهِ سیاوش: گذر از آتش. آتش بی‌گناه را نمی‌سوزاند — و از گناهکار نمی‌گذرد."],
 	"o_sig": ["Rostam's training: use your calling's move — %s", "تمرینِ رستم: فنِ راهت را بزن — %s"],
+	"o_sig_rogue": ["Rostam: tap Sneak, then Khadang Arrow.", "تمرینِ رستم: پنهان شو، سپس تیرِ خدنگ را بزن."],
 	"good": ["Good!", "خوب است!"],
 	"again": ["Again!", "دوباره!"],
 	"rolled": ["Rolled clear! (%d/%d)", "بیرون غلتیدی! (%d/%d)"],
@@ -204,7 +205,7 @@ static func objective() -> String:
 		"spell":
 			return line("o_spell")
 		"sig":
-			return fmt("o_sig", [Game.Skills.sig_name()])
+			return line("o_sig_rogue") if Game.cls == "rogue" else fmt("o_sig", [Game.Skills.sig_name()])
 	return ""
 
 static func target() -> Dictionary:

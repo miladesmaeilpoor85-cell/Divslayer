@@ -47,6 +47,14 @@
         "w": 40,
         "h": 60,
         "color": "#16260f"
+      },
+      {
+        "x": 757,
+        "y": 461,
+        "w": 71,
+        "h": 45,
+        "color": "#5f4530",
+        "recoverArrival": true
       }
     ],
     "exits": [
@@ -99,39 +107,49 @@
         "spawnX": 87,
         "spawnY": 38,
         "dir": "down"
+      },
+      {
+        "x": 1080,
+        "y": 105,
+        "w": 20,
+        "h": 100,
+        "to": "forest_glen",
+        "spawnX": 43,
+        "spawnY": 691,
+        "dir": "right"
       }
     ],
     "npcs": [],
     "enemySpawns": [
       {
         "type": "slime",
-        "x": 300,
-        "y": 220
+        "x": 468,
+        "y": 170
       },
       {
         "type": "slime",
-        "x": 600,
-        "y": 450
+        "x": 458,
+        "y": 490
       },
       {
         "type": "slime",
-        "x": 800,
-        "y": 300
+        "x": 713,
+        "y": 230
       },
       {
         "type": "slime",
-        "x": 500,
-        "y": 650
+        "x": 418,
+        "y": 700
       },
       {
         "type": "slime",
-        "x": 150,
-        "y": 650
+        "x": 988,
+        "y": 370
       },
       {
         "type": "wraith",
-        "x": 900,
-        "y": 200
+        "x": 1050,
+        "y": 790
       }
     ],
     "items": [
@@ -975,10 +993,356 @@
       "isWall": false,
       "animated": false,
       "smoke": null
+    },
+    {
+      "sprite": "forest_caravan_wreck_preview",
+      "x": 807,
+      "y": 520,
+      "sort": 520,
+      "kind": "clue_art",
+      "isWall": true,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 790,
+      "y": 568,
+      "sort": 568,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_crate",
+      "x": 832,
+      "y": 566,
+      "sort": 566,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_banner",
+      "x": 430,
+      "y": 245,
+      "sort": 245,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rocks",
+      "x": 445,
+      "y": 240,
+      "sort": 240,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "forest_ash_marked_rock_preview",
+      "x": 968,
+      "y": 724,
+      "sort": 724,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_rocks",
+      "x": 991,
+      "y": 733,
+      "sort": 733,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 365,
+      "y": 231,
+      "sort": 231,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 391,
+      "y": 235,
+      "sort": 235,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 466,
+      "y": 237,
+      "sort": 237,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 362,
+      "y": 260,
+      "sort": 260,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 390,
+      "y": 265,
+      "sort": 265,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 463,
+      "y": 262,
+      "sort": 262,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 146,
+      "y": 654,
+      "sort": 654,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 206,
+      "y": 657,
+      "sort": 657,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 177,
+      "y": 684,
+      "sort": 684,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 900,
+      "y": 705,
+      "sort": 705,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 969,
+      "y": 707,
+      "sort": 707,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 936,
+      "y": 729,
+      "sort": 729,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 938,
+      "y": 330,
+      "sort": 330,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 985,
+      "y": 332,
+      "sort": 332,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 962,
+      "y": 359,
+      "sort": 359,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 337,
+      "y": 545,
+      "sort": 545,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 413,
+      "y": 548,
+      "sort": 548,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 376,
+      "y": 575,
+      "sort": 575,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 728,
+      "y": 239,
+      "sort": 239,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 780,
+      "y": 240,
+      "sort": 240,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 754,
+      "y": 260,
+      "sort": 260,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 730,
+      "y": 609,
+      "sort": 609,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 782,
+      "y": 610,
+      "sort": 610,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_fern",
+      "x": 757,
+      "y": 633,
+      "sort": 633,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_sign",
+      "x": 1030,
+      "y": 155,
+      "sort": 155,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_torch",
+      "x": 1037,
+      "y": 115,
+      "sort": 115,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
+    },
+    {
+      "sprite": "g_torch",
+      "x": 1037,
+      "y": 205,
+      "sort": 205,
+      "kind": "clue_art",
+      "isWall": false,
+      "animated": false,
+      "smoke": null
     }
   ],
   "lights": [],
   "grass": [
+    {
+      "x": 350,
+      "y": 205,
+      "w": 130,
+      "h": 63
+    },
     {
       "x": 132,
       "y": 622,
@@ -1224,5 +1588,5 @@
       "mapKey": "forest"
     }
   ],
-  "groundFile": "forest_ground.svg"
+  "groundFile": "forest_ground_material.webp"
 }

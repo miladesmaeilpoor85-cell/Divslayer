@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="544" height="232" viewBox="0 0 544 232">
+<!-- Road-Ward floor ornament atlas. Purely recessed neutral marks; dynamic ritual states are drawn by controller. -->
+<!-- Console: atlas (0,0,84,64), map center 600,220 -->
+<g transform="translate(0 0)">
+ <ellipse cx="42" cy="35" rx="38" ry="25" fill="#302b24" opacity=".22"/>
+ <path d="M17 12H67L79 25V43L67 54H17L5 43V25Z" fill="#716b55" fill-opacity=".72" stroke="#afa080" stroke-width="1.8"/>
+ <path d="M20 17H64L73 27V40L64 49H20L11 40V27Z" fill="none" stroke="#49483e" stroke-width="1.4"/>
+ <path d="M27 21H57L66 32 57 43H27L18 32Z" fill="none" stroke="#aaa081" stroke-width="1" opacity=".8"/>
+ <g fill="#c1b28c" opacity=".85"><circle cx="14" cy="25" r="2"/><circle cx="70" cy="25" r="2"/><circle cx="14" cy="43" r="2"/><circle cx="70" cy="43" r="2"/></g>
+</g>
+<!-- Warrior: atlas (88,0,112,224), map center 600,355. Two isolated neutral bases only; dynamic binding ring NOT baked. -->
+<g transform="translate(88 0)">
+ <ellipse cx="56" cy="35" rx="36" ry="21" fill="#322b22" opacity=".22"/>
+ <path d="M28 15H84L91 24V38L84 47H28L21 38V24Z" fill="#706653" fill-opacity=".6" stroke="#af9a78" stroke-width="1.5"/>
+ <path d="M31 20H81M31 42H81" stroke="#49453a" stroke-width="1.5"/>
+ <g fill="#b9ac8b"><circle cx="26" cy="27" r="2"/><circle cx="86" cy="27" r="2"/><circle cx="26" cy="36" r="2"/><circle cx="86" cy="36" r="2"/></g>
+ <path d="M20 187H92L99 194V212L92 219H20L13 212V194Z" fill="#786f58" fill-opacity=".42" stroke="#c0ac84" stroke-width="1.5"/>
+ <path d="M26 192H86M26 214H86" stroke="#4d483c" stroke-width="1.6"/>
+ <g fill="#c6b28b"><circle cx="21" cy="196" r="2"/><circle cx="91" cy="196" r="2"/><circle cx="21" cy="210" r="2"/><circle cx="91" cy="210" r="2"/></g>
+</g>
+<!-- Mage: atlas (204,0,96,224), map center 730,340. No bolt/arc/active ward baked. -->
+<g transform="translate(204 0)">
+ <path d="M21 11H75L85 21V42L75 52H21L11 42V21Z" fill="#63675c" fill-opacity=".57" stroke="#a2a795" stroke-width="1.5"/>
+ <path d="M24 16H72L79 23V40L72 47H24L17 40V23Z" fill="none" stroke="#454b43" stroke-width="1"/>
+ <g fill="#b9bca6"><circle cx="17" cy="25" r="2"/><circle cx="79" cy="25" r="2"/><circle cx="17" cy="38" r="2"/><circle cx="79" cy="38" r="2"/></g>
+ <!-- Four corner inlays leave actual dynamic disc and center unobstructed. -->
+ <g fill="#7d8170" fill-opacity=".56" stroke="#b6b9a2" stroke-width="1.4">
+  <path d="M10 166H27V171H15V183H10Z"/><path d="M69 166H86V183H81V171H69Z"/>
+  <path d="M10 201H15V213H27V218H10Z"/><path d="M69 213H81V201H86V218H69Z"/>
+ </g>
+</g>
+<!-- Rogue sentinel: atlas (304,0,56,48), map center 340,500. No artificial cover. -->
+<g transform="translate(304 0)">
+ <ellipse cx="28" cy="28" rx="25" ry="17" fill="#342e25" opacity=".20"/>
+ <path d="M12 10H44L52 20V35L44 42H12L4 35V20Z" fill="#656553" fill-opacity=".55" stroke="#a3a389" stroke-width="1.5"/>
+ <path d="M15 15H41L46 22V33L41 37H15L10 33V22Z" fill="none" stroke="#454b3f" stroke-width="1"/>
+</g>
+<!-- Paladin approach markers: atlas (304,52,224,80), map center 454,575. Entire cold field x400..508, y555..605 left transparent. -->
+<g transform="translate(304 52)">
+ <path d="M18 45H46L50 51V65L46 69H18L14 65V51Z" fill="#78705c" fill-opacity=".55" stroke="#b3a68b" stroke-width="1.5"/>
+ <path d="M17 50H47M17 64H47" stroke="#46443a" stroke-width="1"/>
+ <g fill="#b9ae91"><circle cx="18" cy="55" r="2"/><circle cx="46" cy="55" r="2"/></g>
+ <path d="M179 45H207L211 51V65L207 69H179L175 65V51Z" fill="#78705c" fill-opacity=".55" stroke="#b3a68b" stroke-width="1.5"/>
+ <path d="M178 50H208M178 64H208" stroke="#46443a" stroke-width="1"/>
+ <g fill="#b9ae91"><circle cx="179" cy="55" r="2"/><circle cx="207" cy="55" r="2"/></g>
+</g>
+<!-- Fallback grounding stone base: atlas (304,136,56,48), map centers 950,550 and 270,580. -->
+<g transform="translate(304 136)">
+ <ellipse cx="28" cy="28" rx="25" ry="17" fill="#312e26" opacity=".12"/>
+ <path d="M14 9H42L51 18V34L42 42H14L5 34V18Z" fill="#756d59" fill-opacity=".24" stroke="#b4a58c" stroke-width="1.5"/>
+ <path d="M17 14H39L45 20V32L39 37H17L11 32V20Z" fill="none" stroke="#48473c" stroke-width="1.2"/>
+ <g fill="#c0b49b"><circle cx="11" cy="18" r="1.7"/><circle cx="45" cy="18" r="1.7"/><circle cx="11" cy="33" r="1.7"/><circle cx="45" cy="33" r="1.7"/></g>
+</g>
+</svg>

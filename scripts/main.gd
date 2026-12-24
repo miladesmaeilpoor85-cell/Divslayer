@@ -4,6 +4,8 @@ extends Node
 
 const World = preload("res://scripts/world.gd")
 const Player = preload("res://scripts/player.gd")
+const WorldSceneRegistry = preload("res://scripts/world_scene_registry.gd")
+const RushRunScene = preload("res://scenes/stages/controllers/boss_rush_run.tscn")
 const Hud = preload("res://scripts/hud.gd")
 const Menu = preload("res://scripts/menu.gd")
 const QuestLogHudScript = preload("res://scripts/ui/quest_log_hud.gd")
@@ -47,47 +49,25 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(Game.args[i + 1])
 		get_tree().quit()
 
+# The aliases are kept for the menu tests and Android Back handler.
 var menu_bg: Node2D = null
+var title_scene: Node = null
 
 func show_menu() -> void:
-	_menu_backdrop()
-	var layer := CanvasLayer.new()
-	layer.name = "MenuLayer"
-	layer.layer = 10
-	add_child(layer)
-	menu = Menu.new()
-	layer.add_child(menu)
-	menu.start_game.connect(_on_start)
+	_dispose_title_scene()
+	title_scene = preload("res://scenes/title_menu.tscn").instantiate()
+	add_child(title_scene)
+	menu = title_scene.menu
+	menu_bg = title_scene.backdrop
+	title_scene.start_game.connect(_on_start)
 
-## the title screen sits over the living village: a camera drifts slowly across it
-func _menu_backdrop() -> void:
-	if menu_bg:
-		menu_bg.queue_free()
-	menu_bg = World.new()
-	add_child(menu_bg)
-	menu_bg.build("village")
-	# The title scene shares the physics space with the next map for one
-	# tick on Continue. Decorative village walls must not shove the hero.
-	for body: StaticBody2D in menu_bg.find_children("*", "StaticBody2D", true, false):
-		body.collision_layer = 0
-	# the title shows Zabol by night: lamps lit, fireflies out
-	menu_bg.lighting.forced_phase = 3
-	menu_bg.atmos.calm = true
-	menu_bg.atmos.set_weather("")
-	Music.set_boss(false)
-	Music.ambience("wind", false)
-	Music.play_region("title")
-	var cam := Camera2D.new()
-	cam.position = Vector2(300, 330)
-	cam.limit_left = 0
-	cam.limit_top = 0
-	cam.limit_right = int(menu_bg.size.x)
-	cam.limit_bottom = int(menu_bg.size.y)
-	menu_bg.add_child(cam)
-	cam.make_current()
-	var tw := cam.create_tween().set_loops()
-	tw.tween_property(cam, "position", Vector2(620, 380), 18.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(cam, "position", Vector2(300, 330), 18.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+func _dispose_title_scene() -> void:
+	if is_instance_valid(title_scene):
+		title_scene.deactivate()
+		title_scene.queue_free()
+	title_scene = null
+	menu = null
+	menu_bg = null
 
 func _on_start(cls: String, cont: bool) -> void:
 	var loaded := cont and Game.load_game()
@@ -96,12 +76,7 @@ func _on_start(cls: String, cont: bool) -> void:
 			# (v0.27, engineering) neither the save nor its .bak can be read: keep it for the developer, do not overwrite it
 			DirAccess.rename_absolute(Game.SAVE_PATH, "user://save.broken.json")
 		Game.new_game(cls if cls != "" else "warrior")
-	if menu:
-		menu.get_parent().queue_free()
-		menu = null
-	if menu_bg:
-		menu_bg.queue_free()
-		menu_bg = null
+	_dispose_title_scene()
 	start_world()
 	if loaded and world.key == "dungeon":
 		_resume_crypt_lesson()
@@ -134,7 +109,35 @@ func start_world() -> void:
 		hud.toast(Game.t("Achievements earned so far: %d — see Menu → Hero" % came,
 			"%s دستاورد از سفرت تا این‌جا به دست آمد — فهرست ← قهرمان" % Game.num(came)), "trophy", UI.GOLD_HI)
 
-func goto_map(key: String, feet: Vector2) -> void:
+func goto_map(key: String, feet: Vector2, use_memory_entry := false) -> void:
+	# Resolve before detaching the hero or freeing a live world. An unknown
+	# exit cannot destroy the current map. A stale/invalid save location at
+	# startup recovers to Zabol, keeping all other hero/quest fields.
+	if not WorldSceneRegistry.has_map(key):
+		if is_instance_valid(world):
+			switching = false
+			world.exits_armed = not world.rush
+			if is_instance_valid(hud):
+				hud.toast(Game.t("This passage has no registered map.", "این گذرگاه نقشهٔ ثبت‌شده‌ای ندارد."), "lock")
+			return
+		push_warning("Unknown saved map; recovering hero to Zabol: " + key)
+		key = "village"
+		feet = Game.ZABOL_RESPAWN
+	var arrived_world := WorldSceneRegistry.instantiate_map(key)
+	if arrived_world == null:
+		switching = false
+		if is_instance_valid(world):
+			# The source exit already disabled itself in anticipation of travel.
+			# Re-arm it, so a failed load is not an irreversible gameplay trap.
+			world.exits_armed = not world.rush
+		return
+	if use_memory_entry:
+		if str(arrived_world.get("scene_rush_type")).is_empty():
+			push_error("Rush arrival requested without a memory scene")
+			arrived_world.free()
+			switching = false
+			return
+		feet = arrived_world.memory_entry_feet()
 	if player.get_parent():
 		player.get_parent().remove_child(player)
 	if world:
@@ -145,7 +148,12 @@ func goto_map(key: String, feet: Vector2) -> void:
 			world.exit_reached.disconnect(_on_exit)
 		world.queue_free()
 		preload("res://scripts/sheets.gd").forget_enemies()
-	world = World.new()
+	world = arrived_world
+	# Build can emit one-time tips before the hero and destination HUD are ready.
+	# Keep their order, including tips during arrival, until the old messages clear.
+	var arrival_tips: Array[String] = []
+	var buffer_tip := func(text: String): arrival_tips.append(text)
+	world.tip_shown.connect(buffer_tip)
 	add_child(world)
 	world.build(key)
 	hud.pause.save_before_quit_signal = world.trial == null
@@ -162,10 +170,12 @@ func goto_map(key: String, feet: Vector2) -> void:
 	world.boss_engaged.connect(_on_engage)
 	world.boss_victory.connect(_on_victory)
 	world.banner.connect(func(a, b, c, sec): hud.banner(a, b, c, sec))
-	world.tip_shown.connect(func(t): hud.hint(t))
 	world.level_up.connect(_on_level_up)
 	if not Game.fight.is_empty() and Game.fight.get("map", "") != key:
 		Game.fight = {}
+	var recovered_feet: Vector2 = world.resolve_arrival_feet(feet, player.body_rect().size)
+	var recovered := recovered_feet != feet
+	feet = recovered_feet
 	world.ysort.add_child(player)
 	player.enter_world(world, feet)
 	world._arrived_at = player.global_position
@@ -178,6 +188,18 @@ func goto_map(key: String, feet: Vector2) -> void:
 	Game.save_game()
 	hud.clear_msgs()
 	hud.show_title(Game.map_title(key))
+	world.tip_shown.disconnect(buffer_tip)
+	world.tip_shown.connect(_on_world_tip.bind(arrived_world))
+	for text in arrival_tips:
+		_on_world_tip(text, arrived_world)
+	if recovered:
+		var recovery_text := Game.t("Your old position was blocked by the wreck. You are on nearby clear ground.",
+			"جای پیشینت با لاشهٔ کاروان مسدود بود. به زمین بازِ نزدیک رسیدی.")
+		if key=="shrine_sanctum_icearchive":
+			recovery_text=Game.t("The ice thawed. Back on the last safe bank.","یخ آب شد؛ به آخرین کرانهٔ امن بازگشتی.")
+		elif key=="dungeon" and is_instance_valid(world.reliquary):
+			recovery_text=Game.t("The old recess is blocked. You are on nearby clear ground.","طاقچهٔ کهن بسته است؛ روی زمین بازِ نزدیک بازگشتی.")
+		hud.toast(recovery_text,"info")
 	hud.refresh()
 	if quest_log_hud and is_instance_valid(quest_log_hud):
 		quest_log_hud.refresh()
@@ -187,6 +209,11 @@ func goto_map(key: String, feet: Vector2) -> void:
 	switching = false
 	if not hud.shop.bought.is_connected(player.refresh_look):
 		hud.shop.bought.connect(player.refresh_look)
+
+func _on_world_tip(text: String, source: Node) -> void:
+	# A queued-for-deletion source map can still emit this frame after travel.
+	if world == source and is_instance_valid(source) and not source.is_queued_for_deletion() and is_instance_valid(hud):
+		hud.hint(text)
 
 func _on_exit(to: String, spawn: Vector2) -> void:
 	if switching or player.dead:
@@ -505,6 +532,10 @@ func _on_interact(npc: Node) -> void:
 	var id := str(npc.get_meta("id", ""))
 	var who := Game.t(str(npc.get_meta("name_en", id)))
 	match id:
+		"forge_entrance":
+			if is_instance_valid(world): world.enter_forge(player,npc)
+		"shrine_entrance":
+			if is_instance_valid(world): world.enter_shrine(player,npc)
 		"quest_point":
 			var point_id := str(npc.get_meta("point_id", ""))
 			var crypt_lesson: bool = world.key == "dungeon" and point_id == "crypt_inscription" \
@@ -521,6 +552,32 @@ func _on_interact(npc: Node) -> void:
 			var pages: Array = result.get("pages", [str(result.get("text", ""))])
 			if crypt_lesson:
 				_open_crypt_lesson(title, pages, 0)
+			elif result.has("measures_choice"):
+				_open_measures_choice(title,str(result.get("text","")),str(result["measures_choice"]))
+			elif bool(result.get("measures_toast",false)):
+				pass # the actual controller emitted localized feedback
+			elif bool(result.get("reliquary_toast",false)):
+				pass # the native chamber controller emits the localized result
+			elif bool(result.get("roadward_choice",false)):
+				_open_roadward_choice(title,str(result.get("text","")))
+			elif bool(result.get("roadward_toast",false)):
+				if not str(result.get("text","")).is_empty():
+					hud.toast(str(result["text"]),"check" if bool(result.get("advanced",false)) else "lock")
+			elif bool(result.get("bellows_reset_choice", false)):
+				_open_bellows_reset(title, str(result.get("text", "")))
+			elif bool(result.get("shadowfen_brood_toast", false)):
+				hud.toast(str(result.get("text","")),"check" if bool(result.get("advanced",false)) else "lock")
+				if bool(result.get("advanced",false)): Sfx.play("quest",-6.0)
+			elif bool(result.get("peaks_quench_toast", false)):
+				hud.toast(str(result.get("text","")),"check" if bool(result.get("advanced",false)) else "lock")
+				if bool(result.get("advanced",false)): Sfx.play("quest",-6.0)
+			elif bool(result.get("bellows_toast", false)):
+				var advanced: bool=bool(result.get("advanced",false))
+				hud.toast(str(result.get("text","")),"check" if advanced else "lock")
+				if advanced:
+					Sfx.play("quest",-6.0)
+			elif bool(result.get("caravan_choice", false)):
+				_open_caravan_choice(title, str(result.get("text", "")))
 			else:
 				hud.dialogue.open(title, pages, "")
 			if world and world.has_method("_ensure_q1_boss"):
@@ -538,12 +595,20 @@ func _on_interact(npc: Node) -> void:
 			_talk_miri(who)
 		"board":
 			_open_board()
+		"storehouse_reset":
+			if world.key == "shrine_glen_storehouse" and world.shrine != null:
+				world.shrine.reset_stones()
 		"altar":
 			_shrine_altar()
 		"tablet":
+			if world.key == "shrine_crypt_lightgallery":
+				Game.shrine(world.key)["tablet_read"] = true
 			var tabs: Array = Game.shrine_def(world.key).get("tablets", [])
 			if not tabs.is_empty():
-				hud.dialogue.open(Game.t("Ancient Tablet", "لوح کهن"), [Game.t(str(tabs[0][0]), str(tabs[0][1]))], "")
+				var index:=0
+				if world.key=="shrine_sanctum_icearchive":
+					index=clampi(int(npc.get_meta("archive_tablet_index",0)),0,tabs.size()-1)
+				hud.dialogue.open(Game.t("Ancient Tablet", "لوح کهن"), [Game.t(str(tabs[index][0]), str(tabs[index][1]))], "")
 		"arena":
 			_open_arena()
 		"elder":
@@ -556,6 +621,8 @@ func _on_interact(npc: Node) -> void:
 			_talk_hesk(who)
 		"qaren":
 			_talk_qaren(who)
+		"qaren_worker":
+			_talk_qaren_worker()
 		"alborz_scout":
 			hud.dialogue.open(who, Game.Ch4.scout_lines(world), "alborz_scout")
 			hud.dialogue.finished.connect(_after_alborz_scout.bind(world), CONNECT_ONE_SHOT)
@@ -610,6 +677,114 @@ func _after_alborz_scout(active_world: Node) -> void:
 	hud.refresh()
 
 
+var _measures_choice_call:Callable
+
+func _open_measures_choice(title:String,message:String,kind:String) -> void:
+	if _measures_choice_call.is_valid() and hud.dialogue.chosen.is_connected(_measures_choice_call):
+		hud.dialogue.chosen.disconnect(_measures_choice_call)
+	var opts:Array=[]
+	if kind=="inspect":
+		for row in [["Parcel A","بستهٔ الف"],["Parcel B","بستهٔ ب"],["Parcel C","بستهٔ پ"]]:
+			opts.append({"label":Game.t(row[0],row[1]),"ok":true})
+	elif Game.MEASURES_PRICES.has(kind):
+		var ok:bool=Game.measures_stock(kind)>0 and int(Game.state.get("gold",0))>=int(Game.MEASURES_PRICES[kind])
+		opts.append({"label":Game.t("Buy one","خرید یک واحد"),"ok":ok})
+	else:return
+	opts.append({"label":Game.t("Leave","بازگشت"),"ok":true})
+	hud.dialogue.choose(title,message,opts,"")
+	_measures_choice_call=_on_measures_choice.bind(world,hud.dialogue.conversation_serial,kind)
+	hud.dialogue.chosen.connect(_measures_choice_call,CONNECT_ONE_SHOT)
+
+func _on_measures_choice(index:int,from_world:Node,serial:int,kind:String) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial:return
+	var result:String=""
+	if kind=="inspect" and index in [0,1,2]:
+		result=Game.measures_inspect(index)
+	elif Game.MEASURES_PRICES.has(kind) and index==0:
+		result=Game.measures_buy(kind)
+	else:return
+	match result:
+		"saved":
+			hud.toast(Game.t("Audit complete. The exchanges are open.","ممیزی تکمیل شد؛ غرفه‌های مبادله باز شدند.") if kind=="inspect" else Game.t("One unit purchased.","یک واحد خریداری شد."),"check")
+			Sfx.play("quest",-6.0)
+		"wrong":
+			hud.toast(Game.t("Check the measured weight against its label. Try again.","وزن ثبت‌شده را با برچسب مقایسه کن؛ دوباره تلاش کن."),"lock")
+		"failed":
+			hud.toast(Game.t("Could not save. Try again.","ثبت نشد؛ دوباره تلاش کن."),"lock")
+		"sold_out":
+			hud.toast(Game.t("No stock remaining.","موجودی تمام شده است."),"lock")
+		"poor":
+			hud.toast(Game.t("Not enough gold.","سکهٔ کافی نداری."),"lock")
+	hud.refresh()
+
+var _roadward_choice_call: Callable
+
+func _open_roadward_choice(title: String,prompt: String) -> void:
+	var options := [
+		{"label":Game.t("Try / retry: ","آغاز / تلاش دوباره: ")+Game.Skills.sig_name(),"ok":true},
+		{"label":Game.t("Ground the two stones","استوار کردن دو سنگ"),"ok":true},
+		{"label":Game.t("Cancel attempt","لغو تلاش"),"ok":true},
+	]
+	if _roadward_choice_call.is_valid() and hud.dialogue.chosen.is_connected(_roadward_choice_call):
+		hud.dialogue.chosen.disconnect(_roadward_choice_call)
+	hud.dialogue.choose(title,prompt,options,"")
+	_roadward_choice_call=_on_roadward_choice.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_roadward_choice_call,CONNECT_ONE_SHOT)
+
+func _on_roadward_choice(index: int, from_world: Node, serial: int) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial:
+		return
+	if Game.roadward_choose(index):
+		hud.refresh()
+
+var _bellows_reset_call: Callable
+
+func _open_bellows_reset(title: String, prompt: String) -> void:
+	var options := [
+		{"label":Game.t("Keep current heat","گرمای فعلی را نگه دار"),"ok":true},
+		{"label":Game.t("Reset all three chambers","بازنشانی هر سه مخزن"),"ok":true},
+	]
+	if _bellows_reset_call.is_valid() and hud.dialogue.chosen.is_connected(_bellows_reset_call):
+		hud.dialogue.chosen.disconnect(_bellows_reset_call)
+	hud.dialogue.choose(title,prompt,options,"")
+	_bellows_reset_call=_on_bellows_reset.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_bellows_reset_call,CONNECT_ONE_SHOT)
+
+func _on_bellows_reset(index: int, from_world: Node, serial: int) -> void:
+	if index!=1 or not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial:
+		return
+	if Game.bellows_reset():
+		hud.toast(Game.t("Heat reset to 4, 2, 0.","گرما به ۴، ۲، ۰ بازگشت."),"check")
+	else:
+		hud.toast(Game.t("Could not reset the heat. Try again.","بازنشانی ثبت نشد؛ دوباره تلاش کن."),"lock")
+	hud.refresh()
+
+
+var _caravan_choice_call: Callable
+
+func _open_caravan_choice(title: String, prompt: String) -> void:
+	var options := [
+		{"label": Game.t("Stock supplies (+3 potions)", "توشهٔ همگانی (۳ معجون)"), "ok": true},
+		{"label": Game.t("Repair the cart (+20 gold)", "تعمیر ارابه (۲۰ سکه)"), "ok": true},
+		{"label": Game.t("Decide later", "بعداً تصمیم می‌گیرم"), "ok": true},
+	]
+	if _caravan_choice_call.is_valid() and hud.dialogue.chosen.is_connected(_caravan_choice_call):
+		hud.dialogue.chosen.disconnect(_caravan_choice_call)
+	hud.dialogue.choose(title, prompt, options, "")
+	_caravan_choice_call = _on_caravan_choice.bind(world, hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_caravan_choice_call, CONNECT_ONE_SHOT)
+
+func _on_caravan_choice(index: int, from_world: Node, serial: int) -> void:
+	if not is_instance_valid(from_world) or world != from_world or hud.dialogue.conversation_serial != serial or index not in [0, 1]:
+		return
+	var choice := "provisions" if index == 0 else "contract"
+	if Game.caravan_commit_choice(choice):
+		Sfx.play("quest")
+		hud.toast(Game.t("Fund allocated. Visit the chosen site.", "بودجه اختصاص یافت. به محل انتخاب‌شده برو."), "check")
+	else:
+		hud.toast(Game.t("Could not save your decision. Try again.", "تصمیم ثبت نشد. دوباره تلاش کن."), "lock")
+	hud.refresh()
+
 func _shrine_altar() -> void:
 	var sh = world.get("shrine") if world else null
 	if sh == null:
@@ -617,6 +792,20 @@ func _shrine_altar() -> void:
 	if not sh.door_open:
 		return
 	var s: Dictionary = Game.shrine(world.key)
+	if Game.optional_shrine(world.key):
+		if bool(s.get("claimed", false)):
+			hud.toast(Game.t("The cache is empty.", "گنجینه خالی است." if world.key == "shrine_crypt_lightgallery" else "انبار خالی است."), "check")
+			return
+		var last_feet := Vector2(float(Game.state.get("x", 0)), float(Game.state.get("y", 0)))
+		Game.state["x"] = player.global_position.x
+		Game.state["y"] = player.global_position.y
+		for line in sh.claim():
+			hud.toast(line, "coins", UI.GOLD_HI)
+		if world.key in ["shrine_crypt_lightgallery","shrine_sanctum_icearchive"] and not bool(s.get("claimed", false)):
+			Game.state["x"] = last_feet.x
+			Game.state["y"] = last_feet.y
+		hud.refresh()
+		return
 	if str(s.get("gift", "")) != "":
 		hud.toast(Game.t("The altar is silent. Its gift is yours.", "محراب خاموش است. هدیه‌اش از آنِ توست."), "check")
 		return
@@ -749,7 +938,7 @@ func _keeper_pick(i: int) -> void:
 func start_rush() -> void:
 	if rush_run:
 		return
-	rush_run = Game.Rush.new()
+	rush_run = RushRunScene.instantiate()
 	rush_run.main = self
 	rush_run.finished.connect(func(_won): rush_run = null)
 	add_child(rush_run)
@@ -777,7 +966,11 @@ func _ng_pick(i: int) -> void:
 func start_ng() -> void:
 	hud.pad.release_all()
 	await hud.fade_out()
-	Game.start_ng()
+	if not Game.start_ng():
+		hud.fade_in()
+		hud.toast(Game.t("Could not save New Game+. Your current tale is unchanged; try again.", "بازیِ نو+ ذخیره نشد. داستانِ کنونی دست‌نخورده است؛ دوباره تلاش کن."), "lock")
+		hud.refresh()
+		return
 	player.revive()
 	player.refresh_look()
 	goto_map("village", Vector2(420, 490))
@@ -822,45 +1015,72 @@ func _after_hesk() -> void:
 	else:
 		hud.shop.open("hesk")
 
-func _show_hesk_review() -> void:
-	if not Game.Ch2.expedition_review_pending():
-		return
-	hud.dialogue.choose(Game.Ch2.line("hesk"), Game.Ch2.line("h_case_prompt"), Game.Ch2.expedition_options(), "hesk")
-	hud.dialogue.chosen.connect(_pick_hesk_review, CONNECT_ONE_SHOT)
+const ExpeditionReviewScene = preload("res://scenes/stages/lost_expedition/hom_review.tscn")
 
-func _pick_hesk_review(i: int) -> void:
-	if not Game.Ch2.expedition_review_pending():
+func _show_hesk_review() -> void:
+	if not Game.Ch2.expedition_review_pending() or not is_instance_valid(world) or world.key != "frostvale":
 		return
-	var C = Game.Ch2
-	var who: String = C.line("hesk")
-	match i:
-		0, 2:
-			hud.dialogue.open(who, [C.line("h_case_road_hint" if i == 0 else "h_case_treasure_hint")], "hesk")
-			hud.dialogue.finished.connect(_show_hesk_review, CONNECT_ONE_SHOT)
-		1:
-			if C.expedition_solve():
-				_talk_hesk(who)
-		3:
-			hud.dialogue.open(C.line("page_title"), C.page_lines(1) + C.page_lines(2) + C.page_lines(3),
-				"", PackedInt32Array([1, 2, 3]))
-			hud.dialogue.finished.connect(_show_hesk_review, CONNECT_ONE_SHOT)
-		4:
-			hud.shop.open("hesk")  # Deferred, not declined; Hom still has news.
+	var review := world.get_node_or_null("LostExpeditionReview")
+	if review == null:
+		review = ExpeditionReviewScene.instantiate()
+		review.main = self
+		review.world = world
+		world.add_child(review)
+	review.show_review()
 
 ## (v0.23) Qaren, Kaveh's son, keeps watch at the camp on the Slopes of Damavand
-func _talk_qaren(who: String) -> void:
-	hud.dialogue.open(who, Game.Ch3.qaren_lines(), "qaren")
-	hud.dialogue.finished.connect(_after_qaren, CONNECT_ONE_SHOT)
+var _qaren_finished_call: Callable
+var _qaren_worker_choice: Callable
 
-func _after_qaren() -> void:
+func _talk_qaren(who: String) -> void:
+	if _qaren_finished_call.is_valid() and hud.dialogue.finished.is_connected(_qaren_finished_call):
+		hud.dialogue.finished.disconnect(_qaren_finished_call)
+	hud.dialogue.open(who, Game.Ch3.qaren_lines(), "qaren")
+	_qaren_finished_call=_after_qaren.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.finished.connect(_qaren_finished_call,CONNECT_ONE_SHOT)
+
+func _after_qaren(from_world:Node,serial:int) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or world.key!="damavand" or hud.dialogue.conversation_serial!=serial or not is_instance_valid(player) or player.dead or player.global_position.distance_to(Vector2(390,830))>=52.0:
+		return
 	var first: bool = not bool(Game.Ch3.qaren()["met"])
-	for line in Game.Ch3.qaren_done():
+	var lines:=Game.Ch3.qaren_done()
+	if Game.Ch3.last_qaren_save_failed:
+		hud.toast(Game.t("Qaren's record could not be saved. Talk again.","ثبت گفت‌وگو با قارن ممکن نشد؛ دوباره صحبت کن."),"lock")
+		hud.refresh()
+		return
+	for line in lines:
 		hud.toast(str(line), "gem", UI.GOLD_HI)
 		Sfx.play("coin")
 		Sfx.play("quest", -4.0)
 	if first and Game.Ch3.qaren()["st"] == "active":
 		hud.toast(Game.Ch3.fmt("t_qtask", [int(Game.Ch3.qaren()["kills"]), Game.Ch3.GUARDS_NEED]), "scroll-text", UI.GOLD_HI)
 		Sfx.play("quest", -2.0)
+	hud.refresh()
+
+func _talk_qaren_worker() -> void:
+	var ctl:Node=world.qaren_evac
+	if not is_instance_valid(ctl) or not ctl.can_talk(player):return
+	if ctl.phase=="delivery_wait":
+		ctl.retry_delivery(player)
+		hud.refresh()
+		return
+	if _qaren_worker_choice.is_valid() and hud.dialogue.chosen.is_connected(_qaren_worker_choice):
+		hud.dialogue.chosen.disconnect(_qaren_worker_choice)
+	var title:=Game.t("Captive worker","کارگر گرفتار")
+	var message:=Game.t("Stay close. I stop near alerted guards. The short west lane is narrow; the south road is longer but wider. Leaving resets an unfinished escort.","نزدیکم بمان؛ کنار روزبان‌های هشیار می‌ایستم. راه کوتاه غربی باریک است و راه جنوبی طولانی‌تر اما بازتر. اگر از منطقه خارج شوی، مسیر ناتمام از اول شروع می‌شود.")
+	var opts: Array=[
+		{"label":Game.t("Short west lane","راه کوتاه غربی"),"ok":true},
+		{"label":Game.t("Broad south road","راه باز جنوبی"),"ok":true},
+		{"label":Game.t("Wait here","همین‌جا بمان"),"ok":true},
+	]
+	hud.dialogue.choose(title,message,opts,"")
+	_qaren_worker_choice=_on_qaren_worker_choice.bind(world,hud.dialogue.conversation_serial)
+	hud.dialogue.chosen.connect(_qaren_worker_choice,CONNECT_ONE_SHOT)
+
+func _on_qaren_worker_choice(index:int,from_world:Node,serial:int) -> void:
+	if not is_instance_valid(from_world) or world!=from_world or hud.dialogue.conversation_serial!=serial or not is_instance_valid(world.qaren_evac):
+		return
+	world.qaren_evac.choose(player,index)
 	hud.refresh()
 
 ## (v0.23) Zahhak overcome: Sorush stays the hero's hand — he is bound to the mountain, as Fereydun bound him
@@ -1248,15 +1468,19 @@ func _rostam_pick(i: int) -> void:
 			Sfx.play("quest", -4.0)
 	hud.refresh()
 
+func _trial_entry_hint() -> String:
+	return Game.t("First defeat Arzhang and report back to Zal in Zabol. Then the Trial of Embers opens.", "نخست ارژنگ را شکست بده و نزدِ زال در زابل بازگرد. سپس آزمونِ اخگر گشوده می‌شود.")
+
 func _open_arena(who := "") -> void:
+	var can_enter: bool = Game.trial_entry_open()
 	_arena_opts = [
-		{"id": "enter", "label": Game.t("Enter the Arena", "ورود به میدان"), "ok": true},
+		{"id": "enter", "label": Game.t("Enter the Arena", "ورود به میدان"), "ok": can_enter, "note": _trial_entry_hint() if not can_enter else ""},
 		{"id": "leave", "label": Game.t("Leave", "برگشتن"), "ok": true},
 	]
 	if hud.dialogue.chosen.is_connected(_arena_pick):
 		hud.dialogue.chosen.disconnect(_arena_pick)
 	var best: int = int(Game.trial().get("best", 0))
-	var head := Game.t("Waves come one after another; leave by the southern gate whenever you wish.", "موج‌ها پیاپی می‌آیند؛ هر گاه خواستی از دروازهٔ جنوبی بیرون شو.")
+	var head := Game.t("Waves come one after another; leave by the southern gate whenever you wish.", "موج‌ها پیاپی می‌آیند؛ هر گاه خواستی از دروازهٔ جنوبی بیرون شو.") if can_enter else _trial_entry_hint()
 	if who != "":
 		# (v0.24) Siavash keeps the Trial: he walked through fire once
 		head = Game.t("Rostam raised me here in Zabol. I rode through fire once and came out whole — the Trial of Embers is a fire too, ember-bearer.", "رستم مرا در همین زابل پرورد. روزی از میانِ آتش گذشتم و بی‌گزند بیرون آمدم — آزمونِ اخگر هم آتش است، اخگردار.") + "\n" + head
@@ -1266,5 +1490,9 @@ func _open_arena(who := "") -> void:
 	hud.dialogue.chosen.connect(_arena_pick, CONNECT_ONE_SHOT)
 
 func _arena_pick(i: int) -> void:
-	if str(_arena_opts[i]["id"]) == "enter":
-		_travel.call_deferred("trial", Vector2(550, 690))
+	if i < 0 or i >= _arena_opts.size() or str(_arena_opts[i]["id"]) != "enter":
+		return
+	if not Game.trial_entry_open():
+		hud.toast(_trial_entry_hint(), "lock")
+		return
+	_travel.call_deferred("trial", Vector2(550, 690))

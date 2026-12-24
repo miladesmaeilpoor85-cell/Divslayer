@@ -16,12 +16,34 @@ signal lore(title: String, lines: Array)           # (v0.19) a text to read
 signal journal_page_found(index: int)
 signal lore_sheet(title: String, lines: Array, sheet: String)   # (v0.24) the same, with the speaker's portrait
 
+const QuestStageScenes = preload("res://scripts/quest_stage_scene_registry.gd")
 const Sheets = preload("res://scripts/sheets.gd")
-const Toll = preload("res://scripts/toll.gd")
-const Trial = preload("res://scripts/trial.gd")
+const TollEncounterScene = preload("res://scenes/stages/controllers/thornwood_toll.tscn")
+const TrialScene = preload("res://scenes/stages/controllers/trial_of_embers.tscn")
 var trial: Node = null
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
+const CaravanRelayScene = preload("res://scenes/stages/caravan_relay/caravan_relay.tscn")
+var caravan_relay: Node = null
+const ReedwardScene = preload("res://scenes/stages/controllers/reedward_basin.tscn")
+var reedward: Node = null
+const HighlandScene = preload("res://scenes/stages/controllers/highland_patrol.tscn")
+var highland: Node = null
+const BellowsScene = preload("res://scenes/stages/controllers/emberforge_bellows.tscn")
+var bellows: Node = null
+const RoadwardScene = preload("res://scenes/stages/controllers/roadward.tscn")
+var roadward: Node = null
+const ReliquaryScene = preload("res://scenes/stages/controllers/crypt_reliquary.tscn")
+var reliquary: Node = null
+const QarenEvacScene = preload("res://scenes/stages/controllers/qaren_evacuation.tscn")
+var qaren_evac: Node = null
+const ShadowfenBroodScene = preload("res://scenes/stages/controllers/shadowfen_brood.tscn")
+var shadowfen_brood: Node = null
+const PeaksQuenchScene = preload("res://scenes/stages/controllers/peaks_quench.tscn")
+var peaks_quench: Node = null
+const MeasuresScene = preload("res://scenes/stages/controllers/zabol_measures.tscn")
+var measures: Node = null
+const StoryEncounterRegistry = preload("res://scripts/story_encounter_registry.gd")
 const ArenaObj = preload("res://scripts/arena_obj.gd")
 const BossFx = preload("res://scripts/bossfx.gd")
 const Hazards = preload("res://scripts/hazards.gd")
@@ -35,29 +57,30 @@ const PropsFx = preload("res://scripts/fx/props_fx.gd")
 const Loot = preload("res://scripts/fx/loot.gd")
 const Compass = preload("res://scripts/fx/compass.gd")
 const Spells = preload("res://scripts/fx/spells.gd")
-const Shrine = preload("res://scripts/shrine.gd")
+const ShrineScenes = preload("res://scripts/shrine_scene_registry.gd")
 const ShrineArt = preload("res://scripts/fx/shrine_art.gd")
 var shrine: Node = null          # (v0.18) the puzzle of a shrine map
-const Vault = preload("res://scripts/vault.gd")
+const VaultScene = preload("res://scenes/stages/controllers/memory_vault.tscn")
 var vault: Node = null           # (v0.19) Sorush's rimeglass vault (Crystal Sanctum)
 const Fountain = preload("res://scripts/fx/fountain.gd")
 const Terrain = preload("res://scripts/fx/terrain.gd")
-const Altars = preload("res://scripts/altars.gd")
+const AltarsScene = preload("res://scenes/stages/controllers/damavand_fire_temple.tscn")
 var altars: Node = null          # (v0.23) the fire temple's three altars (Slopes of Damavand)
 var fountain: Node = null        # (v0.20) Zabol's fountain
 
 const WALL_LAYER := 1
 const NATURAL := ["tree", "pine", "bush", "rock", "stump", "willow", "deadtree", "reeds", "boulders"]   # (v0.35) may be mirrored
-const NPC_LOOKS := ["elder", "smith", "merchant", "alchemist", "brann", "keeper", "hesk", "qaren", "alborz_scout"]
-## villagers who can have news ("!" over their heads): the Elder (his quests, chapters 2 and 3), Sorush, Jamshid, Hom,
-## (v0.23) Kaveh and his son Qaren
-const NEWS_NPCS := ["elder", "keeper", "brann", "hesk", "smith", "qaren", "rostam", "alborz_scout"]
-## (v0.24) the Shahnameh's heroes are people of the tale now: drawn from the heroes' own sheets, each in his colours
-const HERO_NPCS := {"rostam": ["warrior_endgame", "npc_rostam"], "siavash": ["paladin_endgame", "npc_siavash"],
-	"gordafarid": ["rogue_endgame", "npc_gordafarid"]}
-const Looks = preload("res://scripts/looks.gd")
-const Training = preload("res://scripts/training.gd")
+const StoryActorScenes = preload("res://scripts/story_actor_registry.gd")
+const NPC_LOOKS := ["elder", "smith", "merchant", "alchemist", "brann", "keeper", "hesk", "qaren", "alborz_scout"] # dialogue portrait compatibility
+const TrainingScene = preload("res://scenes/stages/controllers/rostam_training.tscn")
 var training: Node = null       # (v0.24) Rostam's yard: the post and his drills
+
+## An authored map scene carries the stable ID, linked level data, painted
+## ground and default feet marker. Direct World.new() still works for low
+## level physics fixtures and the decorative title backdrop during migration.
+@export var scene_map_key := ""
+@export var scene_rush_type := ""
+@export_file("*.json") var scene_data_path := ""
 
 var grass: Array[Rect2] = []   # tall-grass patches (v0.7): a sneaking hero is hard to see in them
 var key := ""
@@ -76,6 +99,8 @@ var props: Node2D
 var loot: Node2D
 var spells: Node2D               # the hero's spells in flight (v0.6)
 var hazard_layer: Node2D
+var forge_entrance: Node2D = null
+var shrine_entrances: Dictionary = {}
 var exits_armed := false
 var rush := false                # (v0.21) this map is a memory of the Boss Rush: only its boss, no way out, a cold tint
 var stats := {"walls": 0, "objects": 0, "exits": 0, "npcs": 0, "enemies": 0, "hazards": 0, "quest_points": 0}
@@ -90,12 +115,36 @@ static func should_spawn_forge_boss(enemy_type: String, brann_state: String) -> 
 		_: return true
 
 func build(map_key: String) -> void:
+	if not scene_map_key.is_empty() and scene_map_key != map_key:
+		push_error("Cannot build a different map inside scene " + scene_map_key)
+		return
 	key = map_key
-	Game.on_map_entered(map_key)
-	name = "World_" + map_key
 	rush = not Game.rush.is_empty() and str(Game.rush.get("map", "")) == map_key
-	var md: Dictionary = Game.map_data(map_key)
+	if not scene_rush_type.is_empty() and (not rush or scene_rush_type != str(Game.rush.get("type", ""))):
+		push_error("Memory scene built outside its active rush encounter: " + scene_rush_type)
+		return
+	# A remembered battle is not a story visit. Do not advance Crypt or
+	# chapter gates in the preserved campaign state during a rush.
+	if not rush:
+		Game.on_map_entered(map_key)
+	name = "World_" + map_key
+	var md: Dictionary = Game.map_data(map_key) if scene_data_path.is_empty() else Game._json(scene_data_path)
 	data = md.get("data", {}).duplicate()
+	if key=="peaks" and (rush or Game.rehearsal):
+		# Memory and practice encounters retain the original arena, not the story ridge.
+		data["w"]=1150
+		for field: String in ["walls","hazards","chLava","enemySpawns"]:
+			data[field]=_arr(data.get(field)).filter(func(entry):return not bool(entry.get("peaksEast",false)))
+		for name_east: String in ["GroundEast","GroundEastApproach"]:
+			var east := get_node_or_null(name_east) as Sprite2D
+			if east: east.hide()
+	if key=="shadowfen" and (rush or Game.rehearsal):
+		data["h"]=1000
+		for field:String in ["walls","hazards","enemySpawns"]:
+			data[field]=_arr(data.get(field)).filter(func(entry):return not bool(entry.get("shadowfenSouth",false)))
+		for node_name:String in ["GroundSouth","GroundSouthApproach"]:
+			var ground_south:=get_node_or_null(node_name) as Sprite2D
+			if ground_south: ground_south.hide()
 	size = Vector2(float(data.get("w", 1000)), float(data.get("h", 800)))
 	configure_wind_zones(data.get("windGusts", []))
 	if not wind_zones.is_empty():
@@ -103,14 +152,18 @@ func build(map_key: String) -> void:
 		add_child(wind_visual)
 		wind_visual.setup(self)
 
-	var ground := Sprite2D.new()
-	ground.name = "Ground"
-	ground.centered = false
-	var ground_file := str(md.get("groundFile", map_key + "_ground.jpg"))
-	ground.texture = load(Game.ART + "Maps/" + ground_file)
-	ground.scale = Vector2.ONE / float(md.get("groundScale", 2.0))
-	ground.z_index = -10
-	add_child(ground)
+	# Use the actual scene-authored ground, not a second duplicate Sprite2D.
+	# Non-scene fixtures retain the original procedural fallback.
+	var ground := get_node_or_null("Ground") as Sprite2D
+	if ground == null:
+		ground = Sprite2D.new()
+		ground.name = "Ground"
+		ground.centered = false
+		var ground_file := str(md.get("groundFile", map_key + "_ground.jpg"))
+		ground.texture = load(Game.ART + "Maps/" + ground_file)
+		ground.scale = Vector2.ONE / float(md.get("groundScale", 2.0))
+		ground.z_index = -10
+		add_child(ground)
 	# (v0.35) a map with painted terrain draws its ground from tiled textures; the old picture stays (hidden) for the
 	# minimap and the world map
 	var terrain := Terrain.new()
@@ -123,7 +176,7 @@ func build(map_key: String) -> void:
 	var apron := Node2D.new()
 	apron.name = "Apron"
 	apron.z_index = -11
-	apron.draw.connect(_draw_apron.bind(apron, null if not ground.visible else ground.texture, float(md.get("groundScale", 2.0))))
+	apron.draw.connect(_draw_apron.bind(apron, null if not ground.visible else ground.texture, 1.0 / maxf(ground.scale.x, 0.0001)))
 	if not ground.visible:
 		apron.z_index = -9
 	add_child(apron)
@@ -136,6 +189,16 @@ func build(map_key: String) -> void:
 		scree.position = Vector2(247, 705)
 		scree.z_index = -8 # above ground and below the hazard silhouettes
 		add_child(scree)
+
+	if key == "forest_glen" and not rush:
+		# This art patch is exactly coextensive with the witness's actual grass rectangle.
+		var witness_grass := Sprite2D.new()
+		witness_grass.name = "GlenWitnessGrass"
+		witness_grass.texture = preload("res://assets/art/Maps/glen-witness-grass.webp")
+		witness_grass.centered = false
+		witness_grass.position = Vector2(990, 232)
+		witness_grass.z_index = -8
+		add_child(witness_grass)
 
 	bossfx = BossFx.new()
 	bossfx.world = self
@@ -163,12 +226,49 @@ func build(map_key: String) -> void:
 	props.setup(self)
 
 	for g in _arr(md.get("grass")):
+		if key=="shadowfen" and (rush or Game.rehearsal) and bool(g.get("shadowfenSouth",false)):continue
 		grass.append(Rect2(float(g["x"]), float(g["y"]), float(g["w"]), float(g["h"])))
 	for o in md.get("objects", []):
+		if key=="shadowfen" and not rush and not Game.rehearsal and float(o.get("y",0))>990.0:
+			var ox:=float(o.get("x",0))
+			if (ox>340.0 and ox<485.0) or (ox>970.0 and ox<1170.0):continue
+		# The former map edge had non-solid decorative rocks across the new connections.
+		# Keep them unchanged in the isolated memory/practice arena.
+		if key=="peaks" and not rush and not Game.rehearsal and float(o.get("x",0))>1120.0:
+			var oy:=float(o.get("y",0))
+			if (oy>160.0 and oy<420.0) or (oy>720.0 and oy<850.0):
+				continue
+		# Two inherited non-solid barrels covered the actual old recess.
+		# Move only these to clear nearby feet when its real room is enabled.
+		if key=="dungeon" and not rush and Game.reliquary_open_available() and str(o.get("sprite",""))=="barrel_58":
+			var old_feet:=Vector2(float(o["x"]),float(o["y"]))
+			if old_feet in [Vector2(60,80),Vector2(76,86)]:
+				var p:Vector2=Vector2(22,156) if old_feet.x==60 else Vector2(188,138)
+				o=o.duplicate()
+				o["x"]=p.x
+				o["y"]=p.y
+				o["sort"]=p.y
+		if key=="damavand" and not rush and not Game.rehearsal and Game.Ch3.road_open() and str(o.get("sprite",""))=="deadtree_78" and Vector2(float(o["x"]),float(o["y"]))==Vector2(544,688):
+			o=o.duplicate()
+			o["x"]=520
+			o["y"]=625
+			o["sort"]=625
 		_object(o)
 	for w in data.get("walls", []):
 		_wall(Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"])))
 	_edges()
+	if key=="shadowfen" and not rush and not Game.rehearsal:
+		shadowfen_brood=ShadowfenBroodScene.instantiate()
+		add_child(shadowfen_brood)
+		shadowfen_brood.setup(self)
+		if Game.shadowfen_brood_open() and not Game.shadowfen_brood_record()["restored"]:
+			tip("shadowfen_brood","Optional: follow the southern paths to the cursed nests. Recover both offerings to restore the boardwalk.","اختیاری: در مسیرهای جنوبی به آشیانه‌های نفرین‌شده برو؛ هر دو نذر را بازیاب تا گذرگاه چوبی بازسازی شود.")
+	if key=="dungeon" and not rush and Game.reliquary_open_available():
+		reliquary=ReliquaryScene.instantiate()
+		add_child(reliquary)
+		reliquary.setup(self)
+		if not Game.reliquary_state()["claimed"]:
+			tip("crypt_reliquary","Optional northwest reliquary: use the quiet eastern latch or hold Attack at the cracked southern panel.","اختیاری: گنج‌خانهٔ شمال‌غربی؛ از ضامن شرقی استفاده کن یا روبه‌روی دیوارهٔ ترک‌خوردهٔ جنوبی حمله را نگه دار.")
 	for hz in _arr(data.get("hazards")):
 		# an untyped hazard is lava (the Ashen Peaks), exactly as in the HTML game
 		var ht := str(hz.get("type", ""))
@@ -180,10 +280,12 @@ func build(map_key: String) -> void:
 	hazard_layer = hz_layer
 	stats["vents"] = hz_layer.vents.size()
 	for ex in _arr(data.get("exits")):
-		if rush and bool(ex.get("hideInRush", false)):
-			continue
+		if rush:
+			continue # Memory arenas have no normal map-exit areas.
 		_exit(ex)
 		var dest := str(ex.get("to", ""))
+		if not rush and key == "village" and dest == "zabol_caravanserai":
+			_caravan_entrance_sign()
 		if not rush and dest.begins_with("shrine_") and not Game.shrine_def(dest).is_empty():
 			_shrine_gate(ex)
 		if not rush and dest == "emberforge":
@@ -191,14 +293,17 @@ func build(map_key: String) -> void:
 		if not rush and not Game.rehearsal and key == "forest" and dest == "dungeon":
 			_crypt_gate_visual(ex)
 	if rush:
-		var cm := CanvasModulate.new()
-		cm.name = "Memory"
-		cm.color = Color(0.8, 0.87, 1.0)
-		add_child(cm)
+		# Runtime memories already own their actual CanvasModulate. Keep a
+		# compatibility fallback only for bare World.new engineering fixtures.
+		if get_node_or_null("Memory") == null:
+			var cm := CanvasModulate.new()
+			cm.name = "Memory"
+			cm.color = Color(0.8, 0.87, 1.0)
+			add_child(cm)
 	elif key == "village":
 		_board()
 		_arena_gate()
-		training = Training.new()
+		training = TrainingScene.instantiate()
 		add_child(training)
 		training.setup(self)
 		fountain = Fountain.new()
@@ -207,16 +312,56 @@ func build(map_key: String) -> void:
 		_ch2_sanctum()
 	if key == "peaks" and not rush:
 		_ch3_rubble()
+		if not Game.rehearsal:
+			peaks_quench=PeaksQuenchScene.instantiate()
+			add_child(peaks_quench)
+			peaks_quench.setup(self)
+			if Game.peaks_quench_open() and not Game.peaks_quench_charged():
+				tip("peaks_quench","Optional: find the cold spring on the eastern ridge before approaching the King.","اختیاری: پیش از نزدیک شدن به شاه، چشمهٔ سرد را در یال شرقی پیدا کن.")
 	if key == "damavand" and not rush:
 		_ch3_damavand()
+		if not Game.rehearsal and Game.Ch3.road_open():
+			qaren_evac=QarenEvacScene.instantiate()
+			add_child(qaren_evac)
+			qaren_evac.setup(self)
 	if key == "zahhakcave":
 		_ch3_cave()
 	for n in _arr(data.get("npcs")):
 		if not rush:
 			_npc(n)
 	if not rush:
+		if key=="village" and Game.measures_available() and not (is_instance_valid(get_parent()) and get_parent().is_in_group("title_menu_scene")):
+			measures=MeasuresScene.instantiate()
+			add_child(measures)
+			measures.setup(self)
+		if key == "zabol_caravanserai":
+			_caravan_people()
+			caravan_relay = CaravanRelayScene.instantiate()
+			add_child(caravan_relay)
+			caravan_relay.setup(self)
+		if key == "shadowfen_reedward":
+			reedward = ReedwardScene.instantiate()
+			add_child(reedward)
+			reedward.setup(self)
+			if not Game.reedward_sealed():
+				tip("reedward_pulses", "Wait at each bank while bars warn or poison crosses appear. Walk during CROSS. Return west anytime.", "کنار هر آبراه در زمان هشدار یا نقش‌های ضربدری زهر صبر کن؛ با نشان عبور راه برو. هر زمان خواستی از غرب بازگرد.")
+		if key == "alborz_highland":
+			highland = HighlandScene.instantiate()
+			add_child(highland)
+			highland.setup(self)
+			if not Game.highland_done():
+				tip("highland_fork", "At the fork, choose the western archers or eastern guards. Clear your chosen patrol then light the north beacon.", "در دوراهی، کمانداران غرب یا نگهبانان شرق را انتخاب کن؛ گشتی را شکست بده و فانوس شمال را روشن کن.")
+		if key == "emberforge":
+			bellows = BellowsScene.instantiate()
+			add_child(bellows)
+			bellows.setup(self)
 		_refresh_quest_points()
+	if rush and not scene_rush_type.is_empty():
+		var boss_marker := get_node("MemoryBossFeet") as Marker2D
+		spawn_enemy(scene_rush_type, boss_marker.position)
 	for s in _arr(data.get("enemySpawns")):
+		if rush and not scene_rush_type.is_empty():
+			continue # The memory boss was created directly from its Scene marker.
 		if key == "alborz" and not rush and str(s["type"]) in Game.Ch4.GUARDS and Game.Ch4.guards_saved():
 			continue
 		if rush and str(s["type"]) != str(Game.rush.get("type", "")):
@@ -237,25 +382,40 @@ func build(map_key: String) -> void:
 		var feet := Vector2(float(s["x"]) + float(d.get("w", 24)) * 0.5, float(s["y"]) + float(d.get("h", 24)))
 		if not Game.BOSS_CFG.has(str(s["type"])):
 			feet = _clear_feet(feet, float(d.get("w", 24)) * 0.5, minf(float(d.get("h", 24)), 18.0))
-		var se: Node = spawn_enemy(str(s["type"]), feet)
+		var se: Node
+		if not rush and not Game.rehearsal and StoryEncounterRegistry.has_encounter(key, spawn_type):
+			se = _spawn_story_boss(spawn_type)
+		else:
+			se = spawn_enemy(spawn_type, feet)
 		if not Game.testing and Game.lvl() >= 3 and not Game.BOSS_CFG.has(str(s["type"])) and key != "village" and randf() < Game.elite_chance():
 			var elite_pool: Array[String] = Game.elite_pool(key)
 			se.make_elite(elite_pool[randi() % elite_pool.size()])
 	_ensure_q1_boss()
+	if is_instance_valid(reliquary):
+		reliquary.spawn_guardian()
 	if key == "trial":
-		trial = Trial.new()
+		trial = TrialScene.instantiate()
 		trial.world = self
 		add_child(trial)
 	if key.begins_with("shrine_") and not Game.shrine_def(key).is_empty():
-		shrine = Shrine.new()
-		add_child(shrine)
-		shrine.setup(self)
+		shrine = ShrineScenes.instantiate_shrine(key)
+		if shrine != null:
+			add_child(shrine)
+			shrine.setup(self)
 	if not rush:
 		_camp_setup()
+		if key=="camp" and Game.roadward_open():
+			roadward=RoadwardScene.instantiate()
+			add_child(roadward)
+			roadward.setup(self)
+			if not Game.roadward_claimed():
+				tip("roadward","Optional: guard the reclaimed road at the northern ward.","اختیاری: در نشان شمالی از راه آزادشده نگهبانی کن.")
 		_items_setup()
 	_update_markers()
 	Game.stats_changed.connect(_update_markers)
 	Game.stats_changed.connect(_refresh_quest_points)
+	if key == "zabol_caravanserai":
+		Game.stats_changed.connect(_refresh_caravan_consequences)
 	atmos = Atmos.new()
 	add_child(atmos)
 	atmos.setup(self)
@@ -290,7 +450,14 @@ func _exit_watch() -> void:
 func _arr(v) -> Array:
 	return v if typeof(v) == TYPE_ARRAY else []
 
+func memory_entry_feet() -> Vector2:
+	var marker := get_node_or_null("MemoryArrival") as Marker2D
+	return marker.position if marker != null else start_feet()
+
 func start_feet() -> Vector2:
+	var authored := get_node_or_null("EntryFeet") as Marker2D
+	if authored != null:
+		return authored.position
 	var s = data.get("playerStart", null)
 	if typeof(s) == TYPE_DICTIONARY:
 		return Vector2(float(s["x"]) + 13.0, float(s["y"]) + 34.0)
@@ -317,7 +484,16 @@ func _object(o: Dictionary) -> void:
 	if str(o.get("kind", "")) in NATURAL and (int(o["x"]) * 7 + int(o["y"]) * 13) % 2 == 1:
 		spr.flip_h = true
 	ysort.add_child(spr)
-	props.add_prop(o, spr, m)
+	var caravan_choice := str(o.get("caravanChoice", ""))
+	if key == "zabol_caravanserai" and caravan_choice in ["provisions", "contract"]:
+		# These static props illustrate the allocated public fund. Their visibility
+		# is driven only by the committed save state and has no collision.
+		spr.set_meta("caravanChoice", caravan_choice)
+		spr.add_to_group("caravan_consequence")
+		spr.visible = Game.caravan_choice() == caravan_choice
+
+	else:
+		props.add_prop(o, spr, m)
 	stats["objects"] += 1
 
 func _wall(r: Rect2) -> void:
@@ -359,7 +535,7 @@ func _exit(ex: Dictionary) -> void:
 	add_child(area)
 	stats["exits"] += 1
 
-func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
+func _on_exit_body(b: Node, to: String, spawn: Vector2, deliberate := false) -> void:
 	if not (exits_armed and b.is_in_group("player")) or is_queued_for_deletion():
 		return
 	if key == "forest" and to == "dungeon" and not Game.rehearsal and not Game.q1_crypt_open():
@@ -376,8 +552,15 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 	if to == "peaks" and Game.q(2) == "not_started":
 		message.emit(Game.t("A searing seal blocks the eastern path.\n(Zal may know more)", "مهری سوزان راه شرق را بسته است.\n(شاید زال چیزی بداند)"))
 		Sfx.play("latch")
-		var back: Vector2 = (b.global_position - Vector2(size.x * 0.5, size.y * 0.5)).normalized()
+		var back: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, 500.0 if key=="shadowfen" else size.y * 0.5)).normalized()
 		b.global_position -= back * 40.0
+		return
+	# The seven authored canonical shrines are interior optional stairs.
+	# Body overlap is not intent; newer edge gates and all returns stay automatic.
+	if shrine_entrances.has(to) and not deliberate:return
+	# This interior doorway shares walkable combat ground, unlike map-edge
+	# exits. A key unlocks the door, not a forced transition on contact.
+	if key=="peaks" and to=="emberforge" and Game.brann_key() and not deliberate:
 		return
 	if to == "emberforge" and not Game.brann_key():
 		message.emit(Game.Story.line("sealed"))
@@ -395,8 +578,30 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 		message.emit(blk)
 		Sfx.play("latch")
 		Sfx.play("ice", -8.0)
-		var back2: Vector2 = (b.global_position - Vector2(size.x * 0.5, size.y * 0.5)).normalized()
+		var back2: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, 500.0 if key=="shadowfen" else size.y * 0.5)).normalized()
 		b.global_position -= back2 * 40.0
+		return
+	# The north gallery is farther than the old local arena-radius guard.
+	# It cannot create a new escape/reset route once Arzhang is engaged.
+	if key == "dungeon" and to == "shrine_crypt_lightgallery" and not rush:
+		for bo in get_tree().get_nodes_in_group("bosses"):
+			if is_instance_valid(bo) and bo.world == self and bo.type == "boss" and not bo.dead and bo.engaged:
+				message.emit(Game.t("Arzhang bars the way — the fight is not over.", "ارژنگ راه را بسته؛ نبرد تمام نشده."))
+				Sfx.play("latch")
+				b.global_position += Vector2.DOWN * 40.0
+				return
+	# The optional southern archive cannot become an escape from a live Arbiter.
+	if key=="sanctum" and to=="shrine_sanctum_icearchive" and not rush:
+		for bo in get_tree().get_nodes_in_group("bosses"):
+			if is_instance_valid(bo) and bo.world==self and bo.type=="arbiter" and not bo.dead and bo.engaged:
+				message.emit(Game.t("Finish the battle before entering the archive.","پیش از ورود به بایگانی، نبرد را تمام کن."))
+				b.global_position+=Vector2.UP*40.0
+				return
+	if key=="shrine_sanctum_icearchive" and to=="sanctum" and b.global_position.y>1240.0 and (not is_instance_valid(shrine) or not shrine.door_open):
+		message.emit(Game.t("The vault stair is sealed.","پلکان گنجینه مهر شده است."))
+		if is_instance_valid(shrine):
+			shrine.hero=b
+			shrine.splash()
 		return
 	# (v0.23, playtest: a roll in Arzhang's arena carried the hero out through the shrine's door) no way out mid-fight
 	for bo in get_tree().get_nodes_in_group("bosses"):
@@ -404,7 +609,7 @@ func _on_exit_body(b: Node, to: String, spawn: Vector2) -> void:
 				and bo.center().distance_to(b.global_position) < 400.0:
 			message.emit(Game.t("%s bars the way — the fight is not over." % Game.boss_name(bo.type), "%s راه را بسته — نبرد تمام نشده." % Game.boss_name(bo.type)))
 			Sfx.play("latch")
-			var back3: Vector2 = (b.global_position - Vector2(size.x * 0.5, size.y * 0.5)).normalized()
+			var back3: Vector2 = (b.global_position - Vector2(575.0 if key=="peaks" else size.x * 0.5, 500.0 if key=="shadowfen" else size.y * 0.5)).normalized()
 			b.global_position -= back3 * 40.0
 			return
 	exits_armed = false
@@ -434,7 +639,44 @@ func _draw_apron(ap: Node2D, tex: Texture2D, gs: float) -> void:
 		for p in parts:
 			var r: Rect2 = p[2]
 			ap.draw_set_transform(p[0], 0.0, p[1])
-			ap.draw_texture_rect_region(tex, r, Rect2(r.position * g, r.size * g))
+			if key=="village" and h>650.0:
+				var north:=r.intersection(Rect2(0,0,w,650))
+				var south:=r.intersection(Rect2(0,650,w,h-650))
+				if north.has_area():
+					ap.draw_texture_rect_region(tex,north,Rect2(north.position*g,north.size*g))
+				if south.has_area():
+					var tile:=get_node_or_null("SouthDistrictGround") as Sprite2D
+					if is_instance_valid(tile) and tile.texture!=null:
+						var sg:=1.0/maxf(tile.scale.x,0.0001)
+						ap.draw_texture_rect_region(tile.texture,south,Rect2((south.position-Vector2(0,650))*sg,south.size*sg))
+					else:
+						ap.draw_rect(south,Color(0.13,0.10,0.08))
+			elif key=="shadowfen" and h>1000.0:
+				var north:=r.intersection(Rect2(0,0,w,1000))
+				var south:=r.intersection(Rect2(0,1000,w,h-1000))
+				if north.has_area():
+					ap.draw_texture_rect_region(tex,north,Rect2(north.position*g,north.size*g))
+				if south.has_area():
+					var tile:=get_node_or_null("GroundSouth") as Sprite2D
+					if is_instance_valid(tile) and tile.texture!=null:
+						var sg:=1.0/maxf(tile.scale.x,0.0001)
+						ap.draw_texture_rect_region(tile.texture,south,Rect2((south.position-Vector2(0,1000))*sg,south.size*sg))
+					else:
+						ap.draw_rect(south,Color(0.07,0.12,0.08))
+			elif key=="peaks" and w>1150.0:
+				var west:=r.intersection(Rect2(0,0,1150,h))
+				var east:=r.intersection(Rect2(1150,0,w-1150,h))
+				if west.has_area():
+					ap.draw_texture_rect_region(tex,west,Rect2(west.position*g,west.size*g))
+				if east.has_area():
+					var tile:=get_node_or_null("GroundEast") as Sprite2D
+					if is_instance_valid(tile) and tile.texture!=null:
+						var eg:=1.0/maxf(tile.scale.x,0.0001)
+						ap.draw_texture_rect_region(tile.texture,east,Rect2((east.position-Vector2(1150,0))*eg,east.size*eg))
+					else:
+						ap.draw_rect(east,Color(0.13,0.10,0.08))
+			else:
+				ap.draw_texture_rect_region(tex, r, Rect2(r.position * g, r.size * g))
 		ap.draw_set_transform(Vector2.ZERO)
 	# darkness falling outward from the edge
 	var d := Color(0.05, 0.04, 0.035)
@@ -450,81 +692,66 @@ func _draw_apron(ap: Node2D, tex: Texture2D, gs: float) -> void:
 	if tex != null:
 		ap.draw_rect(Rect2(-1.0, -1.0, w + 2.0, h + 2.0), Color(d, 0.55), false, 2.0)
 
-func _npc(n: Dictionary) -> void:
-	var id := str(n.get("id", ""))
-	var requested_look := str(n.get("look", id if id in NPC_LOOKS else "merchant"))
-	var look: String = requested_look if requested_look in NPC_LOOKS else "merchant"
-	var feet := Vector2(float(n["x"]) + float(n.get("w", 26)) * 0.5, float(n["y"]) + float(n.get("h", 34)))
-	var node := Node2D.new()
-	node.position = feet
-	node.add_to_group("npcs")
-	var hero_sheet := ""
-	# (v0.30) a hero of the tale with his own painted sheet (Npcs/<id>.png) is drawn from it; until he has one, from a
-	# calling's sheet in his own colours (v0.24)
-	if HERO_NPCS.has(id):
-		if Game.manifest.get("npcs", {}).has(id):
-			look = id
-		else:
-			hero_sheet = str(HERO_NPCS[id][0])
-	var ch: Dictionary = Sheets.character("heroes", hero_sheet) if hero_sheet != "" else Sheets.character("npcs", look)
-	var spr := AnimatedSprite2D.new()
-	spr.name = "CharacterSprite"
-	spr.sprite_frames = ch["frames"]
-	spr.animation = "idle_down"
-	spr.centered = false
-	spr.offset = ch["offset"]
-	spr.scale = Vector2.ONE * Sheets.SCALE
-	spr.position.y = 2
-	node.add_child(spr)
-	# (v0.24) Rostam stands a head over the others
-	var tall: float = 1.18 if id == "rostam" else 1.0
-	spr.scale *= tall
-	var lift: float = (tall - 1.0) * 48.0
-	if id == "brann":
-		spr.modulate = Color(0.78, 0.9, 1.0, 0.78)      # (v0.25) Jamshid is a shade: pale, half seen
-	node.set_meta("lift", lift)
-	if hero_sheet != "":
-		Looks.apply(spr, hero_sheet, str(HERO_NPCS[id][1]))
-		node.set_meta("sheet", "hero:" + hero_sheet)
-	elif HERO_NPCS.has(id):
-		node.set_meta("sheet", "npc:" + id)
-	Fx.shadow_for(node, 26, 34, 0.34)
-	# name plate: bold name on a dark pill, readable over grass and stone
+## The optional district's people remain physically present even once
+## their quest marker is removed. Reuse existing villager animation frames
+## with ordinary market clothing colors; these are unnamed local roles.
+func _refresh_caravan_consequences() -> void:
+	if not is_instance_valid(ysort) or is_queued_for_deletion():
+		return
+	var chosen := Game.caravan_choice()
+	for prop in ysort.get_children():
+		if is_instance_valid(prop) and prop.is_in_group("caravan_consequence"):
+			prop.visible = str(prop.get_meta("caravanChoice", "")) == chosen
+
+func _caravan_people() -> void:
+	for info in [["merchant", Vector2(340,385), Color(0.94,0.84,0.70)], ["smith", Vector2(1160,385), Color(0.76,0.87,0.82)], ["keeper", Vector2(750,570), Color(0.86,0.88,0.95)]]:
+		var ch: Dictionary = Sheets.character("npcs", str(info[0]))
+		var spr := AnimatedSprite2D.new()
+		spr.name = "CaravanResident_" + str(info[0])
+		spr.sprite_frames = ch["frames"]
+		spr.animation = "idle_down"
+		spr.centered = false
+		spr.offset = ch["offset"]
+		spr.scale = Vector2.ONE * Sheets.SCALE
+		spr.position = info[1]
+		spr.modulate = info[2]
+		ysort.add_child(spr)
+
+func _caravan_entrance_sign() -> void:
 	var label := Label.new()
-	label.name = "NamePlate"
-	label.text = Game.t(str(n.get("_en", n.get("name", id))))
+	label.name = "CaravanseraiRoadSign"
 	label.add_theme_font_override("font", UI.font_bold)
-	label.add_theme_font_size_override("font_size", 11)
-	label.add_theme_color_override("font_color", Color(1, 0.9, 0.64))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", UI.CREAM)
 	label.add_theme_constant_override("outline_size", 3)
-	label.add_theme_stylebox_override("normal", UI.box(Color(0.06, 0.04, 0.03, 0.55), Color(UI.GOLD, 0.35), 1, 7, 6))
+	label.add_theme_color_override("font_outline_color", Color(0.06,0.04,0.03))
+	label.add_theme_stylebox_override("normal", UI.box(Color(0.12,0.08,0.04,0.9), UI.GOLD, 1, 7, 6))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	node.add_child(label)
+	label.z_index = 5
+	add_child(label)
+	Game.lang_changed.connect(_relabel_caravan_sign)
+	_relabel_caravan_sign()
+
+func _relabel_caravan_sign() -> void:
+	var label := get_node_or_null("CaravanseraiRoadSign") as Label
+	if label == null or is_queued_for_deletion():
+		return
+	label.text = Game.t("Caravanserai ↓", "کاروانسرا ↓")
 	label.reset_size()
-	label.position = Vector2(-label.size.x * 0.5, -66 - lift)
-	# (v0.23, playtest) the name plate follows a change of language
+	label.position = Vector2(730 - label.size.x * 0.5, 600 - label.size.y)
+
+func _npc(n: Dictionary) -> void:
+	var node := StoryActorScenes.instantiate_actor(key, n)
+	if node == null:
+		return
 	if not Game.lang_changed.is_connected(_relabel_all):
 		Game.lang_changed.connect(_relabel_all)
-	# a speech bubble over the villager you are next to
-	var th := Node2D.new()
-	th.name = "TalkHint"
-	th.position = Vector2(0, -80 - lift)
-	th.z_index = 5
-	th.visible = false
+	var th := node.get_node("TalkHint") as Node2D
 	th.draw.connect(_draw_talk_hint.bind(th))
-	node.add_child(th)
 	_talk_hints.append(th)
-	node.set_meta("name_en", str(n.get("_en", n.get("name", id))))
-	node.set_meta("id", id)
-	if id in NEWS_NPCS:
-		var mk := Node2D.new()
-		mk.set_meta("id", id)
-		mk.name = "NewsMarker"
-		mk.position = Vector2(0, -84 - lift)
-		mk.z_index = 5
+	var mk := node.get_node_or_null("NewsMarker") as Node2D
+	if mk != null:
 		mk.draw.connect(_draw_marker.bind(mk))
-		node.add_child(mk)
 		_markers.append(mk)
 	ysort.add_child(node)
 	stats["npcs"] += 1
@@ -580,9 +807,12 @@ func _update_markers() -> void:
 
 ## Spawn and refresh map-authored story points. They join the same proximity interaction system as NPCs.
 func _refresh_quest_points() -> void:
-	if rush or ysort == null or not is_instance_valid(ysort):
+	if rush or ysort == null or not is_instance_valid(ysort) or is_queued_for_deletion():
 		return
 	for point in Game.quest_points_for_map(key):
+		if point.get("kind")=="shadowfen_brood" and not is_instance_valid(shadowfen_brood):continue
+		if point.get("kind")=="peaks_quench" and not is_instance_valid(peaks_quench):continue
+		if point.get("kind")=="zabol_measures" and not is_instance_valid(measures):continue
 		var point_id := str(point.get("id", ""))
 		if point_id == "":
 			continue
@@ -602,47 +832,14 @@ func _refresh_quest_points() -> void:
 				node.remove_from_group("npcs")
 
 func _spawn_quest_point(point: Dictionary) -> Node2D:
-	var point_id := str(point.get("id", ""))
-	var node := Node2D.new()
-	node.name = "QuestPoint_" + point_id
-	node.position = Vector2(float(point.get("x", 0)), float(point.get("y", 0)))
-	node.add_to_group("quest_points")
-	node.add_to_group("npcs")
-	node.set_meta("id", "quest_point")
-	node.set_meta("point_id", point_id)
-	node.set_meta("name_en", str(point.get("title_en", "Story clue")))
-	node.set_meta("title_fa", str(point.get("title_fa", "نشانهٔ داستانی")))
-	node.set_meta("map_key", key)
-	var glyph := Node2D.new()
-	glyph.name = "QuestGlyph"
-	glyph.position = Vector2(0, -18)
-	glyph.z_index = 4
-	glyph.draw.connect(_draw_wolf_trail_point.bind(glyph, point_id) if point.get("kind") == "hom_wolf_trail" else _draw_quest_point.bind(glyph))
-	node.add_child(glyph)
-	var label := Label.new()
-	label.name = "NamePlate"
-	label.text = Game.t(str(point.get("title_en", point_id)), str(point.get("title_fa", point_id)))
-	label.add_theme_font_override("font", UI.font_bold)
-	label.add_theme_font_size_override("font_size", 11)
-	label.add_theme_color_override("font_color", Color(1, 0.9, 0.64))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	label.add_theme_constant_override("outline_size", 3)
-	label.add_theme_stylebox_override("normal", UI.box(Color(0.06, 0.04, 0.03, 0.55), Color(UI.GOLD, 0.35), 1, 7, 6))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	node.add_child(label)
-	label.reset_size()
-	label.position = Vector2(-label.size.x * 0.5, -62)
-	var hint := Node2D.new()
-	hint.name = "TalkHint"
-	hint.position = Vector2(0, -48)
-	hint.z_index = 5
-	hint.visible = false
-	hint.draw.connect(_draw_talk_hint.bind(hint))
-	node.add_child(hint)
-	_talk_hints.append(hint)
-	Fx.shadow_for(node, 22, 12, 0.28)
+	var node := QuestStageScenes.instantiate_point(key, point)
+	if node == null:
+		return null
+	_talk_hints.append(node.get_node("TalkHint"))
 	if not Game.lang_changed.is_connected(_relabel_all):
 		Game.lang_changed.connect(_relabel_all)
+	# Individual scenes stay direct children of the shared YSort. Grouping
+	# them into a nested map scene would change actor depth and label layout.
 	ysort.add_child(node)
 	stats["quest_points"] += 1
 	stats["npcs"] += 1
@@ -652,10 +849,14 @@ func _spawn_quest_point(point: Dictionary) -> Node2D:
 ## interaction never move. With no nearby clear slot, the contextual button still names the clue.
 func layout_quest_point_labels(pad: Control) -> void:
 	var points := get_tree().get_nodes_in_group("quest_points")
-	if points.is_empty():
+	if points.is_empty() and not is_instance_valid(bellows) and not is_instance_valid(measures):
 		return
 	var blockers: Array[Rect2] = pad.clue_label_blockers()
 	var safe := get_viewport().get_visible_rect().grow(-4.0)
+	if is_instance_valid(bellows):
+		blockers.append_array(bellows.layout_gauges(blockers,safe))
+	if is_instance_valid(measures):
+		blockers.append_array(measures.layout_scale(blockers,safe))
 	for clue: Node2D in points:
 		if clue.get_parent() != ysort or not clue.visible:
 			continue
@@ -683,36 +884,16 @@ func layout_quest_point_labels(pad: Control) -> void:
 				break
 		plate.visible = found
 
-func _draw_quest_point(glyph: Node2D) -> void:
-	var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 280.0)
-	glyph.draw_circle(Vector2(0, 1.5), 12.0, Color(0, 0, 0, 0.4))
-	glyph.draw_circle(Vector2.ZERO, 10.5, Color(0.14, 0.09, 0.05, 0.95))
-	glyph.draw_arc(Vector2.ZERO, 10.5, 0.0, TAU, 32, Color(UI.GOLD, pulse), 2.0, true)
-	glyph.draw_colored_polygon(PackedVector2Array([Vector2(0, -6), Vector2(5, 0), Vector2(0, 6), Vector2(-5, 0)]), Color(UI.GOLD_HI, pulse))
-
-## The choice reads in shape and text even in reduced FX or monochrome.
-func _draw_wolf_trail_point(glyph: Node2D, id: String) -> void:
-	var ink := Color8(235, 238, 222)
-	glyph.draw_circle(Vector2.ZERO, 12.0, Color8(35, 41, 46, 235))
-	if id == "hom_bank_cairn":
-		for row in 3:
-			var width := 15.0 - 4.0 * float(row)
-			glyph.draw_rect(Rect2(-width * 0.5, 6.0 - 5.0 * row, width, 3.0), ink)
-		return
-	glyph.draw_circle(Vector2(0, 3), 4.8, ink, true, -1.0, true)
-	for x in [-6.0, -2.0, 2.0, 6.0]:
-		var y := -3.0 - (1.0 if absf(x) < 3.0 else 0.0)
-		glyph.draw_circle(Vector2(x, y), 1.75, ink, true, -1.0, true)
-		if id == "hom_tracks_fresh":
-			glyph.draw_line(Vector2(x, y - 1.0), Vector2(x, y - 4.0), ink, 1.1, true)
-
 ## Once an inscription unlocks the encounter, create the existing boss at its authored map spawn.
 func _ensure_q1_boss() -> void:
-	if key != "dungeon" or Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready" or Game.is_defeated("boss"):
+	if rush or key != "dungeon" or Game.q(1) != "active" or Game.quest_step("q1") != "boss_ready" or Game.is_defeated("boss"):
 		return
 	for enemy in get_tree().get_nodes_in_group("bosses"):
 		if is_instance_valid(enemy) and enemy.world == self and enemy.type == "boss" and not enemy.dead:
 			return
+	if not Game.rehearsal:
+		_spawn_story_boss("boss")
+		return
 	for spawn in _arr(data.get("enemySpawns")):
 		if str(spawn.get("type", "")) != "boss":
 			continue
@@ -720,6 +901,26 @@ func _ensure_q1_boss() -> void:
 		var feet := Vector2(float(spawn["x"]) + float(def.get("w", 48)) * 0.5, float(spawn["y"]) + float(def.get("h", 58)))
 		spawn_enemy("boss", feet)
 		return
+
+## On entry, recover a legacy player position only when its real body intersects
+## an explicitly marked newly-solid obstacle. Leave every already-clear save and
+## all unrelated walls alone; reuse the existing nearest clear ground search.
+func resolve_arrival_feet(feet: Vector2, body_size: Vector2) -> Vector2:
+	if key=="shrine_sanctum_icearchive" and is_instance_valid(shrine):
+		return shrine.archive_arrival_feet(feet,body_size)
+	if key=="dungeon" and is_instance_valid(reliquary):
+		return reliquary.recover_feet(feet,body_size)
+	var half_w := body_size.x * 0.5
+	var body := Rect2(feet - Vector2(half_w, body_size.y), body_size)
+	if key=="shadowfen" and is_instance_valid(shadowfen_brood) and not shadowfen_brood.bridge_open and body.intersects(shadowfen_brood.BRIDGE):
+		return Vector2(435,1065)
+	for w in _arr(data.get("walls")):
+		if not bool(w.get("recoverArrival", false)):
+			continue
+		var obstacle := Rect2(float(w["x"]), float(w["y"]), float(w["w"]), float(w["h"]))
+		if body.intersects(obstacle):
+			return _clear_feet(feet, half_w, body_size.y)
+	return feet
 
 ## (v0.27, level design: "16 foes are spawned inside a wall; one cannot be reached") a common foe whose place in the map
 ## data lies in a wall stands on the nearest clear ground instead
@@ -744,6 +945,18 @@ func _clear_feet(feet: Vector2, hw: float, collision_h: float = 18.0) -> Vector2
 				return p
 	return feet
 
+
+## Story encounters use the actor's own authored Scene feet, not the
+## duplicate legacy JSON position. Enemy.setup still owns all combat stats.
+func _spawn_story_boss(type: String) -> Node:
+	var e := StoryEncounterRegistry.instantiate_encounter(key, type)
+	if e == null:
+		return null # fail closed rather than silently spawning a replacement
+	var authored_feet := e.position
+	e.setup(type, key, authored_feet, self)
+	ysort.add_child(e)
+	stats["enemies"] += 1
+	return e
 
 func spawn_enemy(type: String, feet: Vector2) -> Node:
 	var e: Node = Boss.new() if Game.BOSS_CFG.has(type) else Enemy.new()
@@ -893,7 +1106,11 @@ func hazard_hits(body: Rect2, dt: float) -> Array:
 		h["tick"] = float(h.get("tick", 0.0)) - dt
 		if float(h["tick"]) <= 0.0 and body.intersects(h["rect"]):
 			h["tick"] = 0.8 if h["type"] == "ice" else 1.0
-			out.append(h["type"])
+			out.append("nursery_poison" if h["type"]=="poison" and bool(h.get("no_reward",false)) else h["type"])
+	if is_instance_valid(reedward):
+		out.append_array(reedward.hazard_hits(body, dt))
+	if is_instance_valid(roadward):
+		out.append_array(roadward.hazard_hits(body,dt))
 	return out
 
 func in_grass(feet: Vector2) -> bool:
@@ -903,12 +1120,16 @@ func in_grass(feet: Vector2) -> bool:
 	return false
 
 func on_ice(body: Rect2) -> bool:
+	if is_instance_valid(roadward) and roadward.on_ice(body):
+		return true
 	for h in hazards:
 		if h["type"] == "ice" and body.intersects(h["rect"]):
 			return true
 	return false
 
 func hazard_at(feet: Vector2) -> String:
+	if is_instance_valid(reedward) and reedward.hazard_at(feet) != "":
+		return "poison"
 	for h in hazards:
 		if h["rect"].has_point(feet):
 			return h["type"]
@@ -957,6 +1178,8 @@ func punch(dir: Vector2, amount := 6.0) -> void:
 		c.punch(dir, amount)
 
 func _physics_process(dt: float) -> void:
+	if is_instance_valid(reedward):
+		reedward.advance(dt)
 	for zone in wind_zones:
 		zone["controller"].advance(dt)
 
@@ -999,14 +1222,23 @@ func burst(pos: Vector2, color: Color, n := 10, speed := 120.0) -> void:
 
 
 # ---------------------------------------------------------------- Thornwood camp: Sindokht's strongbox, Ashkbus's ledger (v0.9)
-var camp_noticed := false      # someone in the camp has seen the hero
-var parleying := false         # the parley box is open
-var truce := false             # a deal holds: the camp lets the hero walk
+var toll_encounter: Node
+# Compatibility accessors for the existing Main/combat integration: all
+# encounter-local state belongs to the stage scene, not a second copy in World.
+var camp_noticed: bool:
+	get: return toll_encounter.camp_noticed if toll_encounter != null else false
+	set(value):
+		if toll_encounter != null:
+			toll_encounter.camp_noticed = value
+var parleying: bool:
+	get: return toll_encounter.parleying if toll_encounter != null else false
+var truce: bool:
+	get: return toll_encounter.truce if toll_encounter != null else false
 
 func camp_foes() -> Array:
 	var out := []
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if is_instance_valid(e) and not e.dead and e.world == self:
+		if is_instance_valid(e) and not e.dead and e.world == self and not bool(e.get("roadward_effigy")):
 			out.append(e)
 	return out
 
@@ -1019,56 +1251,10 @@ func varga():
 func _camp_setup() -> void:
 	if key != "camp":
 		return
-	for it in _arr(data.get("items")):
-		var kind := str(it.get("type", ""))
-		if kind == "strongbox" and Game.toll_st() != "active":
-			continue
-		if kind == "ledger" and bool(Game.toll().get("ledger", false)):
-			continue
-		_pickup(kind, it)
-	# A committed fight survives leaving and re-entering the camp; restore hostility, not another parley.
-	var how := str(Game.toll().get("how", ""))
-	var fight_started := bool(Game.toll().get("fight_started", false))
-	if fight_started:
-		camp_noticed = true
-		raise_alarm()
-	elif Game.toll_st() in ["active", "box"] and bool(Game.toll().get("truce", false)):
-		# The paid-for safe passage still holds while carrying the box.
-		_set_truce(true)
-	if how == "dragon" or how == "fight" or Game.is_defeated("captain") or Game.toll_st() == "done":
-		scatter(false)
-	if Game.toll_st() == "done":
-		tip("camp_abandoned", Toll.line("abandoned"), Toll.line("abandoned"))
-	elif Game.toll_st() == "active":
-		tip("camp_danger", Toll.line("low_level"), Toll.line("low_level"))
+	toll_encounter = TollEncounterScene.instantiate()
+	add_child(toll_encounter)
+	toll_encounter.setup(self)
 
-func _pickup(kind: String, it: Dictionary) -> void:
-	var node := Node2D.new()
-	node.position = Vector2(float(it["x"]) + float(it.get("w", 24)) * 0.5, float(it["y"]) + float(it.get("h", 20)))
-	node.add_to_group("npcs")
-	var tex = load("res://assets/art/Items/%s.png" % kind)
-	if tex:
-		var spr := Sprite2D.new()
-		spr.texture = tex
-		spr.centered = false
-		var sc: float = 34.0 / float(tex.get_width())
-		spr.scale = Vector2(sc, sc)
-		spr.position = Vector2(-tex.get_width() * sc * 0.5, -tex.get_height() * sc + 2)
-		node.add_child(spr)
-	Fx.shadow_for(node, 26, 14, 0.3)
-	var nm: String = Game.t("Sindokht's strongbox", "صندوقچهٔ سیندخت") if kind == "strongbox" else Toll.line("ledger_title")
-	node.set_meta("id", kind)
-	node.set_meta("name_en", nm)
-	var th := Node2D.new()
-	th.name = "TalkHint"
-	th.position = Vector2(0, -50)
-	th.z_index = 5
-	th.visible = false
-	th.draw.connect(_draw_talk_hint.bind(th))
-	node.add_child(th)
-	_talk_hints.append(th)
-	ysort.add_child(node)
-	stats["npcs"] += 1
 
 func remove_pickup(kind: String) -> void:
 	for n in get_tree().get_nodes_in_group("npcs"):
@@ -1076,13 +1262,10 @@ func remove_pickup(kind: String) -> void:
 			_talk_hints = _talk_hints.filter(func(h): return is_instance_valid(h) and h.get_parent() != n)
 			n.queue_free()
 
-func _set_truce(on: bool) -> void:
-	truce = on
-	for e in camp_foes():
-		e.parley = on
-
 ## A spotted hero alerts nearby allies; the Thornwood camp then applies its special parley rules.
 func on_notice(source: Node) -> void:
+	if is_instance_valid(source) and (bool(source.get("roadward_effigy")) or bool(source.get("reliquary_guardian")) or bool(source.get("shadowfen_brood_foe"))):
+		return
 	var p = get_tree().get_first_node_in_group("player")
 	if p != null and p.world == self and not p.dead:
 		var origin: Vector2 = source.global_position if is_instance_valid(source) else p.global_position
@@ -1091,11 +1274,8 @@ func on_notice(source: Node) -> void:
 				continue
 			if ally.global_position.distance_to(origin) <= 230.0 and ally.has_method("hear_alarm"):
 				ally.hear_alarm(p.global_position)
-	if key != "camp":
-		return
-	camp_noticed = true
-	if Game.toll_st() == "active" and not truce and not parleying and not bool(Game.toll().get("fight_started", false)) and varga() != null and str(Game.toll().get("how", "")) == "":
-		_start_parley()
+	if toll_encounter != null:
+		toll_encounter.noticed()
 
 
 ## Only one nearby ranged foe may launch in a short volley window. Its shot gives
@@ -1133,75 +1313,50 @@ func _order_flankers(shooter: Node) -> void:
 		side *= -1.0
 
 func _camp_tick() -> void:
-	if key != "camp" or parleying or truce or bool(Game.toll().get("fight_started", false)) or Game.toll_st() != "active" or str(Game.toll().get("how", "")) != "":
-		return
-	var v = varga()
-	var p = get_tree().get_first_node_in_group("player")
-	if v != null and p != null and p.world == self and not p.dead and v.global_position.distance_to(p.global_position) < 190.0:
-		camp_noticed = true
-		_start_parley()
+	if toll_encounter != null:
+		toll_encounter.tick()
 
-func _start_parley() -> void:
-	parleying = true
-	_set_truce(true)
-	parley_started.emit()
-
-## the player picked an answer: the main scene applies it and calls this to settle the camp
 func parley_done(how: String) -> void:
-	parleying = false
-	if how == "fight":
-		_set_truce(false)
-		for e in camp_foes():
-			e.alert = true
-			e.rally = true
-	elif how == "dragon":
-		scatter(true)
-	else:
-		Game.toll()["truce"] = true     # the deal holds
-		_set_truce(true)
+	if toll_encounter != null:
+		toll_encounter.parley_done(how)
 
 func truce_broken() -> void:
-	if not truce:
-		return
-	truce = false
-	Game.toll()["truce"] = false
-	var st := Game.toll_st()
-	if st == "active":
-		Game.toll()["how"] = ""
-	if st in ["active", "box"]:
-		# Persist violence, but keep the resolved strongbox method after pickup.
-		Game.toll()["fight_started"] = true
-		Game.save_game()
-	for e in camp_foes():
-		e.parley = false
-		e.alert = true
-		e.rally = true
-	float_text(get_tree().get_first_node_in_group("player").global_position + Vector2(0, -60), Toll.line("thief"), Color(1, 0.55, 0.45))
+	if toll_encounter != null:
+		toll_encounter.truce_broken()
 
-## the hero lifted the box in plain sight (not a deal, not a ghost): the whole camp turns on him
 func raise_alarm() -> void:
-	_set_truce(false)
-	for e in camp_foes():
-		e.alert = true
-		e.rally = true
+	if toll_encounter != null:
+		toll_encounter.raise_alarm()
 
-## the camp empties: the bandits run off and fade away
 func scatter(animated := true) -> void:
-	_set_truce(false)
-	for e in camp_foes():
-		e.parley = false
-		e.dead = true
-		e.remove_from_group("enemies")
-		var tw: Tween = e.create_tween()
-		tw.tween_property(e, "modulate:a", 0.0, 0.8 if animated else 0.01)
-		tw.tween_callback(e.queue_free)
-	if animated:
-		float_text(get_tree().get_first_node_in_group("player").global_position + Vector2(0, -60), Toll.line("run"), Color(1, 0.9, 0.6))
+	if toll_encounter != null:
+		toll_encounter.scatter(animated)
 
 
 # ---------------------------------------------------------------- things lying about the map (v0.10): walk over them
 const PICKUP_KINDS := ["potion", "mana_potion", "greater_potion", "herb", "obsidian", "frost_scroll", "relic", "relic_frost", "relic_essence", "chest",
-	"page1", "page2", "page3"]
+	"page1", "page2", "page3", "glen_supply"]
+
+const EXPEDITION_PAGE_SCENES := {
+	"page1": preload("res://scenes/stages/lost_expedition/page1.tscn"),
+	"page2": preload("res://scenes/stages/lost_expedition/page2.tscn"),
+	"page3": preload("res://scenes/stages/lost_expedition/page3.tscn"),
+}
+
+## Keep the original pickup group/key and the common walk-over interaction.
+## Validate scene placement against the unchanged legacy item row/ordinal.
+func _expedition_page(kind: String, it: Dictionary, index: int) -> void:
+	var scene: PackedScene = EXPEDITION_PAGE_SCENES[kind]
+	var node := scene.instantiate() as Node2D
+	var feet := Vector2(float(it["x"]) + float(it.get("w", 24)) * 0.5, float(it["y"]) + float(it.get("h", 24)))
+	if node == null or node.get_meta("kind", "") != kind or node.get_meta("key", "") != "%s:%d" % [key, index] \
+			or node.position != feet or not node.is_in_group("pickups") or not node.has_node("PageArt"):
+		push_error("Lost Expedition page scene does not match legacy item " + kind)
+		if node != null:
+			node.free()
+		return
+	Fx.shadow_for(node, 20, 10, 0.3)
+	ysort.add_child(node)
 
 func _items_setup() -> void:
 	var arr := _arr(data.get("items"))
@@ -1211,18 +1366,23 @@ func _items_setup() -> void:
 		var kind := str(it.get("type", ""))
 		if not PICKUP_KINDS.has(kind) or picked.has("%s:%d" % [key, i]):
 			continue
+		if key == "frostvale" and EXPEDITION_PAGE_SCENES.has(kind):
+			_expedition_page(kind, it, i)
+			continue
 		var node := Node2D.new()
 		node.position = Vector2(float(it["x"]) + float(it.get("w", 24)) * 0.5, float(it["y"]) + float(it.get("h", 24)))
 		node.add_to_group("pickups")
 		node.set_meta("kind", kind)
 		node.set_meta("key", "%s:%d" % [key, i])
-		var tex = load("res://assets/art/Items/%s.png" % ("page" if kind.begins_with("page") else kind))
+		var tex = load("res://assets/art/Items/%s.png" % ("strongbox" if kind == "glen_supply" else ("page" if kind.begins_with("page") else kind)))
+		if kind == "glen_supply":
+			node.visible = Game.glen_stage() == "south_search"
 		if tex:
 			var spr := Sprite2D.new()
 			spr.texture = tex
 			spr.centered = false
 			var sc: float = 26.0 / float(max(tex.get_width(), tex.get_height()))
-			if kind == "chest":
+			if kind in ["chest", "glen_supply"]:
 				sc = 34.0 / float(tex.get_width())
 			spr.scale = Vector2(sc, sc)
 			spr.position = Vector2(-tex.get_width() * sc * 0.5, -tex.get_height() * sc + 2)
@@ -1237,9 +1397,19 @@ func _items_tick() -> void:
 	for n in get_tree().get_nodes_in_group("pickups"):
 		if not is_instance_valid(n) or not ysort.is_ancestor_of(n):
 			continue
+		var kind := str(n.get_meta("kind"))
+		if kind == "glen_supply":
+			n.visible = Game.glen_stage() == "south_search"
+			if not n.visible:
+				continue
 		if n.global_position.distance_to(p.global_position) < 26.0:
-			var kind := str(n.get_meta("kind"))
+			# An unwritable checkpoint must not trigger disk writes every frame.
+			if kind == "glen_supply" and enemy_tactics_clock < float(n.get_meta("glen_retry_at", 0.0)):
+				continue
 			var txt := Game.collect(kind, str(n.get_meta("key")))
+			if txt == "" and kind == "glen_supply":
+				n.set_meta("glen_retry_at", enemy_tactics_clock + 0.75)
+				float_text(n.global_position + Vector2(0, -26), Game.t("Could not save the supplies. Try again.", "توشه ذخیره نشد. دوباره تلاش کن."), Color(1, 0.75, 0.5))
 			if txt != "":
 				if txt != "-":
 					float_text(n.global_position + Vector2(0, -26), txt, Color(1, 0.92, 0.6))
@@ -1282,7 +1452,52 @@ func _shrine_gate(ex: Dictionary) -> void:
 	if lighting:
 		lighting.map_lights.append({"pos": feet + Vector2(0, -20), "r": 150.0, "i": 0.75,
 			"c": Color(1, 0.84, 0.45) if Game.shrine_done(to) else Color(0.7, 0.9, 1.0), "fire": false, "seed": 0.0})
-	tip("shrines", "Each wild region hides an ancient shrine — look for a pillar of light.", "")
+	if to in Game.SHRINE_ORDER:
+		var gate:=Node2D.new()
+		gate.name="ShrineEntrance_"+to
+		gate.position=Vector2(float(ex["x"])+w*0.5,float(ex["y"])+float(ex["h"])*0.5)
+		var def:=Game.shrine_def(to)
+		gate.set_meta("id","shrine_entrance")
+		gate.set_meta("to",to)
+		gate.set_meta("name_en",str(def.get("en",to)))
+		gate.set_meta("title_fa",str(def.get("fa","")))
+		gate.set_meta("spawn",Vector2(float(ex["spawnX"])+13.0,float(ex["spawnY"])+34.0))
+		gate.add_to_group("npcs")
+		var hint:=Node2D.new()
+		hint.name="TalkHint"
+		hint.position=Vector2(0,-54)
+		hint.z_index=5
+		hint.visible=false
+		hint.draw.connect(_draw_talk_hint.bind(hint))
+		gate.add_child(hint)
+		_talk_hints.append(hint)
+		ysort.add_child(gate)
+		shrine_entrances[to]=gate
+		stats["npcs"]+=1
+	if to == "shrine_crypt_lightgallery":
+		tip("crypt_lightgallery", "Optional: Hall of the Sealed Light", "اختیاری: تالار نور مهرشده")
+	elif to == "shrine_glen_storehouse":
+		tip("storehouse", "Optional: Stone Sluice Storehouse", "اختیاری: انبار آب‌بند سنگی")
+	elif to=="shrine_sanctum_icearchive":
+		tip("ice_archive","Optional: Ice Archive","اختیاری: بایگانی یخ")
+	else:
+		tip("shrines", "Seek the shrine’s pillar of light. Approach and press Enter.", "ستون نور زیارتگاه را پیدا کن؛ نزدیک شو و «ورود» را بزن.")
+
+## Only the actual local canonical interior marker can request entry.
+func enter_shrine(hero:Node, gate:Node)->void:
+	if rush or not is_instance_valid(gate) or not is_instance_valid(hero) or hero.dead or hero.world!=self or not exits_armed or is_queued_for_deletion():
+		return
+	var to:=str(gate.get_meta("to",""))
+	if not shrine_entrances.has(to) or shrine_entrances[to]!=gate or hero.global_position.distance_to(gate.global_position)>=52.0:
+		return
+	_on_exit_body(hero,to,gate.get_meta("spawn"),true)
+
+## The interior Forge door uses the existing contextual interaction rather
+## than body overlap. Verify the actual local authored gate and hero proximity.
+func enter_forge(hero:Node, gate:Node)->void:
+	if key!="peaks" or rush or not is_instance_valid(forge_entrance) or gate!=forge_entrance or not is_instance_valid(hero) or hero.dead or hero.world!=self or hero.global_position.distance_to(gate.global_position)>=52.0 or not exits_armed or is_queued_for_deletion():
+		return
+	_on_exit_body(hero,"emberforge",gate.get_meta("spawn"),true)
 
 ## the stone door in the Ashen Peaks: dark while sealed, ember-bright once Jamshid's key is yours
 func _door_visual(ex: Dictionary) -> void:
@@ -1300,6 +1515,25 @@ func _door_visual(ex: Dictionary) -> void:
 			d.draw_circle(Vector2(60, 26), 5.0, Color(0.8, 0.25, 0.12)))
 	add_child(d)
 	Game.stats_changed.connect(d.queue_redraw)
+	if key=="peaks":
+		forge_entrance=Node2D.new()
+		forge_entrance.name="ForgeEntrance"
+		forge_entrance.position=Vector2(float(ex["x"])+float(ex["w"])*0.5,float(ex["y"])+float(ex["h"])*0.5)
+		forge_entrance.set_meta("id","forge_entrance")
+		forge_entrance.set_meta("name_en","Emberforge")
+		forge_entrance.set_meta("title_fa","آهنگرخانهٔ اخگر")
+		forge_entrance.set_meta("spawn",Vector2(float(ex["spawnX"])+13.0,float(ex["spawnY"])+34.0))
+		forge_entrance.add_to_group("npcs")
+		var hint:=Node2D.new()
+		hint.name="TalkHint"
+		hint.position=Vector2(0,-54)
+		hint.z_index=5
+		hint.visible=false
+		hint.draw.connect(_draw_talk_hint.bind(hint))
+		forge_entrance.add_child(hint)
+		_talk_hints.append(hint)
+		ysort.add_child(forge_entrance)
+		stats["npcs"]+=1
 
 
 ## the Bounty Board in the village square (v0.15): a wooden board with notices pinned to it
@@ -1370,7 +1604,7 @@ func _arena_gate() -> void:
 # ---------------------------------------------------------------- chapter 2 in the Crystal Sanctum (v0.19)
 ## the Wyrm's door behind the Judge's seat (north), the rimeglass of the east passage (to the Hoarfrost Vale), the vault
 func _ch2_sanctum() -> void:
-	vault = Vault.new()
+	vault = VaultScene.instantiate()
 	add_child(vault)
 	vault.setup(self)
 	# the Wyrm's door: a dark arch in the north wall with an eye-shaped lock; open, cold light breathes out of it
@@ -1473,7 +1707,7 @@ func _ch3_rubble() -> void:
 
 ## the Slopes of Damavand: the fire temple's altars and the Gate of Damavand (open for the Derafsh-e Kaviani)
 func _ch3_damavand() -> void:
-	altars = Altars.new()
+	altars = AltarsScene.instantiate()
 	add_child(altars)
 	altars.setup(self)
 	var ch3: Dictionary = Game.map_data(key).get("ch3", {})

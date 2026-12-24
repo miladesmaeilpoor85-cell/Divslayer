@@ -1,0 +1,31 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/vault.gd" id="1_vault"]
+[ext_resource type="Texture2D" path="res://assets/art/Items/chest.png" id="2_chest"]
+
+[node name="Vault" type="Node2D"]
+script = ExtResource("1_vault")
+
+[node name="Rimeglass_vault0" type="Node2D" parent="."]
+position = Vector2(1100, 40)
+
+[node name="Rimeglass_vault1" type="Node2D" parent="."]
+position = Vector2(1100, 80)
+
+[node name="Rimeglass_vault2" type="Node2D" parent="."]
+position = Vector2(1100, 120)
+
+[node name="Rimeglass_vault3" type="Node2D" parent="."]
+position = Vector2(1140, 120)
+
+[node name="Rimeglass_vault4" type="Node2D" parent="."]
+position = Vector2(1180, 120)
+
+[node name="VaultChest" type="Node2D" parent="."]
+position = Vector2(1143, 68)
+
+[node name="ChestArt" type="Sprite2D" parent="VaultChest"]
+scale = Vector2(0.354166667, 0.354166667)
+position = Vector2(-17, -27.75)
+texture = ExtResource("2_chest")
+centered = false
